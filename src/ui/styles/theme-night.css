@@ -201,6 +201,7 @@
   --toast-padding-y: 4px;
   --toast-font-size: 14px;
   --toast-line-height: 20px;
+  --toast-viewport-top: 16px;
   --toast-viewport-bottom: 96px;
   --toast-viewport-inline: 16px;
 
