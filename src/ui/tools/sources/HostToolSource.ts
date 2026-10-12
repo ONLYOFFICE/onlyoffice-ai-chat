@@ -99,7 +99,11 @@ export class HostToolSource {
       const tool = group.tools.find((t) => t.name === name);
       if (!tool) continue;
       try {
-        const result = await tool.handler(args, options);
+        // Options go along only when set, so a handler sees the same call
+        // shape as before progress existed.
+        const result = await (options
+          ? tool.handler(args, options)
+          : tool.handler(args));
         if (typeof result === "string") return result;
         if (result === undefined || result === null) return "{}";
         try {

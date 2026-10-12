@@ -43,11 +43,12 @@ export interface ToolsAdapter {
    * should stringify thrown errors into the result so the model can
    * react to them rather than aborting the stream.
    *
-   * `options.onProgress` is set while the engine runs with
-   * `toolProgress` on: a tool that takes a while reports its steps
-   * through it, one line each, and the chat shows them under the tool
-   * card until the result arrives. Implementations that have nothing to
-   * report ignore it.
+   * `options.onprogress` is set while the engine runs with
+   * `toolProgress` on: a tool that takes a while reports MCP-shaped
+   * progress through it (`progress` increasing with each call, optional
+   * `total` and `message`), and the chat shows it under the tool card
+   * until the result arrives. Implementations that have nothing to report
+   * ignore it.
    */
   callTool(
     toolName: string,

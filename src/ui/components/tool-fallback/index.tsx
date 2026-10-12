@@ -49,8 +49,8 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   const { name, displayName, sourceLabel } = useToolCallSource(toolName);
 
   const isLoading = result === undefined;
-  // Steps the tool reports while it runs, when progress is switched on
-  // (see `shared/tool-progress`).
+  // MCP-shaped progress the tool reports while it runs, when progress is
+  // switched on (see `shared/tool-progress`).
   const progress = isLoading ? readToolProgress(artifact) : [];
 
   const isWebSearch = name === "web_search";
@@ -265,7 +265,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           </span>
         )}
       </div>
-      {progress.length > 0 ? <ProgressThread steps={progress} /> : null}
+      {progress.length > 0 ? <ProgressThread entries={progress} /> : null}
       {!isCollapsed ? (
         <div
           data-testid="tool-call-body"

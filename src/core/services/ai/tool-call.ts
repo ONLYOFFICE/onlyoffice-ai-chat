@@ -1,5 +1,8 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
-import type { ToolProgressArtifact } from "../../../shared/tool-progress";
+import type {
+  Progress,
+  ToolProgressArtifact,
+} from "../../../shared/tool-progress";
 import type { ReadonlyJSONObject } from "assistant-stream/utils";
 import logger from "../../../shared/logger";
 import { resolveAttachmentRefs } from "../../actions/attachment-resolution";
@@ -124,14 +127,14 @@ export function patchToolCallResult(
 }
 
 /**
- * Put the progress lines of a running call on the tool-call at `idx` as
+ * Put the progress of a running call on the tool-call at `idx` as
  * `artifact.progress` (see `shared/tool-progress`). No-op if the part at
  * `idx` is not a tool-call.
  */
 export function patchToolCallProgress(
   message: ThreadMessageLike,
   idx: number,
-  progress: readonly string[]
+  progress: readonly Progress[]
 ): ThreadMessageLike {
   const original = readToolCall(message, idx);
   if (!original) return message;

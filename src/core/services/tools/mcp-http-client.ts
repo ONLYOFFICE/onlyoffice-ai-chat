@@ -1,9 +1,17 @@
 import logger from "../../../shared/logger";
 import type { TMCPItem } from "../../../shared/mcp-item";
 import { serializeMcpToolResult } from "../../../shared/mcp-result";
+import {
+  MCP_ACCEPT,
+  MCP_CLIENT_CAPABILITIES,
+  MCP_PROTOCOL_VERSION,
+  MCP_PROTOCOL_VERSION_HEADER,
+  MCP_SESSION_ID_HEADER,
+  negotiatedProtocolVersion,
+} from "../../../shared/mcp-protocol";
 import { readJsonRpcResponse } from "../../../shared/mcp-stream";
 import {
-  mcpProgressLine,
+  readProgressNotification,
   type ToolCallOptions,
 } from "../../../shared/tool-progress";
 
@@ -19,9 +27,9 @@ import {
  *   and the client must send the `notifications/initialized` handshake.
  *
  * Every request advertises `Accept: application/json, text/event-stream`
- * (required by Streamable HTTP) and carries the session id when one was
- * issued. Stateless servers that never return a session id keep working
- * unchanged — the header is simply omitted.
+ * (required by Streamable HTTP); after `initialize` it also carries the
+ * negotiated `MCP-Protocol-Version` and, for a stateful server, the session
+ * id. A stateless server never returns a session id and simply gets none.
  */
 
 /** Minimal fetch contract — host passes `globalThis.fetch` or a proxy. */
@@ -34,12 +42,6 @@ export type McpHttpServerConfig = {
 };
 
 const CLIENT_INFO = { name: "ai-chat", version: "1.0.0" };
-// Latest Streamable HTTP spec revision (announced by docspace-mcp v3.1.0+).
-// Version negotiation is soft — the server echoes the revision it supports
-// in the initialize result, which we don't hard-validate, so this stays
-// compatible with older servers too.
-const PROTOCOL_VERSION = "2025-06-18";
-const ACCEPT = "application/json, text/event-stream";
 
 type JsonRpcMessage = {
   jsonrpc?: string;
@@ -50,6 +52,17 @@ type JsonRpcMessage = {
   error?: { code: number; message: string };
 };
 
+/**
+ * What the `initialize` handshake settled, carried on every later request:
+ * the `Mcp-Session-Id` a stateful server issued (absent for a stateless
+ * one) and the protocol version both sides agreed on, which Streamable
+ * HTTP requires in the `MCP-Protocol-Version` header from then on.
+ */
+export type McpSession = {
+  id?: string;
+  protocolVersion: string;
+};
+
 type RpcResult = {
   messages: JsonRpcMessage[];
   /** `Mcp-Session-Id` from the response, if the server issued one. */
@@ -58,25 +71,26 @@ type RpcResult = {
 
 /**
  * Issue one JSON-RPC POST. Always sends `Content-Type` + `Accept`
- * (Streamable HTTP negotiation); echoes `Mcp-Session-Id` when a session
- * is active. Returns the parsed messages and any session id the server
- * handed back. The negotiation headers are applied last so a host's
- * forwarded headers can never clobber them. `onMessage` sees every
- * message as it arrives (see `readJsonRpcResponse`).
+ * (Streamable HTTP negotiation); after the handshake also the session's
+ * `Mcp-Session-Id` (when the server issued one) and `MCP-Protocol-Version`.
+ * Returns the parsed messages and any session id the server handed back.
+ * The negotiation headers are applied last so a host's forwarded headers
+ * can never clobber them. `onMessage` sees every message as it arrives
+ * (see `readJsonRpcResponse`).
  */
 async function rpc(
   fetchImpl: FetchLike,
   server: McpHttpServerConfig,
   body: unknown,
-  sessionId?: string,
+  session?: McpSession,
   onMessage?: (message: JsonRpcMessage) => void
 ): Promise<RpcResult> {
   const headers: Record<string, string> = {
     ...server.headers,
     "Content-Type": "application/json",
-    Accept: ACCEPT,
+    Accept: MCP_ACCEPT,
+    ...sessionHeaders(session),
   };
-  if (sessionId) headers["Mcp-Session-Id"] = sessionId;
 
   const response = await fetchImpl(server.url, {
     method: "POST",
@@ -107,7 +121,8 @@ async function rpc(
         : `${step}${statusLine}`
     );
   }
-  const returnedSession = response.headers.get("Mcp-Session-Id") ?? undefined;
+  const returnedSession =
+    response.headers.get(MCP_SESSION_ID_HEADER) ?? undefined;
   const messages = await readJsonRpcResponse(
     response,
     onMessage as ((message: unknown) => void) | undefined
@@ -118,42 +133,65 @@ async function rpc(
   };
 }
 
+/** Headers every request after `initialize` carries (see {@link McpSession}). */
+function sessionHeaders(session?: McpSession): Record<string, string> {
+  if (!session) return {};
+  return {
+    [MCP_PROTOCOL_VERSION_HEADER]: session.protocolVersion,
+    ...(session.id ? { [MCP_SESSION_ID_HEADER]: session.id } : {}),
+  };
+}
+
 /**
- * Run the MCP `initialize` handshake. On a stateful server this captures
- * the `Mcp-Session-Id` and fires the required `notifications/initialized`
- * notification (best-effort — some servers answer `202` with no body).
- * Returns the session id, or `undefined` for stateless servers.
+ * Run the MCP `initialize` handshake: captures the `Mcp-Session-Id` of a
+ * stateful server and the protocol version the server answered with (the
+ * requested one when it named none; throws when the server refused or
+ * answered with a revision the client does not support), then sends the
+ * `notifications/initialized` MCP requires after every successful
+ * initialization (best-effort — some servers answer `202` with no body).
  */
 export async function openSession(
   fetchImpl: FetchLike,
   type: string,
   server: McpHttpServerConfig
-): Promise<string | undefined> {
+): Promise<McpSession> {
   const init = await rpc(fetchImpl, server, {
     jsonrpc: "2.0",
     id: `init-${type}`,
     method: "initialize",
     params: {
-      protocolVersion: PROTOCOL_VERSION,
-      capabilities: { tools: {} },
+      protocolVersion: MCP_PROTOCOL_VERSION,
+      capabilities: MCP_CLIENT_CAPABILITIES,
       clientInfo: CLIENT_INFO,
     },
   });
 
-  const { sessionId } = init;
-  if (sessionId) {
-    try {
-      await rpc(
-        fetchImpl,
-        server,
-        { jsonrpc: "2.0", method: "notifications/initialized" },
-        sessionId
-      );
-    } catch {
-      // Best-effort: the handshake notification is fire-and-forget.
-    }
+  const refused = init.messages.find((msg) => msg.error)?.error;
+  if (refused) {
+    throw new Error(`initialize refused (${refused.code}): ${refused.message}`);
   }
-  return sessionId;
+  // Throws for a revision the client does not support: MCP asks the
+  // client to drop such a server.
+  const session: McpSession = {
+    ...(init.sessionId ? { id: init.sessionId } : {}),
+    protocolVersion: negotiatedProtocolVersion(initializeResult(init.messages)),
+  };
+  try {
+    await rpc(
+      fetchImpl,
+      server,
+      { jsonrpc: "2.0", method: "notifications/initialized" },
+      session
+    );
+  } catch {
+    // Best-effort: the handshake notification is fire-and-forget.
+  }
+  return session;
+}
+
+/** The `result` of the `initialize` response, if one came back. */
+function initializeResult(messages: JsonRpcMessage[]): unknown {
+  return messages.find((msg) => msg.result !== undefined)?.result;
 }
 
 /**
@@ -165,15 +203,16 @@ export async function openSession(
 export async function closeSession(
   fetchImpl: FetchLike,
   server: McpHttpServerConfig,
-  sessionId: string
+  session: McpSession
 ): Promise<void> {
+  if (!session.id) return;
   try {
     await fetchImpl(server.url, {
       method: "DELETE",
       headers: {
         ...server.headers,
-        Accept: ACCEPT,
-        "Mcp-Session-Id": sessionId,
+        Accept: MCP_ACCEPT,
+        ...sessionHeaders(session),
       },
     });
   } catch {
@@ -189,13 +228,13 @@ export async function requestTools(
   fetchImpl: FetchLike,
   type: string,
   server: McpHttpServerConfig,
-  sessionId?: string
+  session?: McpSession
 ): Promise<TMCPItem[]> {
   const { messages } = await rpc(
     fetchImpl,
     server,
     { jsonrpc: "2.0", id: `tools-${type}`, method: "tools/list", params: {} },
-    sessionId
+    session
   );
   for (const msg of messages) {
     const tools = (msg.result as { tools?: TMCPItem[] } | undefined)?.tools;
@@ -204,12 +243,17 @@ export async function requestTools(
   return [];
 }
 
+// Suffix that keeps each `tools/call` id, and so its progress token, unique
+// across concurrent calls of the same tool: MCP requires a request id never
+// reused in a session and a progress token unique among active requests.
+let callSequence = 0;
+
 /**
  * `tools/call` over an already-open session (no handshake). Throws on a
  * JSON-RPC error, a missing result, or a transport failure. With
- * `options.onProgress` the request carries a `progressToken` and the
- * server's `notifications/progress` messages for it are reported as they
- * stream in.
+ * `options.onprogress` the request carries the request id as its
+ * `progressToken` (as the MCP SDK does) and the server's
+ * `notifications/progress` for it are reported as they stream in.
  */
 export async function requestToolCall(
   fetchImpl: FetchLike,
@@ -217,11 +261,12 @@ export async function requestToolCall(
   server: McpHttpServerConfig,
   toolName: string,
   args: Record<string, unknown>,
-  sessionId?: string,
+  session?: McpSession,
   options?: ToolCallOptions
 ): Promise<string> {
-  const id = `call-${type}-${toolName}`;
-  const onProgress = options?.onProgress;
+  callSequence += 1;
+  const id = `call-${type}-${toolName}-${callSequence}`;
+  const onprogress = options?.onprogress;
   const { messages } = await rpc(
     fetchImpl,
     server,
@@ -232,15 +277,15 @@ export async function requestToolCall(
       params: {
         name: toolName,
         arguments: args,
-        ...(onProgress ? { _meta: { progressToken: id } } : {}),
+        ...(onprogress ? { _meta: { progressToken: id } } : {}),
       },
     },
-    sessionId,
-    onProgress
+    session,
+    onprogress
       ? (msg) => {
           if (msg.method !== "notifications/progress") return;
-          const line = mcpProgressLine(msg.params, id);
-          if (line) onProgress(line);
+          const progress = readProgressNotification(msg.params, id);
+          if (progress) onprogress(progress);
         }
       : undefined
   );
@@ -269,8 +314,8 @@ export async function listTools(
   server: McpHttpServerConfig
 ): Promise<TMCPItem[]> {
   try {
-    const sessionId = await openSession(fetchImpl, type, server);
-    const tools = await requestTools(fetchImpl, type, server, sessionId);
+    const session = await openSession(fetchImpl, type, server);
+    const tools = await requestTools(fetchImpl, type, server, session);
     logger.debug(
       `[mcp] listTools ${type}: ${tools.length} tool(s) — ` +
         `${tools.map((t) => t.name).join(", ") || "(none)"}`
@@ -297,14 +342,14 @@ export async function callTool(
   args: Record<string, unknown>,
   options?: ToolCallOptions
 ): Promise<string> {
-  const sessionId = await openSession(fetchImpl, type, server);
+  const session = await openSession(fetchImpl, type, server);
   return requestToolCall(
     fetchImpl,
     type,
     server,
     toolName,
     args,
-    sessionId,
+    session,
     options
   );
 }

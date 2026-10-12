@@ -12,7 +12,7 @@ const {
   patchToolCallArgsMock: vi.fn((m) => m),
   patchToolCallResultMock: vi.fn((m) => m),
   patchToolCallProgressMock: vi.fn(
-    (_m: unknown, _idx: number, progress: string[]) => ({ progress })
+    (_m: unknown, _idx: number, progress: unknown[]) => ({ progress })
   ),
 }));
 
@@ -724,18 +724,20 @@ describe("useMessages tool progress", () => {
     });
   };
 
-  it("draws the lines a widget-run tool reports while progress is on", async () => {
+  it("draws the progress a widget-run tool reports while progress is on", async () => {
     widgetConfig.toolProgress = true;
     servers.callTools.mockImplementationOnce(
       async (
         _type: string,
         _name: string,
         _args: unknown,
-        options?: { onProgress?: (line: string) => void }
+        options?: {
+          onprogress?: (p: { progress: number; message?: string }) => void;
+        }
       ) => {
-        options?.onProgress?.("Searching");
-        options?.onProgress?.("Searching");
-        options?.onProgress?.("Ranking");
+        options?.onprogress?.({ progress: 1, message: "Searching" });
+        options?.onprogress?.({ progress: 1, message: "Searching" });
+        options?.onprogress?.({ progress: 2, message: "Ranking" });
         return "r";
       }
     );
@@ -743,12 +745,43 @@ describe("useMessages tool progress", () => {
     await runAutoAllowedTool();
 
     expect(stores.messageState.updateLastMessage).toHaveBeenCalledWith({
-      progress: ["Searching"],
+      progress: [{ progress: 1, message: "Searching" }],
     });
     expect(stores.messageState.updateLastMessage).toHaveBeenCalledWith({
-      progress: ["Searching", "Ranking"],
+      progress: [
+        { progress: 1, message: "Searching" },
+        { progress: 2, message: "Ranking" },
+      ],
     });
     expect(patchToolCallProgressMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores progress a tool reports after it has returned", async () => {
+    widgetConfig.toolProgress = true;
+    let late: ((p: { progress: number; message?: string }) => void) | undefined;
+    servers.callTools.mockImplementationOnce(
+      async (
+        _type: string,
+        _name: string,
+        _args: unknown,
+        options?: {
+          onprogress?: (p: { progress: number; message?: string }) => void;
+        }
+      ) => {
+        options?.onprogress?.({ progress: 1, message: "Searching" });
+        late = options?.onprogress;
+        return "r";
+      }
+    );
+
+    await runAutoAllowedTool();
+    const updates = stores.messageState.updateLastMessage.mock.calls.length;
+    late?.({ progress: 2, message: "Too late" });
+
+    expect(stores.messageState.updateLastMessage).toHaveBeenCalledTimes(
+      updates
+    );
+    expect(patchToolCallProgressMock).toHaveBeenCalledTimes(1);
   });
 
   it("passes no options while progress is off", async () => {

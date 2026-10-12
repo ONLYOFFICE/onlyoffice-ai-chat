@@ -302,32 +302,43 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     [middlewareRunner]
   );
 
-  // Trailing `callTools` argument for a tool the widget runs itself: with
-  // `toolProgress` on, the lines the tool reports are drawn on its pending
-  // card while it runs; off, nothing is added to the call.
-  // A line is dropped once the message is no longer the list's last one
-  // (the user switched threads, or the round was orphaned); the result
-  // patch that follows replaces the card and the lines go with it.
-  const toolCallOptions = useCallback(
-    (
+  // Runs a tool the widget handles itself. With `toolProgress` on, the
+  // progress the tool reports is drawn on its pending card while it runs;
+  // off, the call goes out exactly as before, without options.
+  // A notification is dropped once the call has returned (a host tool may
+  // still report afterwards, and the snapshot it would draw has no result)
+  // and once the message is no longer the list's last one (the user
+  // switched threads, or the round was orphaned); the result patch that
+  // follows replaces the card and the progress with it.
+  const callToolWithProgress = useCallback(
+    async (
+      serverType: string,
+      bareName: string,
+      toolArgs: Record<string, unknown>,
       message: ThreadMessageLike,
       idx: number,
       isStale?: () => boolean
-    ): [] | [ToolCallOptions] => {
-      if (!toolProgress) return [];
+    ): Promise<unknown> => {
+      if (!toolProgress) {
+        return servers.callTools(serverType, bareName, toolArgs);
+      }
       const log = createProgressLog();
-      return [
-        {
-          onProgress: (line) => {
-            if (!log.push(line) || isStale?.()) return;
-            const last = useMessageStore.getState().messages.at(-1);
-            if (message.id !== undefined && last?.id !== message.id) return;
-            updateLastMessage(patchToolCallProgress(message, idx, log.lines()));
-          },
+      let settled = false;
+      const options: ToolCallOptions = {
+        onprogress: (progress) => {
+          if (settled || !log.push(progress) || isStale?.()) return;
+          const last = useMessageStore.getState().messages.at(-1);
+          if (message.id !== undefined && last?.id !== message.id) return;
+          updateLastMessage(patchToolCallProgress(message, idx, log.entries()));
         },
-      ];
+      };
+      try {
+        return await servers.callTools(serverType, bareName, toolArgs, options);
+      } finally {
+        settled = true;
+      }
     },
-    [toolProgress, updateLastMessage, useMessageStore]
+    [servers, toolProgress, updateLastMessage, useMessageStore]
   );
 
   const processStream = useCallback(
@@ -898,11 +909,13 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       ) {
         const serverType = servers.getServerType(toolName);
         const bareName = servers.toBareName(serverType, toolName);
-        let result: unknown = await servers.callTools(
+        let result: unknown = await callToolWithProgress(
           serverType,
           bareName,
           toolArgs,
-          ...toolCallOptions(event.message, event.idx, isOrphaned)
+          event.message,
+          event.idx,
+          isOrphaned
         );
 
         if (!middlewareRunner.isEmpty) {
@@ -996,7 +1009,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       setManageToolData,
       useMessageStore,
       resumeCommon,
-      toolCallOptions,
+      callToolWithProgress,
     ]
   );
 
@@ -1252,11 +1265,12 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       const bareName = servers.toBareName(serverType, toolCall.toolName);
       const toolArgs = (toolCall.args ?? {}) as Record<string, unknown>;
 
-      let result: unknown = await servers.callTools(
+      let result: unknown = await callToolWithProgress(
         serverType,
         bareName,
         toolArgs,
-        ...toolCallOptions(data.message, data.idx)
+        data.message,
+        data.idx
       );
 
       if (!middlewareRunner.isEmpty) {
@@ -1331,7 +1345,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       updateLastMessage,
       useServersStore,
       resumeCommon,
-      toolCallOptions,
+      callToolWithProgress,
     ]
   );
 

@@ -220,9 +220,9 @@ export interface AIChatWidgetProps {
    */
   enablePagination?: boolean;
   /**
-   * Live progress of running tools (default false): the steps a tool
-   * reports while it works are drawn under its card until the result
-   * arrives. Switches it on for the in-process engine
+   * Live progress of running tools (default false): the MCP-shaped
+   * progress a tool reports while it works is drawn under its card until
+   * the result arrives. Switches it on for the in-process engine
    * (`AIEngineDeps.toolProgress`) and for the tools the widget runs
    * itself (host tools, custom MCP servers). A remote engine is switched
    * on by its own host. See {@link WidgetConfig.toolProgress}.

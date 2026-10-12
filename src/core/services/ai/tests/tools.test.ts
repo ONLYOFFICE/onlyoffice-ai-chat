@@ -62,7 +62,7 @@ vi.mock("../tool-call", () => ({
   patchToolCallProgress: (
     m: { content?: unknown[] },
     idx: number,
-    progress: string[]
+    progress: unknown[]
   ) => ({
     ...m,
     content: (m.content as unknown[]).map((part, i) =>
@@ -738,14 +738,14 @@ describe("executeAdapterTool progress", () => {
     return events;
   };
 
-  it("streams the reported lines on the pending card before the resume", async () => {
+  it("streams the reported progress on the pending card before the resume", async () => {
     const adapter: ToolsAdapter = {
       getTools: vi.fn(),
       callTool: vi.fn(async (_name, _args, _entity, options) => {
-        options?.onProgress?.("Open the file");
+        options?.onprogress?.({ progress: 1, message: "Open the file" });
         await Promise.resolve();
-        options?.onProgress?.("Open the file");
-        options?.onProgress?.("Build the chart");
+        options?.onprogress?.({ progress: 1, message: "Open the file" });
+        options?.onprogress?.({ progress: 2, total: 3, message: "Chart" });
         await Promise.resolve();
         return "done";
       }),
@@ -765,16 +765,19 @@ describe("executeAdapterTool progress", () => {
 
     const deltas = events.filter(
       (e) => (e as { type: string }).type === "message-delta"
-    ) as { message: { content: { artifact?: { progress: string[] } }[] } }[];
+    ) as { message: { content: { artifact?: { progress: unknown[] } }[] } }[];
     expect(deltas.length).toBeGreaterThan(0);
     expect(deltas.at(-1)!.message.content[0].artifact).toEqual({
-      progress: ["Open the file", "Build the chart"],
+      progress: [
+        { progress: 1, message: "Open the file" },
+        { progress: 2, total: 3, message: "Chart" },
+      ],
     });
     expect(events.at(-1)).toEqual({ type: "message-end", resumed: true });
     expect(resumeChatMock.mock.calls.at(-1)![1].result).toBe("done");
   });
 
-  it("passes no listener while progress is off", async () => {
+  it("passes no callback while progress is off", async () => {
     const adapter: ToolsAdapter = {
       getTools: vi.fn(),
       callTool: vi.fn().mockResolvedValue("done"),
@@ -797,7 +800,7 @@ describe("executeAdapterTool progress", () => {
     const adapter: ToolsAdapter = {
       getTools: vi.fn(),
       callTool: vi.fn(async (_name, _args, _entity, options) => {
-        options?.onProgress?.("Start");
+        options?.onprogress?.({ progress: 1, message: "Start" });
         throw new Error("boom");
       }),
     };

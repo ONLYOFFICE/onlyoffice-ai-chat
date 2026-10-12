@@ -287,9 +287,10 @@ export {
 export type { ToolsAdapter } from "./core/tools-adapter";
 export {
   readToolProgress,
+  type Progress,
+  type ProgressCallback,
   type ToolCallOptions,
   type ToolProgressArtifact,
-  type ToolProgressListener,
 } from "./shared/tool-progress";
 
 // ---------------------------------------------------------------------------

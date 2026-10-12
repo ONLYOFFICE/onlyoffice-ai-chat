@@ -129,14 +129,14 @@ export type AIEngineDeps = {
 
   /**
    * Live progress of tools the engine runs itself (adapter and system
-   * tools). When on, `ToolsAdapter.callTool` gets an `onProgress`
-   * listener (system MCP servers get a `progressToken` and their
-   * `notifications/progress` messages are passed on), and every reported
-   * line is streamed as a `message-delta` whose pending tool-call part
-   * carries the lines so far in `artifact.progress`. The tool card draws
-   * them until the result arrives; the lines never reach the model or
-   * storage. Default false. Pass a function to resolve lazily at request
-   * time.
+   * tools), in the shape of MCP progress. When on, `ToolsAdapter.callTool`
+   * gets an `onprogress` callback (system MCP servers get a
+   * `progressToken`, and their `notifications/progress` are passed on),
+   * and every notification is streamed as a `message-delta` whose pending
+   * tool-call part carries the progress so far in `artifact.progress`. The
+   * tool card draws it until the result arrives; it never reaches the
+   * model or storage. Default false. Pass a function to resolve lazily at
+   * request time.
    */
   toolProgress?: boolean | (() => boolean);
 

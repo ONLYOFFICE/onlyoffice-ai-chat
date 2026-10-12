@@ -231,11 +231,32 @@ the normal `setDisabled` flow.
 > controller handler, add a `listSystemTools` handler or startup will
 > fail on the missing route.
 
+### MCP protocol
+
+Both MCP clients, the server-side one behind `SystemToolsSource` and the
+widget's own for custom servers, follow the
+[2025-06-18 revision](https://modelcontextprotocol.io/specification/2025-06-18):
+
+- `initialize` asks for `2025-06-18` with no optional client
+  capabilities. A server may answer with `2025-03-26` or `2024-11-05`; a
+  server that refuses `initialize` or answers with any other revision is
+  dropped. `notifications/initialized` follows every successful
+  `initialize`.
+- Over Streamable HTTP every POST sends
+  `Accept: application/json, text/event-stream`, and every request after
+  `initialize` carries `MCP-Protocol-Version` with the negotiated
+  revision and, for a stateful server, `Mcp-Session-Id`. Responses are
+  read as JSON or as an SSE stream.
+- Request ids are unique within a session.
+
 ### Live progress of a running tool
 
 A tool that works for a while (a sub-agent, a long MCP job) can report
-its steps, and the chat shows them under the tool card until the result
-arrives. It is off by default; switch it on where tools run:
+its progress, and the chat shows it under the tool card until the
+result arrives. Progress follows
+[MCP progress](https://modelcontextprotocol.io/specification/2025-06-18/basic/utilities/progress)
+end to end, with the names the MCP TypeScript SDK uses. It is off by
+default; switch it on where tools run:
 
 ```ts
 // Tools the engine runs: adapter and system (server-side MCP) tools.
@@ -246,36 +267,54 @@ const ai = new AIEngine({ storage, toolsAdapter, toolProgress: true });
 <AIChatWidget toolProgress /* … */ />
 ```
 
-While it is on, every call gets a listener, and each source reports
-through it:
+While it is on, every call gets an `onprogress` callback (the SDK's
+`ProgressCallback`), which takes a `Progress`: the params of
+`notifications/progress` without the token.
 
-- a `ToolsAdapter` reads `options.onProgress` in
+```ts
+interface Progress {
+  progress: number; // increases with each notification, may be fractional
+  total?: number; // when known
+  message?: string; // human-readable description of the current step
+}
+```
+
+Each source reports through it:
+
+- a `ToolsAdapter` reads `options.onprogress` in
   `callTool(name, args, entityId, options)`;
 - a host tool reads it in `handler(args, options)`;
-- an MCP server (system or custom, HTTP or stdio) gets a
-  `_meta.progressToken` with `tools/call`, and the `message` of each
-  `notifications/progress` for that token becomes a line. A stdio call
-  that keeps reporting progress is not timed out.
+- an MCP server (system or custom, HTTP or stdio) gets the request id as
+  `_meta.progressToken` with `tools/call` (ids are unique per call), and
+  its `notifications/progress` for that token are passed on as they
+  arrive; an HTTP response is read as a stream for that.
 
 ```ts
 const adapter: ToolsAdapter = {
   getTools: async () => ({ jobs: [reportTool] }),
   async callTool(name, args, entityId, options) {
-    options?.onProgress?.("Collecting the data");
+    options?.onprogress?.({ progress: 1, total: 2, message: "Collecting the data" });
     const data = await collect(args);
-    options?.onProgress?.("Building the report");
+    options?.onprogress?.({ progress: 2, total: 2, message: "Building the report" });
     return build(data);
   },
 };
 ```
 
-The lines travel on the pending tool-call part as
-`artifact: { progress: string[] }` (oldest first, a repeated line
-dropped, the newest 40 kept): the engine streams them as `message-delta`
-events, the widget patches its own message. A host that streams the
-events itself can set the same field. The lines are only for display:
-they never reach the model, are not persisted, and are gone once the
-call has a `result`.
+A stdio call follows the MCP timeout rules: the 30-second wait restarts
+on each progress notification but never runs past 10 minutes in total,
+and a call that times out is cancelled with `notifications/cancelled`.
+
+The notifications travel on the pending tool-call part as
+`artifact: { progress: Progress[] }`, one entry per distinct `message`
+(a notification that repeats the last message, or has none, updates the
+numbers of the last entry), the newest 40 kept. The engine streams them
+as `message-delta` events, coalescing a burst into one; the widget
+patches its own message. A host that streams the events itself can set
+the same field. The card draws one step per entry and, when the tool
+gives a `total`, the share done on the current one. The progress is only
+for display: it never reaches the model, is not persisted, and is gone
+once the call has a `result`.
 
 ## Middleware
 

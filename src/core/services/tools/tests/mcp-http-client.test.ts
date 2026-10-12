@@ -8,6 +8,13 @@ import {
 
 const json = (obj: unknown, status = 200) =>
   new Response(JSON.stringify(obj), { status });
+// A server's answer to a notification.
+const accepted = () => new Response(null, { status: 202 });
+const headersOf = (fetchImpl: ReturnType<typeof vi.fn>, call: number) =>
+  (fetchImpl.mock.calls[call][1] as RequestInit).headers as Record<
+    string,
+    string
+  >;
 
 describe("mcp-http-client", () => {
   it("listTools sends initialize then tools/list and merges headers", async () => {
@@ -15,6 +22,7 @@ describe("mcp-http-client", () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(json({ jsonrpc: "2.0", id: "init-s", result: {} }))
+      .mockResolvedValueOnce(accepted())
       .mockResolvedValueOnce(
         json({ jsonrpc: "2.0", id: "tools-s", result: { tools } })
       );
@@ -25,7 +33,7 @@ describe("mcp-http-client", () => {
     });
 
     expect(result).toEqual(tools);
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
     const init = fetchImpl.mock.calls[0][1] as RequestInit;
     expect(init.method).toBe("POST");
     expect((init.headers as Record<string, string>)["Content-Type"]).toBe(
@@ -50,6 +58,7 @@ describe("mcp-http-client", () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(new Response("{}"))
+      .mockResolvedValueOnce(accepted())
       .mockResolvedValueOnce(new Response(sse));
 
     expect(await listTools(fetchImpl, "s", { url: "http://x" })).toEqual(tools);
@@ -78,6 +87,7 @@ describe("mcp-http-client", () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(json({ jsonrpc: "2.0", id: "init-s", result: {} }))
+      .mockResolvedValueOnce(accepted())
       .mockResolvedValueOnce(
         json({ jsonrpc: "2.0", id: "c", result: { ok: true } })
       );
@@ -90,6 +100,7 @@ describe("mcp-http-client", () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(json({ jsonrpc: "2.0", id: "init-s", result: {} }))
+      .mockResolvedValueOnce(accepted())
       .mockResolvedValueOnce(
         json({
           jsonrpc: "2.0",
@@ -113,6 +124,7 @@ describe("mcp-http-client", () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(json({ jsonrpc: "2.0", id: "init-s", result: {} }))
+      .mockResolvedValueOnce(accepted())
       .mockResolvedValueOnce(
         json({ jsonrpc: "2.0", id: "c", error: { code: -1, message: "boom" } })
       );
@@ -179,23 +191,98 @@ describe("mcp-http-client", () => {
     );
   });
 
-  it("omits Mcp-Session-Id for stateless servers (R6)", async () => {
+  it("completes the handshake with a stateless server too, without a session id", async () => {
     const tools = [{ name: "t", description: "", inputSchema: {} }];
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(json({ jsonrpc: "2.0", id: "init-s", result: {} }))
+      .mockResolvedValueOnce(accepted())
       .mockResolvedValueOnce(
         json({ jsonrpc: "2.0", id: "tools-s", result: { tools } })
       );
 
     expect(await listTools(fetchImpl, "s", { url: "http://x" })).toEqual(tools);
-    // No session id returned → no notification, no session header anywhere.
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-    for (const [, init] of fetchImpl.mock.calls) {
-      expect(
-        (init.headers as Record<string, string>)["Mcp-Session-Id"]
-      ).toBeUndefined();
+    // MCP requires `notifications/initialized` after every initialization.
+    const sent = fetchImpl.mock.calls.map(
+      ([, init]) => JSON.parse((init as RequestInit).body as string).method
+    );
+    expect(sent).toEqual([
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+    ]);
+    for (let i = 0; i < 3; i++) {
+      expect(headersOf(fetchImpl, i)["Mcp-Session-Id"]).toBeUndefined();
     }
+  });
+
+  it("sends the negotiated MCP-Protocol-Version on every request after initialize", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: "init-s",
+            result: { protocolVersion: "2025-03-26" },
+          }),
+          { headers: { "Mcp-Session-Id": "sess-9" } }
+        )
+      )
+      .mockResolvedValueOnce(accepted())
+      .mockResolvedValueOnce(
+        json({ jsonrpc: "2.0", id: "c", result: { ok: true } })
+      );
+
+    await callTool(fetchImpl, "s", { url: "http://x" }, "t", {});
+
+    expect(headersOf(fetchImpl, 0)["MCP-Protocol-Version"]).toBeUndefined();
+    expect(headersOf(fetchImpl, 1)["MCP-Protocol-Version"]).toBe("2025-03-26");
+    expect(headersOf(fetchImpl, 2)["MCP-Protocol-Version"]).toBe("2025-03-26");
+  });
+
+  it("drops a server that refuses initialize or answers with an unsupported revision", async () => {
+    const refused = vi
+      .fn()
+      .mockResolvedValueOnce(
+        json({
+          jsonrpc: "2.0",
+          id: "init-s",
+          error: { code: -32602, message: "Unsupported protocol version" },
+        })
+      );
+    await expect(
+      callTool(refused, "s", { url: "http://x" }, "t", {})
+    ).rejects.toThrow("initialize refused (-32602)");
+    expect(refused).toHaveBeenCalledTimes(1);
+
+    const unknown = vi
+      .fn()
+      .mockResolvedValueOnce(
+        json({
+          jsonrpc: "2.0",
+          id: "init-s",
+          result: { protocolVersion: "2099-01-01" },
+        })
+      );
+    await expect(
+      callTool(unknown, "s", { url: "http://x" }, "t", {})
+    ).rejects.toThrow("Unsupported MCP protocol version: 2099-01-01");
+    expect(unknown).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to the requested version when the server names none", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json({ jsonrpc: "2.0", id: "init-s", result: {} }))
+      .mockResolvedValueOnce(accepted())
+      .mockResolvedValueOnce(
+        json({ jsonrpc: "2.0", id: "c", result: { ok: true } })
+      );
+
+    await callTool(fetchImpl, "s", { url: "http://x" }, "t", {});
+
+    expect(headersOf(fetchImpl, 2)["MCP-Protocol-Version"]).toBe("2025-06-18");
   });
 });
 
@@ -205,24 +292,27 @@ describe("requestToolCall progress", () => {
       messages.map((m) => `data: ${JSON.stringify(m)}\n\n`).join(""),
       { headers: { "Content-Type": "text/event-stream" } }
     );
+  const sentBody = (fetchImpl: ReturnType<typeof vi.fn>, call = 0) =>
+    JSON.parse((fetchImpl.mock.calls[call][1] as RequestInit).body as string);
 
-  it("asks for progress and reports the server's messages", async () => {
-    const fetchImpl = vi.fn().mockResolvedValueOnce(
-      sseResponse(
+  it("asks for progress with the request id and reports the server's notifications", async () => {
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+      const { id } = JSON.parse(init!.body as string);
+      return sseResponse(
         {
           jsonrpc: "2.0",
           method: "notifications/progress",
-          params: { progressToken: "call-s-t", progress: 1, message: "Open" },
+          params: { progressToken: id, progress: 1, total: 2, message: "Open" },
         },
         {
           jsonrpc: "2.0",
           method: "notifications/progress",
-          params: { progressToken: "other", message: "Not ours" },
+          params: { progressToken: "other", progress: 1, message: "Not ours" },
         },
-        { jsonrpc: "2.0", id: "call-s-t", result: { content: [] } }
-      )
-    );
-    const onProgress = vi.fn();
+        { jsonrpc: "2.0", id, result: { content: [] } }
+      );
+    });
+    const onprogress = vi.fn();
 
     const result = await requestToolCall(
       fetchImpl,
@@ -231,29 +321,40 @@ describe("requestToolCall progress", () => {
       "t",
       {},
       undefined,
-      { onProgress }
+      { onprogress }
     );
 
     expect(result).toBe(JSON.stringify({ content: [] }));
-    expect(onProgress.mock.calls).toEqual([["Open"]]);
-    const body = JSON.parse(
-      (fetchImpl.mock.calls[0][1] as RequestInit).body as string
-    );
-    expect(body.params._meta).toEqual({ progressToken: "call-s-t" });
+    expect(onprogress.mock.calls).toEqual([
+      [{ progress: 1, total: 2, message: "Open" }],
+    ]);
+    const body = sentBody(fetchImpl);
+    expect(body.params._meta).toEqual({ progressToken: body.id });
   });
 
-  it("sends no progress token without a listener", async () => {
+  it("gives every call its own id, so tokens never repeat", async () => {
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+      const { id } = JSON.parse(init!.body as string);
+      return json({ jsonrpc: "2.0", id, result: { content: [] } });
+    });
+
+    await Promise.all([
+      requestToolCall(fetchImpl, "s", { url: "http://x" }, "t", {}),
+      requestToolCall(fetchImpl, "s", { url: "http://x" }, "t", {}),
+    ]);
+
+    expect(sentBody(fetchImpl, 0).id).not.toBe(sentBody(fetchImpl, 1).id);
+  });
+
+  it("sends no progress token without a callback", async () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(
-        json({ jsonrpc: "2.0", id: "call-s-t", result: { content: [] } })
+        json({ jsonrpc: "2.0", id: "x", result: { content: [] } })
       );
 
     await requestToolCall(fetchImpl, "s", { url: "http://x" }, "t", {});
 
-    const body = JSON.parse(
-      (fetchImpl.mock.calls[0][1] as RequestInit).body as string
-    );
-    expect(body.params._meta).toBeUndefined();
+    expect(sentBody(fetchImpl).params._meta).toBeUndefined();
   });
 });

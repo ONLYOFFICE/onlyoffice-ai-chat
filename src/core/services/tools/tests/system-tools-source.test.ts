@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { SystemToolsSource } from "../system-tools-source";
 
 const json = (obj: unknown) => new Response(JSON.stringify(obj));
+// A server's answer to `notifications/initialized`.
+const accepted = () => new Response(null, { status: 202 });
 
 describe("SystemToolsSource", () => {
   it("getTools groups by server type", async () => {
@@ -9,6 +11,7 @@ describe("SystemToolsSource", () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(json({ result: {} }))
+      .mockResolvedValueOnce(accepted())
       .mockResolvedValueOnce(json({ result: { tools } }));
 
     const src = new SystemToolsSource({
@@ -18,7 +21,7 @@ describe("SystemToolsSource", () => {
 
     const first = await src.getTools();
     expect(first).toEqual({ sysA: tools });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
   it("getTools re-enumerates on every call (no caching)", async () => {
@@ -46,11 +49,13 @@ describe("SystemToolsSource", () => {
     const tools = [{ name: "do_it", description: "", inputSchema: {} }];
     const fetchImpl = vi
       .fn()
-      // getTools(): initialize + tools/list
+      // getTools(): initialize + initialized + tools/list
       .mockResolvedValueOnce(json({ result: {} }))
+      .mockResolvedValueOnce(accepted())
       .mockResolvedValueOnce(json({ result: { tools } }))
-      // rpc callTool(): initialize + tools/call
+      // rpc callTool(): initialize + initialized + tools/call
       .mockResolvedValueOnce(json({ result: {} }))
+      .mockResolvedValueOnce(accepted())
       .mockResolvedValueOnce(json({ result: { done: true } }));
 
     const src = new SystemToolsSource({

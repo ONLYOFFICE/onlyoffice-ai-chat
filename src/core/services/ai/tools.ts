@@ -4,7 +4,8 @@ import type { SourceMeta } from "../../../shared/source-meta";
 import { stripToolIntent } from "../../../shared/tool-intent";
 import {
   createProgressLog,
-  type ToolProgressListener,
+  type Progress,
+  type ProgressCallback,
 } from "../../../shared/tool-progress";
 import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
@@ -298,7 +299,7 @@ export async function* executeAdapterTool(
     string,
     unknown
   >;
-  const dispatch = (onProgress?: ToolProgressListener) =>
+  const dispatch = (onprogress?: ProgressCallback) =>
     dispatchAdapterTool(
       storage,
       adapter,
@@ -310,18 +311,18 @@ export async function* executeAdapterTool(
       ctx.signal,
       ctx.entityMeta?.source,
       ctx.skills,
-      onProgress
+      onprogress
     );
 
   let result: unknown;
   if (ctx.toolProgress) {
-    // While the tool runs, every line it reports redraws the pending card
-    // with the steps so far; the resumed round below replaces the message
-    // with the result, and the lines go with it.
+    // While the tool runs, every notification it reports redraws the
+    // pending card with the progress so far; the resumed round below
+    // replaces the message with the result, and the progress goes with it.
     const log = createProgressLog();
-    const run = streamWhileRunning<string, unknown>((emit) =>
-      dispatch((line) => {
-        if (log.push(line)) emit(line);
+    const run = streamWhileRunning<Progress, unknown>((emit) =>
+      dispatch((progress) => {
+        if (log.push(progress)) emit(progress);
       })
     );
     for (;;) {
@@ -332,7 +333,7 @@ export async function* executeAdapterTool(
       }
       yield {
         type: "message-delta",
-        message: patchToolCallProgress(event.message, event.idx, log.lines()),
+        message: patchToolCallProgress(event.message, event.idx, log.entries()),
         messageId: event.messageId,
       };
     }
@@ -388,7 +389,7 @@ async function dispatchAdapterTool(
   signal?: AbortSignal,
   source?: SourceMeta,
   skills?: ResolvedRoomSkills,
-  onProgress?: ToolProgressListener
+  onprogress?: ProgressCallback
 ): Promise<unknown> {
   // Drop the synthetic `aiChatIntent` arg (injected into every tool schema
   // for the UI label) before the real tool ever sees it. Idempotent — the
@@ -419,8 +420,8 @@ async function dispatchAdapterTool(
     );
   }
   if (adapter) {
-    return onProgress
-      ? adapter.callTool(toolName, cleanArgs, entityId, { onProgress })
+    return onprogress
+      ? adapter.callTool(toolName, cleanArgs, entityId, { onprogress })
       : adapter.callTool(toolName, cleanArgs, entityId);
   }
   return JSON.stringify({ error: `No dispatcher for tool: ${toolName}` });
@@ -430,19 +431,42 @@ async function dispatchAdapterTool(
  * Run `task` and yield what it emits while it runs, then return its
  * result. Emits that arrive while the consumer is busy are coalesced: the
  * consumer is woken once and reads the current state itself, so a burst of
- * lines costs one redraw. A rejection of `task` is rethrown.
+ * notifications costs one redraw (the rate limiting MCP asks receivers
+ * for). A rejection of `task` is rethrown.
  */
 async function* streamWhileRunning<E, R>(
   task: (emit: (value: E) => void) => Promise<R>
 ): AsyncGenerator<E, R> {
   let latest: { value: E } | undefined;
+  let outcome:
+    | { ok: true; value: R }
+    | { ok: false; error: unknown }
+    | undefined;
+  // One waiter at a time; both an emit and the settlement wake it, so no
+  // reaction piles up per notification.
   let wake: (() => void) | undefined;
-  const settled = task((value) => {
-    latest = { value };
-    wake?.();
-  }).then(
-    (value) => ({ ok: true as const, value }),
-    (error: unknown) => ({ ok: false as const, error })
+  const signal = () => {
+    const resolve = wake;
+    wake = undefined;
+    resolve?.();
+  };
+  // `new Promise` turns a synchronous throw of `task` into a rejection.
+  new Promise<R>((resolve) =>
+    resolve(
+      task((value) => {
+        latest = { value };
+        signal();
+      })
+    )
+  ).then(
+    (value) => {
+      outcome = { ok: true, value };
+      signal();
+    },
+    (error: unknown) => {
+      outcome = { ok: false, error };
+      signal();
+    }
   );
   for (;;) {
     if (latest) {
@@ -451,15 +475,12 @@ async function* streamWhileRunning<E, R>(
       yield value;
       continue;
     }
-    const next = await Promise.race([
-      settled,
-      new Promise<undefined>((resolve) => {
-        wake = () => resolve(undefined);
-      }),
-    ]);
-    wake = undefined;
-    if (next === undefined) continue;
-    if (!next.ok) throw next.error;
-    return next.value;
+    if (outcome) {
+      if (!outcome.ok) throw outcome.error;
+      return outcome.value;
+    }
+    await new Promise<void>((resolve) => {
+      wake = resolve;
+    });
   }
 }

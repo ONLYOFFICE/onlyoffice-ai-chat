@@ -18,4 +18,10 @@ export * from "../shared/source-meta";
 
 export * from "../shared/tool-permission-mode";
 
-export * from "../shared/tool-progress";
+export {
+  readToolProgress,
+  type Progress,
+  type ProgressCallback,
+  type ToolCallOptions,
+  type ToolProgressArtifact,
+} from "../shared/tool-progress";

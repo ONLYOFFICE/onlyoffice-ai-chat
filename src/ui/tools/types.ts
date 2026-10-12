@@ -53,10 +53,11 @@ export interface HostTool {
    * values are auto-serialised by {@link HostToolSource.callTool}; thrown
    * errors are caught and turned into `{ error }` payloads.
    *
-   * `options.onProgress` is set while the widget runs with
-   * `toolProgress` on: a handler that takes a while reports its steps
-   * through it, one line each, and they show under the tool card until
-   * it returns.
+   * `options.onprogress` is set while the widget runs with
+   * `toolProgress` on: a handler that takes a while reports MCP-shaped
+   * progress through it (`progress` increasing with each call, optional
+   * `total` and `message`), and it shows under the tool card until the
+   * handler returns.
    */
   handler: (
     args: Record<string, unknown>,
