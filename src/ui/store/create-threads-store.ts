@@ -14,6 +14,7 @@ import {
 import { convertMessagesToMd, removeSpecialCharacter } from "../../utils";
 import type { MessageStoreState } from "./create-message-store";
 import type { ProfilesStoreState } from "./create-profiles-store";
+import type { AttachmentsStoreState } from "./create-attachments-store";
 import { reportStoreError } from "./report-error";
 
 /**
@@ -28,6 +29,16 @@ export interface ThreadsStoreState {
   threadId: string;
   /** All persisted threads, ordered most-recent first. */
   threads: Thread[];
+  /**
+   * Bumped whenever {@link onSwitchToThread} / {@link onSwitchToNewThread}
+   * actually move to another thread — the signal to drop the unsent
+   * draft. The store clears the draft attachments itself; the composer
+   * text lives in the assistant-ui runtime, so the composer watches this
+   * counter. `threadId` alone is not that signal: {@link insertThread}
+   * also moves it when a new chat gets its id mid-stream, and that must
+   * not wipe what the user is already typing next.
+   */
+  _draftEpoch: number;
   /**
    * Load threads from persistent storage scoped to `entityId`. Pass
    * `undefined` (the unscoped/passthrough mode) to load only threads
@@ -127,6 +138,7 @@ export function createThreadsStore(deps: {
   platform: PlatformAdapter;
   useProfilesStore: UseBoundStore<StoreApi<ProfilesStoreState>>;
   useMessageStore: UseBoundStore<StoreApi<MessageStoreState>>;
+  useAttachmentsStore: UseBoundStore<StoreApi<AttachmentsStoreState>>;
   callbacksManager: CallbacksManager;
   /** Lazy global pagination switch — mirrors `WidgetConfig.enablePagination`. */
   getPagination?: () => boolean;
@@ -136,10 +148,22 @@ export function createThreadsStore(deps: {
     platform,
     useProfilesStore,
     useMessageStore,
+    useAttachmentsStore,
     callbacksManager,
     getPagination,
   } = deps;
   const paginated = () => getPagination?.() ?? false;
+
+  // Unsent attachments belong to the thread they were added in. The
+  // `useMessages` effect that also clears them cannot be relied on for a
+  // switch: the synchronous claim (`claimThreadId` / `fetchPrevMessages`)
+  // short-circuits it, and under a custom router it is not mounted at all.
+  const clearDraftAttachments = () => {
+    const { clearAttachmentFiles, clearAttachmentImages } =
+      useAttachmentsStore.getState();
+    void clearAttachmentFiles();
+    void clearAttachmentImages();
+  };
 
   const applyThreadContextFromThread = (thread?: Thread) => {
     const { getProfileById, setSessionChatProfile } =
@@ -194,6 +218,7 @@ export function createThreadsStore(deps: {
   return create<ThreadsStoreState>((set, get) => ({
     threadId: "",
     threads: [],
+    _draftEpoch: 0,
     hasMoreThreads: false,
     isLoadingMoreThreads: false,
     searchResults: null,
@@ -397,7 +422,13 @@ export function createThreadsStore(deps: {
     onSwitchToNewThread: (opts) => {
       const previousThreadId = get().threadId;
       if (!opts?.keepSessionProfile) applyThreadContextFromThread(undefined);
-      set({ threadId: "" });
+      // "New chat" from an already empty new chat keeps the draft.
+      const switched = previousThreadId !== "";
+      if (switched) clearDraftAttachments();
+      set((s) => ({
+        threadId: "",
+        _draftEpoch: s._draftEpoch + (switched ? 1 : 0),
+      }));
       // Reset the message list synchronously: in headless setups
       // (custom router that mounts/unmounts ChatPage on page change)
       // there is no `useMessages` instance subscribed between switches,
@@ -433,7 +464,13 @@ export function createThreadsStore(deps: {
           })
           .catch(() => undefined);
       }
-      set({ threadId: id });
+      // Re-opening the active thread from the history keeps the draft.
+      const switched = id !== previousThreadId;
+      if (switched) clearDraftAttachments();
+      set((s) => ({
+        threadId: id,
+        _draftEpoch: s._draftEpoch + (switched ? 1 : 0),
+      }));
       // Load the thread's messages directly. The `useMessages` effect
       // also reacts to `threadId` changes, but it only runs when the
       // chat page is mounted — custom routers may unmount and remount

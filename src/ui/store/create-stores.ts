@@ -132,11 +132,16 @@ export function createStores(config: CreateStoresConfig): Stores {
     api,
     getEntityId,
   });
+  const useAttachmentsStore = createAttachmentsStore({
+    attachments: api.attachments,
+    getEntityId,
+  });
   const useThreadsStore = createThreadsStore({
     api,
     platform: ctx.platform,
     useProfilesStore,
     useMessageStore,
+    useAttachmentsStore,
     callbacksManager: ctx.callbacksManager,
     getPagination,
   });
@@ -149,10 +154,6 @@ export function createStores(config: CreateStoresConfig): Stores {
   const usePromptsStore = createPromptsStore({
     api,
     callbacksManager: ctx.callbacksManager,
-  });
-  const useAttachmentsStore = createAttachmentsStore({
-    attachments: api.attachments,
-    getEntityId,
   });
   const useThemeStore = createThemeStore(ctx);
   const useRouter = createRouterStore();

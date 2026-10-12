@@ -26,6 +26,7 @@ const Composer = () => {
     useProfilesStore,
     selectCurrentChatProfile,
     useMessageStore,
+    useThreadsStore,
   } = useStores();
   const attachmentFiles = useAttachmentsStore((s) => s.attachmentFiles);
   const attachmentImages = useAttachmentsStore((s) => s.attachmentImages);
@@ -97,6 +98,23 @@ const Composer = () => {
     }
     rootRef.current?.querySelector("textarea")?.focus();
   };
+
+  // Switching threads drops the unsent draft — see `_draftEpoch`. The store
+  // already cleared the attachments; the text and an unfinished history
+  // walk live here. A subscription rather than a selector so mounting with
+  // an epoch that moved earlier (a router that unmounts the chat) does not
+  // wipe a fresh draft.
+  const { reset: resetHistory } = history;
+  useEffect(
+    () =>
+      useThreadsStore.subscribe((state, prev) => {
+        if (state._draftEpoch === prev._draftEpoch) return;
+        composerRuntime.setText("");
+        resetHistory();
+        caretParkedByHistory.current = false;
+      }),
+    [useThreadsStore, composerRuntime, resetHistory]
+  );
 
   useEffect(() => {
     if (!composerBridge) return;
