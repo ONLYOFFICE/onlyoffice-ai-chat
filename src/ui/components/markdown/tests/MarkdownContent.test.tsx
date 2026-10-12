@@ -87,8 +87,8 @@ describe("MarkdownContent code blocks", () => {
       expect(el).not.toBeNull();
       return el as HTMLElement;
     });
-    expect(code.className).toContain("font-bold");
-    expect(code.className).not.toContain("italic");
+    expect(code.className).toContain("italic");
+    expect(code.className).not.toContain("font-bold");
     expect(screen.queryByTestId("copy-button")).not.toBeInTheDocument();
   });
 });
