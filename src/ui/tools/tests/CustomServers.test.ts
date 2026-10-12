@@ -1073,6 +1073,112 @@ describe("CustomServers", () => {
     });
   });
 
+  describe("callToolFromMCP progress", () => {
+    beforeEach(() => {
+      customServers.setCustomServers({
+        mcpServers: { test: { command: "npx" } },
+      });
+      customServers.startCustomServers();
+      customServers.tools.test = [
+        { name: "read_file", description: "Read", inputSchema: {} },
+      ];
+      customServers.httpServers.httpTest = { url: "https://example.com/mcp" };
+      customServers.tools.httpTest = [
+        { name: "search", description: "Search", inputSchema: {} },
+      ];
+      customServers.customServersLogs.httpTest = [];
+    });
+
+    const sentRequest = () => {
+      const proc = customServers.customServersProcesses.test;
+      const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;
+      return JSON.parse(stdinMock.mock.calls[0][0].trim());
+    };
+
+    const progress = (token: string, message: string) =>
+      JSON.stringify({
+        jsonrpc: "2.0",
+        method: "notifications/progress",
+        params: { progressToken: token, progress: 1, message },
+      });
+
+    it("routes a stdio server's progress to the call that asked for it", async () => {
+      const onProgress = vi.fn();
+      const promise = customServers.callToolFromMCP(
+        "test",
+        "read_file",
+        {},
+        { onProgress }
+      );
+      const request = sentRequest();
+      expect(request.params._meta).toEqual({ progressToken: request.id });
+
+      const proc = customServers.customServersProcesses.test;
+      proc.onprocess(0, progress(request.id, "Reading"));
+      proc.onprocess(0, progress("someone-else", "Other"));
+      proc.onprocess(
+        0,
+        JSON.stringify({ jsonrpc: "2.0", id: request.id, result: {} })
+      );
+      await promise;
+      proc.onprocess(0, progress(request.id, "Too late"));
+
+      expect(onProgress.mock.calls).toEqual([["Reading"]]);
+    });
+
+    it("keeps a stdio call alive while it reports progress", async () => {
+      const promise = customServers.callToolFromMCP(
+        "test",
+        "read_file",
+        {},
+        { onProgress: vi.fn() }
+      );
+      const request = sentRequest();
+      const proc = customServers.customServersProcesses.test;
+
+      vi.advanceTimersByTime(25000);
+      proc.onprocess(0, progress(request.id, "Still going"));
+      vi.advanceTimersByTime(25000);
+      proc.onprocess(
+        0,
+        JSON.stringify({ jsonrpc: "2.0", id: request.id, result: {} })
+      );
+
+      await expect(promise).resolves.toBe("{}");
+    });
+
+    it("sends no progress token to a stdio server without a listener", () => {
+      void customServers.callToolFromMCP("test", "read_file", {});
+      expect(sentRequest().params._meta).toBeUndefined();
+    });
+
+    it("reports an HTTP server's streamed progress", async () => {
+      mockFetch.mockImplementation(async (_url: string, init: RequestInit) => {
+        const { id } = JSON.parse(init.body as string);
+        const sse = [
+          progress(id, "Searching"),
+          JSON.stringify({ jsonrpc: "2.0", id, result: { hits: 1 } }),
+        ]
+          .map((m) => `data: ${m}\n\n`)
+          .join("");
+        return new Response(sse, {
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      });
+      const onProgress = vi.fn();
+
+      const result = await customServers.callToolFromMCP(
+        "httpTest",
+        "search",
+        {},
+        { onProgress }
+      );
+
+      expect(result).toBe(JSON.stringify({ hits: 1 }));
+      expect(onProgress.mock.calls).toEqual([["Searching"]]);
+    });
+  });
+
   // ==========================================================================
   // callToolFromMCP - HTTP
   // ==========================================================================

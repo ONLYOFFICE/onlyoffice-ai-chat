@@ -13,6 +13,8 @@ import { LoadingDots } from "../loading-dots";
 import { IconButton } from "../icon-button";
 import useCopyToClipboard from "../markdown/hooks/useCopyToClipboard";
 import { ImageGeneratingPlaceholder } from "./image-generating";
+import { ProgressThread } from "./progress-thread";
+import { readToolProgress } from "../../../shared/tool-progress";
 import { BoundedImage } from "../bounded-image";
 import {
   collectResultImages,
@@ -31,6 +33,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   toolName,
   argsText,
   result,
+  artifact,
 }) => {
   const { t, isRTL } = useI18n();
   const api = useApi();
@@ -46,6 +49,9 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   const { name, displayName, sourceLabel } = useToolCallSource(toolName);
 
   const isLoading = result === undefined;
+  // Steps the tool reports while it runs, when progress is switched on
+  // (see `shared/tool-progress`).
+  const progress = isLoading ? readToolProgress(artifact) : [];
 
   const isWebSearch = name === "web_search";
   const isWebCrawling = name === "web_crawling";
@@ -259,6 +265,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           </span>
         )}
       </div>
+      {progress.length > 0 ? <ProgressThread steps={progress} /> : null}
       {!isCollapsed ? (
         <div
           data-testid="tool-call-body"

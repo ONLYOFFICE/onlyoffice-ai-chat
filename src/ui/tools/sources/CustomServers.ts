@@ -1,6 +1,15 @@
 import type { ChatEventBus } from "../../providers/EventsProvider";
 import logger from "../../../shared/logger";
 import { serializeMcpToolResult } from "../../../shared/mcp-result";
+import {
+  parseJsonRpcText,
+  readJsonRpcResponse,
+} from "../../../shared/mcp-stream";
+import {
+  mcpProgressLine,
+  type ToolCallOptions,
+  type ToolProgressListener,
+} from "../../../shared/tool-progress";
 import type { PlatformAdapter } from "../../providers/PlatformProvider/types";
 import type { TMCPItem, TProcess } from "../../../types";
 
@@ -43,6 +52,9 @@ const getParams = (config: Record<string, unknown>) => {
   return { commandLine, env };
 };
 
+// How long a stdio tool call may stay silent before it is given up.
+const STDIO_CALL_TIMEOUT_MS = 30000;
+
 const isHttpServer = (config: Record<string, unknown>): boolean => {
   return typeof config.url === "string";
 };
@@ -55,38 +67,6 @@ const isHttpServer = (config: Record<string, unknown>): boolean => {
 // not this runtime's servers to run.
 const isStartable = (config: Record<string, unknown>): boolean => {
   return isHttpServer(config) || typeof config.command === "string";
-};
-
-/**
- * Parse SSE-formatted response text to extract JSON-RPC messages.
- * SSE format: "event: message\ndata: {...json...}\n\n"
- */
-const parseSSEResponse = (text: string): unknown[] => {
-  const results: unknown[] = [];
-  const lines = text.split("\n");
-
-  for (const line of lines) {
-    if (line.startsWith("data: ")) {
-      const jsonStr = line.slice(6); // Remove "data: " prefix
-      try {
-        const parsed = JSON.parse(jsonStr);
-        results.push(parsed);
-      } catch {
-        // Skip non-JSON data lines
-      }
-    }
-  }
-
-  // If no SSE format found, try parsing the whole text as JSON
-  if (results.length === 0 && text.trim()) {
-    try {
-      results.push(JSON.parse(text));
-    } catch {
-      // Not valid JSON either
-    }
-  }
-
-  return results;
 };
 
 /**
@@ -209,6 +189,12 @@ class CustomServers {
     { resolve: (value: unknown) => void; reject: (reason: unknown) => void }
   >;
   /**
+   * Progress listeners of running stdio tool calls, by the
+   * `progressToken` the call carried (its request id). Fed by
+   * `notifications/progress`; removed when the call settles.
+   */
+  private progressListeners: Map<string, ToolProgressListener>;
+  /**
    * Unterminated tail of a stdio server's stdout, per server. The host
    * hands chunks over as the pipe delivers them, so a message may arrive
    * split across two `onprocess` calls or share one call with its
@@ -235,6 +221,7 @@ class CustomServers {
     this.instructions = {};
     this.stoppedCustomServers = [];
     this._pendingRequests = new Map();
+    this.progressListeners = new Map();
     this.stdoutBuffers = {};
     this.toolsRefresh = {};
     this.requestCounter = 0;
@@ -552,10 +539,12 @@ class CustomServers {
   };
 
   /**
-   * Notifications the server pushes on its own. Only the tools catalog is
+   * Notifications the server pushes on its own. The tools catalog is
    * acted on: `list_changed` carries no payload, it just marks the list
-   * stale, so the reaction is a fresh `tools/list`. Prompts and resources
-   * are not consumed by the widget, so their `list_changed` is only logged.
+   * stale, so the reaction is a fresh `tools/list`. `progress` goes to the
+   * running call that asked for it (see `callToolFromStdioMCP`). Prompts
+   * and resources are not consumed by the widget, so their `list_changed`
+   * is only logged.
    */
   private handleNotification = (
     type: string,
@@ -568,10 +557,22 @@ class CustomServers {
         this.scheduleToolsRefresh(type);
         break;
       }
+      case "notifications/progress": {
+        const token = (params as { progressToken?: unknown } | undefined)
+          ?.progressToken;
+        const listener =
+          token === undefined
+            ? undefined
+            : this.progressListeners.get(String(token));
+        const line = listener
+          ? mcpProgressLine(params, token as string | number)
+          : "";
+        if (listener && line) listener(line);
+        break;
+      }
       case "notifications/prompts/list_changed":
       case "notifications/resources/list_changed":
       case "notifications/resources/updated":
-      case "notifications/progress":
       case "notifications/message": {
         logger.debug("[mcp] notification ignored", { type, method, params });
         break;
@@ -1081,7 +1082,7 @@ class CustomServers {
       }
 
       const text = await response.text();
-      const results = parseSSEResponse(text);
+      const results = parseJsonRpcText(text);
 
       for (const result of results) {
         this.onProcess(type, 0, JSON.stringify(result));
@@ -1200,7 +1201,7 @@ class CustomServers {
       }
 
       const text = await response.text();
-      const results = parseSSEResponse(text);
+      const results = parseJsonRpcText(text);
 
       for (const result of results) {
         this.onProcess(type, 0, JSON.stringify(result));
@@ -1243,21 +1244,23 @@ class CustomServers {
   callToolFromMCP = async (
     serverType: string,
     toolName: string,
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    options?: ToolCallOptions
   ): Promise<unknown> => {
     // Check if it's an HTTP server
     if (this.httpServers[serverType]) {
-      return this.callToolFromHttpMCP(serverType, toolName, args);
+      return this.callToolFromHttpMCP(serverType, toolName, args, options);
     }
 
     // Otherwise use stdio
-    return this.callToolFromStdioMCP(serverType, toolName, args);
+    return this.callToolFromStdioMCP(serverType, toolName, args, options);
   };
 
   callToolFromHttpMCP = async (
     serverType: string,
     toolName: string,
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    options?: ToolCallOptions
   ): Promise<unknown> => {
     const server = this.httpServers[serverType];
 
@@ -1274,13 +1277,16 @@ class CustomServers {
     }
 
     try {
+      const id = `call-${serverType}-${toolName}-${Date.now()}`;
+      const onProgress = options?.onProgress;
       const request = {
         jsonrpc: "2.0",
-        id: `call-${serverType}-${toolName}-${Date.now()}`,
+        id,
         method: "tools/call",
         params: {
           name: toolName,
           arguments: args,
+          ...(onProgress ? { _meta: { progressToken: id } } : {}),
         },
       };
 
@@ -1294,8 +1300,19 @@ class CustomServers {
         throw new Error(`HTTP ${response.status}`);
       }
 
-      const text = await response.text();
-      const results = parseSSEResponse(text);
+      // With a listener the SSE stream is read as it arrives, so the
+      // server's progress shows while the tool still runs.
+      const results = await readJsonRpcResponse(
+        response,
+        onProgress
+          ? (message) => {
+              const msg = message as { method?: unknown; params?: unknown };
+              if (msg.method !== "notifications/progress") return;
+              const line = mcpProgressLine(msg.params, id);
+              if (line) onProgress(line);
+            }
+          : undefined
+      );
 
       for (const result of results) {
         this.onProcess(serverType, 0, JSON.stringify(result));
@@ -1327,7 +1344,8 @@ class CustomServers {
   callToolFromStdioMCP = async (
     serverType: string,
     toolName: string,
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    options?: ToolCallOptions
   ): Promise<unknown> => {
     const process = this.customServersProcesses[serverType];
 
@@ -1345,6 +1363,7 @@ class CustomServers {
 
     const requestId = `call-${serverType}-${toolName}-${Date.now()}-${crypto.randomUUID()}`;
 
+    const onProgress = options?.onProgress;
     const request = {
       jsonrpc: "2.0",
       id: requestId,
@@ -1352,6 +1371,7 @@ class CustomServers {
       params: {
         name: toolName,
         arguments: args,
+        ...(onProgress ? { _meta: { progressToken: requestId } } : {}),
       },
     };
 
@@ -1359,20 +1379,37 @@ class CustomServers {
     const requestMessage = `${requestBody}\n`;
 
     return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        this._pendingRequests.delete(requestId);
-        reject(
-          new Error(`Timeout waiting for tool response from ${serverType}`)
-        );
-      }, 30000);
+      // A call that reports progress is alive: each line restarts the
+      // wait, so only a silent server runs into the timeout.
+      let timeout: ReturnType<typeof setTimeout>;
+      const arm = () => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => {
+          this._pendingRequests.delete(requestId);
+          this.progressListeners.delete(requestId);
+          reject(
+            new Error(`Timeout waiting for tool response from ${serverType}`)
+          );
+        }, STDIO_CALL_TIMEOUT_MS);
+      };
+      arm();
+
+      if (onProgress) {
+        this.progressListeners.set(requestId, (line) => {
+          arm();
+          onProgress(line);
+        });
+      }
 
       this._pendingRequests.set(requestId, {
         resolve: (value) => {
           clearTimeout(timeout);
+          this.progressListeners.delete(requestId);
           resolve(value);
         },
         reject: (reason) => {
           clearTimeout(timeout);
+          this.progressListeners.delete(requestId);
           reject(reason);
         },
       });

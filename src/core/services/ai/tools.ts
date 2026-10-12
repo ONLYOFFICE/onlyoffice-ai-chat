@@ -2,6 +2,10 @@ import type { TMCPItem } from "../../../shared/mcp-item";
 import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { SourceMeta } from "../../../shared/source-meta";
 import { stripToolIntent } from "../../../shared/tool-intent";
+import {
+  createProgressLog,
+  type ToolProgressListener,
+} from "../../../shared/tool-progress";
 import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
 import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
@@ -25,7 +29,12 @@ import {
   type ResolvedRoomSkills,
   SKILLS_TYPE,
 } from "../context/skills";
-import { readToolCall, readToolCallArgs, resumeChat } from "./tool-call";
+import {
+  patchToolCallProgress,
+  readToolCall,
+  readToolCallArgs,
+  resumeChat,
+} from "./tool-call";
 import type { ChatEvent } from "./types";
 
 /**
@@ -258,6 +267,9 @@ export type AdapterRunContext = {
    */
   pickFetch?: ProfileFetchResolver;
 
+  /** Mirrors {@link AIEngineDeps.toolProgress}, resolved for this round. */
+  toolProgress?: boolean;
+
   /** Mirrors {@link AIEngineDeps.pagination} for resume-history reads. */
   pagination?: boolean | (() => boolean);
   /** Mirrors {@link AIEngineDeps.persistIntervalMs} for the resumed stream. */
@@ -286,18 +298,47 @@ export async function* executeAdapterTool(
     string,
     unknown
   >;
-  const result = await dispatchAdapterTool(
-    storage,
-    adapter,
-    toolCall.toolName,
-    args,
-    ctx.entityId,
-    ctx.webSearchFetch,
-    ctx.pickFetch,
-    ctx.signal,
-    ctx.entityMeta?.source,
-    ctx.skills
-  );
+  const dispatch = (onProgress?: ToolProgressListener) =>
+    dispatchAdapterTool(
+      storage,
+      adapter,
+      toolCall.toolName,
+      args,
+      ctx.entityId,
+      ctx.webSearchFetch,
+      ctx.pickFetch,
+      ctx.signal,
+      ctx.entityMeta?.source,
+      ctx.skills,
+      onProgress
+    );
+
+  let result: unknown;
+  if (ctx.toolProgress) {
+    // While the tool runs, every line it reports redraws the pending card
+    // with the steps so far; the resumed round below replaces the message
+    // with the result, and the lines go with it.
+    const log = createProgressLog();
+    const run = streamWhileRunning<string, unknown>((emit) =>
+      dispatch((line) => {
+        if (log.push(line)) emit(line);
+      })
+    );
+    for (;;) {
+      const step = await run.next();
+      if (step.done) {
+        result = step.value;
+        break;
+      }
+      yield {
+        type: "message-delta",
+        message: patchToolCallProgress(event.message, event.idx, log.lines()),
+        messageId: event.messageId,
+      };
+    }
+  } else {
+    result = await dispatch();
+  }
 
   // Note: `generate_image` base64 → attachment-ref swap happens centrally
   // in `resumeChat`, which every tool-result path funnels through.
@@ -346,7 +387,8 @@ async function dispatchAdapterTool(
   pickFetch?: ProfileFetchResolver,
   signal?: AbortSignal,
   source?: SourceMeta,
-  skills?: ResolvedRoomSkills
+  skills?: ResolvedRoomSkills,
+  onProgress?: ToolProgressListener
 ): Promise<unknown> {
   // Drop the synthetic `aiChatIntent` arg (injected into every tool schema
   // for the UI label) before the real tool ever sees it. Idempotent — the
@@ -377,7 +419,47 @@ async function dispatchAdapterTool(
     );
   }
   if (adapter) {
-    return adapter.callTool(toolName, cleanArgs, entityId);
+    return onProgress
+      ? adapter.callTool(toolName, cleanArgs, entityId, { onProgress })
+      : adapter.callTool(toolName, cleanArgs, entityId);
   }
   return JSON.stringify({ error: `No dispatcher for tool: ${toolName}` });
+}
+
+/**
+ * Run `task` and yield what it emits while it runs, then return its
+ * result. Emits that arrive while the consumer is busy are coalesced: the
+ * consumer is woken once and reads the current state itself, so a burst of
+ * lines costs one redraw. A rejection of `task` is rethrown.
+ */
+async function* streamWhileRunning<E, R>(
+  task: (emit: (value: E) => void) => Promise<R>
+): AsyncGenerator<E, R> {
+  let latest: { value: E } | undefined;
+  let wake: (() => void) | undefined;
+  const settled = task((value) => {
+    latest = { value };
+    wake?.();
+  }).then(
+    (value) => ({ ok: true as const, value }),
+    (error: unknown) => ({ ok: false as const, error })
+  );
+  for (;;) {
+    if (latest) {
+      const { value } = latest;
+      latest = undefined;
+      yield value;
+      continue;
+    }
+    const next = await Promise.race([
+      settled,
+      new Promise<undefined>((resolve) => {
+        wake = () => resolve(undefined);
+      }),
+    ]);
+    wake = undefined;
+    if (next === undefined) continue;
+    if (!next.ok) throw next.error;
+    return next.value;
+  }
 }

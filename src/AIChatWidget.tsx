@@ -219,6 +219,15 @@ export interface AIChatWidgetProps {
    * ever sent. See {@link WidgetConfig.enablePagination}.
    */
   enablePagination?: boolean;
+  /**
+   * Live progress of running tools (default false): the steps a tool
+   * reports while it works are drawn under its card until the result
+   * arrives. Switches it on for the in-process engine
+   * (`AIEngineDeps.toolProgress`) and for the tools the widget runs
+   * itself (host tools, custom MCP servers). A remote engine is switched
+   * on by its own host. See {@link WidgetConfig.toolProgress}.
+   */
+  toolProgress?: boolean;
   /** Optional remote API routing — defaults to in-process engines. */
   apiConfig?: Partial<Pick<ServerAPIConfig, "origin" | "baseUrl" | "headers">>;
   /**
@@ -401,6 +410,7 @@ export const AIChatWidget = React.forwardRef<
       forceProxy,
       disableBuiltinImageTool,
       enablePagination,
+      toolProgress,
       apiConfig,
       assistantActions,
       composerActions,
@@ -446,6 +456,7 @@ export const AIChatWidget = React.forwardRef<
         isDialogFullscreen,
         entityId,
         enablePagination,
+        toolProgress,
         systemPrompt,
         assistantActions,
         composerActions,
@@ -488,6 +499,7 @@ export const AIChatWidget = React.forwardRef<
         isDialogFullscreen,
         entityId,
         enablePagination,
+        toolProgress,
         systemPrompt,
         assistantActions,
         composerActions,
@@ -583,6 +595,7 @@ export const AIChatWidget = React.forwardRef<
         ...(forceProxy ? { forceProxy: true } : {}),
         ...(disableBuiltinImageTool ? { disableBuiltinImageTool: true } : {}),
         ...(enablePagination ? { pagination: true } : {}),
+        ...(toolProgress ? { toolProgress: true } : {}),
       });
 
       const ctx: AppContext = {
@@ -641,6 +654,7 @@ export const AIChatWidget = React.forwardRef<
       forceProxy,
       disableBuiltinImageTool,
       enablePagination,
+      toolProgress,
     ]);
 
     // Tear down MCP servers when this widget instance is replaced (ctx

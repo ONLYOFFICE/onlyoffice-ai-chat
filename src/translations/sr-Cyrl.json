@@ -75,6 +75,7 @@
   "Allow": "Дозволи",
   "ToolCall": "Позив алата",
   "ToolCallArguments": "Аргументи позива алата",
+  "ToolCallProgressEarlier": "Претходни кораци: {{count}}",
   "ToolCallResult": "Резултат позива алата",
   "ToolCallSource": "Извор",
   "Confirmation": "Потврда",

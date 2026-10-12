@@ -75,6 +75,7 @@
   "Allow": "Dovoli",
   "ToolCall": "Klic orodja",
   "ToolCallArguments": "Argumenti klica orodja",
+  "ToolCallProgressEarlier": "Prejšnji koraki: {{count}}",
   "ToolCallResult": "Rezultati klica orodja",
   "ToolCallSource": "Vir",
   "Confirmation": "Potrditev",

@@ -35,16 +35,22 @@ export function composeToolsAdapters(
       return merged;
     },
 
-    async callTool(toolName, args, entityId) {
+    async callTool(toolName, args, entityId, options) {
+      // Options go along only when set, so an adapter sees the same call
+      // shape as before progress existed.
+      const call = (adapter: ToolsAdapter) =>
+        options
+          ? adapter.callTool(toolName, args, entityId, options)
+          : adapter.callTool(toolName, args, entityId);
       for (const adapter of list) {
         const grouped = await adapter.getTools(entityId);
         const owns = Object.values(grouped).some((tools) =>
           tools.some((tool) => tool.name === toolName)
         );
-        if (owns) return adapter.callTool(toolName, args, entityId);
+        if (owns) return call(adapter);
       }
       const last = list[list.length - 1];
-      if (last) return last.callTool(toolName, args, entityId);
+      if (last) return call(last);
       return JSON.stringify({ error: `No adapter for tool: ${toolName}` });
     },
   };

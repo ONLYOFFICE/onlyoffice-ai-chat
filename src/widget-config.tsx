@@ -95,6 +95,15 @@ export interface WidgetConfig {
    */
   enablePagination?: boolean;
   /**
+   * Live progress of the tools the widget runs itself (host tools and
+   * custom MCP servers; default false). When on, the call gets an
+   * `onProgress` listener (an MCP server gets a `progressToken`), and the
+   * reported lines are drawn under the tool card until the result
+   * arrives. Tools the engine runs are switched by
+   * `AIEngineDeps.toolProgress`.
+   */
+  toolProgress?: boolean;
+  /**
    * Controls the composer's model (profile) picker. Tri-state:
    *
    * - `true` — always locked.

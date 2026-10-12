@@ -75,6 +75,7 @@
   "Allow": "Erlauben",
   "ToolCall": "Toolaufruf",
   "ToolCallArguments": "Argumente des Toolaufrufs",
+  "ToolCallProgressEarlier": "Frühere Schritte: {{count}}",
   "ToolCallResult": "Ergebnis des Toolaufrufs",
   "ToolCallSource": "Quelle",
   "Confirmation": "Bestätigung",

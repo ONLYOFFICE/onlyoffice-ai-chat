@@ -285,6 +285,12 @@ export {
 // ---------------------------------------------------------------------------
 
 export type { ToolsAdapter } from "./core/tools-adapter";
+export {
+  readToolProgress,
+  type ToolCallOptions,
+  type ToolProgressArtifact,
+  type ToolProgressListener,
+} from "./shared/tool-progress";
 
 // ---------------------------------------------------------------------------
 // Storage (core adapter contract — concrete implementations are host-supplied)

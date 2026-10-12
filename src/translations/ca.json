@@ -75,6 +75,7 @@
   "Allow": "Permitir",
   "ToolCall": "Crida d'eina",
   "ToolCallArguments": "Argumentos de llamada a herramientass",
+  "ToolCallProgressEarlier": "Passos anteriors: {{count}}",
   "ToolCallResult": "Resultado de la llamada a la herramienta",
   "ToolCallSource": "Font",
   "Confirmation": "Confirmación",

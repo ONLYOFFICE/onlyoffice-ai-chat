@@ -75,6 +75,7 @@
   "Allow": "Tillat",
   "ToolCall": "Verktøykall",
   "ToolCallArguments": "Argumenter for verktøykall",
+  "ToolCallProgressEarlier": "Tidligere trinn: {{count}}",
   "ToolCallResult": "Resultat fra verktøykall",
   "ToolCallSource": "Kilde",
   "Confirmation": "Bekreftelse",

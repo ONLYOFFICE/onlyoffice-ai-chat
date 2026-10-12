@@ -10,9 +10,14 @@ import type { ChatErrorPayload, ChatEvent } from "../../core/services";
 import type { ContextRoomRef } from "../../core/storage";
 import {
   patchToolCallArgs,
+  patchToolCallProgress,
   patchToolCallResult,
   readToolCall,
 } from "../../core/services/ai/tool-call";
+import {
+  createProgressLog,
+  type ToolCallOptions,
+} from "../../shared/tool-progress";
 import { useWidgetConfig } from "../../widget-config";
 import { useStores } from "../store/context";
 import { useToolsContext } from "../tools/context";
@@ -179,6 +184,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     contextRoomScopesRounds,
     systemPrompt,
     onToolCallApproveResult,
+    toolProgress,
   } = useWidgetConfig();
   const selectedContextFolder = useCloudsStore((s) => s.selectedContextFolder);
   const roomSkills = useCloudsStore((s) => s.roomSkills);
@@ -294,6 +300,34 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       return message;
     },
     [middlewareRunner]
+  );
+
+  // Trailing `callTools` argument for a tool the widget runs itself: with
+  // `toolProgress` on, the lines the tool reports are drawn on its pending
+  // card while it runs; off, nothing is added to the call.
+  // A line is dropped once the message is no longer the list's last one
+  // (the user switched threads, or the round was orphaned); the result
+  // patch that follows replaces the card and the lines go with it.
+  const toolCallOptions = useCallback(
+    (
+      message: ThreadMessageLike,
+      idx: number,
+      isStale?: () => boolean
+    ): [] | [ToolCallOptions] => {
+      if (!toolProgress) return [];
+      const log = createProgressLog();
+      return [
+        {
+          onProgress: (line) => {
+            if (!log.push(line) || isStale?.()) return;
+            const last = useMessageStore.getState().messages.at(-1);
+            if (message.id !== undefined && last?.id !== message.id) return;
+            updateLastMessage(patchToolCallProgress(message, idx, log.lines()));
+          },
+        },
+      ];
+    },
+    [toolProgress, updateLastMessage, useMessageStore]
   );
 
   const processStream = useCallback(
@@ -867,7 +901,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         let result: unknown = await servers.callTools(
           serverType,
           bareName,
-          toolArgs
+          toolArgs,
+          ...toolCallOptions(event.message, event.idx, isOrphaned)
         );
 
         if (!middlewareRunner.isEmpty) {
@@ -961,6 +996,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       setManageToolData,
       useMessageStore,
       resumeCommon,
+      toolCallOptions,
     ]
   );
 
@@ -1219,7 +1255,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       let result: unknown = await servers.callTools(
         serverType,
         bareName,
-        toolArgs
+        toolArgs,
+        ...toolCallOptions(data.message, data.idx)
       );
 
       if (!middlewareRunner.isEmpty) {
@@ -1294,6 +1331,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       updateLastMessage,
       useServersStore,
       resumeCommon,
+      toolCallOptions,
     ]
   );
 

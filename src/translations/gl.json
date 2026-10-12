@@ -75,6 +75,7 @@
   "Allow": "Permitir",
   "ToolCall": "Chamada a ferramenta",
   "ToolCallArguments": "Argumentos de chamada á ferramenta",
+  "ToolCallProgressEarlier": "Pasos anteriores: {{count}}",
   "ToolCallResult": "Resultado da chamada á ferramenta",
   "ToolCallSource": "Orixe",
   "Confirmation": "Confirmación",

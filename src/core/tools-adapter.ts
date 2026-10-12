@@ -1,4 +1,5 @@
 import type { TMCPItem } from "../shared/mcp-item";
+import type { ToolCallOptions } from "../shared/tool-progress";
 
 /**
  * Pluggable runtime source of tools available to the AI engine.
@@ -41,10 +42,17 @@ export interface ToolsAdapter {
    * Execute a tool by name and return its raw result. Implementations
    * should stringify thrown errors into the result so the model can
    * react to them rather than aborting the stream.
+   *
+   * `options.onProgress` is set while the engine runs with
+   * `toolProgress` on: a tool that takes a while reports its steps
+   * through it, one line each, and the chat shows them under the tool
+   * card until the result arrives. Implementations that have nothing to
+   * report ignore it.
    */
   callTool(
     toolName: string,
     args: Record<string, unknown>,
-    entityId?: string
+    entityId?: string,
+    options?: ToolCallOptions
   ): Promise<unknown>;
 }

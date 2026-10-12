@@ -128,6 +128,19 @@ export type AIEngineDeps = {
   disableBuiltinImageTool?: boolean | (() => boolean);
 
   /**
+   * Live progress of tools the engine runs itself (adapter and system
+   * tools). When on, `ToolsAdapter.callTool` gets an `onProgress`
+   * listener (system MCP servers get a `progressToken` and their
+   * `notifications/progress` messages are passed on), and every reported
+   * line is streamed as a `message-delta` whose pending tool-call part
+   * carries the lines so far in `artifact.progress`. The tool card draws
+   * them until the result arrives; the lines never reach the model or
+   * storage. Default false. Pass a function to resolve lazily at request
+   * time.
+   */
+  toolProgress?: boolean | (() => boolean);
+
+  /**
    * Global cursor-pagination switch. When enabled, every full-history
    * read the engine performs (`sendWithStream` / `regenerateStream` /
    * tool-call resume) fetches `storage.messages.readByThread` in pages

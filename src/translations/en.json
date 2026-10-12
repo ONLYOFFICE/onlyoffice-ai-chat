@@ -75,6 +75,7 @@
   "Allow": "Allow",
   "ToolCall": "Tool call",
   "ToolCallArguments": "Tool call arguments",
+  "ToolCallProgressEarlier": "Earlier steps: {{count}}",
   "ToolCallResult": "Tool call result",
   "ToolCallSource": "Source",
   "Confirmation": "Confirmation",

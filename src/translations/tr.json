@@ -75,6 +75,7 @@
   "Allow": "İzin Ver",
   "ToolCall": "Araç çağrısı",
   "ToolCallArguments": "Araç çağrı parametreleri",
+  "ToolCallProgressEarlier": "Önceki adımlar: {{count}}",
   "ToolCallResult": "Araç çağrı sonucu",
   "ToolCallSource": "Kaynak",
   "Confirmation": "Onay",

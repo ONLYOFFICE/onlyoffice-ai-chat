@@ -75,6 +75,7 @@
   "Allow": "Sallia",
   "ToolCall": "Työkalukutsu",
   "ToolCallArguments": "Työkalukutsuargumentit",
+  "ToolCallProgressEarlier": "Aiemmat vaiheet: {{count}}",
   "ToolCallResult": "Työkalukutsutulos",
   "ToolCallSource": "Lähde",
   "Confirmation": "Vahvistus",

@@ -210,6 +210,12 @@ export class AIEngine {
     return typeof value === "function" ? value() : (value ?? false);
   }
 
+  /** Resolve the `toolProgress` switch (lazy or static). */
+  private isToolProgressEnabled(): boolean {
+    const value = this.deps.toolProgress;
+    return typeof value === "function" ? value() : (value ?? false);
+  }
+
   /** Resolve the `disableBuiltinImageTool` switch (lazy or static). */
   private isBuiltinImageToolDisabled(): boolean {
     const value = this.deps.disableBuiltinImageTool;
@@ -490,6 +496,7 @@ export class AIEngine {
       fetch: proxiedFetch,
       webSearchFetch: this.deps.webSearchFetch ?? this.deps.fetchProxy,
       pickFetch: (p) => this.pickFetch(p),
+      toolProgress: this.isToolProgressEnabled(),
       pagination: this.deps.pagination,
     });
 
@@ -838,6 +845,7 @@ export class AIEngine {
       fetch: proxiedFetch,
       webSearchFetch: this.deps.webSearchFetch ?? this.deps.fetchProxy,
       pickFetch: (p) => this.pickFetch(p),
+      toolProgress: this.isToolProgressEnabled(),
       pagination: this.deps.pagination,
     });
   }
@@ -925,6 +933,7 @@ export class AIEngine {
           fetch: proxiedFetch,
           webSearchFetch: this.deps.webSearchFetch ?? this.deps.fetchProxy,
           pickFetch: (p) => this.pickFetch(p),
+          toolProgress: this.isToolProgressEnabled(),
           pagination: this.deps.pagination,
           persistIntervalMs: this.deps.persistIntervalMs,
           defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
@@ -1013,6 +1022,7 @@ export class AIEngine {
       fetch: proxiedFetch,
       webSearchFetch: this.deps.webSearchFetch ?? this.deps.fetchProxy,
       pickFetch: (p) => this.pickFetch(p),
+      toolProgress: this.isToolProgressEnabled(),
       pagination: this.deps.pagination,
       persistIntervalMs: this.deps.persistIntervalMs,
       defaultToolPermissionMode: this.deps.defaultToolPermissionMode,

@@ -820,4 +820,69 @@ describe("ToolFallback", () => {
       expect(screen.queryByLabelText("CreatingImage")).toBeNull();
     });
   });
+
+  describe("sub-agent progress", () => {
+    const steps = [
+      "Open Q3-report.docx",
+      "Read the document structure",
+      "Find the revenue table",
+      "Recalculate the totals",
+      "Build the chart",
+    ];
+    const stepTexts = () =>
+      screen
+        .getAllByTestId("tool-call-progress-step")
+        .map((el) => el.textContent?.replace(/\.+$/, ""));
+
+    it("draws the last steps under the header while the call runs", () => {
+      render(<ToolFallback {...defaultProps} artifact={{ progress: steps }} />);
+      expect(stepTexts()).toEqual(steps.slice(-3));
+      const current = screen
+        .getAllByTestId("tool-call-progress-step")
+        .filter((el) => el.dataset.current);
+      expect(current.map((el) => el.textContent)).toEqual([
+        "Build the chart...",
+      ]);
+    });
+
+    it("reveals the earlier steps on demand", () => {
+      render(<ToolFallback {...defaultProps} artifact={{ progress: steps }} />);
+      fireEvent.click(screen.getByTestId("tool-call-progress-earlier"));
+      expect(stepTexts()).toEqual(steps);
+      expect(screen.queryByTestId("tool-call-progress-earlier")).toBeNull();
+    });
+
+    it("has no toggle while every step fits", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          artifact={{ progress: steps.slice(0, 2) }}
+        />
+      );
+      expect(stepTexts()).toEqual(steps.slice(0, 2));
+      expect(screen.queryByTestId("tool-call-progress-earlier")).toBeNull();
+    });
+
+    it("goes away once the result lands", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          status={{ type: "complete" as const }}
+          result="ok"
+          artifact={{ progress: steps }}
+        />
+      );
+      expect(screen.queryByTestId("tool-call-progress")).toBeNull();
+    });
+
+    it("ignores an artifact without usable lines", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          artifact={{ progress: [42, "  ", null] }}
+        />
+      );
+      expect(screen.queryByTestId("tool-call-progress")).toBeNull();
+    });
+  });
 });

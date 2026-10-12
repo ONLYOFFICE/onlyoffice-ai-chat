@@ -146,6 +146,7 @@ export type TranslationKey =
   | "Today"
   | "ToolCall"
   | "ToolCallArguments"
+  | "ToolCallProgressEarlier"
   | "ToolCallResult"
   | "ToolCallSource"
   | "Tools"

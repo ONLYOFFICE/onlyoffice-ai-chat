@@ -1,6 +1,7 @@
 import logger from "../../../shared/logger";
 import type { TMCPItem } from "../../../shared/mcp-item";
 import type { ToolsAdapter } from "../../tools-adapter";
+import type { ToolCallOptions } from "../../../shared/tool-progress";
 import {
   closeSession,
   openSession,
@@ -97,7 +98,8 @@ export class SystemToolsSource implements ToolsAdapter {
   async callTool(
     toolName: string,
     args: Record<string, unknown>,
-    entityId?: string
+    entityId?: string,
+    options?: ToolCallOptions
   ): Promise<unknown> {
     // Fresh enumeration per call — no routing index is kept (see the class
     // doc). The owning server is resolved from a live listing every time.
@@ -117,7 +119,8 @@ export class SystemToolsSource implements ToolsAdapter {
           servers[type],
           toolName,
           args,
-          sessionId
+          sessionId,
+          options
         )
       );
     } catch (error) {

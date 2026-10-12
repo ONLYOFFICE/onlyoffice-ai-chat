@@ -1,5 +1,6 @@
 import type { TMCPItem } from "../../../types";
 import type { HostTool, HostToolGroup } from "../types";
+import type { ToolCallOptions } from "../../../shared/tool-progress";
 
 /**
  * Convert a {@link HostTool} to the wire {@link TMCPItem}, qualifying the
@@ -91,13 +92,14 @@ export class HostToolSource {
    */
   async callTool(
     name: string,
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    options?: ToolCallOptions
   ): Promise<unknown> {
     for (const group of this.groups) {
       const tool = group.tools.find((t) => t.name === name);
       if (!tool) continue;
       try {
-        const result = await tool.handler(args);
+        const result = await tool.handler(args, options);
         if (typeof result === "string") return result;
         if (result === undefined || result === null) return "{}";
         try {

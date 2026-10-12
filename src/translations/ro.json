@@ -75,6 +75,7 @@
   "Allow": "Se permite",
   "ToolCall": "Apel instrument",
   "ToolCallArguments": "Argumente apelate de instrument",
+  "ToolCallProgressEarlier": "Pașii anteriori: {{count}}",
   "ToolCallResult": "Rezultatele apelului de instrument",
   "ToolCallSource": "Sursă",
   "Confirmation": "Confirmare",

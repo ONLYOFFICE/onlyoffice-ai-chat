@@ -75,6 +75,7 @@
   "Allow": "اجازت دیں۔",
   "ToolCall": "ٹول کال",
   "ToolCallArguments": "ٹول کال آرگومنٹ",
+  "ToolCallProgressEarlier": "پچھلے مراحل: {{count}}",
   "ToolCallResult": "ٹول کال کا نتیجہ",
   "ToolCallSource": "ماخذ",
   "Confirmation": "تصدیق",

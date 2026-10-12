@@ -2,17 +2,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 
-const { readToolCallMock, patchToolCallArgsMock, patchToolCallResultMock } =
-  vi.hoisted(() => ({
-    readToolCallMock: vi.fn(),
-    patchToolCallArgsMock: vi.fn((m) => m),
-    patchToolCallResultMock: vi.fn((m) => m),
-  }));
+const {
+  readToolCallMock,
+  patchToolCallArgsMock,
+  patchToolCallResultMock,
+  patchToolCallProgressMock,
+} = vi.hoisted(() => ({
+  readToolCallMock: vi.fn(),
+  patchToolCallArgsMock: vi.fn((m) => m),
+  patchToolCallResultMock: vi.fn((m) => m),
+  patchToolCallProgressMock: vi.fn(
+    (_m: unknown, _idx: number, progress: string[]) => ({ progress })
+  ),
+}));
 
 vi.mock("../../../core/services/ai/tool-call", () => ({
   readToolCall: readToolCallMock,
   patchToolCallArgs: patchToolCallArgsMock,
   patchToolCallResult: patchToolCallResultMock,
+  patchToolCallProgress: patchToolCallProgressMock,
 }));
 
 const stores = {
@@ -683,6 +691,75 @@ describe("useMessages.onNew", () => {
       expect.any(Object)
     );
     expect(apiAi.approveToolCall).toHaveBeenCalled();
+  });
+});
+
+describe("useMessages tool progress", () => {
+  const runAutoAllowedTool = async () => {
+    stores.messageState.isStreamRunning = true;
+    stores.profilesState.chatProfile = profile;
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: "search",
+      args: { q: 1 },
+    });
+    apiAi.sendWithStream.mockReturnValue(
+      arr([
+        {
+          type: "tool-call-pending",
+          message: { role: "assistant", content: [] },
+          idx: 0,
+          messageId: "m1",
+          threadId: "t1",
+          autoAllow: true,
+        },
+      ])
+    );
+    apiAi.approveToolCall.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+  };
+
+  it("draws the lines a widget-run tool reports while progress is on", async () => {
+    widgetConfig.toolProgress = true;
+    servers.callTools.mockImplementationOnce(
+      async (
+        _type: string,
+        _name: string,
+        _args: unknown,
+        options?: { onProgress?: (line: string) => void }
+      ) => {
+        options?.onProgress?.("Searching");
+        options?.onProgress?.("Searching");
+        options?.onProgress?.("Ranking");
+        return "r";
+      }
+    );
+
+    await runAutoAllowedTool();
+
+    expect(stores.messageState.updateLastMessage).toHaveBeenCalledWith({
+      progress: ["Searching"],
+    });
+    expect(stores.messageState.updateLastMessage).toHaveBeenCalledWith({
+      progress: ["Searching", "Ranking"],
+    });
+    expect(patchToolCallProgressMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("passes no options while progress is off", async () => {
+    servers.callTools.mockResolvedValueOnce("r");
+
+    await runAutoAllowedTool();
+
+    expect(servers.callTools).toHaveBeenCalledWith("type_search", "search", {
+      q: 1,
+    });
+    expect(patchToolCallProgressMock).not.toHaveBeenCalled();
   });
 });
 

@@ -75,6 +75,7 @@
   "Allow": "Zezwól",
   "ToolCall": "Wywołanie narzędzia",
   "ToolCallArguments": "Parametry wywołania narzędzia",
+  "ToolCallProgressEarlier": "Wcześniejsze kroki: {{count}}",
   "ToolCallResult": "Rezultat wywołania narzędzia",
   "ToolCallSource": "Źródło",
   "Confirmation": "Potwierdzenie",

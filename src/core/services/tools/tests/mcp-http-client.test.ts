@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { callTool, listTools, requestTools } from "../mcp-http-client";
+import {
+  callTool,
+  listTools,
+  requestToolCall,
+  requestTools,
+} from "../mcp-http-client";
 
 const json = (obj: unknown, status = 200) =>
   new Response(JSON.stringify(obj), { status });
@@ -191,5 +196,64 @@ describe("mcp-http-client", () => {
         (init.headers as Record<string, string>)["Mcp-Session-Id"]
       ).toBeUndefined();
     }
+  });
+});
+
+describe("requestToolCall progress", () => {
+  const sseResponse = (...messages: unknown[]) =>
+    new Response(
+      messages.map((m) => `data: ${JSON.stringify(m)}\n\n`).join(""),
+      { headers: { "Content-Type": "text/event-stream" } }
+    );
+
+  it("asks for progress and reports the server's messages", async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(
+      sseResponse(
+        {
+          jsonrpc: "2.0",
+          method: "notifications/progress",
+          params: { progressToken: "call-s-t", progress: 1, message: "Open" },
+        },
+        {
+          jsonrpc: "2.0",
+          method: "notifications/progress",
+          params: { progressToken: "other", message: "Not ours" },
+        },
+        { jsonrpc: "2.0", id: "call-s-t", result: { content: [] } }
+      )
+    );
+    const onProgress = vi.fn();
+
+    const result = await requestToolCall(
+      fetchImpl,
+      "s",
+      { url: "http://x" },
+      "t",
+      {},
+      undefined,
+      { onProgress }
+    );
+
+    expect(result).toBe(JSON.stringify({ content: [] }));
+    expect(onProgress.mock.calls).toEqual([["Open"]]);
+    const body = JSON.parse(
+      (fetchImpl.mock.calls[0][1] as RequestInit).body as string
+    );
+    expect(body.params._meta).toEqual({ progressToken: "call-s-t" });
+  });
+
+  it("sends no progress token without a listener", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        json({ jsonrpc: "2.0", id: "call-s-t", result: { content: [] } })
+      );
+
+    await requestToolCall(fetchImpl, "s", { url: "http://x" }, "t", {});
+
+    const body = JSON.parse(
+      (fetchImpl.mock.calls[0][1] as RequestInit).body as string
+    );
+    expect(body.params._meta).toBeUndefined();
   });
 });

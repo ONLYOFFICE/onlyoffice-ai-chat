@@ -75,6 +75,7 @@
   "Allow": "Dopusti",
   "ToolCall": "Poziv alata",
   "ToolCallArguments": "Argumenti poziva alata",
+  "ToolCallProgressEarlier": "Prethodni koraci: {{count}}",
   "ToolCallResult": "Rezultat poziva alata",
   "ToolCallSource": "Izvor",
   "Confirmation": "Potvrda",

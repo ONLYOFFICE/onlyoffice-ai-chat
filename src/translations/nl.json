@@ -75,6 +75,7 @@
   "Allow": "Toestaan",
   "ToolCall": "Tool-aanroep",
   "ToolCallArguments": "Tool call argumenten",
+  "ToolCallProgressEarlier": "Eerdere stappen: {{count}}",
   "ToolCallResult": "Tool call resultaat",
   "ToolCallSource": "Bron",
   "Confirmation": "Bevestiging",

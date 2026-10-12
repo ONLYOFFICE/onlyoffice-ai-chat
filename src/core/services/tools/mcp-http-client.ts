@@ -1,6 +1,11 @@
 import logger from "../../../shared/logger";
 import type { TMCPItem } from "../../../shared/mcp-item";
 import { serializeMcpToolResult } from "../../../shared/mcp-result";
+import { readJsonRpcResponse } from "../../../shared/mcp-stream";
+import {
+  mcpProgressLine,
+  type ToolCallOptions,
+} from "../../../shared/tool-progress";
 
 /**
  * Server-side MCP client over HTTP (JSON-RPC 2.0 / Streamable HTTP).
@@ -36,35 +41,11 @@ const CLIENT_INFO = { name: "ai-chat", version: "1.0.0" };
 const PROTOCOL_VERSION = "2025-06-18";
 const ACCEPT = "application/json, text/event-stream";
 
-/**
- * Parse SSE-formatted response text into JSON-RPC messages. Mirrors the
- * client transport: `data: {...}` lines are decoded; a plain JSON body
- * (no SSE framing) is parsed whole as a fallback.
- */
-function parseSSEResponse(text: string): unknown[] {
-  const results: unknown[] = [];
-  for (const line of text.split("\n")) {
-    if (line.startsWith("data: ")) {
-      try {
-        results.push(JSON.parse(line.slice(6)));
-      } catch {
-        // Skip non-JSON data lines.
-      }
-    }
-  }
-  if (results.length === 0 && text.trim()) {
-    try {
-      results.push(JSON.parse(text));
-    } catch {
-      // Not valid JSON either.
-    }
-  }
-  return results;
-}
-
 type JsonRpcMessage = {
   jsonrpc?: string;
   id?: string | number | null;
+  method?: string;
+  params?: unknown;
   result?: unknown;
   error?: { code: number; message: string };
 };
@@ -80,13 +61,15 @@ type RpcResult = {
  * (Streamable HTTP negotiation); echoes `Mcp-Session-Id` when a session
  * is active. Returns the parsed messages and any session id the server
  * handed back. The negotiation headers are applied last so a host's
- * forwarded headers can never clobber them.
+ * forwarded headers can never clobber them. `onMessage` sees every
+ * message as it arrives (see `readJsonRpcResponse`).
  */
 async function rpc(
   fetchImpl: FetchLike,
   server: McpHttpServerConfig,
   body: unknown,
-  sessionId?: string
+  sessionId?: string,
+  onMessage?: (message: JsonRpcMessage) => void
 ): Promise<RpcResult> {
   const headers: Record<string, string> = {
     ...server.headers,
@@ -125,9 +108,12 @@ async function rpc(
     );
   }
   const returnedSession = response.headers.get("Mcp-Session-Id") ?? undefined;
-  const text = await response.text();
+  const messages = await readJsonRpcResponse(
+    response,
+    onMessage as ((message: unknown) => void) | undefined
+  );
   return {
-    messages: parseSSEResponse(text) as JsonRpcMessage[],
+    messages: messages as JsonRpcMessage[],
     sessionId: returnedSession,
   };
 }
@@ -220,7 +206,10 @@ export async function requestTools(
 
 /**
  * `tools/call` over an already-open session (no handshake). Throws on a
- * JSON-RPC error, a missing result, or a transport failure.
+ * JSON-RPC error, a missing result, or a transport failure. With
+ * `options.onProgress` the request carries a `progressToken` and the
+ * server's `notifications/progress` messages for it are reported as they
+ * stream in.
  */
 export async function requestToolCall(
   fetchImpl: FetchLike,
@@ -228,18 +217,32 @@ export async function requestToolCall(
   server: McpHttpServerConfig,
   toolName: string,
   args: Record<string, unknown>,
-  sessionId?: string
+  sessionId?: string,
+  options?: ToolCallOptions
 ): Promise<string> {
+  const id = `call-${type}-${toolName}`;
+  const onProgress = options?.onProgress;
   const { messages } = await rpc(
     fetchImpl,
     server,
     {
       jsonrpc: "2.0",
-      id: `call-${type}-${toolName}`,
+      id,
       method: "tools/call",
-      params: { name: toolName, arguments: args },
+      params: {
+        name: toolName,
+        arguments: args,
+        ...(onProgress ? { _meta: { progressToken: id } } : {}),
+      },
     },
-    sessionId
+    sessionId,
+    onProgress
+      ? (msg) => {
+          if (msg.method !== "notifications/progress") return;
+          const line = mcpProgressLine(msg.params, id);
+          if (line) onProgress(line);
+        }
+      : undefined
   );
   for (const msg of messages) {
     if (msg.error) {
@@ -291,8 +294,17 @@ export async function callTool(
   type: string,
   server: McpHttpServerConfig,
   toolName: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  options?: ToolCallOptions
 ): Promise<string> {
   const sessionId = await openSession(fetchImpl, type, server);
-  return requestToolCall(fetchImpl, type, server, toolName, args, sessionId);
+  return requestToolCall(
+    fetchImpl,
+    type,
+    server,
+    toolName,
+    args,
+    sessionId,
+    options
+  );
 }

@@ -75,6 +75,7 @@
   "Allow": "Cho phép",
   "ToolCall": "Lời gọi công cụ",
   "ToolCallArguments": "Đối số gọi công cụ",
+  "ToolCallProgressEarlier": "Các bước trước: {{count}}",
   "ToolCallResult": "Kết quả gọi công cụ",
   "ToolCallSource": "Nguồn",
   "Confirmation": "Xác nhận",

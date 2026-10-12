@@ -344,5 +344,8 @@
   --chat-message-tool-call-pre-border-color: var(--border-divider);
   --chat-message-tool-call-pre-background-color: var(--background-normal);
   --chat-message-tool-call-pre-color: var(--text-normal);
+  --chat-message-tool-call-progress-line-color: var(--border-divider);
+  --chat-message-tool-call-progress-step-color: var(--text-tertiary);
+  --chat-message-tool-call-progress-current-color: var(--text-secondary);
   --chat-message-analyze-color: var(--text-normal);
 }

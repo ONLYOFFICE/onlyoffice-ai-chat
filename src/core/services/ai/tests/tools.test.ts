@@ -59,6 +59,16 @@ vi.mock("../tool-call", () => ({
       | undefined;
     return part?.args ?? {};
   },
+  patchToolCallProgress: (
+    m: { content?: unknown[] },
+    idx: number,
+    progress: string[]
+  ) => ({
+    ...m,
+    content: (m.content as unknown[]).map((part, i) =>
+      i === idx ? { ...(part as object), artifact: { progress } } : part
+    ),
+  }),
   resumeChat: resumeChatMock,
 }));
 
@@ -707,5 +717,101 @@ describe("executeAdapterTool source", () => {
         expect.objectContaining({ result: "# Summaries" })
       );
     });
+  });
+});
+
+describe("executeAdapterTool progress", () => {
+  const pending = {
+    type: "tool-call-pending",
+    threadId: "t",
+    messageId: "m",
+    idx: 0,
+    message: {
+      role: "assistant",
+      content: [{ type: "tool-call", toolName: "long_tool", args: {} }],
+    },
+  } as never;
+
+  const collect = async (gen: AsyncGenerator<unknown>) => {
+    const events: unknown[] = [];
+    for await (const event of gen) events.push(event);
+    return events;
+  };
+
+  it("streams the reported lines on the pending card before the resume", async () => {
+    const adapter: ToolsAdapter = {
+      getTools: vi.fn(),
+      callTool: vi.fn(async (_name, _args, _entity, options) => {
+        options?.onProgress?.("Open the file");
+        await Promise.resolve();
+        options?.onProgress?.("Open the file");
+        options?.onProgress?.("Build the chart");
+        await Promise.resolve();
+        return "done";
+      }),
+    };
+    resumeChatMock.mockImplementation(async function* () {
+      yield { type: "message-end", resumed: true };
+    });
+
+    const events = await collect(
+      executeAdapterTool(makeStorage(), adapter, pending, {
+        profile: {} as never,
+        profileId: "p",
+        tools: [],
+        toolProgress: true,
+      })
+    );
+
+    const deltas = events.filter(
+      (e) => (e as { type: string }).type === "message-delta"
+    ) as { message: { content: { artifact?: { progress: string[] } }[] } }[];
+    expect(deltas.length).toBeGreaterThan(0);
+    expect(deltas.at(-1)!.message.content[0].artifact).toEqual({
+      progress: ["Open the file", "Build the chart"],
+    });
+    expect(events.at(-1)).toEqual({ type: "message-end", resumed: true });
+    expect(resumeChatMock.mock.calls.at(-1)![1].result).toBe("done");
+  });
+
+  it("passes no listener while progress is off", async () => {
+    const adapter: ToolsAdapter = {
+      getTools: vi.fn(),
+      callTool: vi.fn().mockResolvedValue("done"),
+    };
+    resumeChatMock.mockImplementation(async function* () {});
+
+    const events = await collect(
+      executeAdapterTool(makeStorage(), adapter, pending, {
+        profile: {} as never,
+        profileId: "p",
+        tools: [],
+      })
+    );
+
+    expect(events).toEqual([]);
+    expect(adapter.callTool).toHaveBeenCalledWith("long_tool", {}, undefined);
+  });
+
+  it("rethrows a rejection as it does without progress", async () => {
+    const adapter: ToolsAdapter = {
+      getTools: vi.fn(),
+      callTool: vi.fn(async (_name, _args, _entity, options) => {
+        options?.onProgress?.("Start");
+        throw new Error("boom");
+      }),
+    };
+    resumeChatMock.mockImplementation(async function* () {});
+
+    await expect(
+      collect(
+        executeAdapterTool(makeStorage(), adapter, pending, {
+          profile: {} as never,
+          profileId: "p",
+          tools: [],
+          toolProgress: true,
+        })
+      )
+    ).rejects.toThrow("boom");
   });
 });

@@ -90,6 +90,9 @@ export interface ThemeTokens {
   "--chat-message-tool-call-pre-background-color"?: string;
   "--chat-message-tool-call-pre-border-color"?: string;
   "--chat-message-tool-call-pre-color"?: string;
+  "--chat-message-tool-call-progress-current-color"?: string;
+  "--chat-message-tool-call-progress-line-color"?: string;
+  "--chat-message-tool-call-progress-step-color"?: string;
   "--chat-scroll-to-bottom-background-color"?: string;
   "--chat-scroll-to-bottom-border-color"?: string;
   "--chat-scroll-to-bottom-shadow"?: string;

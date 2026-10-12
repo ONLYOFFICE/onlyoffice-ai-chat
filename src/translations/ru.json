@@ -75,6 +75,7 @@
   "Allow": "Разрешить",
   "ToolCall": "Вызов инструмента",
   "ToolCallArguments": "Аргументы вызова инструмента",
+  "ToolCallProgressEarlier": "Предыдущие шаги: {{count}}",
   "ToolCallResult": "Результат вызова инструмента",
   "ToolCallSource": "Источник",
   "Confirmation": "Подтверждение",

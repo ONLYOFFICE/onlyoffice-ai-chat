@@ -231,6 +231,52 @@ the normal `setDisabled` flow.
 > controller handler, add a `listSystemTools` handler or startup will
 > fail on the missing route.
 
+### Live progress of a running tool
+
+A tool that works for a while (a sub-agent, a long MCP job) can report
+its steps, and the chat shows them under the tool card until the result
+arrives. It is off by default; switch it on where tools run:
+
+```ts
+// Tools the engine runs: adapter and system (server-side MCP) tools.
+const ai = new AIEngine({ storage, toolsAdapter, toolProgress: true });
+
+// Tools the widget runs itself: host tools and custom MCP servers. The
+// prop also switches the in-process engine on.
+<AIChatWidget toolProgress /* … */ />
+```
+
+While it is on, every call gets a listener, and each source reports
+through it:
+
+- a `ToolsAdapter` reads `options.onProgress` in
+  `callTool(name, args, entityId, options)`;
+- a host tool reads it in `handler(args, options)`;
+- an MCP server (system or custom, HTTP or stdio) gets a
+  `_meta.progressToken` with `tools/call`, and the `message` of each
+  `notifications/progress` for that token becomes a line. A stdio call
+  that keeps reporting progress is not timed out.
+
+```ts
+const adapter: ToolsAdapter = {
+  getTools: async () => ({ jobs: [reportTool] }),
+  async callTool(name, args, entityId, options) {
+    options?.onProgress?.("Collecting the data");
+    const data = await collect(args);
+    options?.onProgress?.("Building the report");
+    return build(data);
+  },
+};
+```
+
+The lines travel on the pending tool-call part as
+`artifact: { progress: string[] }` (oldest first, a repeated line
+dropped, the newest 40 kept): the engine streams them as `message-delta`
+events, the widget patches its own message. A host that streams the
+events itself can set the same field. The lines are only for display:
+they never reach the model, are not persisted, and are gone once the
+call has a `result`.
+
 ## Middleware
 
 Construct a `MiddlewareRunner` and pass it to whichever surface

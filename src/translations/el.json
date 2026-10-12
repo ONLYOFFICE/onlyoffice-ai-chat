@@ -75,6 +75,7 @@
   "Allow": "Αποδοχή",
   "ToolCall": "Κλήση εργαλείου",
   "ToolCallArguments": "Επιχειρήματα κλήσης εργαλείου",
+  "ToolCallProgressEarlier": "Προηγούμενα βήματα: {{count}}",
   "ToolCallResult": "Αποτέλεσμα κλήσης εργαλείου",
   "ToolCallSource": "Πηγή",
   "Confirmation": "Επιβεβαίωση",

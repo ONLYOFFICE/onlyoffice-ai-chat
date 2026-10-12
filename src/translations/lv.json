@@ -75,6 +75,7 @@
   "Allow": "Atļaut",
   "ToolCall": "Rīka izsaukums",
   "ToolCallArguments": "Rīka izsaukuma argumenti",
+  "ToolCallProgressEarlier": "Iepriekšējās darbības: {{count}}",
   "ToolCallResult": "Rīka izsaukuma rezultāts",
   "ToolCallSource": "Avots",
   "Confirmation": "Apstiprinājums",

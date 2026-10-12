@@ -75,6 +75,7 @@
   "Allow": "Autoriser",
   "ToolCall": "Appel d'outil",
   "ToolCallArguments": "Arguments d'appel d'outil",
+  "ToolCallProgressEarlier": "Étapes précédentes : {{count}}",
   "ToolCallResult": "Résultat de l'appel de l'outil",
   "ToolCallSource": "Source",
   "Confirmation": "Confirmation",
