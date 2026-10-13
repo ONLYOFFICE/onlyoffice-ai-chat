@@ -605,6 +605,95 @@ describe("OpenAIProvider", () => {
       });
       expect(out).toBe("");
     });
+
+    it("keeps the blocking request shape for dall-e models", async () => {
+      imagesGenerateMock.mockResolvedValueOnce({
+        data: [{ b64_json: "BASE64" }],
+      });
+      const p = new OpenAIProvider({ baseUrl: "https://x", apiKey: "sk" });
+      await p.imageGeneration({ model: "dall-e-3", prompt: "x" });
+      const body = imagesGenerateMock.mock.calls[0]?.[0];
+      expect(body.stream).toBeUndefined();
+      expect(body.partial_images).toBeUndefined();
+      expect(body.response_format).toBe("b64_json");
+    });
+
+    // Bug 84453: a blocking gpt-image render idles longer than the proxy
+    // read timeout and surfaces as a 504; the streamed variant keeps bytes
+    // flowing and delivers the final image in the completed event.
+    it("streams gpt-image models and takes b64 from the completed event", async () => {
+      imagesGenerateMock.mockResolvedValueOnce(
+        createMockStream([
+          {
+            type: "image_generation.partial_image",
+            partial_image_index: 0,
+            b64_json: "PARTIAL0",
+          },
+          {
+            type: "image_generation.partial_image",
+            partial_image_index: 1,
+            b64_json: "PARTIAL1",
+          },
+          { type: "image_generation.completed", b64_json: "FINAL" },
+        ])
+      );
+      const p = new OpenAIProvider({ baseUrl: "https://x", apiKey: "sk" });
+      const signal = new AbortController().signal;
+      const out = await p.imageGeneration({
+        model: "gpt-image-2",
+        prompt: "a blue circle",
+        signal,
+      });
+      expect(out).toBe("FINAL");
+      const [body, options] = imagesGenerateMock.mock.calls[0] ?? [];
+      expect(body.stream).toBe(true);
+      expect(body.partial_images).toBeGreaterThan(0);
+      expect(body.response_format).toBeUndefined();
+      expect(options?.signal).toBe(signal);
+    });
+
+    it("returns an empty string when the stream ends without a completed event", async () => {
+      imagesGenerateMock.mockResolvedValueOnce(
+        createMockStream([
+          {
+            type: "image_generation.partial_image",
+            partial_image_index: 0,
+            b64_json: "PARTIAL0",
+          },
+        ])
+      );
+      const p = new OpenAIProvider({ baseUrl: "https://x", apiKey: "sk" });
+      const out = await p.imageGeneration({
+        model: "gpt-image-1",
+        prompt: "x",
+      });
+      expect(out).toBe("");
+    });
+
+    it("swallows an abort during a streamed gpt-image render", async () => {
+      const controller = new AbortController();
+      imagesGenerateMock.mockImplementationOnce(() => {
+        controller.abort();
+        const error = new Error("aborted");
+        error.name = "AbortError";
+        return Promise.reject(error);
+      });
+      const p = new OpenAIProvider({ baseUrl: "https://x", apiKey: "sk" });
+      const out = await p.imageGeneration({
+        model: "gpt-image-1",
+        prompt: "x",
+        signal: controller.signal,
+      });
+      expect(out).toBe("");
+    });
+
+    it("rethrows an upstream failure of a streamed gpt-image render", async () => {
+      imagesGenerateMock.mockRejectedValueOnce(new Error("504"));
+      const p = new OpenAIProvider({ baseUrl: "https://x", apiKey: "sk" });
+      await expect(
+        p.imageGeneration({ model: "gpt-image-1", prompt: "x" })
+      ).rejects.toThrow("504");
+    });
   });
 
   describe("static checkProvider", () => {
