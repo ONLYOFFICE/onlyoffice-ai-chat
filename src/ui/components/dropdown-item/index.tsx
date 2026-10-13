@@ -31,6 +31,23 @@ const END_PADDING = {
   text: "pe-[var(--dropdown-item-padding-end-text,16px)]",
 } as const;
 
+// Whether `menu` is a flyout opened from inside `submenu`, at any depth.
+// Flyouts are portaled, so DOM containment can't tell: follow each menu's
+// trigger (Radix labels the content by its trigger's id) back up the chain.
+// A sibling row's flyout never reaches `submenu`, so it doesn't count.
+const isDescendantMenu = (menu: Element, submenu: Element) => {
+  const root = menu.getRootNode() as Document | ShadowRoot;
+  let current: Element | null = menu;
+  while (current && current !== submenu) {
+    const triggerId: string | null = current.getAttribute("aria-labelledby");
+    const trigger: HTMLElement | null = triggerId
+      ? root.getElementById(triggerId)
+      : null;
+    current = trigger?.closest(".dropdown-menu") ?? null;
+  }
+  return current === submenu;
+};
+
 const DropDownItem = ({
   text,
   icon,
@@ -170,10 +187,13 @@ const DropDownItem = ({
       mouseY >= submenuRect.top &&
       mouseY <= submenuRect.bottom;
 
+    // Only this row's own deeper flyouts keep it open. Counting every other
+    // menu let a sibling row's flyout hold this one open, so hovering from
+    // Effort onto Permissions left both submenus showing.
+    const submenu = submenuRef.current;
     const nestedDropdowns = document.querySelectorAll(".dropdown-menu");
     const isInsideNestedDropdown = Array.from(nestedDropdowns).some((el) => {
-      if (el === submenuRef.current) return false;
-      if (el.contains(itemRef.current)) return false;
+      if (el === submenu || !isDescendantMenu(el, submenu)) return false;
       const rect = el.getBoundingClientRect();
       return (
         mouseX >= rect.left &&
