@@ -26,7 +26,8 @@ import type { Attachment } from "../../core";
  * conversion, the storage call itself) the draft shows a loading chip
  * backed by {@link TPendingAttachment} — see
  * {@link AttachmentsStoreState.beginPendingAttachments} for the lease
- * model that ties placeholders to the 5-item cap.
+ * model that ties placeholders to the 5-item cap, which files and images
+ * share.
  */
 export interface FileAttachmentInput {
   path: string;
@@ -73,11 +74,11 @@ export type TPendingAttachment = {
   /** Display label — the picked file's name, extension included. */
   title: string;
   /**
-   * Which list the settled ref will land in, i.e. which cap bucket this
-   * placeholder occupies. Host device uploads reserve `"file"` even for
-   * images, because they settle through `addAttachmentFile` and are
-   * re-keyed to images only afterwards — do not "fix" that to `"image"`,
-   * it would double-book the image bucket.
+   * Which list the settled ref will land in. The cap does not depend on
+   * it — files and images share one — but the clears do: each revokes
+   * the leases of its own kind. Host device uploads reserve `"file"` even
+   * for images, because they settle through `addAttachmentFile` and are
+   * re-keyed to images only afterwards.
    */
   kind: "file" | "image";
   /** ONLYOFFICE file type code for the chip icon; omitted → generic. */
@@ -101,15 +102,18 @@ export interface AddAttachmentOptions {
 }
 
 export interface AttachmentsStoreState {
-  /** File refs currently attached to the draft (max 5). */
+  /**
+   * File refs currently attached to the draft. Files and images share the
+   * 5-item cap.
+   */
   attachmentFiles: TAttachmentRef[];
-  /** Image refs currently attached to the draft (max 5). */
+  /** Image refs currently attached to the draft (see the shared cap). */
   attachmentImages: TAttachmentRef[];
   /**
    * Placeholders for attachments still being produced, in reservation
    * order. Rendered by the composer as loading chips after the real ones.
-   * Each counts toward the 5-item cap of its `kind` bucket, so a pending
-   * file cannot let a 6th file through.
+   * Each counts toward the 5-item cap, so a pending upload cannot let a
+   * 6th attachment through.
    */
   pendingAttachments: TPendingAttachment[];
   /**
@@ -121,8 +125,8 @@ export interface AttachmentsStoreState {
   /**
    * Reserve loading chips **synchronously** — call this the moment the
    * user picks or drops, before any await, so the chips paint on the same
-   * frame. Truncates to the free slots of each `kind` bucket
-   * (`ATTACHMENT_LIMIT` minus the real refs minus the placeholders already
+   * frame. Truncates to the free slots of the draft (`ATTACHMENT_LIMIT`
+   * minus the file and image refs minus the placeholders already
    * standing) and returns the ids it accepted, in input order:
    * `ids.length < inputs.length` means the tail was refused for lack of
    * room and the caller should not bother producing those payloads.
@@ -291,25 +295,21 @@ export function createAttachmentsStore(
       _imageCache: {},
 
       beginPendingAttachments: (inputs) => {
-        // One synchronous pass: capacity is derived per bucket from the
-        // real refs plus the placeholders already standing, and each
-        // accepted input immediately consumes a slot for the next one.
-        // `continue` rather than `break`: a mixed batch whose image bucket
-        // is full still admits its files — which is why callers pairing
-        // ids with inputs positionally must reserve per bucket.
+        // One synchronous pass. Files and images share the cap, so the
+        // room is what the draft holds in all — real refs of both kinds
+        // plus every placeholder already standing — and a refusal always
+        // cuts the tail, whatever the mix of kinds: callers may pair ids
+        // with inputs positionally.
         const s = get();
-        const used: Record<TPendingAttachment["kind"], number> = {
-          file: s.attachmentFiles.length,
-          image: s.attachmentImages.length,
-        };
-        for (const p of s.pendingAttachments) used[p.kind] += 1;
+        const used =
+          s.attachmentFiles.length +
+          s.attachmentImages.length +
+          s.pendingAttachments.length;
+        const free = Math.max(0, ATTACHMENT_LIMIT - used);
 
-        const accepted: TPendingAttachment[] = [];
-        for (const input of inputs) {
-          if (used[input.kind] >= ATTACHMENT_LIMIT) continue;
-          used[input.kind] += 1;
-          accepted.push({ ...input, id: makePendingId() });
-        }
+        const accepted: TPendingAttachment[] = inputs
+          .slice(0, free)
+          .map((input) => ({ ...input, id: makePendingId() }));
         if (accepted.length === 0) return [];
         set((prev) => ({
           pendingAttachments: [...prev.pendingAttachments, ...accepted],
