@@ -853,6 +853,10 @@ export class AIEngine {
   async *approveToolCall(
     input: ApproveToolCallInput
   ): AsyncGenerator<ChatEvent> {
+    // Decide on the persisted message, before any side effect (the host
+    // hook, the always-allow pin): a replayed or stale approve must change
+    // nothing (DocSpace bugs 84283, 84287, 84291).
+    input = { ...input, message: await this.loadPendingToolCall(input) };
     const contextScope = input.contextEntityId ?? input.entityId;
     // Resolved once here and handed to whichever branch resumes the chat, so
     // the host's hook runs a single time per entry point.
@@ -955,7 +959,22 @@ export class AIEngine {
    * `"User deny tool call"` as the result.
    */
   async *denyToolCall(input: DenyToolCallInput): AsyncGenerator<ChatEvent> {
+    // Same finality check as `approveToolCall`: a deny replayed for a call
+    // that was already answered overwrote its result and ran another
+    // assistant round (DocSpace bugs 84285, 84288).
+    input = { ...input, message: await this.loadPendingToolCall(input) };
     yield* this.resumeAndContinue(input, "User deny tool call");
+  }
+
+  /**
+   * The stored message an approve / deny may resume from — see
+   * {@link loadPendingToolCall}. Throws before the first event is yielded,
+   * so a host streaming the generator can still answer with a status.
+   */
+  private loadPendingToolCall(
+    input: DenyToolCallInput
+  ): Promise<ThreadMessageLike> {
+    return loadPendingToolCall(this.deps.storage, this.deps.pagination, input);
   }
 
   /**
