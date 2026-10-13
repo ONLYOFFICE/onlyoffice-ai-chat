@@ -19,6 +19,11 @@ export * from "../shared/source-meta";
 export * from "../shared/tool-permission-mode";
 
 export {
+  serializeMcpToolResult,
+  type McpToolResultEnvelope,
+} from "../shared/mcp-result";
+
+export {
   readToolProgress,
   type Progress,
   type ProgressCallback,
