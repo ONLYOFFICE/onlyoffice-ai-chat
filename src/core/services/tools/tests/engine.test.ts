@@ -32,6 +32,9 @@ function makeStorage(
     };
   }
 
+  // The host's administrator-wide disabled list, apart from every user scope.
+  let tenantDisabled: Record<string, string[]> = {};
+
   const scopeFor = (entityId?: string): Scope => {
     if (entityId === undefined) return global;
     if (!entities[entityId]) {
@@ -69,11 +72,21 @@ function makeStorage(
       }),
     },
     toolPrefs: {
-      readDisabled: vi.fn(async (entityId?: string) => ({
-        ...scopeFor(entityId).disabled,
-      })),
+      readDisabled: vi.fn(async (entityId?: string, scope?: string) =>
+        scope === "tenant"
+          ? { ...tenantDisabled }
+          : { ...scopeFor(entityId).disabled }
+      ),
       upsertDisabled: vi.fn(
-        async (d: Record<string, string[]>, entityId?: string) => {
+        async (
+          d: Record<string, string[]>,
+          entityId?: string,
+          scope?: string
+        ) => {
+          if (scope === "tenant") {
+            tenantDisabled = { ...d };
+            return;
+          }
           scopeFor(entityId).disabled = { ...d };
         }
       ),
@@ -394,6 +407,26 @@ describe("ToolsEngine entity scope", () => {
     expect(entitySnapshot("e1")?.disabled).toEqual({ mcp: ["a"] });
     expect(await engine.getDisabled("e1")).toEqual({ mcp: ["a"] });
     expect(await engine.getDisabled()).toEqual({});
+  });
+
+  it("setDisabled + getDisabled with the tenant scope leave the user list alone", async () => {
+    const { storage, snapshot } = makeStorage({ disabled: { mcp: ["u"] } });
+    const engine = new ToolsEngine({ storage });
+    await engine.setDisabled("mcp", ["t"], undefined, "tenant");
+    expect(storage.toolPrefs.readDisabled).toHaveBeenCalledWith(
+      undefined,
+      "tenant"
+    );
+    expect(storage.toolPrefs.upsertDisabled).toHaveBeenCalledWith(
+      { mcp: ["t"] },
+      undefined,
+      "tenant"
+    );
+    expect(snapshot().disabled).toEqual({ mcp: ["u"] });
+    expect(await engine.getDisabled(undefined, "tenant")).toEqual({
+      mcp: ["t"],
+    });
+    expect(await engine.getDisabled()).toEqual({ mcp: ["u"] });
   });
 
   it("isToolDisabled honors entity scope", async () => {

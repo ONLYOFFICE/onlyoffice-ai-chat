@@ -1,4 +1,5 @@
 import type { McpServerConfig } from "../../storage";
+import type { ToolPrefsScope } from "../../../shared/tool-prefs-scope";
 import type {
   ToolsBulkResult,
   ToolsEngineDeps,
@@ -168,23 +169,36 @@ export class ToolsEngine {
   // Tool prefs — disabled
   // ---------------------------------------------------------------------------
 
+  /**
+   * Replace the disabled list of one server type. `scope` picks the list
+   * (see {@link ToolPrefsScope}); the read-modify-write stays inside that
+   * one list, so a tenant write never copies the caller's own list into
+   * the tenant one or vice versa.
+   */
   async setDisabled(
     serverType: string,
     toolNames: string[],
-    entityId?: string
+    entityId?: string,
+    scope?: ToolPrefsScope
   ): Promise<void> {
-    const current = await this.deps.storage.toolPrefs.readDisabled(entityId);
+    const current = await this.deps.storage.toolPrefs.readDisabled(
+      entityId,
+      scope
+    );
     const next = { ...current };
     if (toolNames.length === 0) {
       delete next[serverType];
     } else {
       next[serverType] = [...toolNames];
     }
-    await this.deps.storage.toolPrefs.upsertDisabled(next, entityId);
+    await this.deps.storage.toolPrefs.upsertDisabled(next, entityId, scope);
   }
 
-  async getDisabled(entityId?: string): Promise<Record<string, string[]>> {
-    return this.deps.storage.toolPrefs.readDisabled(entityId);
+  async getDisabled(
+    entityId?: string,
+    scope?: ToolPrefsScope
+  ): Promise<Record<string, string[]>> {
+    return this.deps.storage.toolPrefs.readDisabled(entityId, scope);
   }
 
   async isToolDisabled(
