@@ -94,11 +94,13 @@ export interface PlatformFileOperations {
   pickImage?(): Promise<{ name: string; base64: string } | null>;
 
   /**
-   * Read an image at a host path as a data URL, for the attachment chip's
-   * thumbnail. Consulted only under `WidgetConfig.attachFilesByPath`, where
-   * "Add local image" attaches by path: with this the image still shows its
-   * preview and the model still gets the path. `null` when the file cannot
-   * be read; the image is then attached as a plain file chip.
+   * Read an image at a host path as a data URL. Consulted only under
+   * `WidgetConfig.attachFilesByPath`, where "Add local image" attaches by
+   * path: with this the image shows its preview on the chip and the data
+   * URL is what the model receives — without it the model only gets the
+   * path, as a text block, since no host tool returns pixels (Bug 84454).
+   * `null` when the file cannot be read; the image is then attached as a
+   * plain file chip.
    */
   readImage?(path: string): Promise<string | null>;
 
