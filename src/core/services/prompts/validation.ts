@@ -6,6 +6,11 @@ const NAME_REQUIRED: TErrorData = {
   message: "Name is required",
 };
 
+const TEXT_REQUIRED: TErrorData = {
+  field: "text",
+  message: "Text is required",
+};
+
 /**
  * Validate that a folder name is non-empty and globally unique
  * (case-insensitive). Returns `null` on success.
@@ -59,6 +64,19 @@ export function validatePromptName(
       message: "Prompt name already exists in this folder",
     };
   }
+  return null;
+}
+
+/**
+ * Validate that a prompt body is non-empty. The storage backend
+ * rejects an empty `text` with a 400, so the engine checks it up
+ * front — for a single `create` and, crucially, for every entry of
+ * an import bundle BEFORE any write (Bugs 84421 / 84422: a storage
+ * 400 raised mid-import used to leave the library half-written or
+ * wiped). Returns `null` on success.
+ */
+export function validatePromptText(text: string): TErrorData | null {
+  if (!text.trim()) return TEXT_REQUIRED;
   return null;
 }
 

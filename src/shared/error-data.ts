@@ -1,4 +1,4 @@
 export type TErrorData = {
-  field: "key" | "url" | "name";
+  field: "key" | "url" | "name" | "text";
   message: string;
 };
