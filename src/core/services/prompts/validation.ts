@@ -4,11 +4,13 @@ import type { Prompt, PromptFolder } from "../../types";
 const NAME_REQUIRED: TErrorData = {
   field: "name",
   message: "Name is required",
+  code: "required",
 };
 
 const TEXT_REQUIRED: TErrorData = {
   field: "text",
   message: "Text is required",
+  code: "required",
 };
 
 /**
@@ -29,7 +31,11 @@ export function validateFolderName(
     (f) => f.name.toLowerCase() === normalized && f.id !== excludeId
   );
   if (collision) {
-    return { field: "name", message: "Folder name already exists" };
+    return {
+      field: "name",
+      message: "Folder name already exists",
+      code: "conflict",
+    };
   }
   return null;
 }
@@ -62,6 +68,7 @@ export function validatePromptName(
     return {
       field: "name",
       message: "Prompt name already exists in this folder",
+      code: "conflict",
     };
   }
   return null;
@@ -91,7 +98,11 @@ export function validateFolderReference(
   if (folderId === null || folderId === undefined) return null;
   const exists = existing.some((f) => f.id === folderId);
   if (!exists) {
-    return { field: "name", message: `Folder not found: ${folderId}` };
+    return {
+      field: "name",
+      message: `Folder not found: ${folderId}`,
+      code: "not_found",
+    };
   }
   return null;
 }

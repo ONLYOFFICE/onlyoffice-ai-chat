@@ -82,7 +82,11 @@ export class PromptsEngine {
     if (!current) {
       return {
         success: false,
-        error: { field: "name", message: `Prompt not found: ${id}` },
+        error: {
+          field: "name",
+          message: `Prompt not found: ${id}`,
+          code: "not_found",
+        },
       };
     }
 
@@ -166,7 +170,11 @@ export class PromptsEngine {
     if (!existing.some((f) => f.id === id)) {
       return {
         success: false,
-        error: { field: "name", message: `Folder not found: ${id}` },
+        error: {
+          field: "name",
+          message: `Folder not found: ${id}`,
+          code: "not_found",
+        },
       };
     }
 
@@ -253,6 +261,7 @@ export class PromptsEngine {
             error: {
               field: "name",
               message: `Unsupported bundle version: ${bundle.version}`,
+              code: "invalid",
             },
           },
         ],
@@ -452,6 +461,7 @@ export class PromptsEngine {
           error: {
             field: "name",
             message: "Prompt name already exists in this folder",
+            code: "conflict",
           },
         });
         continue;
@@ -499,6 +509,7 @@ function validateBundleReferences(bundle: PromptBundle): ImportError[] {
         error: {
           field: "name",
           message: `Prompt '${prompt.name}' references missing folder '${prompt.folderId}'`,
+          code: "not_found",
         },
       });
     }

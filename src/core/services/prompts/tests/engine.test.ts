@@ -732,6 +732,7 @@ describe("PromptsEngine import / export", () => {
         error: {
           field: "name",
           message: "Prompt name already exists in this folder",
+          code: "conflict",
         },
       },
     ]);
@@ -879,7 +880,7 @@ describe("PromptsEngine import / export", () => {
       {
         kind: "prompt",
         ref: "b",
-        error: { field: "name", message: "Name is required" },
+        error: { field: "name", message: "Name is required", code: "required" },
       },
     ]);
     expectNoWrites(storage);
@@ -913,7 +914,7 @@ describe("PromptsEngine import / export", () => {
       {
         kind: "prompt",
         ref: "Empty body",
-        error: { field: "text", message: "Text is required" },
+        error: { field: "text", message: "Text is required", code: "required" },
       },
     ]);
     expectNoWrites(storage);
@@ -1054,6 +1055,7 @@ describe("PromptsEngine import / export", () => {
         error: {
           field: "name",
           message: "Prompt name already exists in this folder",
+          code: "conflict",
         },
       },
     ]);
@@ -1120,7 +1122,11 @@ describe("PromptsEngine import / export", () => {
         {
           kind: "folder",
           ref: "autotest TWIN",
-          error: { field: "name", message: "Folder name already exists" },
+          error: {
+            field: "name",
+            message: "Folder name already exists",
+            code: "conflict",
+          },
         },
       ]);
       expectNoWrites(storage);
@@ -1146,7 +1152,11 @@ describe("PromptsEngine import / export", () => {
         {
           kind: "folder",
           ref: "a",
-          error: { field: "name", message: "Name is required" },
+          error: {
+            field: "name",
+            message: "Name is required",
+            code: "required",
+          },
         },
       ]);
       expectNoWrites(storage);
