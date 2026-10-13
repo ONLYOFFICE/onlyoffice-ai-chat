@@ -31,8 +31,8 @@ import {
   processStream,
   stripUnresolvedToolCalls,
 } from "./stream";
-import { allowAlwaysToken } from "../tools/allow-always";
-import { readToolCall, resumeChat } from "./tool-call";
+import { allowAlwaysToken, isAllowAlwaysListed } from "../tools/allow-always";
+import { loadPendingToolCall, readToolCall, resumeChat } from "./tool-call";
 import {
   type AdapterRunContext,
   buildToolContext,
@@ -891,7 +891,7 @@ export class AIEngine {
       const token = allowAlwaysToken(tool?.serverType, toolCall.toolName);
       const current =
         await this.deps.storage.toolPrefs.readAllowAlways(contextScope);
-      if (!current.includes(token)) {
+      if (!isAllowAlwaysListed(current, tool?.serverType, toolCall.toolName)) {
         await this.deps.storage.toolPrefs.upsertAllowAlways(
           [...current, token],
           contextScope

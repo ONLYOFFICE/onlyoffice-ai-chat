@@ -229,8 +229,10 @@ describe("AIEngine.approveToolCall", () => {
     })) {
       void _;
     }
+    // A caller tool carries no serverType: it is a host tool and pins under
+    // the `host_` prefix the settings routes address it by (bug 84293).
     expect(storage.toolPrefs.upsertAllowAlways).toHaveBeenCalledWith(
-      ["search"],
+      ["host_search"],
       undefined
     );
   });

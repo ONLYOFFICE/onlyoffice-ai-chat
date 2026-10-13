@@ -1,5 +1,10 @@
 export { ToolsEngine } from "./engine";
-export { allowAlwaysToken } from "./allow-always";
+export {
+  HOST_SERVER_TYPE,
+  allowAlwaysToken,
+  isAllowAlwaysListed,
+  withoutAllowAlways,
+} from "./allow-always";
 export { readToolPermissionMode, resolveAutoAllow } from "./auto-allow";
 export { DEFAULT_TOOLS_ROUTES } from "./types";
 export { validateServerName, validateTransportConfig } from "./validation";

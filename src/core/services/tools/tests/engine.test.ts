@@ -317,6 +317,31 @@ describe("ToolsEngine allow-always", () => {
     expect(await engine.isAllowAlways("a", "c")).toBe(false);
   });
 
+  it('isAllowAlways("host") finds a pin saved by the approval dialog (bug 84293)', async () => {
+    // The dialog pins a caller tool under `host_<tool>`; before, it saved
+    // the bare name and the settings route composed `host_<tool>`.
+    const { storage } = makeStorage({ allow: ["host_get_weather"] });
+    const engine = new ToolsEngine({ storage });
+    expect(await engine.isAllowAlways("host", "get_weather")).toBe(true);
+  });
+
+  it('isAllowAlways("host") still honours a legacy bare-name pin', async () => {
+    const { storage } = makeStorage({ allow: ["get_weather"] });
+    const engine = new ToolsEngine({ storage });
+    expect(await engine.isAllowAlways("host", "get_weather")).toBe(true);
+    // ...but an MCP server never matched its bare name (bug 83161).
+    expect(await engine.isAllowAlways("calculator", "get_weather")).toBe(false);
+  });
+
+  it('setAllowAlways("host", false) clears the legacy bare-name pin too', async () => {
+    const { storage, snapshot } = makeStorage({
+      allow: ["get_weather", "host_get_weather", "mcp_tool1"],
+    });
+    const engine = new ToolsEngine({ storage });
+    await engine.setAllowAlways("host", "get_weather", false);
+    expect(snapshot().allow).toEqual(["mcp_tool1"]);
+  });
+
   it("allow-always is scoped to the server, not the bare tool name", async () => {
     // A permission granted on one server must not leak onto a same-named
     // tool of another server (DocSpace bug 83161).
