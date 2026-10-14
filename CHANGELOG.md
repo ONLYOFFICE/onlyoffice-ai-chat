@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- Count files and images against one shared 5-item attachment cap in the composer, instead of 5 of each.
+- Keep a single flyout submenu open at a time: opening a sibling row's submenu closes the previous one, while a row's own deeper flyouts keep it open.
+- Update the download button icons.
 - Hand a refused engine result back as a value when the host answers it with a 4xx status: `callRoute` now reads a non-2xx body and returns it when it is `{ success: false, ... }`, instead of throwing a `RouteError` the prompt dialogs never catch. The prompts engine also tags every refusal with `code` (`required`, `conflict`, `not_found`, `invalid`) so a host can pick the status without parsing the message (Bugs 84307, 84308, 84309, 84310, 84311, 84423, 84429).
 
 ### Added
