@@ -1,32 +1,5 @@
 # Changelog
 
-## 1.0.2-hotfix.1
-
-### Fixed
-
-- Link file paths that contain a space. CommonMark rejects a space in an unbracketed link destination, so `[book](/Users/me/My Docs/book.epub)` rendered as raw text; a local-path destination with a space is now wrapped in `<…>` before parsing, and the anchor gets a `%20`-encoded `href`. Web links and code are left alone (Bugs 84347, 84348).
-- Draw dropdown menus with a `--border-divider` border. The menu background matches the chat background in every theme, and the old 10% black border was invisible on the dark ones, so menus blended into the messages behind them (Bug 84030).
-- Give the context cloud button the "Add room context" tooltip instead of "Settings", left over from when it was a settings cog (Bug 84328).
-
-## 1.0.4
-
-### Fixed
-
-- Render the composer's tool cards for the scope the round runs in. With a context scope set (a picked agent, or a connected context room where it scopes rounds) the round reached that scope's tools, while the cards listed and switched the widget entity's, so a toggle had no effect on what the model could call. The servers store gets `toolsEntityId`, which the chat page sets from the round's context scope; custom server configuration stays on the widget entity.
-
-## 1.0.3
-
-### Fixed
-
-- Count files and images against one shared 5-item attachment cap in the composer, instead of 5 of each.
-- Keep a single flyout submenu open at a time: opening a sibling row's submenu closes the previous one, while a row's own deeper flyouts keep it open.
-- Update the download button icons.
-- Hand a refused engine result back as a value when the host answers it with a 4xx status: `callRoute` now reads a non-2xx body and returns it when it is `{ success: false, ... }`, instead of throwing a `RouteError` the prompt dialogs never catch. The prompts engine also tags every refusal with `code` (`required`, `conflict`, `not_found`, `invalid`) so a host can pick the status without parsing the message (Bugs 84307, 84308, 84309, 84310, 84311, 84423, 84429).
-
-### Added
-
-- Tool-prefs scopes: `setDisabled` / `getDisabled` and the `ToolPrefsStorage` disabled quartet take an optional `scope` (`"user"`, the default, or `"tenant"`), and `McpServersPage` takes a `toolPrefsScope` prop. A host that renders the page in its administrator settings passes `"tenant"` so a switched-off tool is off for every user; the composer's web-search toggle stays on the viewer's own list. A host without a tenant list ignores the scope (Bug 84381).
-
 ## 1.0.2
 
 ### Fixed
@@ -37,6 +10,18 @@
 - Send an image attached by path to the model when its record carries real image bytes. The path-only block assumed a host tool would read the image, but none returns pixels, so the model called a text tool on a JPG (Bug 84454).
 - Stream `gpt-image-*` generations with partial frames so a long render keeps bytes flowing through the proxies instead of tripping their read timeout with a 504 (Bug 84453).
 - Tag only Gemini models that advertise `generateContent` and are not a TTS / Live / AQA / LearnLM / agent-preview / task-specific family as chat models. The catalogue carries no release date, so the model form took the alphabetically first "chat" entry and landed on `antigravity-preview-*`, which rejected the first request (Bug 83730).
+- Count files and images against one shared 5-item attachment cap in the composer, instead of 5 of each.
+- Keep a single flyout submenu open at a time: opening a sibling row's submenu closes the previous one, while a row's own deeper flyouts keep it open.
+- Update the download button icons.
+- Hand a refused engine result back as a value when the host answers it with a 4xx status: `callRoute` now reads a non-2xx body and returns it when it is `{ success: false, ... }`, instead of throwing a `RouteError` the prompt dialogs never catch. The prompts engine also tags every refusal with `code` (`required`, `conflict`, `not_found`, `invalid`) so a host can pick the status without parsing the message (Bugs 84307, 84308, 84309, 84310, 84311, 84423, 84429).
+- Render the composer's tool cards for the scope the round runs in. With a context scope set (a picked agent, or a connected context room where it scopes rounds) the round reached that scope's tools, while the cards listed and switched the widget entity's, so a toggle had no effect on what the model could call. The servers store gets `toolsEntityId`, which the chat page sets from the round's context scope; custom server configuration stays on the widget entity.
+- Link file paths that contain a space. CommonMark rejects a space in an unbracketed link destination, so `[book](/Users/me/My Docs/book.epub)` rendered as raw text; a local-path destination with a space is now wrapped in `<…>` before parsing, and the anchor gets a `%20`-encoded `href`. Web links and code are left alone (Bugs 84347, 84348).
+- Draw dropdown menus with a `--border-divider` border. The menu background matches the chat background in every theme, and the old 10% black border was invisible on the dark ones, so menus blended into the messages behind them (Bug 84030).
+- Give the context cloud button the "Add room context" tooltip instead of "Settings", left over from when it was a settings cog (Bug 84328).
+
+### Added
+
+- Tool-prefs scopes: `setDisabled` / `getDisabled` and the `ToolPrefsStorage` disabled quartet take an optional `scope` (`"user"`, the default, or `"tenant"`), and `McpServersPage` takes a `toolPrefsScope` prop. A host that renders the page in its administrator settings passes `"tenant"` so a switched-off tool is off for every user; the composer's web-search toggle stays on the viewer's own list. A host without a tenant list ignores the scope (Bug 84381).
 
 ## 1.0.1
 
