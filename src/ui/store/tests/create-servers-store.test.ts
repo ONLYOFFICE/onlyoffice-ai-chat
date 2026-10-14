@@ -652,4 +652,42 @@ describe("createServersStore", () => {
       );
     });
   });
+
+  describe("toolsEntityId", () => {
+    it("lists and toggles the round's scope while set, configures the bundle's", async () => {
+      const deps = makeDeps({
+        grouped: { mcp: [{ name: "a" }] },
+        disabled: {},
+      });
+      const s = createServersStore({ ...deps, getEntityId: () => "room-1" });
+      s.getState().setToolsEntityId("agent-7");
+      await s.getState().initServers();
+      await s.getState().getTools();
+      expect(deps.api.tools.listCustomServers).toHaveBeenLastCalledWith("agent-7");
+      expect(deps.api.tools.listSystemTools).toHaveBeenLastCalledWith("agent-7");
+      expect(deps.api.tools.getDisabled).toHaveBeenLastCalledWith("agent-7", undefined);
+      expect(deps.api.webSearch.isConfigured).toHaveBeenLastCalledWith("agent-7");
+      await s.getState().changeToolStatus("mcp", "a", false);
+      expect(deps.api.tools.setDisabled).toHaveBeenLastCalledWith(
+        "mcp",
+        ["a"],
+        "agent-7",
+        undefined
+      );
+      await s.getState().getConfig();
+      expect(deps.api.tools.listCustomServers).toHaveBeenLastCalledWith("room-1");
+    });
+
+    it("falls back to the bundle's entity when unset", async () => {
+      const deps = makeDeps({
+        grouped: { mcp: [{ name: "a" }] },
+        disabled: {},
+      });
+      const s = createServersStore({ ...deps, getEntityId: () => "room-1" });
+      s.getState().setToolsEntityId("agent-7");
+      s.getState().setToolsEntityId(undefined);
+      await s.getState().getTools();
+      expect(deps.api.tools.getDisabled).toHaveBeenLastCalledWith("room-1", undefined);
+    });
+  });
 });
