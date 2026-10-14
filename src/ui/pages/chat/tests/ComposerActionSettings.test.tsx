@@ -150,7 +150,7 @@ describe("ComposerActionSettings", () => {
     mockDropdownOpen = undefined;
   });
 
-  it("renders the cloud button with the Settings tooltip", () => {
+  it("renders the cloud button with the room-context tooltip", () => {
     mockContextFolders = [
       { cloud: "a.example.com", rooms: [{ id: "r1", name: "Room 1" }] },
     ];
@@ -161,7 +161,7 @@ describe("ComposerActionSettings", () => {
     // A filled glyph drawn upright — not the header's rotated cog.
     expect(button.className).not.toContain("rotate-90");
     expect(screen.getByTestId("tooltip-btn").getAttribute("data-tooltip")).toBe(
-      "Settings"
+      "AddRoomContext"
     );
   });
 
