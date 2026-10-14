@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2-hotfix.1
+
+### Fixed
+
+- Link file paths that contain a space. CommonMark rejects a space in an unbracketed link destination, so `[book](/Users/me/My Docs/book.epub)` rendered as raw text; a local-path destination with a space is now wrapped in `<…>` before parsing, and the anchor gets a `%20`-encoded `href`. Web links and code are left alone (Bugs 84347, 84348).
+- Draw dropdown menus with a `--border-divider` border. The menu background matches the chat background in every theme, and the old 10% black border was invisible on the dark ones, so menus blended into the messages behind them (Bug 84030).
+- Give the context cloud button the "Add room context" tooltip instead of "Settings", left over from when it was a settings cog (Bug 84328).
+
 ## 1.0.4
 
 ### Fixed
