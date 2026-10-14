@@ -16,6 +16,7 @@ import { lazy, memo, Suspense } from "react";
 import "@assistant-ui/react-markdown/styles/dot.css";
 import "katex/dist/katex.min.css";
 
+import { normalizeLinkDestinations } from "./normalize-links";
 import { normalizeMathDelimiters } from "./normalize-math";
 import { markdownUrlTransform } from "./url-transform";
 
@@ -26,6 +27,11 @@ import { markdownUrlTransform } from "./url-transform";
 // `normalizeMathDelimiters` rewrites `\(...\)` to `$$...$$`, which stays
 // inline when it does not sit on its own line.
 const remarkMathOptions = { singleDollarTextMath: false };
+
+// Raw-string fixes that must run before the parser: math delimiters the
+// models emit, and file links whose path holds a space.
+const preprocessMarkdown = (text: string): string =>
+  normalizeLinkDestinations(normalizeMathDelimiters(text));
 
 const LazyMarkdownText = lazy(async () => {
   const [
@@ -44,7 +50,7 @@ const LazyMarkdownText = lazy(async () => {
   return {
     default: () => (
       <MarkdownTextPrimitive
-        preprocess={normalizeMathDelimiters}
+        preprocess={preprocessMarkdown}
         remarkPlugins={[remarkGfm, [remarkMath, remarkMathOptions]]}
         rehypePlugins={[rehypeKatex]}
         urlTransform={markdownUrlTransform}
@@ -82,7 +88,7 @@ const LazyMarkdownContent = lazy(async () => {
           urlTransform={markdownUrlTransform}
           components={plainComponents}
         >
-          {normalizeMathDelimiters(children)}
+          {preprocessMarkdown(children)}
         </ReactMarkdown>
       </div>
     ),

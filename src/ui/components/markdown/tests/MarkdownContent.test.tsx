@@ -105,6 +105,25 @@ describe("MarkdownContent links", () => {
     expect(anchor!.getAttribute("target")).toBe("_blank");
   });
 
+  it("links a file path that holds a space", () => {
+    const md = "[book](/Users/me/My Docs/Report (1).epub)";
+    const { container } = render(<MarkdownContent>{md}</MarkdownContent>);
+    const anchor = container.querySelector("a");
+    expect(anchor).toBeTruthy();
+    expect(anchor!.textContent).toBe("book");
+    expect(anchor!.getAttribute("href")).toBe(
+      "/Users/me/My%20Docs/Report%20(1).epub"
+    );
+  });
+
+  it("links a file:// target that holds a space", () => {
+    const md = "[pic](file:///Users/me/My Docs/pic.png)";
+    const { container } = render(<MarkdownContent>{md}</MarkdownContent>);
+    expect(container.querySelector("a")!.getAttribute("href")).toBe(
+      "file:///Users/me/My%20Docs/pic.png"
+    );
+  });
+
   it("renders a link with a blanked scheme as an inert anchor", () => {
     const md =
       "[C:\\\\Users\\\\me\\\\report.docx](sandbox:/C:/Users/me/report.docx)";
