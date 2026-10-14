@@ -9,18 +9,27 @@ describe("normalizeLinkDestinations", () => {
     ).toBe("[book](</Users/me/My Docs/book.epub>)");
   });
 
-  it("brackets a Windows drive path that holds a space", () => {
+  it("turns a Windows drive path that holds a space into a file URL", () => {
     expect(
       normalizeLinkDestinations("[a](C:\\Users\\me\\My Docs\\a.png)")
-    ).toBe("[a](<C:\\Users\\me\\My Docs\\a.png>)");
+    ).toBe("[a](<file:///C:/Users/me/My Docs/a.png>)");
+    expect(normalizeLinkDestinations("[a](C:/My Docs/a.png)")).toBe(
+      "[a](<file:///C:/My Docs/a.png>)"
+    );
   });
 
-  it("brackets file:, sandbox:, home and relative targets", () => {
+  it("turns a sandbox: target that holds a space into a file URL", () => {
+    expect(normalizeLinkDestinations("[a](sandbox:/C:/My Docs/a.png)")).toBe(
+      "[a](<file:///C:/My Docs/a.png>)"
+    );
+    expect(
+      normalizeLinkDestinations("[a](sandbox:/mnt/data/My Docs/a.epub)")
+    ).toBe("[a](<file:///mnt/data/My Docs/a.epub>)");
+  });
+
+  it("brackets file:, home and relative targets", () => {
     expect(normalizeLinkDestinations("[a](file:///My Docs/a.png)")).toBe(
       "[a](<file:///My Docs/a.png>)"
-    );
-    expect(normalizeLinkDestinations("[a](sandbox:/C:/My Docs/a.png)")).toBe(
-      "[a](<sandbox:/C:/My Docs/a.png>)"
     );
     expect(normalizeLinkDestinations("[a](~/My Docs/a.png)")).toBe(
       "[a](<~/My Docs/a.png>)"
@@ -89,5 +98,63 @@ describe("normalizeLinkDestinations", () => {
   it("does not run a destination across lines", () => {
     const md = "[a](/My Docs\n/a.png)";
     expect(normalizeLinkDestinations(md)).toBe(md);
+  });
+
+  it("keeps a single-quoted title outside the brackets", () => {
+    expect(normalizeLinkDestinations("[r](/My Docs/r.epub 'The book')")).toBe(
+      "[r](</My Docs/r.epub> 'The book')"
+    );
+  });
+
+  it("keeps every backslash of a UNC path", () => {
+    expect(normalizeLinkDestinations("[a](\\\\srv\\My Docs\\a.png)")).toBe(
+      "[a](<\\\\\\\\srv\\\\My Docs\\\\a.png>)"
+    );
+  });
+
+  it("leaves ~~~ fences, indented code and $$ math alone", () => {
+    const tilde = "~~~\n[a](/My Docs/a.epub)\n~~~";
+    expect(normalizeLinkDestinations(tilde)).toBe(tilde);
+    const indented = "text\n\n    [a](/My Docs/a.epub)";
+    expect(normalizeLinkDestinations(indented)).toBe(indented);
+    const display = "$$\n[a](/x y)\n$$";
+    expect(normalizeLinkDestinations(display)).toBe(display);
+    const inline = "see $$a](/x y)$$ here";
+    expect(normalizeLinkDestinations(inline)).toBe(inline);
+  });
+
+  it("leaves a fence nested in a longer fence alone", () => {
+    const md = "````md\n```\n[a](/My Docs/a.png)\n```\n````";
+    expect(normalizeLinkDestinations(md)).toBe(md);
+  });
+
+  it("leaves a double-backtick code span alone", () => {
+    const md = "run ``[a](/My Docs/a.png)`` here";
+    expect(normalizeLinkDestinations(md)).toBe(md);
+  });
+
+  it("rewrites links after a fence closes and after indented code", () => {
+    expect(
+      normalizeLinkDestinations("~~~\ncode\n~~~\n[a](/My Docs/a.png)")
+    ).toBe("~~~\ncode\n~~~\n[a](</My Docs/a.png>)");
+    expect(normalizeLinkDestinations("    code\n\n[a](/My Docs/a.png)")).toBe(
+      "    code\n\n[a](</My Docs/a.png>)"
+    );
+  });
+
+  it("still rewrites a link that follows an unclosed ](", () => {
+    expect(
+      normalizeLinkDestinations("Regex like a](b is odd\n[b](/My Docs/b.epub)")
+    ).toBe("Regex like a](b is odd\n[b](</My Docs/b.epub>)");
+    expect(normalizeLinkDestinations("[x](/tmp a\n[b](/My Docs/b.epub)")).toBe(
+      "[x](/tmp a\n[b](</My Docs/b.epub>)"
+    );
+  });
+
+  it("leaves a ]( that closes no link text alone", () => {
+    const md = "Call f](/x y) now";
+    expect(normalizeLinkDestinations(md)).toBe(md);
+    const escaped = "\\[a](/x y)";
+    expect(normalizeLinkDestinations(escaped)).toBe(escaped);
   });
 });

@@ -124,6 +124,34 @@ describe("MarkdownContent links", () => {
     );
   });
 
+  it("links a Windows or sandbox: path that holds a space as a file URL", () => {
+    const cases: [string, string][] = [
+      [
+        "[a](C:\\Users\\me\\My Docs\\a.png)",
+        "file:///C:/Users/me/My%20Docs/a.png",
+      ],
+      [
+        "[a](sandbox:/mnt/data/My Docs/a.epub)",
+        "file:///mnt/data/My%20Docs/a.epub",
+      ],
+      ["[a](\\\\srv\\My Docs\\a.png)", "%5C%5Csrv%5CMy%20Docs%5Ca.png"],
+    ];
+    for (const [md, href] of cases) {
+      const { container, unmount } = render(
+        <MarkdownContent>{md}</MarkdownContent>
+      );
+      expect(container.querySelector("a")!.getAttribute("href")).toBe(href);
+      unmount();
+    }
+  });
+
+  it("shows a link with a space inside a ~~~ block exactly as written", () => {
+    const md = "~~~\n[a](/My Docs/a.epub)\n~~~";
+    const { container } = render(<MarkdownContent>{md}</MarkdownContent>);
+    expect(container.querySelector("a")).toBeNull();
+    expect(container.textContent).toContain("[a](/My Docs/a.epub)");
+  });
+
   it("renders a link with a blanked scheme as an inert anchor", () => {
     const md =
       "[C:\\\\Users\\\\me\\\\report.docx](sandbox:/C:/Users/me/report.docx)";
