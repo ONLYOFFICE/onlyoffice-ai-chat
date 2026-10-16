@@ -28,6 +28,7 @@
   "OCR": "OCR",
   "Vision": "Vision",
   "FormAnalysis": "양식 분석",
+  "GenerateMeta": "메타데이터 생성",
   "Provider": "제공자",
   "EnterName": "이름 입력",
   "EnterURL": "URL 입력",

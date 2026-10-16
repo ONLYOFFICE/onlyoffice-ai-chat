@@ -33,6 +33,9 @@ describe("ACTION_REQUIREMENTS", () => {
     expect(ACTION_REQUIREMENTS[ActionType.FormAnalysis]).toBe(
       CapabilitiesUI.Chat
     );
+    expect(ACTION_REQUIREMENTS[ActionType.GenerateMeta]).toBe(
+      CapabilitiesUI.Chat
+    );
   });
 
   it("image-output action requires Image", () => {

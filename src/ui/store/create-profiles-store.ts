@@ -40,6 +40,7 @@ export interface ProfilesStoreState {
   ocrProfile: Profile | null;
   visionProfile: Profile | null;
   formAnalysisProfile: Profile | null;
+  generateMetaProfile: Profile | null;
   sessionChatProfile: Profile | null;
   /** Whether extended thinking is on — `reasoningLevel !== "off"`. */
   extendedThinking: boolean;
@@ -66,6 +67,7 @@ export interface ProfilesStoreState {
   setOcrProfile: (profile: Profile | null) => Promise<void>;
   setVisionProfile: (profile: Profile | null) => Promise<void>;
   setFormAnalysisProfile: (profile: Profile | null) => Promise<void>;
+  setGenerateMetaProfile: (profile: Profile | null) => Promise<void>;
   /**
    * Session-scoped chat profile pick (composer model picker, thread
    * open). `persistAssignment: true` — used by the composer's explicit
@@ -98,6 +100,7 @@ const FIELD_TO_ACTION = {
   ocrProfile: ActionType.OCR,
   visionProfile: ActionType.Vision,
   formAnalysisProfile: ActionType.FormAnalysis,
+  generateMetaProfile: ActionType.GenerateMeta,
 } as const satisfies Partial<Record<keyof ProfilesStoreState, ActionType>>;
 
 const TASK_FIELDS = Object.keys(FIELD_TO_ACTION) as Array<
@@ -279,6 +282,7 @@ export function createProfilesStore(deps: {
       ocrProfile: null,
       visionProfile: null,
       formAnalysisProfile: null,
+      generateMetaProfile: null,
       sessionChatProfile: null,
       extendedThinking: false,
       reasoningLevel: "off",
@@ -424,6 +428,7 @@ export function createProfilesStore(deps: {
             ocrProfile: update(state.ocrProfile),
             visionProfile: update(state.visionProfile),
             formAnalysisProfile: update(state.formAnalysisProfile),
+            generateMetaProfile: update(state.generateMetaProfile),
             sessionChatProfile: update(state.sessionChatProfile),
           };
         });
@@ -531,6 +536,10 @@ export function createProfilesStore(deps: {
       setFormAnalysisProfile: makeTaskSetter(
         "formAnalysisProfile",
         "formAnalysis"
+      ),
+      setGenerateMetaProfile: makeTaskSetter(
+        "generateMetaProfile",
+        "generateMeta"
       ),
 
       setSessionChatProfile: (profile, opts) => {

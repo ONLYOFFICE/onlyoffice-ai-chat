@@ -28,6 +28,7 @@
   "OCR": "OCR",
   "Vision": "Vision",
   "FormAnalysis": "Skjemaanalyse",
+  "GenerateMeta": "Metadatagenerering",
   "Provider": "Leverandør",
   "EnterName": "Skriv inn navn",
   "EnterURL": "Skriv inn URL",

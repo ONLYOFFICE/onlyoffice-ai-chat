@@ -28,6 +28,7 @@
   "OCR": "OCR",
   "Vision": "Зрение",
   "FormAnalysis": "Анализ форм",
+  "GenerateMeta": "Генерация метаданных",
   "Provider": "Провайдер",
   "EnterName": "Введите название",
   "EnterURL": "Введите URL-адрес",

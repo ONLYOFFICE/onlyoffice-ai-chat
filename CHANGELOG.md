@@ -21,6 +21,7 @@
 
 ### Added
 
+- `GenerateMeta` action type: a new assignment slot for metadata generation, shown on the Model Assignment page under "Override for tasks" and requiring the `Chat` capability. The server-side enum has to carry the same member before a binding can be saved.
 - Tool-prefs scopes: `setDisabled` / `getDisabled` and the `ToolPrefsStorage` disabled quartet take an optional `scope` (`"user"`, the default, or `"tenant"`), and `McpServersPage` takes a `toolPrefsScope` prop. A host that renders the page in its administrator settings passes `"tenant"` so a switched-off tool is off for every user; the composer's web-search toggle stays on the viewer's own list. A host without a tenant list ignores the scope (Bug 84381).
 
 ## 1.0.1

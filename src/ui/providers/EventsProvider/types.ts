@@ -193,7 +193,8 @@ export type ModelAssignmentTask =
   | "imageGeneration"
   | "ocr"
   | "vision"
-  | "formAnalysis";
+  | "formAnalysis"
+  | "generateMeta";
 
 /**
  * Fired whenever a profile is bound to or cleared from a task slot.

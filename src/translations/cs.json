@@ -28,6 +28,7 @@
   "OCR": "OCR",
   "Vision": "Rozpoznávání obrazu",
   "FormAnalysis": "Analýza formulářů",
+  "GenerateMeta": "Generování metadat",
   "Provider": "Poskytovatel",
   "EnterName": "Zadat název",
   "EnterURL": "Zadat URL",

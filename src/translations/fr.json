@@ -28,6 +28,7 @@
   "OCR": "OCR",
   "Vision": "Vision",
   "FormAnalysis": "Analyse de formulaires",
+  "GenerateMeta": "Génération de métadonnées",
   "Provider": "Fournisseur",
   "EnterName": "Saisissez le nom",
   "EnterURL": "Saisissez l'URL",

@@ -28,6 +28,7 @@
   "OCR": "OCR",
   "Vision": "Vision",
   "FormAnalysis": "Phân tích biểu mẫu",
+  "GenerateMeta": "Tạo siêu dữ liệu",
   "Provider": "Nhà cung cấp",
   "EnterName": "Nhập tên",
   "EnterURL": "Nhập URL",

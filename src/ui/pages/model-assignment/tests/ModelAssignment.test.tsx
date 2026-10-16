@@ -11,6 +11,7 @@ const mockSetImageGenerationProfile = vi.fn();
 const mockSetOcrProfile = vi.fn();
 const mockSetVisionProfile = vi.fn();
 const mockSetFormAnalysisProfile = vi.fn();
+const mockSetGenerateMetaProfile = vi.fn();
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -35,6 +36,7 @@ vi.mock("../../../store/context", () => ({
         ocrProfile: null,
         visionProfile: null,
         formAnalysisProfile: null,
+        generateMetaProfile: null,
         setDefaultProfile: mockSetDefaultProfile,
         setChatProfile: mockSetChatProfile,
         setSummarizationProfile: mockSetSummarizationProfile,
@@ -44,6 +46,7 @@ vi.mock("../../../store/context", () => ({
         setOcrProfile: mockSetOcrProfile,
         setVisionProfile: mockSetVisionProfile,
         setFormAnalysisProfile: mockSetFormAnalysisProfile,
+        setGenerateMetaProfile: mockSetGenerateMetaProfile,
       };
       return typeof selector === "function" ? selector(state) : state;
     },
@@ -141,6 +144,7 @@ describe("ModelAssignment", () => {
     expect(screen.getByTestId("field-OCR")).toBeInTheDocument();
     expect(screen.getByTestId("field-Vision")).toBeInTheDocument();
     expect(screen.getByTestId("field-FormAnalysis")).toBeInTheDocument();
+    expect(screen.getByTestId("field-GenerateMeta")).toBeInTheDocument();
   });
 
   it("shows DefaultModel as value for task fields when no override is set", () => {
@@ -185,6 +189,10 @@ describe("ModelAssignment", () => {
       "vision-ai"
     );
     expect(screen.getByTestId("field-FormAnalysis")).toHaveAttribute(
+      "data-icon",
+      "text-analysis-ai"
+    );
+    expect(screen.getByTestId("field-GenerateMeta")).toHaveAttribute(
       "data-icon",
       "text-analysis-ai"
     );
@@ -314,6 +322,26 @@ describe("ModelAssignment", () => {
     expect(mockSetFormAnalysisProfile).toHaveBeenCalledWith(null);
   });
 
+  it("calls setGenerateMetaProfile when selected", () => {
+    render(<ModelAssignment />);
+    const field = screen.getByTestId("field-GenerateMeta");
+    const btn = field.querySelector("[data-testid='combo-item-p1']");
+    fireEvent.click(btn!);
+    expect(mockSetGenerateMetaProfile).toHaveBeenCalledWith({
+      id: "p1",
+      name: "GPT-4",
+      capabilities: 0x01,
+    });
+  });
+
+  it("calls setGenerateMetaProfile with null when DefaultModel is chosen", () => {
+    render(<ModelAssignment />);
+    const field = screen.getByTestId("field-GenerateMeta");
+    const btn = field.querySelector("[data-testid='combo-item-default']");
+    fireEvent.click(btn!);
+    expect(mockSetGenerateMetaProfile).toHaveBeenCalledWith(null);
+  });
+
   it("filters profiles by Chat capability for chat-related tasks", () => {
     render(<ModelAssignment />);
     const field = screen.getByTestId("field-AIChat");
@@ -369,6 +397,7 @@ describe("ModelAssignment", () => {
       "field-OCR",
       "field-Vision",
       "field-FormAnalysis",
+      "field-GenerateMeta",
     ];
     for (const fieldId of fields) {
       const field = screen.getByTestId(fieldId);

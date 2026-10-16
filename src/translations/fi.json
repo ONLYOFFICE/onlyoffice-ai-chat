@@ -28,6 +28,7 @@
   "OCR": "OCR",
   "Vision": "Vision",
   "FormAnalysis": "Lomakeanalyysi",
+  "GenerateMeta": "Metatietojen luonti",
   "Provider": "Palveluntarjoaja",
   "EnterName": "Syötä nimi",
   "EnterURL": "Syötä URL",

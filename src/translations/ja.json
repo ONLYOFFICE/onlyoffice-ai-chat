@@ -28,6 +28,7 @@
   "OCR": "OCR",
   "Vision": "Vision",
   "FormAnalysis": "フォーム分析",
+  "GenerateMeta": "メタデータ生成",
   "Provider": "プロバイダー",
   "EnterName": "名前を入力",
   "EnterURL": "URLを入力",

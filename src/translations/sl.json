@@ -28,6 +28,7 @@
   "OCR": "OCR",
   "Vision": "Vision",
   "FormAnalysis": "Analiza obrazcev",
+  "GenerateMeta": "Ustvarjanje metapodatkov",
   "Provider": "Ponudnik",
   "EnterName": "Vnesi ime",
   "EnterURL": "Vnesi URL",

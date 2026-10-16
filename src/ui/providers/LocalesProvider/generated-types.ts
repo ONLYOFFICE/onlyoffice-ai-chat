@@ -73,6 +73,7 @@ export type TranslationKey =
   | "FinishAISetup"
   | "FinishAISetupDescription"
   | "FormAnalysis"
+  | "GenerateMeta"
   | "GetAPIKey"
   | "GoToAISettings"
   | "ImageGeneration"
