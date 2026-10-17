@@ -55,7 +55,11 @@ export interface ImagesContextValue {
     name: string
   ) => React.ComponentType<React.SVGProps<SVGSVGElement>> | null;
 
-  /** Resolve a provider logo URL by provider type. */
+  /**
+   * Resolve a provider logo URL by provider type, theme and pixel density.
+   * Bundled logos follow {@link iconFormat}: the SVG by default, or the
+   * raster that covers `scale` in `"png"` mode.
+   */
   getProviderImageSrc: (
     providerType: string,
     theme?: "light" | "dark",

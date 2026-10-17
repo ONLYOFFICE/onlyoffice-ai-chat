@@ -74,7 +74,7 @@ const result: ImageResult = getImageSrc("settings-icon", "light", 1);
 | --- | --- |
 | `getImageSrc(name, theme, scale)` | `{ src, isSvg }` for the resolved override or built-in |
 | `getIconComponent(name)` | The override component if any (for inline-SVG cases) |
-| `getProviderImageSrc(providerType, …)` | Provider-icon helper (`anthropic`, `openai`, …) |
+| `getProviderImageSrc(providerType, theme?, scale?)` | Provider-logo URL (`anthropic`, `openai`, …); follows `iconFormat` like `<Icon>` |
 
 ## Built-in icon names
 

@@ -5,6 +5,7 @@ import {
   getImageSrc,
   getProviderImageSrc,
   lightImages,
+  pickProviderImage,
 } from "../images";
 
 // ---------------------------------------------------------------------------
@@ -132,6 +133,58 @@ describe("images", () => {
       const src = getProviderImageSrc("anthropic");
       expect(typeof src).toBe("string");
       expect(src.length).toBeGreaterThan(0);
+    });
+
+    it("serves a different logo per theme", () => {
+      expect(getProviderImageSrc("openai", "dark")).not.toBe(
+        getProviderImageSrc("openai", "light")
+      );
+    });
+
+    it("resolves every scale and format to a logo", () => {
+      for (const format of ["svg", "png"] as const) {
+        for (const scale of [1, 1.25, 1.5, 1.75, 2, 3]) {
+          expect(
+            getProviderImageSrc("anthropic", "light", scale, format)
+          ).not.toBe("");
+        }
+      }
+    });
+  });
+
+  describe("pickProviderImage", () => {
+    const full = [
+      { scale: 1, src: "x.png" },
+      { scale: 1.5, src: "x@1.5x.png" },
+      { scale: 2, src: "x@2x.png" },
+      { scale: 2.5, src: "x.svg" },
+    ];
+    const rasterOnly = full.filter((e) => e.scale !== 2.5);
+
+    it("prefers the vector in svg mode", () => {
+      expect(pickProviderImage(full, 1, "svg")).toBe("x.svg");
+    });
+
+    it("picks the first raster covering the scale in png mode", () => {
+      expect(pickProviderImage(full, 1, "png")).toBe("x.png");
+      expect(pickProviderImage(full, 1.25, "png")).toBe("x@1.5x.png");
+      expect(pickProviderImage(full, 2, "png")).toBe("x@2x.png");
+    });
+
+    it("falls back to the vector once scale exceeds the densest raster", () => {
+      expect(pickProviderImage(full, 3, "png")).toBe("x.svg");
+    });
+
+    it("uses rasters when no vector ships", () => {
+      expect(pickProviderImage(rasterOnly, 1.25, "svg")).toBe("x@1.5x.png");
+      expect(pickProviderImage(rasterOnly, 3, "svg")).toBe("x@2x.png");
+      expect(pickProviderImage(rasterOnly, 3, "png")).toBe("x@2x.png");
+    });
+
+    it("uses the vector when no raster ships", () => {
+      expect(pickProviderImage([{ scale: 2.5, src: "x.svg" }], 1, "png")).toBe(
+        "x.svg"
+      );
     });
   });
 });

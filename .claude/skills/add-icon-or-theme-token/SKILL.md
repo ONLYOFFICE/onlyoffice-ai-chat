@@ -48,17 +48,22 @@ npm run generate:icons
 
 ### 2. Provider logos — a separate namespace, no codegen
 
-`src/assets/providers/light/` and `dark/` use a **different** convention:
-`<key>_light.png` / `<key>_dark.png`. These are **not** in `IconName` and
-never will be — the generator's `providers` bucket reads
+`src/assets/providers/light/` and `dark/` each hold the **full** set for
+a logo — an SVG too, since brand logos differ per theme:
+`<key>.svg`, `<key>.png`, `<key>@1.25x.png`, `<key>@1.5x.png`,
+`<key>@1.75x.png`, `<key>@2x.png`. Same base name in both folders, no
+theme suffix. Nothing goes in the `providers/` root. These are **not** in
+`IconName` and never will be — the generator's `providers` bucket reads
 `src/assets/providers/`, which holds only the two subdirectories, so it
 contributes nothing. That is intentional, not a bug to fix:
 `shared/images.ts` glob-imports these folders eagerly and resolves them
 through the `PROVIDER_ICON_NAMES` map via
-`getProviderImageSrc(providerType, theme)`, explicitly kept out of the
-general collections. Adding a logo means the two PNGs plus a map entry —
-no `generate:icons` run. Unmapped providers fall back to
-`custom_provider_<theme>.png`. See the `add-ai-provider` skill.
+`getProviderImageSrc(providerType, theme, scale, format)`, explicitly kept
+out of the general collections. Selection follows `iconFormat` the same
+way `<Icon>` does. The SVGs load as `<img>` URLs, never recoloured, so
+they keep their brand colours. Adding a logo means the files plus a map
+entry — no `generate:icons` run. Unmapped providers fall back to
+`custom_provider`. See the `add-ai-provider` skill.
 
 ### Drawing a new SVG
 
