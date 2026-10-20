@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 let mockUseShikiHighlighterReturn: unknown = "<highlighted />";
+let mockCore: { highlighter: unknown; languageId: string } | null = null;
 
-vi.mock("react-shiki", () => ({
+vi.mock("../shiki-bundle", () => ({
+  useShikiHighlighterCore: (language?: string) =>
+    mockCore && { ...mockCore, languageId: language ?? "plaintext" },
+}));
+
+vi.mock("react-shiki/core", () => ({
   default: ({
     children,
     className,
@@ -38,6 +44,27 @@ vi.mock("../styles.css", () => ({}));
 import { SyntaxHighlighter } from "../shiki-highlighter";
 
 describe("SyntaxHighlighter", () => {
+  beforeEach(() => {
+    mockCore = { highlighter: {}, languageId: "plaintext" };
+  });
+
+  it("renders the fallback pre while the highlighter or grammar loads", () => {
+    mockCore = null;
+    mockUseShikiHighlighterReturn = "<highlighted />";
+    const { container } = render(
+      <SyntaxHighlighter
+        code="  const x = 1;  "
+        language="typescript"
+        className="loading-class"
+        components={{} as never}
+      />
+    );
+    const pre = container.querySelector("pre");
+    expect(pre!.textContent).toBe("const x = 1;");
+    expect(pre!.className).toContain("loading-class");
+    expect(screen.queryByTestId("shiki-highlighter")).not.toBeInTheDocument();
+  });
+
   it("renders ShikiHighlighter when useShikiHighlighter returns truthy", () => {
     mockUseShikiHighlighterReturn = "<highlighted />";
     render(

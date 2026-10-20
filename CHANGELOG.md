@@ -2,6 +2,11 @@
 
 ## 1.0.2
 
+### Changed
+
+- Highlight code blocks through a fine-grained shiki bundle: the two kanagawa themes and 28 common languages (JS/TS/JSX/TSX, JSON, HTML, CSS/SCSS, XML, Markdown, YAML, TOML, INI, shell, PowerShell, Dockerfile, SQL, Python, Java, Kotlin, C#, C, C++, Go, Rust, PHP, Swift, diff), on the JavaScript regex engine. The full bundle `react-shiki` pulled in emitted all 66 themes, ~230 grammars and the oniguruma WASM into every consumer's build (~10 MB of chunks) although only two themes were ever drawn; a fence in any other language now renders as plain text. Each grammar is still fetched only when a block first needs it.
+- `shiki` is a new optional peer dependency (`^3.11.0`, already installed alongside `react-shiki`), and `SyntaxHighlighter`'s `theme` prop accepts only `"kanagawa-wave"` / `"kanagawa-lotus"`, since no other theme is loaded.
+
 ### Fixed
 
 - Refuse an approve / deny for a tool call that is no longer pending. The decision is now taken on the stored message: a call that already carries a result, or one in an earlier message of the thread, answers 409 instead of overwriting the result and running another assistant round (Bugs 84283, 84285, 84287, 84288, 84291).
