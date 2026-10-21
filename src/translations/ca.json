@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "S'ha desat el missatge a «{{folder}}»",
   "WebSearchKeySaved": "S'ha desat la clau API.",
   "WebSearchAvailable": "La cerca web està disponible al Xat d'IA.",
-  "Close": "Tanca"
+  "Close": "Tanca",
+  "AddKnowledgeContext": "Base de coneixement",
+  "AddKnowledgeContextDescription": "Connecteu una sala de coneixement perquè la IA pugui cercar als seus fitxers i citar-los en respondre en aquest xat.",
+  "DisconnectKnowledge": "Desconnectar la base de coneixement",
+  "FolderContextLabel": "Context: {{name}}",
+  "DisconnectFolderContext": "Desconnecta el context",
+  "InstructionsSource": "Instruccions",
+  "KnowledgeSource": "Coneixement",
+  "ContextSource": "Context"
 }

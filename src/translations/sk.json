@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Výzva bola uložená do „{{folder}}“",
   "WebSearchKeySaved": "API kľúč bol uložený.",
   "WebSearchAvailable": "Vyhľadávanie na webe je dostupné v AI Chat.",
-  "Close": "Zavrieť"
+  "Close": "Zavrieť",
+  "AddKnowledgeContext": "Znalostná databáza",
+  "AddKnowledgeContextDescription": "Pripojte znalostnú miestnosť, aby AI mohla prehľadávať jej súbory a citovať ich v odpovediach v tomto chate.",
+  "DisconnectKnowledge": "Odpojiť znalostnú databázu",
+  "FolderContextLabel": "Kontext: {{name}}",
+  "DisconnectFolderContext": "Odpojiť kontext",
+  "InstructionsSource": "Pokyny",
+  "KnowledgeSource": "Znalosti",
+  "ContextSource": "Kontext"
 }

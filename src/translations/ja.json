@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "プロンプトを「{{folder}}」に保存しました",
   "WebSearchKeySaved": "APIキーを保存しました。",
   "WebSearchAvailable": "AI チャットでWeb検索を利用できます。",
-  "Close": "閉じる"
+  "Close": "閉じる",
+  "AddKnowledgeContext": "ナレッジベース",
+  "AddKnowledgeContextDescription": "ナレッジルームを接続すると、AI がそのファイルを検索し、このチャットの回答で引用できるようになります。",
+  "DisconnectKnowledge": "ナレッジベースを切断",
+  "FolderContextLabel": "コンテキスト: {{name}}",
+  "DisconnectFolderContext": "コンテキストを切断",
+  "InstructionsSource": "指示",
+  "KnowledgeSource": "ナレッジ",
+  "ContextSource": "コンテキスト"
 }

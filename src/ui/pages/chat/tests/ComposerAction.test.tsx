@@ -16,6 +16,12 @@ vi.mock("../sub-components/ComposerActionSettings", () => ({
   ComposerActionSettings: () => <div data-testid="composer-action-settings" />,
 }));
 
+vi.mock("../sub-components/ComposerActionKnowledgeSettings", () => ({
+  ComposerActionKnowledgeSettings: () => (
+    <div data-testid="composer-action-knowledge-settings" />
+  ),
+}));
+
 vi.mock("../sub-components/ComposerActionSend", () => ({
   ComposerActionSend: () => <div data-testid="composer-action-send" />,
 }));
@@ -63,8 +69,12 @@ describe("ComposerAction", () => {
       screen.getByTestId("composer-action-attachment")
     ).toBeInTheDocument();
     expect(screen.getByTestId("composer-action-prompts")).toBeInTheDocument();
-    expect(screen.getByTestId("composer-action-settings")).toBeInTheDocument();
-    // The connected room lives at the top of the composer box, not here.
+    // The room pickers and the connected rooms live in the sources row at
+    // the top of the composer box, not here.
+    expect(screen.queryByTestId("composer-action-settings")).toBeNull();
+    expect(
+      screen.queryByTestId("composer-action-knowledge-settings")
+    ).toBeNull();
     expect(screen.queryByTestId("composer-room-button")).toBeNull();
     expect(screen.getByTestId("composer-action-send")).toBeInTheDocument();
   });
@@ -76,15 +86,13 @@ describe("ComposerAction", () => {
     expect(root.className).toContain("flex-col");
   });
 
-  it("groups attachment, prompts and settings on the left", () => {
+  it("groups attachment and prompts on the left", () => {
     render(<ComposerAction />);
     const attachment = screen.getByTestId("composer-action-attachment");
     const prompts = screen.getByTestId("composer-action-prompts");
-    const settings = screen.getByTestId("composer-action-settings");
     expect(attachment.parentElement).toBe(prompts.parentElement);
-    expect(settings.parentElement).toBe(prompts.parentElement);
-    // The cloud cog closes the left group.
-    expect(settings.nextElementSibling).toBeNull();
+    expect(attachment.nextElementSibling).toBe(prompts);
+    expect(prompts.nextElementSibling).toBeNull();
   });
 
   it("places send button in a separate container", () => {

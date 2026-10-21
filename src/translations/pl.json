@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Monit zapisany w folderze „{{folder}}”",
   "WebSearchKeySaved": "Klucz API został zapisany.",
   "WebSearchAvailable": "Wyszukiwanie w sieci jest dostępne w AI Chat.",
-  "Close": "Zamknij"
+  "Close": "Zamknij",
+  "AddKnowledgeContext": "Baza wiedzy",
+  "AddKnowledgeContextDescription": "Podłącz pokój wiedzy, aby AI mogła przeszukiwać jego pliki i cytować je w odpowiedziach na tym czacie.",
+  "DisconnectKnowledge": "Odłącz bazę wiedzy",
+  "FolderContextLabel": "Kontekst: {{name}}",
+  "DisconnectFolderContext": "Odłącz kontekst",
+  "InstructionsSource": "Instrukcje",
+  "KnowledgeSource": "Wiedza",
+  "ContextSource": "Kontekst"
 }

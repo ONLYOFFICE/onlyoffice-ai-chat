@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Запыт захаваны ў «{{folder}}»",
   "WebSearchKeySaved": "API-ключ захаваны.",
   "WebSearchAvailable": "Вэб-пошук даступны ў AI Chat.",
-  "Close": "Закрыць"
+  "Close": "Закрыць",
+  "AddKnowledgeContext": "База ведаў",
+  "AddKnowledgeContextDescription": "Падключыце пакой ведаў, каб ШІ мог шукаць у яго файлах і спасылацца на іх у адказах гэтага чата.",
+  "DisconnectKnowledge": "Адключыць базу ведаў",
+  "FolderContextLabel": "Кантэкст: {{name}}",
+  "DisconnectFolderContext": "Адключыць кантэкст",
+  "InstructionsSource": "Інструкцыі",
+  "KnowledgeSource": "Веды",
+  "ContextSource": "Кантэкст"
 }

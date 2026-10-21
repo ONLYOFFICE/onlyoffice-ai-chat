@@ -30,6 +30,17 @@ export class ContextEngine {
   }
 
   /**
+   * Rooms the user may connect as a knowledge base, grouped by cloud
+   * account. Empty when the adapter does not implement
+   * `getKnowledgeFolders`.
+   */
+  async getKnowledgeFolders(): Promise<ContextFolder[]> {
+    const { storage } = this.deps;
+    if (!storage.getKnowledgeFolders) return [];
+    return storage.getKnowledgeFolders();
+  }
+
+  /**
    * Skills of one room, identified the way `getContextFolders` named it.
    * Empty when the adapter does not implement `getRoomSkills`.
    */

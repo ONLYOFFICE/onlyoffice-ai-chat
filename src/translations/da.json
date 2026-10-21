@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Prompten er gemt i “{{folder}}”",
   "WebSearchKeySaved": "API-nøglen er gemt.",
   "WebSearchAvailable": "Websøgning er tilgængelig i AI Chat.",
-  "Close": "Luk"
+  "Close": "Luk",
+  "AddKnowledgeContext": "Vidensbase",
+  "AddKnowledgeContextDescription": "Tilslut et vidensrum, så AI kan søge i dets filer og citere dem i svarene i denne chat.",
+  "DisconnectKnowledge": "Afbryd vidensbase",
+  "FolderContextLabel": "Kontekst: {{name}}",
+  "DisconnectFolderContext": "Frakobl kontekst",
+  "InstructionsSource": "Instruktioner",
+  "KnowledgeSource": "Viden",
+  "ContextSource": "Kontekst"
 }

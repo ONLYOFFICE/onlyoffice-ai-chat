@@ -7,7 +7,11 @@ import {
 } from "../../core/actions/attachment-resolution";
 import { toChatError } from "../../core/services";
 import type { ChatErrorPayload, ChatEvent } from "../../core/services";
-import type { ContextRoomRef } from "../../core/storage";
+import type {
+  ContextRoomRef,
+  FolderContextRef,
+  KnowledgeRoomRef,
+} from "../../core/storage";
 import {
   patchToolCallArgs,
   patchToolCallProgress,
@@ -187,6 +191,10 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     toolProgress,
   } = useWidgetConfig();
   const selectedContextFolder = useCloudsStore((s) => s.selectedContextFolder);
+  const selectedKnowledgeFolder = useCloudsStore(
+    (s) => s.selectedKnowledgeFolder
+  );
+  const selectedFolderContext = useCloudsStore((s) => s.selectedFolderContext);
   const roomSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
   // Where the host asks for it, a connected room *is* the round's context:
@@ -196,10 +204,15 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   // point local storage at a scope it has never heard of, so the room
   // contributes its skills and nothing else. Disconnecting hands the scope
   // back to the host's value either way.
-  const contextEntityId =
-    contextRoomScopesRounds && selectedContextFolder
-      ? selectedContextFolder.room.id
-      : configuredContextEntityId;
+  // A folder connected as context through the host's picker is the most
+  // specific scope of all and wins over the room; it is gated the same way,
+  // since its id means as little to a remote-cloud host as the room's.
+  const contextEntityId = (() => {
+    if (!contextRoomScopesRounds) return configuredContextEntityId;
+    if (selectedFolderContext) return selectedFolderContext.room.id;
+    if (selectedContextFolder) return selectedContextFolder.room.id;
+    return configuredContextEntityId;
+  })();
   // The connected room, as the engine wants it: the reference plus the
   // skills the round may use — the list the store read when the room was
   // picked, minus the switched-off ones. The engine builds the index and
@@ -217,6 +230,30 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           }
         : undefined,
     [selectedContextFolder, roomSkills, disabledSkillIds]
+  );
+  // The connected knowledge base, as the host wants it: the reference only.
+  // `undefined` while none is connected — the field then stays out of
+  // `actionArgs`.
+  const knowledgeRoom = useMemo<KnowledgeRoomRef | undefined>(
+    () =>
+      selectedKnowledgeFolder
+        ? {
+            cloud: selectedKnowledgeFolder.cloud,
+            id: selectedKnowledgeFolder.room.id,
+          }
+        : undefined,
+    [selectedKnowledgeFolder]
+  );
+  // The connected context folder, the same way: the reference only.
+  const folderContext = useMemo<FolderContextRef | undefined>(
+    () =>
+      selectedFolderContext
+        ? {
+            cloud: selectedFolderContext.cloud,
+            id: selectedFolderContext.room.id,
+          }
+        : undefined,
+    [selectedFolderContext]
   );
 
   // Fields every request that *resumes the same thread* must carry — tool
@@ -237,6 +274,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         toolInstructions: currentToolInstructions(),
         prompt: systemPrompt,
         contextRoom,
+        knowledgeRoom,
+        folderContext,
         signal: ensureAbortSignal(),
       },
     }),
@@ -250,6 +289,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       currentToolInstructions,
       systemPrompt,
       contextRoom,
+      knowledgeRoom,
+      folderContext,
       ensureAbortSignal,
     ]
   );
@@ -1168,6 +1209,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         toolInstructions: currentToolInstructions(),
         prompt: systemPrompt,
         contextRoom,
+        knowledgeRoom,
+        folderContext,
       },
     });
 
@@ -1428,6 +1471,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           toolInstructions: currentToolInstructions(),
           prompt: systemPrompt,
           contextRoom,
+          knowledgeRoom,
+          folderContext,
         },
       });
 
@@ -1445,6 +1490,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       setAbortController,
       systemPrompt,
       contextRoom,
+      knowledgeRoom,
+      folderContext,
       threadId,
       truncateMessagesAfter,
       useMessageStore,

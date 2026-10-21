@@ -64,6 +64,19 @@ export type ActionArgs = {
    */
   contextRoom?: import("../storage").ContextRoomRef;
   /**
+   * The room connected as the knowledge base in the composer. Not consumed
+   * by the engine: the host reads it off the request and scopes its
+   * knowledge search tool to that room. Rides in `actionArgs` so every
+   * resume path carries it without further plumbing.
+   */
+  knowledgeRoom?: import("../storage").KnowledgeRoomRef;
+  /**
+   * The folder connected as the round's context in the composer. Not consumed
+   * by the engine: the host reads it off the request. Rides in `actionArgs`
+   * so every resume path carries it without further plumbing.
+   */
+  folderContext?: import("../storage").FolderContextRef;
+  /**
    * Thread the round belongs to. Threaded into
    * {@link ProviderCredentials.sessionId} by {@link providerFor}, which
    * turns it into an `x-session-id` header on the ONLYOFFICE provider.

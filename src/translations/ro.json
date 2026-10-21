@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Prompt salvat în „{{folder}}”",
   "WebSearchKeySaved": "Cheia API a fost salvată.",
   "WebSearchAvailable": "Căutarea pe web este disponibilă în AI Chat.",
-  "Close": "Închide"
+  "Close": "Închide",
+  "AddKnowledgeContext": "Bază de cunoștințe",
+  "AddKnowledgeContextDescription": "Conectați o cameră de cunoștințe pentru ca IA să poată căuta în fișierele ei și să le citeze în răspunsurile din acest chat.",
+  "DisconnectKnowledge": "Deconectați baza de cunoștințe",
+  "FolderContextLabel": "Context: {{name}}",
+  "DisconnectFolderContext": "Deconectează contextul",
+  "InstructionsSource": "Instrucțiuni",
+  "KnowledgeSource": "Cunoștințe",
+  "ContextSource": "Context"
 }

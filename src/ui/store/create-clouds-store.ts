@@ -42,6 +42,33 @@ export interface CloudsStoreState {
   selectContextFolder: (cloud: string, room: ContextRoom) => void;
   clearContextFolder: () => void;
   /**
+   * Rooms the user may connect as a knowledge base, grouped by cloud
+   * account — what `StorageAdapter.getKnowledgeFolders` last returned (via
+   * `ContextEngine`). Empty until fetched, when the host has no such
+   * method, or when the read failed.
+   */
+  knowledgeFolders: ContextFolder[];
+  fetchKnowledgeFolders: () => Promise<void>;
+  /**
+   * The knowledge base the user picked in the composer settings menu, with
+   * the cloud it came from — `null` until one is chosen. Session state
+   * only, like the context room. Sent with every round as
+   * `ActionArgs.knowledgeRoom`; the host scopes its knowledge search to it.
+   */
+  selectedKnowledgeFolder: SelectedContextFolder | null;
+  /** Pick a knowledge base; re-picking the connected one only takes over a new name. */
+  selectKnowledgeFolder: (cloud: string, room: ContextRoom) => void;
+  clearKnowledgeFolder: () => void;
+  /**
+   * The folder the user connected as the round's context through the host's
+   * own picker (any folder, not only a room) — `null` until one is chosen.
+   * Session state only. Sent with every round as `ActionArgs.folderContext`.
+   */
+  selectedFolderContext: SelectedContextFolder | null;
+  /** Connect a folder; re-picking the connected one only takes over a new name. */
+  selectFolderContext: (cloud: string, folder: ContextRoom) => void;
+  clearFolderContext: () => void;
+  /**
    * Skills of the connected room, as `StorageAdapter.getRoomSkills` last
    * returned them (via `ContextEngine`). Read once when the room is picked
    * and sent along with every round — the engine does not read them again.
@@ -148,6 +175,46 @@ export function createCloudsStore({
         roomSkills: [],
         disabledSkillIds: [],
       });
+    },
+    knowledgeFolders: [],
+    fetchKnowledgeFolders: async () => {
+      try {
+        const folders = await api.context.getKnowledgeFolders();
+        set({
+          knowledgeFolders: folders.filter((f) => f.rooms.length > 0),
+        });
+      } catch (error) {
+        logger.error("[clouds-store] getKnowledgeFolders failed", error);
+        set({ knowledgeFolders: [] });
+      }
+    },
+    selectedKnowledgeFolder: null,
+    selectKnowledgeFolder: (cloud, room) => {
+      const current = get().selectedKnowledgeFolder;
+      if (current?.cloud === cloud && current.room.id === room.id) {
+        if (current.room.name !== room.name) {
+          set({ selectedKnowledgeFolder: { cloud, room } });
+        }
+        return;
+      }
+      set({ selectedKnowledgeFolder: { cloud, room } });
+    },
+    clearKnowledgeFolder: () => {
+      set({ selectedKnowledgeFolder: null });
+    },
+    selectedFolderContext: null,
+    selectFolderContext: (cloud, folder) => {
+      const current = get().selectedFolderContext;
+      if (current?.cloud === cloud && current.room.id === folder.id) {
+        if (current.room.name !== folder.name) {
+          set({ selectedFolderContext: { cloud, room: folder } });
+        }
+        return;
+      }
+      set({ selectedFolderContext: { cloud, room: folder } });
+    },
+    clearFolderContext: () => {
+      set({ selectedFolderContext: null });
     },
     roomSkills: [],
     fetchRoomSkills: async () => {

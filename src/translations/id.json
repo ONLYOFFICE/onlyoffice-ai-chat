@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Prompt disimpan ke “{{folder}}”",
   "WebSearchKeySaved": "Kunci API disimpan.",
   "WebSearchAvailable": "Pencarian web tersedia di AI Chat.",
-  "Close": "Tutup"
+  "Close": "Tutup",
+  "AddKnowledgeContext": "Basis pengetahuan",
+  "AddKnowledgeContextDescription": "Hubungkan ruang pengetahuan agar AI dapat mencari di berkasnya dan mengutipnya saat menjawab di obrolan ini.",
+  "DisconnectKnowledge": "Putuskan basis pengetahuan",
+  "FolderContextLabel": "Konteks: {{name}}",
+  "DisconnectFolderContext": "Putuskan konteks",
+  "InstructionsSource": "Instruksi",
+  "KnowledgeSource": "Pengetahuan",
+  "ContextSource": "Konteks"
 }

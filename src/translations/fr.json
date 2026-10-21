@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Prompt enregistré dans « {{folder}} »",
   "WebSearchKeySaved": "Clé API enregistrée.",
   "WebSearchAvailable": "La recherche web est disponible dans Chat IA.",
-  "Close": "Fermer"
+  "Close": "Fermer",
+  "AddKnowledgeContext": "Base de connaissances",
+  "AddKnowledgeContextDescription": "Connectez une salle de connaissances pour que l'IA puisse rechercher dans ses fichiers et les citer dans ses réponses de cette discussion.",
+  "DisconnectKnowledge": "Déconnecter la base de connaissances",
+  "FolderContextLabel": "Contexte : {{name}}",
+  "DisconnectFolderContext": "Déconnecter le contexte",
+  "InstructionsSource": "Instructions",
+  "KnowledgeSource": "Connaissances",
+  "ContextSource": "Contexte"
 }

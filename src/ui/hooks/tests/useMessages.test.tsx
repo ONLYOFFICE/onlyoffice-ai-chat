@@ -29,6 +29,10 @@ const stores = {
       cloud: string;
       room: { id: string; name: string };
     } | null,
+    selectedFolderContext: null as {
+      cloud: string;
+      room: { id: string; name: string };
+    } | null,
     roomSkills: [] as { id: string; name: string; description: string }[],
     disabledSkillIds: [] as string[],
   },
@@ -198,6 +202,7 @@ beforeEach(() => {
   stores.messageState.hasMoreOlderMessages = false;
   stores.messageState._currentThreadId = "";
   stores.cloudsState.selectedContextFolder = null;
+  stores.cloudsState.selectedFolderContext = null;
   stores.cloudsState.roomSkills = [];
   stores.cloudsState.disabledSkillIds = [];
   stores.messageState._abortController = undefined;
@@ -1751,6 +1756,61 @@ describe("useMessages.regenerate", () => {
     expect(apiAi.regenerateStream.mock.calls[0][0].contextEntityId).toBe(
       "agent-ctx"
     );
+  });
+
+  it("with contextRoomScopesRounds a connected context folder wins over the room", async () => {
+    widgetConfig.contextEntityId = "agent-ctx";
+    widgetConfig.contextRoomScopesRounds = true;
+    stores.profilesState.chatProfile = profile;
+    stores.threadsState.threadId = "t1";
+    stores.cloudsState.selectedContextFolder = {
+      cloud: "nct2.onlyoffice.com",
+      room: { id: "r1", name: "Vacations" },
+    };
+    stores.cloudsState.selectedFolderContext = {
+      cloud: "nct2.onlyoffice.com",
+      room: { id: "f7", name: "Q3 reports" },
+    };
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: [{ type: "text", text: "hi" }] },
+    ];
+    apiAi.regenerateStream.mockReturnValue(arr([]));
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+
+    const arg = apiAi.regenerateStream.mock.calls[0][0];
+    expect(arg.contextEntityId).toBe("f7");
+    expect(arg.actionArgs.folderContext).toEqual({
+      cloud: "nct2.onlyoffice.com",
+      id: "f7",
+    });
+    expect(arg.actionArgs.contextRoom?.id).toBe("r1");
+  });
+
+  it("without contextRoomScopesRounds a connected context folder leaves the scope alone", async () => {
+    widgetConfig.contextEntityId = "agent-ctx";
+    stores.profilesState.chatProfile = profile;
+    stores.threadsState.threadId = "t1";
+    stores.cloudsState.selectedFolderContext = {
+      cloud: "nct2.onlyoffice.com",
+      room: { id: "f7", name: "Q3 reports" },
+    };
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: [{ type: "text", text: "hi" }] },
+    ];
+    apiAi.regenerateStream.mockReturnValue(arr([]));
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+
+    const arg = apiAi.regenerateStream.mock.calls[0][0];
+    expect(arg.contextEntityId).toBe("agent-ctx");
+    expect(arg.actionArgs.folderContext?.id).toBe("f7");
   });
 
   it("with contextRoomScopesRounds the connected room becomes the round's scope", async () => {

@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "הפרומפט נשמר בתיקייה „{{folder}}”",
   "WebSearchKeySaved": "מפתח ה-API נשמר.",
   "WebSearchAvailable": "חיפוש באינטרנט זמין בצ'אט AI.",
-  "Close": "סגירה"
+  "Close": "סגירה",
+  "AddKnowledgeContext": "מאגר ידע",
+  "AddKnowledgeContextDescription": "חברו חדר ידע כדי שהבינה המלאכותית תוכל לחפש בקבצים שלו ולצטט אותם בתשובות בצ'אט הזה.",
+  "DisconnectKnowledge": "ניתוק מאגר הידע",
+  "FolderContextLabel": "הקשר: {{name}}",
+  "DisconnectFolderContext": "נתק הקשר",
+  "InstructionsSource": "הוראות",
+  "KnowledgeSource": "ידע",
+  "ContextSource": "הקשר"
 }

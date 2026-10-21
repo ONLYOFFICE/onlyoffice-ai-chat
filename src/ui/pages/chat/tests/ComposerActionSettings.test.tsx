@@ -150,19 +150,29 @@ describe("ComposerActionSettings", () => {
     mockDropdownOpen = undefined;
   });
 
-  it("renders the cloud button with the Settings tooltip", () => {
+  it("renders an empty Skills slot as the trigger", () => {
     mockContextFolders = [
       { cloud: "a.example.com", rooms: [{ id: "r1", name: "Room 1" }] },
     ];
     render(<ComposerActionSettings />);
     expect(screen.getByTestId("dropdown-menu")).toBeInTheDocument();
-    const button = screen.getByTestId("composer-settings-button");
-    expect(button.textContent).toBe("btn-cloud");
-    // A filled glyph drawn upright — not the header's rotated cog.
-    expect(button.className).not.toContain("rotate-90");
-    expect(screen.getByTestId("tooltip-btn").getAttribute("data-tooltip")).toBe(
-      "Settings"
-    );
+    const slot = screen.getByTestId("composer-settings-button");
+    expect(slot).toHaveAttribute("data-source-kind", "skills");
+    expect(slot).toHaveAttribute("data-empty", "true");
+    expect(slot.textContent).toContain("InstructionsSource");
+  });
+
+  it("gives way to the connected room's own pill", () => {
+    mockContextFolders = [
+      { cloud: "a.example.com", rooms: [{ id: "r1", name: "Room 1" }] },
+    ];
+    mockSelectedContextFolder = {
+      cloud: "a.example.com",
+      room: { id: "r1", name: "Room 1" },
+    };
+    render(<ComposerActionSettings />);
+    expect(mockFetchContextFolders).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("dropdown-menu")).toBeNull();
   });
 
   it("heads the menu with the context prompt and an about hint", () => {
@@ -309,16 +319,16 @@ describe("ComposerActionSettings", () => {
       expect(mockSelectContextFolder).not.toHaveBeenCalled();
     });
 
-    it("room rows are plain leaves with the room icon — no toggle, unchecked by default", () => {
+    it("room rows are plain leaves with the skills icon — no toggle", () => {
       render(<ComposerActionSettings />);
       const rooms = cloudRows().flatMap((c) => c.subMenu!);
       expect(rooms).toHaveLength(3);
       for (const room of rooms) {
         expect(room.withToggle).toBeUndefined();
-        expect(room.checked).toBe(false);
+        expect(room.checked).toBeUndefined();
         expect(room.subMenu).toBeUndefined();
         const { container } = render(<>{room.icon}</>);
-        expect(container.textContent).toBe("btn-room");
+        expect(container.textContent).toBe("source-skills");
       }
     });
 
@@ -353,34 +363,6 @@ describe("ComposerActionSettings", () => {
       });
       const [, room] = mockSelectContextFolder.mock.calls[0];
       expect(room).toBe(mockContextFolders[0].rooms[1]);
-    });
-
-    it("marks the selected room, matching on cloud and room id", () => {
-      // Same room id under another cloud must stay unchecked.
-      mockContextFolders = [
-        { cloud: "a.example.com", rooms: [{ id: "r1", name: "Room A" }] },
-        { cloud: "b.example.com", rooms: [{ id: "r1", name: "Room B" }] },
-      ];
-      mockSelectedContextFolder = {
-        cloud: "b.example.com",
-        room: { id: "r1", name: "Room B" },
-      };
-      render(<ComposerActionSettings />);
-      const clouds = cloudRows();
-      expect(clouds[0].subMenu![0].checked).toBe(false);
-      expect(clouds[1].subMenu![0].checked).toBe(true);
-    });
-
-    it("a stale selection that no longer exists marks nothing", () => {
-      mockSelectedContextFolder = {
-        cloud: "gone.example.com",
-        room: { id: "r9", name: "Gone" },
-      };
-      render(<ComposerActionSettings />);
-      const checked = cloudRows()
-        .flatMap((c) => c.subMenu!)
-        .filter((r) => r.checked);
-      expect(checked).toHaveLength(0);
     });
 
     it("keeps the cloud row even for a single cloud", () => {
@@ -425,7 +407,7 @@ describe("ComposerActionSettings", () => {
       for (const row of items()) {
         expect(row.subMenu).toBeUndefined();
         const { container } = render(<>{row.icon}</>);
-        expect(container.textContent).toBe("btn-room");
+        expect(container.textContent).toBe("source-skills");
       }
     });
 
@@ -442,22 +424,6 @@ describe("ComposerActionSettings", () => {
         name: "Room 3",
       });
       expect(mockDropdownOpen).toBe(false);
-    });
-
-    it("marks the selected room by cloud and id", () => {
-      mockSelectedContextFolder = {
-        cloud: "b.example.com",
-        room: { id: "r1", name: "Room 3" },
-      };
-      render(<ComposerActionSettings />);
-      expect(items().map((i) => i.checked)).toEqual([false, false, true]);
-    });
-
-    it("draws a room, not a cloud, on the button", () => {
-      render(<ComposerActionSettings />);
-      expect(screen.getByTestId("composer-settings-button").textContent).toBe(
-        "btn-room"
-      );
     });
 
     it("keeps the heading above the room rows", () => {

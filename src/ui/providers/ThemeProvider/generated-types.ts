@@ -96,6 +96,18 @@ export interface ThemeTokens {
   "--chat-scroll-to-bottom-background-color"?: string;
   "--chat-scroll-to-bottom-border-color"?: string;
   "--chat-scroll-to-bottom-shadow"?: string;
+  "--chat-source-context-background-color"?: string;
+  "--chat-source-context-color"?: string;
+  "--chat-source-context-icon-color"?: string;
+  "--chat-source-empty-border-color"?: string;
+  "--chat-source-empty-color"?: string;
+  "--chat-source-hover-brightness"?: string;
+  "--chat-source-knowledge-background-color"?: string;
+  "--chat-source-knowledge-color"?: string;
+  "--chat-source-knowledge-icon-color"?: string;
+  "--chat-source-skills-background-color"?: string;
+  "--chat-source-skills-color"?: string;
+  "--chat-source-skills-icon-color"?: string;
   "--chat-user-message-background"?: string;
   "--chat-user-message-color"?: string;
   "--chat-welcome-color"?: string;

@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "İstem “{{folder}}” klasörüne kaydedildi",
   "WebSearchKeySaved": "API anahtarı kaydedildi.",
   "WebSearchAvailable": "Web araması AI Sohbet içinde kullanılabilir.",
-  "Close": "Kapat"
+  "Close": "Kapat",
+  "AddKnowledgeContext": "Bilgi tabanı",
+  "AddKnowledgeContextDescription": "Yapay zekânın dosyalarında arama yapıp bu sohbetteki yanıtlarda alıntı yapabilmesi için bir bilgi odası bağlayın.",
+  "DisconnectKnowledge": "Bilgi tabanı bağlantısını kes",
+  "FolderContextLabel": "Bağlam: {{name}}",
+  "DisconnectFolderContext": "Bağlamı kaldır",
+  "InstructionsSource": "Talimatlar",
+  "KnowledgeSource": "Bilgi",
+  "ContextSource": "Bağlam"
 }

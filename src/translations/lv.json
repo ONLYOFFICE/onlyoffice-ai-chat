@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Uzvedne saglabāta mapē “{{folder}}”",
   "WebSearchKeySaved": "API atslēga saglabāta.",
   "WebSearchAvailable": "Tīmekļa meklēšana ir pieejama: AI tērzēšana.",
-  "Close": "Aizvērt"
+  "Close": "Aizvērt",
+  "AddKnowledgeContext": "Zināšanu bāze",
+  "AddKnowledgeContextDescription": "Pievienojiet zināšanu istabu, lai MI varētu meklēt tās failos un atsaukties uz tiem, atbildot šajā tērzēšanā.",
+  "DisconnectKnowledge": "Atvienot zināšanu bāzi",
+  "FolderContextLabel": "Konteksts: {{name}}",
+  "DisconnectFolderContext": "Atvienot kontekstu",
+  "InstructionsSource": "Norādījumi",
+  "KnowledgeSource": "Zināšanas",
+  "ContextSource": "Konteksts"
 }

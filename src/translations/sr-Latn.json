@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Prompt je sačuvan u „{{folder}}”",
   "WebSearchKeySaved": "API ključ je sačuvan.",
   "WebSearchAvailable": "Pretraga veba je dostupna u AI Chat.",
-  "Close": "Zatvori"
+  "Close": "Zatvori",
+  "AddKnowledgeContext": "Baza znanja",
+  "AddKnowledgeContextDescription": "Povežite sobu znanja kako bi VI mogla da pretražuje njene datoteke i da ih citira u odgovorima u ovom ćaskanju.",
+  "DisconnectKnowledge": "Isključi bazu znanja",
+  "FolderContextLabel": "Kontekst: {{name}}",
+  "DisconnectFolderContext": "Isključi kontekst",
+  "InstructionsSource": "Uputstva",
+  "KnowledgeSource": "Znanje",
+  "ContextSource": "Kontekst"
 }

@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "提示詞已儲存至「{{folder}}」",
   "WebSearchKeySaved": "已儲存 API 金鑰。",
   "WebSearchAvailable": "現在可以在 AI Chat 中使用網頁搜尋。",
-  "Close": "關閉"
+  "Close": "關閉",
+  "AddKnowledgeContext": "知識庫",
+  "AddKnowledgeContextDescription": "連接知識房間，讓 AI 能搜尋其中的檔案並在此聊天的回答中引用。",
+  "DisconnectKnowledge": "中斷知識庫連接",
+  "FolderContextLabel": "情境：{{name}}",
+  "DisconnectFolderContext": "中斷情境連結",
+  "InstructionsSource": "指示",
+  "KnowledgeSource": "知識",
+  "ContextSource": "上下文"
 }

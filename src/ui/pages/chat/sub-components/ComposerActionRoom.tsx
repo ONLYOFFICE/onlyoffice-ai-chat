@@ -2,8 +2,8 @@ import React from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import type { DropDownItemProps } from "../../../components/dropdown-item/DropDownItem.types";
-import { cn } from "../../../../shared/utils";
 import { useStores } from "../../../store/context";
+import { ComposerSourcePill } from "./ComposerSourcePill";
 import { useWidgetConfig } from "../../../../widget-config";
 
 /**
@@ -74,73 +74,38 @@ const ComposerActionRoom = () => {
   // Nothing to switch and no way out: the room has nothing to show.
   if (items.length === 0 && footerItems.length === 0) return null;
 
-  // A bordered chip in the composer box, above the input: room icon, name,
-  // chevron — the same metrics as a combobox trigger, so it reads as a
-  // control rather than a tag.
+  // A purple pill in the sources row: the skills glyph, the room name and
+  // how many of its skills are switched on.
+  const enabledCount = roomSkills.filter(
+    (skill) => !disabledSkillIds.includes(skill.id)
+  ).length;
   const trigger = (
-    <div
+    <ComposerSourcePill
+      kind="skills"
+      label={selected.room.name}
+      meta={
+        roomSkills.length > 0
+          ? `${enabledCount}/${roomSkills.length}`
+          : undefined
+      }
+      isOpen={isOpen}
       data-testid="composer-room-button"
-      title={selected.room.name}
-      className={cn(
-        "inline-flex items-center gap-[4px] min-w-0 box-border cursor-pointer select-none",
-        "h-[var(--chat-composer-room-height,26px)] max-w-[var(--chat-composer-room-max-width,220px)] ps-[2px] pe-[4px]",
-        "rounded-[var(--input-border-radius,4px)] border",
-        "text-[var(--input-color)] text-[length:var(--chat-model-selector-font-size,var(--fs-12,12px))] leading-[var(--lh-16)]",
-        // A block on the composer surface, like the attachment chips: the
-        // input tokens are a different grey from the composer in the dark
-        // themes of hosts that give both their own surface.
-        isOpen
-          ? "bg-[var(--chat-composer-room-hover-background-color)] border-[var(--input-active-border-color)]"
-          : "bg-[var(--chat-composer-room-background-color)] border-[var(--chat-composer-room-border-color)] hover:bg-[var(--chat-composer-room-hover-background-color)]"
-      )}
-    >
-      {/* Both glyphs take the same paint as the model picker's chevron:
-          `--icon-button-color` is a dimmer grey in the dark themes and left
-          them washed out next to the white room name. */}
-      <IconButton
-        iconName="btn-room"
-        size={24}
-        color="var(--chat-composer-room-icon-color,var(--icon-normal))"
-        insideElement
-        disableHover
-        className="shrink-0"
-      />
-      <span dir="auto" className="min-w-0 truncate">
-        {selected.room.name}
-      </span>
-      <IconButton
-        iconName="arrow"
-        size={16}
-        width={7}
-        height={4}
-        color="var(--chat-composer-room-icon-color,var(--icon-normal))"
-        isStroke
-        insideElement
-        disableHover
-        className={cn("shrink-0 transition-transform", {
-          "rotate-180": isOpen,
-        })}
-      />
-    </div>
+    />
   );
 
-  // The box is a column of stretched children; the chip must keep its own
-  // width, so it gets a row of its own.
   return (
-    <div className="flex flex-row min-w-0">
-      <DropdownMenu
-        trigger={trigger}
-        items={items}
-        footerItems={footerItems}
-        open={isOpen}
-        onOpenChange={setIsOpen}
-        side="bottom"
-        align="start"
-        data-testid="composer-room-menu"
-        contentClassName="min-w-[var(--chat-composer-room-menu-min-width,240px)]"
-        maxWidth="min(var(--chat-composer-room-menu-max-width,var(--dropdown-menu-max-width,300px)), var(--radix-dropdown-menu-content-available-width))"
-      />
-    </div>
+    <DropdownMenu
+      trigger={trigger}
+      items={items}
+      footerItems={footerItems}
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      side="bottom"
+      align="start"
+      data-testid="composer-room-menu"
+      contentClassName="min-w-[var(--chat-composer-room-menu-min-width,240px)]"
+      maxWidth="min(var(--chat-composer-room-menu-max-width,var(--dropdown-menu-max-width,300px)), var(--radix-dropdown-menu-content-available-width))"
+    />
   );
 };
 

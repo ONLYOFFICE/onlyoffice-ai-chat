@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Prompt salvo em “{{folder}}”",
   "WebSearchKeySaved": "Chave de API salva.",
   "WebSearchAvailable": "A pesquisa na web está disponível no AI Chat.",
-  "Close": "Fechar"
+  "Close": "Fechar",
+  "AddKnowledgeContext": "Base de conhecimento",
+  "AddKnowledgeContextDescription": "Conecte uma sala de conhecimento para que a IA possa pesquisar seus arquivos e citá-los ao responder neste chat.",
+  "DisconnectKnowledge": "Desconectar base de conhecimento",
+  "FolderContextLabel": "Contexto: {{name}}",
+  "DisconnectFolderContext": "Desconectar contexto",
+  "InstructionsSource": "Instruções",
+  "KnowledgeSource": "Conhecimento",
+  "ContextSource": "Contexto"
 }

@@ -40,7 +40,8 @@ export interface WidgetConfig {
    * before (everything scopes by `entityId`).
    *
    * A room the user connects as context from the composer overrides this
-   * while {@link WidgetConfig.contextRoomScopesRounds} is on.
+   * while {@link WidgetConfig.contextRoomScopesRounds} is on, and a folder
+   * connected through the host's picker overrides both.
    */
   contextEntityId?: string;
   /**
@@ -73,6 +74,22 @@ export interface WidgetConfig {
    * account row would be a step with a single choice.
    */
   hideContextClouds?: boolean;
+  /**
+   * Leave the connected sources out of the composer: no chips for the
+   * skills room, the knowledge base and the context folder above the input,
+   * and no buttons to pick a room in the action row. For a host that shows
+   * and manages those sources somewhere else on the screen (DocSpace's AI
+   * project view lists them in a column beside the chat). The sources stay
+   * connected and still reach every round; only their controls move out.
+   */
+  hideComposerContext?: boolean;
+  /**
+   * Opens the host's folder picker for the composer's Context slot. Set →
+   * the slot shows as an empty "Context" pill until a folder is connected
+   * (the host calls the clouds store's `selectFolderContext` with the pick).
+   * Omitted → no Context slot; a connected folder still shows its pill.
+   */
+  onPickFolderContext?: () => void;
   /**
    * Where the "Read more" button in the context menu's hint points: the
    * host's article on connecting a room as chat context. Omitted → the

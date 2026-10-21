@@ -128,13 +128,23 @@ describe("ComposerActionRoom", () => {
       ];
     });
 
-    it("shows the room icon, name and a chevron as the trigger", () => {
+    it("shows a skills pill with the room name and a chevron as the trigger", () => {
       render(<ComposerActionRoom />);
       const button = screen.getByTestId("composer-room-button");
       expect(button.textContent).toContain("Vacations");
       expect(button.getAttribute("title")).toBe("Vacations");
-      expect(screen.getByTestId("icon-btn-btn-room")).toBeInTheDocument();
+      expect(button).toHaveAttribute("data-source-kind", "skills");
+      expect(button).not.toHaveAttribute("data-empty");
+      expect(screen.getByTestId("icon-btn-source-skills")).toBeInTheDocument();
       expect(screen.getByTestId("icon-btn-arrow")).toBeInTheDocument();
+    });
+
+    it("counts the switched-on skills on the pill", () => {
+      mockDisabledSkillIds = ["s2"];
+      render(<ComposerActionRoom />);
+      expect(screen.getByTestId("composer-room-button").textContent).toContain(
+        "2/3"
+      );
     });
 
     it("never reads the skills itself — the store does that on the pick", () => {

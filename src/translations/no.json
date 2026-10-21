@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Prompten er lagret i «{{folder}}»",
   "WebSearchKeySaved": "API-nøkkelen er lagret.",
   "WebSearchAvailable": "Nettsøk er tilgjengelig i AI Chat.",
-  "Close": "Lukk"
+  "Close": "Lukk",
+  "AddKnowledgeContext": "Kunnskapsbase",
+  "AddKnowledgeContextDescription": "Koble til et kunnskapsrom slik at AI kan søke i filene og sitere dem i svarene i denne chatten.",
+  "DisconnectKnowledge": "Koble fra kunnskapsbase",
+  "FolderContextLabel": "Kontekst: {{name}}",
+  "DisconnectFolderContext": "Koble fra kontekst",
+  "InstructionsSource": "Instruksjoner",
+  "KnowledgeSource": "Kunnskap",
+  "ContextSource": "Kontekst"
 }

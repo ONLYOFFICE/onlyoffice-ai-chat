@@ -44,3 +44,24 @@ export type ContextRoomRef = {
   id: string;
   skills?: RoomSkill[];
 };
+
+/**
+ * The knowledge base a round searches, as the composer sends it in
+ * `ActionArgs.knowledgeRoom`: the cloud and room id from
+ * `getKnowledgeFolders`. The widget only passes it back; the host scopes
+ * its knowledge search to that room.
+ */
+export type KnowledgeRoomRef = {
+  cloud: string;
+  id: string;
+};
+
+/**
+ * A folder connected as the round's context — any folder of the cloud, not
+ * only a room — as `ActionArgs.folderContext` carries it: the reference only.
+ * The host reads it off the request and decides what the folder contributes.
+ */
+export type FolderContextRef = {
+  cloud: string;
+  id: string;
+};

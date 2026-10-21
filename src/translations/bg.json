@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Подканата е запазена в „{{folder}}“",
   "WebSearchKeySaved": "API ключът е запазен.",
   "WebSearchAvailable": "Търсенето в мрежата е достъпно в AI Chat.",
-  "Close": "Затвори"
+  "Close": "Затвори",
+  "AddKnowledgeContext": "База знания",
+  "AddKnowledgeContextDescription": "Свържете стая със знания, за да може ИИ да търси в нейните файлове и да ги цитира в отговорите в този чат.",
+  "DisconnectKnowledge": "Прекъсване на базата знания",
+  "FolderContextLabel": "Контекст: {{name}}",
+  "DisconnectFolderContext": "Прекъсване на контекста",
+  "InstructionsSource": "Инструкции",
+  "KnowledgeSource": "Знания",
+  "ContextSource": "Контекст"
 }

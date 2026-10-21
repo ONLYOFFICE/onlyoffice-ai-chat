@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Poziv je shranjen v »{{folder}}«",
   "WebSearchKeySaved": "API ključ je shranjen.",
   "WebSearchAvailable": "Spletno iskanje je na voljo v storitvi AI klepet.",
-  "Close": "Zapri"
+  "Close": "Zapri",
+  "AddKnowledgeContext": "Baza znanja",
+  "AddKnowledgeContextDescription": "Povežite sobo znanja, da lahko UI išče po njenih datotekah in jih navaja v odgovorih v tem klepetu.",
+  "DisconnectKnowledge": "Odklopi bazo znanja",
+  "FolderContextLabel": "Kontekst: {{name}}",
+  "DisconnectFolderContext": "Odklopi kontekst",
+  "InstructionsSource": "Navodila",
+  "KnowledgeSource": "Znanje",
+  "ContextSource": "Kontekst"
 }

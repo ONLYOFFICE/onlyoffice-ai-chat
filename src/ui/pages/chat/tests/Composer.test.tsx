@@ -46,7 +46,19 @@ vi.mock("@assistant-ui/react", () => ({
 }));
 
 vi.mock("../sub-components/ComposerActionRoom", () => ({
-  ComposerActionRoom: () => null,
+  ComposerActionRoom: () => <div data-testid="composer-room-chip" />,
+}));
+vi.mock("../sub-components/ComposerActionKnowledge", () => ({
+  ComposerActionKnowledge: () => null,
+}));
+vi.mock("../sub-components/ComposerActionFolderContext", () => ({
+  ComposerActionFolderContext: () => null,
+}));
+vi.mock("../sub-components/ComposerActionSettings", () => ({
+  ComposerActionSettings: () => null,
+}));
+vi.mock("../sub-components/ComposerActionKnowledgeSettings", () => ({
+  ComposerActionKnowledgeSettings: () => null,
 }));
 
 // The real actions open menus and dialogs through portals; React still
@@ -81,6 +93,7 @@ function setupStores(overrides?: {
   hideProfilePicker?: boolean;
   entityId?: string;
   isStreamRunning?: boolean;
+  hideComposerContext?: boolean;
 }) {
   const attachmentsState = {
     attachmentFiles: overrides?.attachmentFiles ?? [],
@@ -111,6 +124,7 @@ function setupStores(overrides?: {
   mockUseWidgetConfig.mockReturnValue({
     hideProfilePicker: overrides?.hideProfilePicker ?? false,
     entityId: overrides?.entityId,
+    hideComposerContext: overrides?.hideComposerContext,
   });
 }
 
@@ -121,6 +135,18 @@ describe("Composer", () => {
     setupStores();
     render(<Composer />);
     expect(screen.getByTestId("composer-root")).toBeInTheDocument();
+  });
+
+  it("shows the connected sources above the input by default", () => {
+    setupStores();
+    render(<Composer />);
+    expect(screen.getByTestId("composer-room-chip")).toBeInTheDocument();
+  });
+
+  it("leaves the connected sources out when the host shows them elsewhere", () => {
+    setupStores({ hideComposerContext: true });
+    render(<Composer />);
+    expect(screen.queryByTestId("composer-room-chip")).toBeNull();
   });
 
   it("renders disclaimer text", () => {

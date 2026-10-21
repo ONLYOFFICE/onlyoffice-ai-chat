@@ -5,9 +5,11 @@ import type { DropDownItemProps } from "../../../components/dropdown-item/DropDo
 import { useStores } from "../../../store/context";
 import { useWidgetConfig } from "../../../../widget-config";
 import type { ContextFolder } from "../../../../core/storage";
+import { ComposerSourcePill } from "./ComposerSourcePill";
 
 /**
- * The composer's context picker: one row per cloud account the host reports,
+ * The empty Skills slot of the composer's sources row and its picker: one
+ * row per cloud account the host reports,
  * that account's rooms one level down — or, with `hideContextClouds`, the
  * rooms straight at the root. Attachment entries and the web-search
  * switch live in the paperclip menu next door, the reasoning "Effort" picker
@@ -15,8 +17,7 @@ import type { ContextFolder } from "../../../../core/storage";
  * so with no clouds to offer it is not rendered at all.
  */
 const ComposerActionSettings = () => {
-  const { Button, DropdownMenu, HelpButton, IconButton, TooltipIconButton } =
-    useComponents();
+  const { Button, DropdownMenu, HelpButton, IconButton } = useComponents();
   const { roomContextHelpUrl, hideContextClouds } = useWidgetConfig();
   const [isOpen, setIsOpen] = React.useState(false);
   const { useCloudsStore } = useStores();
@@ -35,25 +36,24 @@ const ComposerActionSettings = () => {
     void fetchContextFolders();
   }, [fetchContextFolders]);
 
-  // The glyph names the first level of the menu: a cloud where the rows are
-  // accounts, a room where the rooms are listed straight away.
+  // The empty Skills slot of the sources row; the menu below lists the
+  // rooms to connect.
   const trigger = (
-    <TooltipIconButton tooltip={t("Settings")} visible={!isOpen}>
-      <IconButton
-        iconName={hideContextClouds ? "btn-room" : "btn-cloud"}
-        size={20}
-        className="cursor-pointer rounded-[4px] outline-none text-[var(--composer-settings-button-color,var(--icon-button-color))] hover:enabled:text-[var(--composer-settings-button-hover-color,var(--text-normal))]"
-        isActive={isOpen}
-        data-testid="composer-settings-button"
-      />
-    </TooltipIconButton>
+    <ComposerSourcePill
+      kind="skills"
+      label={t("InstructionsSource")}
+      empty
+      isOpen={isOpen}
+      data-testid="composer-settings-button"
+    />
   );
 
-  // Nothing to offer, nothing to open: the cog only ever lists clouds.
-  if (contextFolders.length === 0) return null;
+  // Nothing to offer, nothing to open: the slot only ever lists clouds.
+  // A connected room shows as its own pill instead (ComposerActionRoom).
+  if (contextFolders.length === 0 || selectedContextFolder) return null;
 
-  // Room ids are only unique within their cloud, so a row's id and the
-  // selected-match carry both halves.
+  // Room ids are only unique within their cloud, so a row's id carries
+  // both halves.
   const roomRow = (
     cloud: string,
     room: ContextFolder["rooms"][number]
@@ -63,10 +63,14 @@ const ComposerActionSettings = () => {
       : `context-room:${room.id}`,
     text: room.name,
     "data-testid": "context-menu-room",
-    icon: <IconButton iconName="btn-room" size={24} disableHover />,
-    checked:
-      selectedContextFolder?.cloud === cloud &&
-      selectedContextFolder.room.id === room.id,
+    icon: (
+      <IconButton
+        iconName="source-skills"
+        size={24}
+        color="var(--chat-source-skills-icon-color)"
+        disableHover
+      />
+    ),
     onClick: () => {
       setIsOpen(false);
       selectContextFolder(cloud, room);

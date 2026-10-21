@@ -5,6 +5,8 @@ export type {
   ContextFolder,
   ContextRoom,
   ContextRoomRef,
+  FolderContextRef,
+  KnowledgeRoomRef,
   RoomSkill,
 } from "./context-folders";
 export type { McpServerConfig, McpServersStorage } from "./mcp-servers";

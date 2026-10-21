@@ -541,3 +541,82 @@ describe("createCloudsStore", () => {
     });
   });
 });
+
+describe("createCloudsStore - knowledge base", () => {
+  const legal = { id: "77", name: "Legal" };
+
+  it("starts with no knowledge bases and none connected", () => {
+    const store = makeStore();
+    expect(store.getState().knowledgeFolders).toEqual([]);
+    expect(store.getState().selectedKnowledgeFolder).toBeNull();
+  });
+
+  it("reads the knowledge bases through the api bridge, dropping empty clouds", async () => {
+    const getKnowledgeFolders = vi.fn().mockResolvedValue([
+      { cloud: "docspace", rooms: [legal] },
+      { cloud: "empty", rooms: [] },
+    ]);
+    const store = makeStore(null, { getKnowledgeFolders } as never);
+    await store.getState().fetchKnowledgeFolders();
+    expect(getKnowledgeFolders).toHaveBeenCalledTimes(1);
+    expect(store.getState().knowledgeFolders).toEqual([
+      { cloud: "docspace", rooms: [legal] },
+    ]);
+  });
+
+  it("keeps the menu alive when the read fails", async () => {
+    const getKnowledgeFolders = vi.fn().mockRejectedValue(new Error("boom"));
+    const store = makeStore(null, { getKnowledgeFolders } as never);
+    await store.getState().fetchKnowledgeFolders();
+    expect(store.getState().knowledgeFolders).toEqual([]);
+    expect(mockLoggerError).toHaveBeenCalled();
+  });
+
+  it("connects and disconnects a knowledge base without touching the context room", () => {
+    const store = makeStore();
+    store.getState().selectContextFolder("docspace", { id: "12", name: "Sales" });
+    store.getState().selectKnowledgeFolder("docspace", legal);
+    expect(store.getState().selectedKnowledgeFolder).toEqual({
+      cloud: "docspace",
+      room: legal,
+    });
+    expect(store.getState().selectedContextFolder?.room.id).toBe("12");
+
+    store.getState().selectKnowledgeFolder("docspace", {
+      ...legal,
+      name: "Legal EMEA",
+    });
+    expect(store.getState().selectedKnowledgeFolder?.room.name).toBe(
+      "Legal EMEA"
+    );
+
+    store.getState().clearKnowledgeFolder();
+    expect(store.getState().selectedKnowledgeFolder).toBeNull();
+    expect(store.getState().selectedContextFolder?.room.id).toBe("12");
+  });
+});
+
+describe("createCloudsStore - folder context", () => {
+  it("starts with no folder connected", () => {
+    const store = makeStore();
+    expect(store.getState().selectedFolderContext).toBeNull();
+  });
+
+  it("connects and disconnects a folder without touching the rooms", () => {
+    const store = makeStore();
+    store.getState().selectContextFolder("docspace", { id: "12", name: "Sales" });
+    store.getState().selectFolderContext("docspace", { id: "77", name: "Q3" });
+    expect(store.getState().selectedFolderContext).toEqual({
+      cloud: "docspace",
+      room: { id: "77", name: "Q3" },
+    });
+    expect(store.getState().selectedContextFolder?.room.id).toBe("12");
+
+    store.getState().selectFolderContext("docspace", { id: "77", name: "Q3 (final)" });
+    expect(store.getState().selectedFolderContext?.room.name).toBe("Q3 (final)");
+
+    store.getState().clearFolderContext();
+    expect(store.getState().selectedFolderContext).toBeNull();
+    expect(store.getState().selectedContextFolder?.room.id).toBe("12");
+  });
+});

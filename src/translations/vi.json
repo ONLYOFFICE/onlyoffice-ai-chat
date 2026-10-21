@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Đã lưu prompt vào “{{folder}}”",
   "WebSearchKeySaved": "Đã lưu khóa API.",
   "WebSearchAvailable": "Tìm kiếm web đã khả dụng trong AI Chat.",
-  "Close": "Đóng"
+  "Close": "Đóng",
+  "AddKnowledgeContext": "Cơ sở tri thức",
+  "AddKnowledgeContextDescription": "Kết nối phòng tri thức để AI có thể tìm kiếm trong các tệp của phòng và trích dẫn chúng khi trả lời trong cuộc trò chuyện này.",
+  "DisconnectKnowledge": "Ngắt kết nối cơ sở tri thức",
+  "FolderContextLabel": "Ngữ cảnh: {{name}}",
+  "DisconnectFolderContext": "Ngắt kết nối ngữ cảnh",
+  "InstructionsSource": "Hướng dẫn",
+  "KnowledgeSource": "Kiến thức",
+  "ContextSource": "Ngữ cảnh"
 }

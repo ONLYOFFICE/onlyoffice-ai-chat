@@ -11,6 +11,10 @@ import { useWidgetConfig } from "../../../../widget-config";
 import { useChatPasteAttachments } from "../useChatPasteAttachments";
 import { ComposerAction } from "./ComposerAction";
 import { ComposerActionRoom } from "./ComposerActionRoom";
+import { ComposerActionKnowledge } from "./ComposerActionKnowledge";
+import { ComposerActionFolderContext } from "./ComposerActionFolderContext";
+import { ComposerActionSettings } from "./ComposerActionSettings";
+import { ComposerActionKnowledgeSettings } from "./ComposerActionKnowledgeSettings";
 
 // Coarse-pointer devices (phones, tablets) must not autofocus the input:
 // focusing on mount pops the virtual keyboard over the chat before the user
@@ -39,7 +43,8 @@ const Composer = () => {
   const currentProfile = useProfilesStore(selectCurrentChatProfile);
   const isStreamRunning = useMessageStore((s) => s.isStreamRunning);
   const { t } = useI18n();
-  const { composerPlaceholder, composerDisabled } = useWidgetConfig();
+  const { composerPlaceholder, composerDisabled, hideComposerContext } =
+    useWidgetConfig();
   const composerRuntime = useComposerRuntime();
   const composerBridge = useComposerBridge();
   const rootRef = useRef<HTMLFormElement>(null);
@@ -141,7 +146,22 @@ const Composer = () => {
             : "cursor-text"
         }`}
       >
-        <ComposerActionRoom />
+        {hideComposerContext ? null : (
+          // The sources row: one slot per role — skills, knowledge, context
+          // — each a tinted pill once connected and a dashed placeholder
+          // that opens its picker while empty. A slot with nothing to offer
+          // renders nothing, and an empty row takes no space.
+          <div
+            data-testid="composer-sources"
+            className="flex flex-row flex-wrap gap-[6px] min-w-0 empty:hidden"
+          >
+            <ComposerActionRoom />
+            <ComposerActionSettings />
+            <ComposerActionKnowledge />
+            <ComposerActionKnowledgeSettings />
+            <ComposerActionFolderContext />
+          </div>
+        )}
         {attachmentFiles.length ||
         attachmentImages.length ||
         pendingAttachments.length ? (

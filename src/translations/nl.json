@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Prompt opgeslagen in “{{folder}}”",
   "WebSearchKeySaved": "API-sleutel opgeslagen.",
   "WebSearchAvailable": "Zoeken op het web is beschikbaar in AI Chat.",
-  "Close": "Sluiten"
+  "Close": "Sluiten",
+  "AddKnowledgeContext": "Kennisbank",
+  "AddKnowledgeContextDescription": "Verbind een kennisruimte zodat de AI in de bestanden kan zoeken en ze kan citeren in de antwoorden van deze chat.",
+  "DisconnectKnowledge": "Kennisbank loskoppelen",
+  "FolderContextLabel": "Context: {{name}}",
+  "DisconnectFolderContext": "Context loskoppelen",
+  "InstructionsSource": "Instructies",
+  "KnowledgeSource": "Kennis",
+  "ContextSource": "Context"
 }

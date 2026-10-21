@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "A prompt mentve a(z) „{{folder}}” mappába",
   "WebSearchKeySaved": "API kulcs mentve.",
   "WebSearchAvailable": "A webes keresés elérhető az AI Chat szolgáltatásban.",
-  "Close": "Bezárás"
+  "Close": "Bezárás",
+  "AddKnowledgeContext": "Tudásbázis",
+  "AddKnowledgeContextDescription": "Csatlakoztasson egy tudásszobát, hogy az MI kereshessen a fájljai között és hivatkozhasson rájuk ebben a csevegésben.",
+  "DisconnectKnowledge": "Tudásbázis leválasztása",
+  "FolderContextLabel": "Kontextus: {{name}}",
+  "DisconnectFolderContext": "Kontextus leválasztása",
+  "InstructionsSource": "Utasítások",
+  "KnowledgeSource": "Tudás",
+  "ContextSource": "Kontextus"
 }

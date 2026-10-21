@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Η οδηγία αποθηκεύτηκε στον φάκελο «{{folder}}»",
   "WebSearchKeySaved": "Το κλειδί API αποθηκεύτηκε.",
   "WebSearchAvailable": "Η αναζήτηση στο διαδίκτυο είναι διαθέσιμη στο AI Chat.",
-  "Close": "Κλείσιμο"
+  "Close": "Κλείσιμο",
+  "AddKnowledgeContext": "Βάση γνώσης",
+  "AddKnowledgeContextDescription": "Συνδέστε ένα δωμάτιο γνώσης ώστε η ΤΝ να αναζητά στα αρχεία του και να τα παραθέτει στις απαντήσεις αυτής της συνομιλίας.",
+  "DisconnectKnowledge": "Αποσύνδεση βάσης γνώσης",
+  "FolderContextLabel": "Πλαίσιο: {{name}}",
+  "DisconnectFolderContext": "Αποσύνδεση πλαισίου",
+  "InstructionsSource": "Οδηγίες",
+  "KnowledgeSource": "Γνώση",
+  "ContextSource": "Πλαίσιο"
 }

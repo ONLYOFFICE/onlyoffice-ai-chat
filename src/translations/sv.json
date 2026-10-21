@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Prompten har sparats i ”{{folder}}”",
   "WebSearchKeySaved": "API-nyckeln har sparats.",
   "WebSearchAvailable": "Webbsökning är tillgänglig i AI Chat.",
-  "Close": "Stäng"
+  "Close": "Stäng",
+  "AddKnowledgeContext": "Kunskapsbas",
+  "AddKnowledgeContextDescription": "Anslut ett kunskapsrum så att AI kan söka i dess filer och citera dem i svaren i den här chatten.",
+  "DisconnectKnowledge": "Koppla från kunskapsbas",
+  "FolderContextLabel": "Kontext: {{name}}",
+  "DisconnectFolderContext": "Koppla från kontext",
+  "InstructionsSource": "Instruktioner",
+  "KnowledgeSource": "Kunskap",
+  "ContextSource": "Kontext"
 }

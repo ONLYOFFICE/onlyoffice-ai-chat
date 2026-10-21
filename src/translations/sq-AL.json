@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Prompt-i u ruajt në “{{folder}}”",
   "WebSearchKeySaved": "Çelësi API u ruajt.",
   "WebSearchAvailable": "Kërkimi në ueb është i disponueshëm në AI Chat.",
-  "Close": "Mbyll"
+  "Close": "Mbyll",
+  "AddKnowledgeContext": "Baza e njohurive",
+  "AddKnowledgeContextDescription": "Lidhni një dhomë njohurish që IA të mund të kërkojë në skedarët e saj dhe t'i citojë ato në përgjigjet e kësaj bisede.",
+  "DisconnectKnowledge": "Shkëput bazën e njohurive",
+  "FolderContextLabel": "Konteksti: {{name}}",
+  "DisconnectFolderContext": "Shkëput kontekstin",
+  "InstructionsSource": "Udhëzimet",
+  "KnowledgeSource": "Njohuritë",
+  "ContextSource": "Konteksti"
 }

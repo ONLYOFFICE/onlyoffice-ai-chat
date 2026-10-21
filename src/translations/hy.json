@@ -164,5 +164,13 @@
   "PromptSavedToFolder": "Հրահանգը պահվեց «{{folder}}» թղթապանակում",
   "WebSearchKeySaved": "API բանալին պահպանված է։",
   "WebSearchAvailable": "Վեբ որոնումը հասանելի է AI Chat-ում։",
-  "Close": "Փակել"
+  "Close": "Փակել",
+  "AddKnowledgeContext": "Գիտելիքների բազա",
+  "AddKnowledgeContextDescription": "Միացրեք գիտելիքների սենյակ, որպեսզի ԱԲ-ն կարողանա որոնել նրա ֆայլերում և հղում կատարել դրանց այս զրույցի պատասխաններում։",
+  "DisconnectKnowledge": "Անջատել գիտելիքների բազան",
+  "FolderContextLabel": "Համատեքստ՝ {{name}}",
+  "DisconnectFolderContext": "Անջատել համատեքստը",
+  "InstructionsSource": "Հրահանգներ",
+  "KnowledgeSource": "Գիտելիքներ",
+  "ContextSource": "Համատեքստ"
 }

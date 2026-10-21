@@ -1,0 +1,114 @@
+import React from "react";
+import { useI18n } from "../../../providers/LocalesProvider";
+import { useComponents } from "../../../providers/ComponentsProvider";
+import type { DropDownItemProps } from "../../../components/dropdown-item/DropDownItem.types";
+import { useStores } from "../../../store/context";
+import type { ContextFolder } from "../../../../core/storage";
+import { ComposerSourcePill } from "./ComposerSourcePill";
+
+/**
+ * The empty Knowledge slot of the composer's sources row and its picker:
+ * the rooms the host offers as a searchable knowledge base, straight at the
+ * root — a knowledge room is searched, not read for skills, so it gets a
+ * slot of its own rather than a row among the skills rooms. With nothing to
+ * offer, or a knowledge base already connected, it is not rendered.
+ */
+const ComposerActionKnowledgeSettings = () => {
+  const { DropdownMenu, HelpButton, IconButton } = useComponents();
+  const [isOpen, setIsOpen] = React.useState(false);
+  const { useCloudsStore } = useStores();
+  const { t } = useI18n();
+  const knowledgeFolders = useCloudsStore((s) => s.knowledgeFolders);
+  const fetchKnowledgeFolders = useCloudsStore((s) => s.fetchKnowledgeFolders);
+  const selectedKnowledgeFolder = useCloudsStore(
+    (s) => s.selectedKnowledgeFolder
+  );
+  const selectKnowledgeFolder = useCloudsStore((s) => s.selectKnowledgeFolder);
+
+  // Read on mount so the button is already there (or already absent) the
+  // first time the bar renders, rather than popping in later.
+  React.useEffect(() => {
+    void fetchKnowledgeFolders();
+  }, [fetchKnowledgeFolders]);
+
+  // The empty Knowledge slot of the sources row.
+  const trigger = (
+    <ComposerSourcePill
+      kind="knowledge"
+      label={t("KnowledgeSource")}
+      empty
+      isOpen={isOpen}
+      data-testid="composer-knowledge-settings-button"
+    />
+  );
+
+  // Nothing to offer, nothing to open. A connected knowledge base shows as
+  // its own pill instead (ComposerActionKnowledge).
+  if (knowledgeFolders.length === 0 || selectedKnowledgeFolder) return null;
+
+  // Room ids are only unique within their cloud, so a row's id carries
+  // both halves.
+  const roomRow = (
+    cloud: string,
+    room: ContextFolder["rooms"][number]
+  ): DropDownItemProps => ({
+    id: `knowledge-room:${cloud}:${room.id}`,
+    text: room.name,
+    "data-testid": "knowledge-menu-room",
+    icon: (
+      <IconButton
+        iconName="source-knowledge"
+        size={24}
+        color="var(--chat-source-knowledge-icon-color)"
+        disableHover
+      />
+    ),
+    onClick: () => {
+      setIsOpen(false);
+      selectKnowledgeFolder(cloud, room);
+    },
+  });
+
+  const items: DropDownItemProps[] = knowledgeFolders.flatMap((folder) =>
+    folder.rooms.map((room) => roomRow(folder.cloud, room))
+  );
+
+  const header = (
+    <div
+      data-testid="composer-knowledge-settings-header"
+      className="flex items-center gap-[var(--dropdown-item-gap,10px)] ps-[var(--dropdown-item-padding-start-text,16px)] pe-[var(--dropdown-item-padding-end-control,8px)] pb-[4px] leading-[var(--lh-16)] text-[var(--text-secondary)]"
+    >
+      <span dir="auto" className="min-w-0 truncate">
+        {t("AddKnowledgeContext")}
+      </span>
+      <HelpButton
+        side="top"
+        align="start"
+        sideOffset={4}
+        aria-label={t("AddKnowledgeContext")}
+        data-testid="composer-knowledge-settings-help"
+        content={
+          <div className="flex flex-col items-start gap-[12px] p-[16px] max-w-[var(--composer-settings-hint-max-width,280px)] leading-[var(--lh-16)] text-[var(--text-normal)]">
+            <p>{t("AddKnowledgeContextDescription")}</p>
+          </div>
+        }
+      />
+    </div>
+  );
+
+  return (
+    <DropdownMenu
+      trigger={trigger}
+      items={items}
+      headerContent={header}
+      headerAtRootOnly
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      contentClassName="min-w-[var(--dropdown-context-menu-min-width)]"
+      maxWidth="min(var(--dropdown-context-menu-max-width), var(--radix-dropdown-menu-content-available-width))"
+      data-testid="composer-knowledge-settings-menu"
+    />
+  );
+};
+
+export { ComposerActionKnowledgeSettings };
