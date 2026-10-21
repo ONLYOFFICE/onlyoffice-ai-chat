@@ -122,10 +122,27 @@ const Composer = () => {
     bridge.setText = (text: string) => {
       composerRuntime.setText(text);
     };
-    return () => {
-      if (bridge.setText) {
-        bridge.setText = null;
+    // Same joining rule as a saved prompt (see `applyPrompt`). The caller sits
+    // outside the composer (a button above it), so focus is brought back here;
+    // `setText` re-renders the textarea, hence the post-paint placement.
+    bridge.insertText = (text: string) => {
+      const draft = composerRuntime.getState().text;
+      if (!draft.trim()) {
+        composerRuntime.setText(text);
+      } else {
+        const separator = draft.endsWith("\n") ? "" : "\n";
+        composerRuntime.setText(`${draft}${separator}${text}`);
       }
+      requestAnimationFrame(() => {
+        const textarea = rootRef.current?.querySelector("textarea");
+        if (!textarea) return;
+        textarea.focus();
+        textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+      });
+    };
+    return () => {
+      bridge.setText = null;
+      bridge.insertText = null;
     };
   }, [composerBridge, composerRuntime]);
 

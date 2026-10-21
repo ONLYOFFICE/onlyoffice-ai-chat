@@ -9,11 +9,18 @@ import {
 /**
  * Bridge between the imperative widget ref (lives at the widget root) and
  * the `Composer` (lives inside `AssistantRuntimeProvider`, where the
- * composer runtime is accessible). The composer registers its `setText`
- * implementation on mount; the imperative API reads it on demand.
+ * composer runtime is accessible). The composer registers its
+ * implementations on mount and clears them on unmount; callers read them on
+ * demand.
  */
 export type ComposerBridge = {
+  /** Replaces the draft. */
   setText: ((text: string) => void) | null;
+  /**
+   * Appends to the draft on its own line, keeping what the user already
+   * typed, and focuses the input with the caret at the end.
+   */
+  insertText?: ((text: string) => void) | null;
 };
 
 type ComposerBridgeRef = { current: ComposerBridge };

@@ -9,6 +9,14 @@ vi.mock("react-i18next", () => ({
 
 const mockUseStores = vi.fn();
 const mockSend = vi.fn();
+let mockDraft = "";
+const mockComposerRuntime = {
+  setText: vi.fn((text: string) => {
+    mockDraft = text;
+  }),
+  send: mockSend,
+  getState: () => ({ text: mockDraft }),
+};
 
 vi.mock("../../../store/context", () => ({
   useStores: () => mockUseStores(),
@@ -42,7 +50,7 @@ vi.mock("@assistant-ui/react", () => ({
       />
     ),
   },
-  useComposerRuntime: () => ({ setText: vi.fn(), send: mockSend }),
+  useComposerRuntime: () => mockComposerRuntime,
 }));
 
 vi.mock("../sub-components/ComposerActionRoom", () => ({
@@ -116,6 +124,63 @@ function setupStores(overrides?: {
 }
 
 import { Composer } from "../sub-components/Composer";
+import {
+  ComposerBridgeProvider,
+  type ComposerBridge,
+} from "../../../providers/ImperativeProvider";
+
+function renderWithBridge(draft: string) {
+  mockDraft = draft;
+  const bridgeRef: { current: ComposerBridge } = {
+    current: { setText: null },
+  };
+  const view = render(
+    <ComposerBridgeProvider bridgeRef={bridgeRef}>
+      <Composer />
+    </ComposerBridgeProvider>
+  );
+  return { bridgeRef, ...view };
+}
+
+describe("Composer bridge insertText", () => {
+  it("fills an empty draft", () => {
+    setupStores({ currentProfile: { id: "1", name: "GPT" } });
+    const { bridgeRef } = renderWithBridge("  ");
+    bridgeRef.current.insertText?.("quote");
+    expect(mockDraft).toBe("quote");
+  });
+
+  it("appends on its own line, keeping what the user typed", () => {
+    setupStores({ currentProfile: { id: "1", name: "GPT" } });
+    const { bridgeRef } = renderWithBridge("Translate:");
+    bridgeRef.current.insertText?.("quote");
+    expect(mockDraft).toBe("Translate:\nquote");
+  });
+
+  it("does not add a second line break", () => {
+    setupStores({ currentProfile: { id: "1", name: "GPT" } });
+    const { bridgeRef } = renderWithBridge("Translate:\n");
+    bridgeRef.current.insertText?.("quote");
+    expect(mockDraft).toBe("Translate:\nquote");
+  });
+
+  it("focuses the input", async () => {
+    setupStores({ currentProfile: { id: "1", name: "GPT" } });
+    const { bridgeRef } = renderWithBridge("");
+    bridgeRef.current.insertText?.("quote");
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.activeElement).toBe(screen.getByTestId("composer-input"));
+  });
+
+  it("is cleared when the composer unmounts", () => {
+    setupStores({ currentProfile: { id: "1", name: "GPT" } });
+    const { bridgeRef, unmount } = renderWithBridge("");
+    expect(bridgeRef.current.insertText).toBeTypeOf("function");
+    unmount();
+    expect(bridgeRef.current.insertText).toBeNull();
+    expect(bridgeRef.current.setText).toBeNull();
+  });
+});
 
 describe("Composer", () => {
   it("renders without crash", () => {
