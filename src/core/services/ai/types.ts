@@ -141,6 +141,20 @@ export type AIEngineDeps = {
   toolProgress?: boolean | (() => boolean);
 
   /**
+   * Let the model call several tools in one turn (default false). Off,
+   * every provider with a switch is asked for one call per turn. On, the
+   * switch is released and the engine settles the whole turn before the
+   * next provider round: adapter-served tools (and unavailable names) run
+   * together, and the calls that need the consumer — host tools, system
+   * tools awaiting approval — surface one `tool-call-pending` at a time,
+   * each answered through `approveToolCall` / `denyToolCall` as before;
+   * the provider is called again only once every call has a result.
+   * Gemini has no switch and always allows parallel calls. Pass a
+   * function to resolve lazily.
+   */
+  parallelToolCalls?: boolean | (() => boolean);
+
+  /**
    * Global cursor-pagination switch. When enabled, every full-history
    * read the engine performs (`sendWithStream` / `regenerateStream` /
    * tool-call resume) fetches `storage.messages.readByThread` in pages

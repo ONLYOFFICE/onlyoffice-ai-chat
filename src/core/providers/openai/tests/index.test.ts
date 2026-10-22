@@ -211,6 +211,23 @@ describe("OpenAIProvider", () => {
       );
     });
 
+    it("releases parallel_tool_calls when the engine asks for parallel calls", async () => {
+      chatCreateMock.mockResolvedValueOnce(
+        createMockStream([createFinishChunk()])
+      );
+      const p = new OpenAIProvider({ baseUrl: "https://x", apiKey: "sk" });
+      await drain(
+        p.sendMessage({
+          messages: [],
+          model: "gpt-4o",
+          systemPrompt: "",
+          tools: [{ name: "t", description: "d", inputSchema: {} }],
+          parallelToolCalls: true,
+        })
+      );
+      expect(chatCreateMock.mock.calls[0]?.[0]?.parallel_tool_calls).toBe(true);
+    });
+
     it("asks for the trailing usage chunk on every streaming request", async () => {
       chatCreateMock.mockResolvedValueOnce(
         createMockStream([createFinishChunk()])
@@ -268,6 +285,39 @@ describe("OpenAIProvider", () => {
       expect(payload.model).toBe("gpt-5.5");
       expect(payload.instructions).toBe("be nice");
       expect(payload.stream).toBe(true);
+    });
+
+    it("forwards parallel_tool_calls on the Responses payload", async () => {
+      responsesCreateMock
+        .mockResolvedValueOnce(responsesIter([minimalCompletion()]))
+        .mockResolvedValueOnce(responsesIter([minimalCompletion()]));
+      const p = new OpenAIProvider({ baseUrl: "https://x", apiKey: "sk" });
+      const tools = [{ name: "t", description: "d", inputSchema: {} }];
+      await drain(
+        p.sendMessage({
+          messages: [{ role: "user", content: "Q" }],
+          model: "gpt-5.5",
+          systemPrompt: "",
+          tools,
+          useResponsesApi: true,
+        })
+      );
+      await drain(
+        p.sendMessage({
+          messages: [{ role: "user", content: "Q" }],
+          model: "gpt-5.5",
+          systemPrompt: "",
+          tools,
+          useResponsesApi: true,
+          parallelToolCalls: true,
+        })
+      );
+      expect(responsesCreateMock.mock.calls[0]?.[0]?.parallel_tool_calls).toBe(
+        false
+      );
+      expect(responsesCreateMock.mock.calls[1]?.[0]?.parallel_tool_calls).toBe(
+        true
+      );
     });
 
     it("omits the reasoning summary on the one-shot Responses path", async () => {

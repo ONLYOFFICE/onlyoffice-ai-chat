@@ -228,6 +228,13 @@ export interface AIChatWidgetProps {
    * on by its own host. See {@link WidgetConfig.toolProgress}.
    */
   toolProgress?: boolean;
+  /**
+   * Let the model call several tools in one turn (default false). Switches
+   * `AIEngineDeps.parallelToolCalls` on for the in-process engine; a
+   * remote engine is switched on by its own host. Calls the widget runs
+   * itself still surface one at a time, each with its own approval.
+   */
+  parallelToolCalls?: boolean;
   /** Optional remote API routing — defaults to in-process engines. */
   apiConfig?: Partial<Pick<ServerAPIConfig, "origin" | "baseUrl" | "headers">>;
   /**
@@ -411,6 +418,7 @@ export const AIChatWidget = React.forwardRef<
       disableBuiltinImageTool,
       enablePagination,
       toolProgress,
+      parallelToolCalls,
       apiConfig,
       assistantActions,
       composerActions,
@@ -596,6 +604,7 @@ export const AIChatWidget = React.forwardRef<
         ...(disableBuiltinImageTool ? { disableBuiltinImageTool: true } : {}),
         ...(enablePagination ? { pagination: true } : {}),
         ...(toolProgress ? { toolProgress: true } : {}),
+        ...(parallelToolCalls ? { parallelToolCalls: true } : {}),
       });
 
       const ctx: AppContext = {
@@ -655,6 +664,7 @@ export const AIChatWidget = React.forwardRef<
       disableBuiltinImageTool,
       enablePagination,
       toolProgress,
+      parallelToolCalls,
     ]);
 
     // Tear down MCP servers when this widget instance is replaced (ctx

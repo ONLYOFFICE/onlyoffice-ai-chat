@@ -34,6 +34,12 @@ export type ActionArgs = {
   >;
   messages: ThreadMessageLike[];
   tools?: TMCPItem[];
+  /**
+   * Allow several tool calls per model turn. Mirrors
+   * `AIEngineDeps.parallelToolCalls`, resolved for the round; the chat
+   * action hands it to the provider as `SendMessageArgs.parallelToolCalls`.
+   */
+  parallelToolCalls?: boolean;
   /** Legacy extended-thinking switch; {@link reasoningLevel} wins when set. */
   isReasoning?: boolean;
   /** Depth of extended thinking for the round; providers clamp per model. */

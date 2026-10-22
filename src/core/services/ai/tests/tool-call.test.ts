@@ -193,6 +193,129 @@ describe("tool-call helpers", () => {
       );
     });
 
+    it("settles moreResults in the same write and resumes with the flag", async () => {
+      processStreamMock.mockImplementation(async function* () {
+        yield { type: "message-end" };
+      });
+      const update = vi.fn().mockResolvedValue(undefined);
+      const readByThread = vi.fn().mockResolvedValue([]);
+      const ctx = {
+        storage: { messages: { update, readByThread } },
+        parallelToolCalls: true,
+      } as never;
+
+      const events = [];
+      for await (const e of resumeChat(ctx, {
+        threadId: "t",
+        messageId: "m",
+        idx: 0,
+        message: message([
+          toolCallPart({ toolCallId: "a" }),
+          { type: "text", text: "and" },
+          toolCallPart({ toolCallId: "b" }),
+        ]),
+        result: "ra",
+        moreResults: [{ idx: 2, result: { b: 1 } }],
+        profile: { id: "p" } as never,
+        profileId: "p",
+      })) {
+        events.push(e);
+      }
+
+      expect(events).toEqual([{ type: "message-end" }]);
+      expect(update).toHaveBeenCalledTimes(1);
+      const written = update.mock.calls[0][1] as ThreadMessageLike;
+      const parts = written.content as unknown as { result?: unknown }[];
+      expect(parts[0].result).toBe("ra");
+      // Non-string results are serialised before they reach storage.
+      expect(parts[2].result).toBe(JSON.stringify({ b: 1 }));
+      expect(chatMock).toHaveBeenCalledWith(
+        expect.objectContaining({ parallelToolCalls: true })
+      );
+    });
+
+    it("surfaces the next unresolved call instead of the provider while parallel", async () => {
+      const update = vi.fn().mockResolvedValue(undefined);
+      const readAllowAlways = vi.fn().mockResolvedValue(["second"]);
+      const ctx = {
+        storage: {
+          messages: { update, readByThread: vi.fn() },
+          toolPrefs: { readAllowAlways },
+        },
+        parallelToolCalls: true,
+      } as never;
+      chatMock.mockClear();
+
+      const events = [];
+      for await (const e of resumeChat(ctx, {
+        threadId: "t",
+        messageId: "m",
+        idx: 0,
+        message: message([
+          toolCallPart({ toolCallId: "a" }),
+          toolCallPart({ toolCallId: "b", toolName: "second" }),
+        ]),
+        result: "ra",
+        profile: { id: "p" } as never,
+        profileId: "p",
+        entityId: "scope",
+      })) {
+        events.push(e);
+      }
+
+      expect(chatMock).not.toHaveBeenCalled();
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        type: "tool-call-pending",
+        idx: 1,
+        messageId: "m",
+        threadId: "t",
+        autoAllow: true,
+      });
+      const shown = (events[0] as { message: ThreadMessageLike }).message;
+      expect(shown.id).toBe("m");
+      expect(
+        (shown.content as unknown as { result?: unknown }[])[0].result
+      ).toBe("ra");
+      expect(readAllowAlways).toHaveBeenCalledWith("scope");
+    });
+
+    it("resumes the provider straight away without the flag, as before", async () => {
+      processStreamMock.mockImplementation(async function* () {
+        yield { type: "message-end" };
+      });
+      const update = vi.fn().mockResolvedValue(undefined);
+      const ctx = {
+        storage: {
+          messages: { update, readByThread: vi.fn().mockResolvedValue([]) },
+        },
+      } as never;
+      chatMock.mockClear();
+
+      const events = [];
+      for await (const e of resumeChat(ctx, {
+        threadId: "t",
+        messageId: "m",
+        idx: 0,
+        message: message([
+          toolCallPart({ toolCallId: "a" }),
+          toolCallPart({ toolCallId: "b" }),
+        ]),
+        result: "ra",
+        profile: { id: "p" } as never,
+        profileId: "p",
+      })) {
+        events.push(e);
+      }
+
+      expect(events).toEqual([{ type: "message-end" }]);
+      expect(chatMock).toHaveBeenCalledTimes(1);
+      const sent = (
+        chatMock.mock.calls as unknown as [[Record<string, unknown>]]
+      )[0][0];
+      expect(sent.parallelToolCalls).toBeFalsy();
+    });
+
     it("persists generate_image base64 to attachments and stores a ref marker", async () => {
       processStreamMock.mockImplementation(async function* () {});
       const update = vi.fn().mockResolvedValue(undefined);

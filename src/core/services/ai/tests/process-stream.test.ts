@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { findPendingToolCalls, resolvePendingToolCalls } from "../stream";
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { SendMessageResult } from "../../../../shared/send-message-args";
 import {
@@ -37,6 +38,73 @@ function makeStorage(opts?: { allowList?: string[]; mode?: string | null }) {
 async function* feed(items: SendMessageResult[]) {
   for (const item of items) yield item;
 }
+
+describe("findPendingToolCalls", () => {
+  it("lists every unresolved tool call in emission order", () => {
+    const message = {
+      role: "assistant",
+      content: [
+        { type: "text", text: "t" },
+        { type: "tool-call", toolCallId: "a", toolName: "x", args: {} },
+        {
+          type: "tool-call",
+          toolCallId: "b",
+          toolName: "y",
+          args: {},
+          result: "r",
+        },
+        { type: "tool-call", toolCallId: "c", toolName: "z", args: {} },
+      ],
+    } as ThreadMessageLike;
+    expect(findPendingToolCalls(message)).toEqual([1, 3]);
+  });
+
+  it("is empty for string content and for settled calls", () => {
+    expect(
+      findPendingToolCalls({
+        role: "assistant",
+        content: "hi",
+      } as ThreadMessageLike)
+    ).toEqual([]);
+    expect(
+      findPendingToolCalls({
+        role: "assistant",
+        content: [{ type: "tool-call", toolName: "x", args: {}, result: "r" }],
+      } as ThreadMessageLike)
+    ).toEqual([]);
+  });
+});
+
+describe("resolvePendingToolCalls", () => {
+  it("gives each call its own verdict, reading the permission state once", async () => {
+    const { storage, readAllowAlways } = makeStorage({ allowList: ["b"] });
+    const message = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "1", toolName: "a", args: {} },
+        { type: "tool-call", toolCallId: "2", toolName: "b", args: {} },
+        { type: "tool-call", toolCallId: "3", args: {} },
+      ],
+    } as ThreadMessageLike;
+    const out = await resolvePendingToolCalls(storage, {}, message);
+    expect(out).toEqual([
+      { idx: 0, toolName: "a", autoAllow: false },
+      { idx: 1, toolName: "b", autoAllow: true },
+      { idx: 2, toolName: null, autoAllow: false },
+    ]);
+    expect(readAllowAlways).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips the storage reads when nothing is pending", async () => {
+    const { storage, readAllowAlways } = makeStorage();
+    const out = await resolvePendingToolCalls(storage, {}, {
+      role: "assistant",
+      content: [{ type: "text", text: "t" }],
+    } as ThreadMessageLike);
+    expect(out).toEqual([]);
+    expect(readAllowAlways).not.toHaveBeenCalled();
+  });
+});
 
 describe("processStream", () => {
   beforeEach(() => {

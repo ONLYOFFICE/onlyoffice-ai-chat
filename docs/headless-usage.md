@@ -177,6 +177,29 @@ writes), pass them through `actionArgs.tools` — those surface as
 `tool-call-pending` events for you to handle, and resume via
 `ai.approveToolCall({ ..., result })` / `ai.denyToolCall(...)`.
 
+### Parallel tool calls
+
+By default every provider that has a switch is asked for one tool call
+per turn. `parallelToolCalls` releases it, so a model can call several
+tools at once (a sub-agent fanning out over a few lookups, say):
+
+```ts
+const ai = new AIEngine({ storage, toolsAdapter, parallelToolCalls: true });
+
+// The widget's in-process engine takes the same switch as a prop.
+<AIChatWidget parallelToolCalls /* … */ />
+```
+
+The engine settles the whole turn before the next provider round.
+Adapter-served tools that need no approval run side by side and are
+written back together; the calls that need you — tools from
+`actionArgs.tools`, system tools awaiting approval — surface as
+`tool-call-pending` one at a time, in the order the model emitted them,
+and each `approveToolCall` / `denyToolCall` either surfaces the next one
+or, once every call has a result, resumes the model. Nothing changes in
+how you handle the events. OpenAI (both APIs), Anthropic and Mistral
+honour the switch; Gemini always allows parallel calls.
+
 ### System (server-side) MCP tools
 
 `SystemToolsSource` is a built-in `ToolsAdapter` that connects to

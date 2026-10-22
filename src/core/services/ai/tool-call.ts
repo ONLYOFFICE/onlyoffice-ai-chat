@@ -20,6 +20,7 @@ import type { Profile } from "../../types";
 import {
   hasSendableContent,
   processStream,
+  resolvePendingToolCalls,
   stripUnresolvedToolCalls,
 } from "./stream";
 import type { ChatEvent } from "./types";
@@ -42,6 +43,19 @@ export type ToolCallContext = {
   persistIntervalMs?: number;
   /** Mirrors {@link AIEngineDeps.defaultToolPermissionMode} for the resumed stream. */
   defaultToolPermissionMode?: ToolPermissionMode;
+  /**
+   * Mirrors {@link AIEngineDeps.parallelToolCalls}, resolved for the
+   * round. On, {@link resumeChat} holds the provider round until every
+   * tool call of the message has a result, surfacing the next unresolved
+   * one instead; off, it resumes right after the one result it was given.
+   */
+  parallelToolCalls?: boolean;
+};
+
+/** One settled tool call: the part index and what the model should see. */
+export type ToolCallOutcome = {
+  idx: number;
+  result: unknown;
 };
 
 /**
@@ -291,6 +305,12 @@ export async function* resumeChat(
     idx: number;
     message: ThreadMessageLike;
     result: unknown;
+    /**
+     * Results of further calls of the same message, settled together with
+     * `idx` / `result` in one storage write — the batch of adapter tools
+     * a parallel turn ran side by side.
+     */
+    moreResults?: ReadonlyArray<ToolCallOutcome>;
     profile: Profile;
     profileId: string;
     isReasoning?: boolean;
@@ -309,42 +329,78 @@ export async function* resumeChat(
     fetch?: ActionArgs["fetch"];
   }
 ): AsyncGenerator<ChatEvent> {
-  const toolCall = readToolCall(input.message, input.idx);
-  if (!toolCall) return;
+  if (!readToolCall(input.message, input.idx)) return;
 
-  // Tool-generated images: persist the base64 to `storage.attachments`
-  // and swap it for a lightweight `{ data: { ref } }` marker before the
-  // result touches `storage.messages`. This is the single chokepoint for
-  // every tool-result path — engine auto-exec (`executeAdapterTool`),
-  // UI approve, and deny all funnel through here — so the megabyte-scale
-  // base64 never lands in the message and is never re-sent to the model.
-  //
-  // A tool result must reach the provider as a string; a raw object is
-  // rejected by the gateway when it deserializes messages.content (Bug
-  // 82862). Serialize any non-string result first, so that an object-
-  // shaped host result is both persisted as a string and recognised by
-  // the image detection below.
-  const result = await persistGeneratedImage(
-    ctx.storage,
-    toolCall.toolName,
-    normalizeToolResult(input.result),
-    {
-      messageId: input.messageId,
-      threadId: input.threadId,
-      entityId: input.entityId,
-    }
-  );
+  const outcomes: ToolCallOutcome[] = [
+    { idx: input.idx, result: input.result },
+    ...(input.moreResults ?? []),
+  ];
+  let updatedMessage = input.message;
+  for (const outcome of outcomes) {
+    const toolCall = readToolCall(updatedMessage, outcome.idx);
+    if (!toolCall) continue;
 
-  // Persist the tool result onto the assistant message that issued the
+    // Tool-generated images: persist the base64 to `storage.attachments`
+    // and swap it for a lightweight `{ data: { ref } }` marker before the
+    // result touches `storage.messages`. This is the single chokepoint for
+    // every tool-result path — engine auto-exec (`executeAdapterTool`),
+    // UI approve, and deny all funnel through here — so the megabyte-scale
+    // base64 never lands in the message and is never re-sent to the model.
+    //
+    // A tool result must reach the provider as a string; a raw object is
+    // rejected by the gateway when it deserializes messages.content (Bug
+    // 82862). Serialize any non-string result first, so that an object-
+    // shaped host result is both persisted as a string and recognised by
+    // the image detection below.
+    const result = await persistGeneratedImage(
+      ctx.storage,
+      toolCall.toolName,
+      normalizeToolResult(outcome.result),
+      {
+        messageId: input.messageId,
+        threadId: input.threadId,
+        entityId: input.entityId,
+      }
+    );
+    updatedMessage = replaceContentPart(updatedMessage, outcome.idx, {
+      ...toolCall,
+      result,
+    });
+  }
+
+  // Persist the tool result(s) onto the assistant message that issued the
   // call. The UI has already displayed it locally — see the post-
   // `tool-call-executed` handling in `useMessages` — so we don't yield a
   // synthetic `message-delta` here (that previously double-added the
   // message in the runtime list).
-  const updatedMessage = replaceContentPart(input.message, input.idx, {
-    ...toolCall,
-    result,
-  });
   await ctx.storage.messages.update(input.messageId, updatedMessage);
+
+  // A parallel turn is sent back to the model whole: while a call of the
+  // message is still unanswered, surface it instead of the provider
+  // round. The engine's `runChatStream` routes the event like any other —
+  // adapter tools run in-engine, the rest reach the consumer.
+  if (ctx.parallelToolCalls) {
+    const [next] = await resolvePendingToolCalls(
+      ctx.storage,
+      {
+        entityId: input.entityId,
+        defaultToolPermissionMode: ctx.defaultToolPermissionMode,
+        tools: input.tools,
+      },
+      updatedMessage
+    );
+    if (next) {
+      yield {
+        type: "tool-call-pending",
+        message: { ...updatedMessage, id: input.messageId },
+        idx: next.idx,
+        messageId: input.messageId,
+        threadId: input.threadId,
+        autoAllow: next.autoAllow,
+      };
+      return;
+    }
+  }
 
   const history = stripUnresolvedToolCalls(
     isPaginationEnabled(ctx.pagination)
@@ -363,6 +419,7 @@ export async function* resumeChat(
     threadId: input.threadId,
     messages: await resolveAttachmentRefs(history, ctx.storage.attachments),
     tools: input.tools,
+    parallelToolCalls: ctx.parallelToolCalls,
     prompt: input.prompt,
     toolInstructions: input.toolInstructions,
     isReasoning: input.isReasoning,

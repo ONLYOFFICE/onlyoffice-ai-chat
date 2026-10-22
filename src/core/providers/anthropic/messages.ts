@@ -148,8 +148,25 @@ const convertAssistantMessage = (
 
   let content: ContentBlockParam[] = [];
   let toolResults: ToolResultBlockParam[] = [];
+  let hasToolUse = false;
+
+  // Close the wire turn in progress: the assistant blocks, then the user
+  // message that answers its tool calls. Consecutive tool calls stay in
+  // one assistant message with their results in one user message — the
+  // shape the model produced when it called tools in parallel, and the one
+  // Anthropic expects a parallel round to come back in.
+  const flush = () => {
+    if (content.length) result.push({ role: "assistant", content });
+    if (toolResults.length) result.push({ role: "user", content: toolResults });
+    content = [];
+    toolResults = [];
+    hasToolUse = false;
+  };
 
   for (const part of message.content) {
+    // Anything streamed after a tool result belongs to the next round.
+    if (part.type !== "tool-call" && hasToolUse) flush();
+
     if (part.type === "reasoning") {
       // Only Anthropic's own thinking can go back as a `thinking` block:
       // the API verifies the signature, and reasoning streamed by another
@@ -195,21 +212,11 @@ const convertAssistantMessage = (
         name: part.toolName,
         input: part.args || {},
       });
-
-      result.push({ role: "assistant", content });
-
-      if (toolResults.length) {
-        result.push({ role: "user", content: toolResults });
-        toolResults = [];
-      }
-
-      content = [];
+      hasToolUse = true;
     }
   }
 
-  if (content.length) {
-    result.push({ role: "assistant", content });
-  }
+  flush();
 
   return result;
 };

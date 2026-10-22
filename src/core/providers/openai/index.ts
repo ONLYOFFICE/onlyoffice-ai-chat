@@ -146,7 +146,8 @@ class OpenAIProvider extends AbstractBaseProvider {
       return;
     }
 
-    const { messages, model, systemPrompt, tools, signal } = args;
+    const { messages, model, systemPrompt, tools, parallelToolCalls, signal } =
+      args;
     const reasoningLevel = resolveReasoningLevel(args);
 
     try {
@@ -157,6 +158,7 @@ class OpenAIProvider extends AbstractBaseProvider {
         ],
         model,
         tools: convertTools(tools ?? []),
+        parallelToolCalls,
         reasoningLevel,
         signal,
       });
@@ -184,7 +186,8 @@ class OpenAIProvider extends AbstractBaseProvider {
   protected async *sendMessageResponses(
     args: SendMessageArgs
   ): AsyncGenerator<SendMessageResult> {
-    const { messages, model, systemPrompt, tools, signal } = args;
+    const { messages, model, systemPrompt, tools, parallelToolCalls, signal } =
+      args;
     const reasoningLevel = resolveReasoningLevel(args);
 
     try {
@@ -197,9 +200,10 @@ class OpenAIProvider extends AbstractBaseProvider {
             instructions: systemPrompt,
             input,
             tools: responsesTools.length > 0 ? responsesTools : undefined,
-            // Force one tool call per turn. Only valid when tools are present.
+            // One call per turn unless the engine asked for parallel calls.
+            // Only valid when tools are present.
             ...(responsesTools.length > 0
-              ? { parallel_tool_calls: false }
+              ? { parallel_tool_calls: parallelToolCalls === true }
               : {}),
             ...this.reasoningResponsesFields(model, reasoningLevel, {
               summary,
@@ -295,6 +299,8 @@ class OpenAIProvider extends AbstractBaseProvider {
     messages: OpenAI.Chat.ChatCompletionMessageParam[];
     model: string;
     tools: OpenAI.Chat.ChatCompletionTool[];
+    /** Mirrors {@link SendMessageArgs.parallelToolCalls}. */
+    parallelToolCalls?: boolean;
     reasoningLevel: ReasoningLevel;
     signal?: AbortSignal;
   }) {
@@ -303,8 +309,11 @@ class OpenAIProvider extends AbstractBaseProvider {
         messages: params.messages,
         model: params.model,
         tools: params.tools.length > 0 ? params.tools : undefined,
-        // Force one tool call per turn. Only valid when tools are present.
-        ...(params.tools.length > 0 ? { parallel_tool_calls: false } : {}),
+        // One call per turn unless the engine asked for parallel calls.
+        // Only valid when tools are present.
+        ...(params.tools.length > 0
+          ? { parallel_tool_calls: params.parallelToolCalls === true }
+          : {}),
         stream: true,
         // Without this the usage counts never reach a streaming reply; the
         // backend appends them as one trailing chunk after `finish_reason`.

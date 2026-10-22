@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   buildToolContext,
   executeAdapterTool,
+  executeAdapterTools,
   mergeToolsByName,
   resolveToolSource,
 } from "../tools";
@@ -816,5 +817,176 @@ describe("executeAdapterTool progress", () => {
         })
       )
     ).rejects.toThrow("boom");
+  });
+});
+
+describe("executeAdapterTools", () => {
+  const collect = async (gen: AsyncGenerator<unknown>) => {
+    const events: unknown[] = [];
+    for await (const event of gen) events.push(event);
+    return events;
+  };
+
+  const twoCalls = {
+    type: "tool-call-pending",
+    threadId: "t",
+    messageId: "m",
+    idx: 0,
+    message: {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolName: "slow", args: { n: 1 } },
+        { type: "text", text: "and" },
+        { type: "tool-call", toolName: "fast", args: { n: 2 } },
+        { type: "tool-call", toolName: "ghost", args: {} },
+      ],
+    },
+  } as never;
+
+  it("dispatches the batch side by side and resumes once with every result", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const started: string[] = [];
+    const adapter: ToolsAdapter = {
+      getTools: vi.fn(),
+      callTool: vi.fn(async (name: string) => {
+        started.push(name);
+        if (name === "slow") await gate;
+        return `${name}-done`;
+      }),
+    };
+    resumeChatMock.mockClear();
+    resumeChatMock.mockImplementation(async function* () {
+      yield { type: "message-end" };
+    });
+
+    const run = collect(
+      executeAdapterTools(
+        makeStorage(),
+        adapter,
+        twoCalls,
+        [{ idx: 0 }, { idx: 2 }, { idx: 3, result: "preset" }],
+        {
+          profile: {} as never,
+          profileId: "p",
+          tools: [],
+          parallelToolCalls: true,
+        }
+      )
+    );
+    // Both dispatches are in flight before the slow one is released.
+    await vi.waitFor(() => expect(started).toEqual(["slow", "fast"]));
+    release();
+    const events = await run;
+
+    expect(events).toEqual([{ type: "message-end" }]);
+    // The preset result is recorded without a dispatch.
+    expect(adapter.callTool).toHaveBeenCalledTimes(2);
+    expect(resumeChatMock).toHaveBeenCalledTimes(1);
+    const [ctx, input] = resumeChatMock.mock.calls[0];
+    expect(ctx).toMatchObject({ parallelToolCalls: true });
+    expect(input).toMatchObject({
+      idx: 0,
+      result: "slow-done",
+      moreResults: [
+        { idx: 2, result: "fast-done" },
+        { idx: 3, result: "preset" },
+      ],
+    });
+  });
+
+  it("skips parts that are not tool calls and does nothing for an empty batch", async () => {
+    const adapter: ToolsAdapter = {
+      getTools: vi.fn(),
+      callTool: vi.fn().mockResolvedValue("x"),
+    };
+    resumeChatMock.mockClear();
+    const events = await collect(
+      executeAdapterTools(makeStorage(), adapter, twoCalls, [{ idx: 1 }], {
+        profile: {} as never,
+        profileId: "p",
+        tools: [],
+      })
+    );
+    expect(events).toEqual([]);
+    expect(adapter.callTool).not.toHaveBeenCalled();
+    expect(resumeChatMock).not.toHaveBeenCalled();
+  });
+
+  it("redraws every running card from its own log while progress is on", async () => {
+    const adapter: ToolsAdapter = {
+      getTools: vi.fn(),
+      callTool: vi.fn(async (name: string, _args, _entity, options) => {
+        options?.onprogress?.({ progress: 1, message: `${name} start` });
+        await Promise.resolve();
+        options?.onprogress?.({ progress: 2, message: `${name} end` });
+        return `${name}-done`;
+      }),
+    };
+    resumeChatMock.mockImplementation(async function* () {
+      yield { type: "message-end" };
+    });
+
+    const events = await collect(
+      executeAdapterTools(
+        makeStorage(),
+        adapter,
+        twoCalls,
+        [{ idx: 0 }, { idx: 2 }],
+        {
+          profile: {} as never,
+          profileId: "p",
+          tools: [],
+          toolProgress: true,
+        }
+      )
+    );
+
+    const deltas = events.filter(
+      (e) => (e as { type: string }).type === "message-delta"
+    ) as { message: { content: { artifact?: { progress: unknown[] } }[] } }[];
+    expect(deltas.length).toBeGreaterThan(0);
+    const last = deltas.at(-1)!.message.content;
+    expect(last[0].artifact).toEqual({
+      progress: [
+        { progress: 1, message: "slow start" },
+        { progress: 2, message: "slow end" },
+      ],
+    });
+    expect(last[2].artifact).toEqual({
+      progress: [
+        { progress: 1, message: "fast start" },
+        { progress: 2, message: "fast end" },
+      ],
+    });
+    expect(last[1].artifact).toBeUndefined();
+    expect(events.at(-1)).toEqual({ type: "message-end" });
+  });
+
+  it("rejects the whole batch when one dispatch throws", async () => {
+    const adapter: ToolsAdapter = {
+      getTools: vi.fn(),
+      callTool: vi.fn(async (name: string) => {
+        if (name === "fast") throw new Error("boom");
+        return "ok";
+      }),
+    };
+    resumeChatMock.mockClear();
+    await expect(
+      collect(
+        executeAdapterTools(
+          makeStorage(),
+          adapter,
+          twoCalls,
+          [{ idx: 0 }, { idx: 2 }],
+          {
+            profile: {} as never,
+            profileId: "p",
+            tools: [],
+          }
+        )
+      )
+    ).rejects.toThrow("boom");
+    expect(resumeChatMock).not.toHaveBeenCalled();
   });
 });

@@ -75,7 +75,8 @@ class AnthropicProvider extends AbstractBaseProvider {
   }
 
   async *sendMessage(args: SendMessageArgs): AsyncGenerator<SendMessageResult> {
-    const { messages, model, systemPrompt, tools, signal } = args;
+    const { messages, model, systemPrompt, tools, parallelToolCalls, signal } =
+      args;
     const support = this.reasoningSupportFor(
       model,
       getAnthropicReasoningSupport
@@ -99,7 +100,10 @@ class AnthropicProvider extends AbstractBaseProvider {
               stream: true,
               max_tokens: level !== "off" ? THINKING_MAX_TOKENS : 30000,
               ...(convertedTools.length > 0 && {
-                tool_choice: { disable_parallel_tool_use: true, type: "auto" },
+                tool_choice: {
+                  disable_parallel_tool_use: parallelToolCalls !== true,
+                  type: "auto",
+                },
               }),
               ...thinking,
             },

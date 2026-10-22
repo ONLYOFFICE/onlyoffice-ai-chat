@@ -35,6 +35,7 @@ import {
   readToolCall,
   readToolCallArgs,
   resumeChat,
+  type ToolCallOutcome,
 } from "./tool-call";
 import type { ChatEvent } from "./types";
 
@@ -271,6 +272,9 @@ export type AdapterRunContext = {
   /** Mirrors {@link AIEngineDeps.toolProgress}, resolved for this round. */
   toolProgress?: boolean;
 
+  /** Mirrors {@link AIEngineDeps.parallelToolCalls}, resolved for this round. */
+  parallelToolCalls?: boolean;
+
   /** Mirrors {@link AIEngineDeps.pagination} for resume-history reads. */
   pagination?: boolean | (() => boolean);
   /** Mirrors {@link AIEngineDeps.persistIntervalMs} for the resumed stream. */
@@ -341,21 +345,143 @@ export async function* executeAdapterTool(
     result = await dispatch();
   }
 
-  // Note: `generate_image` base64 → attachment-ref swap happens centrally
-  // in `resumeChat`, which every tool-result path funnels through.
+  yield* resumeAfterTools(storage, event, ctx, [{ idx: event.idx, result }]);
+}
+
+/**
+ * One call of a parallel batch: the part to settle and, for a name no
+ * dispatcher serves, the result to record without running anything.
+ */
+export type AdapterBatchItem = {
+  idx: number;
+  /** Preset result; when present the call is not dispatched. */
+  result?: unknown;
+};
+
+/**
+ * Run several adapter-served tool calls of one assistant message side by
+ * side and resume the chat once with every result — the parallel
+ * counterpart of {@link executeAdapterTool}. The calls are dispatched
+ * together and awaited together; with `toolProgress` on, every
+ * notification any of them reports redraws the message with the progress
+ * of all of them so far. A rejected dispatch rejects the whole batch,
+ * as a single failing call does today.
+ *
+ * @param storage - Storage adapter for persistence.
+ * @param adapter - The configured tools adapter, if any.
+ * @param event - The `tool-call-pending` event that paused the stream.
+ * @param batch - The calls to settle; see {@link AdapterBatchItem}.
+ * @param ctx - Resume context.
+ * @yields Progress deltas while the tools run, then the resumed round.
+ */
+export async function* executeAdapterTools(
+  storage: StorageAdapter,
+  adapter: ToolsAdapter | undefined,
+  event: Extract<ChatEvent, { type: "tool-call-pending" }>,
+  batch: ReadonlyArray<AdapterBatchItem>,
+  ctx: AdapterRunContext
+): AsyncGenerator<ChatEvent> {
+  const calls = batch.flatMap((item) => {
+    const toolCall = readToolCall(event.message, item.idx);
+    return toolCall ? [{ item, toolName: toolCall.toolName }] : [];
+  });
+  if (calls.length === 0) return;
+
+  const dispatchOne = (
+    call: (typeof calls)[number],
+    onprogress?: ProgressCallback
+  ): Promise<unknown> =>
+    "result" in call.item
+      ? Promise.resolve(call.item.result)
+      : dispatchAdapterTool(
+          storage,
+          adapter,
+          call.toolName,
+          readToolCallArgs(event.message, call.item.idx) as Record<
+            string,
+            unknown
+          >,
+          ctx.entityId,
+          ctx.webSearchFetch,
+          ctx.pickFetch,
+          ctx.signal,
+          ctx.entityMeta?.source,
+          ctx.skills,
+          onprogress
+        );
+
+  let results: unknown[];
+  if (ctx.toolProgress) {
+    // One log per call. A wake-up redraws every card from its log rather
+    // than carrying the notification itself: `streamWhileRunning` keeps
+    // only the latest emit, so two tools reporting at once must not race
+    // for one slot.
+    const logs = calls.map(() => createProgressLog());
+    const run = streamWhileRunning<void, unknown[]>((emit) =>
+      Promise.all(
+        calls.map((call, i) =>
+          dispatchOne(call, (progress) => {
+            if (logs[i].push(progress)) emit();
+          })
+        )
+      )
+    );
+    for (;;) {
+      const step = await run.next();
+      if (step.done) {
+        results = step.value;
+        break;
+      }
+      let shown = event.message;
+      calls.forEach((call, i) => {
+        shown = patchToolCallProgress(shown, call.item.idx, logs[i].entries());
+      });
+      yield {
+        type: "message-delta",
+        message: shown,
+        messageId: event.messageId,
+      };
+    }
+  } else {
+    results = await Promise.all(calls.map((call) => dispatchOne(call)));
+  }
+
+  yield* resumeAfterTools(
+    storage,
+    event,
+    ctx,
+    calls.map((call, i) => ({ idx: call.item.idx, result: results[i] }))
+  );
+}
+
+/**
+ * Hand the settled results to {@link resumeChat}. The `generate_image`
+ * base64 → attachment-ref swap happens there, the one chokepoint every
+ * tool-result path funnels through.
+ */
+async function* resumeAfterTools(
+  storage: StorageAdapter,
+  event: Extract<ChatEvent, { type: "tool-call-pending" }>,
+  ctx: AdapterRunContext,
+  outcomes: ReadonlyArray<ToolCallOutcome>
+): AsyncGenerator<ChatEvent> {
+  const [first, ...rest] = outcomes;
+  if (!first) return;
   yield* resumeChat(
     {
       storage,
       pagination: ctx.pagination,
       persistIntervalMs: ctx.persistIntervalMs,
       defaultToolPermissionMode: ctx.defaultToolPermissionMode,
+      parallelToolCalls: ctx.parallelToolCalls,
     },
     {
       threadId: event.threadId,
       messageId: event.messageId,
-      idx: event.idx,
+      idx: first.idx,
       message: event.message,
-      result,
+      result: first.result,
+      ...(rest.length > 0 ? { moreResults: rest } : {}),
       profile: ctx.profile,
       profileId: ctx.profileId,
       isReasoning: ctx.isReasoning,
