@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.2
+
+### Added
+
+- Token usage of every provider round is recorded on the reply as `metadata.steps[].usage` (`promptTokens`, `completionTokens`); a tool-call resume appends one step per round. OpenAI chat completions now requests `stream_options.include_usage`.
+- `parallelToolCalls` on `AIEngineDeps` and as an `AIChatWidget` prop lets the model call several tools in one turn. Adapter-served tools run side by side; calls that need the consumer still surface as `tool-call-pending` one at a time, and the model is resumed once every call has a result. Honoured by OpenAI (both APIs), Anthropic and Mistral; Gemini always allows it.
+
+### Fixed
+
+- Mistral streams dropped every tool call of a delta but the first.
+- Anthropic history sends a parallel round as one assistant message with one `tool_result` user message instead of alternating pairs.
+
 ## 1.0.1
 
 ### Fixed
