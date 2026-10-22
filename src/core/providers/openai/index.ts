@@ -306,6 +306,9 @@ class OpenAIProvider extends AbstractBaseProvider {
         // Force one tool call per turn. Only valid when tools are present.
         ...(params.tools.length > 0 ? { parallel_tool_calls: false } : {}),
         stream: true,
+        // Without this the usage counts never reach a streaming reply; the
+        // backend appends them as one trailing chunk after `finish_reason`.
+        stream_options: { include_usage: true },
         ...this.reasoningRequestFields(params.model, params.reasoningLevel),
         ...this.extraBody(params.model),
       } as OpenAI.Chat.ChatCompletionCreateParamsStreaming,

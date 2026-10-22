@@ -526,6 +526,55 @@ describe("processStream", () => {
     expect(content[content.length - 1]).toMatchObject({ type: "text" });
   });
 
+  it("appends the resumed round's usage step after the base message's steps", async () => {
+    const { storage } = makeStorage();
+    const base: ThreadMessageLike = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "c", toolName: "x", args: {} },
+      ],
+      metadata: {
+        custom: { keep: true },
+        steps: [{ usage: { promptTokens: 1, completionTokens: 2 } }],
+      },
+    } as ThreadMessageLike;
+    const stream = feed([
+      { role: "assistant", content: [{ type: "text", text: "after" }] },
+      {
+        isEnd: true,
+        responseMessage: {
+          role: "assistant",
+          content: [{ type: "text", text: "after-final" }],
+          metadata: {
+            steps: [{ usage: { promptTokens: 3, completionTokens: 4 } }],
+          },
+        } as ThreadMessageLike,
+      },
+    ]);
+    const events = [];
+    for await (const e of processStream(stream, {
+      storage,
+      threadId: "t",
+      isResume: true,
+      resumeMessageId: "existing",
+      resumeBaseMessage: base,
+    })) {
+      events.push(e);
+    }
+    const [delta, last] = events as { message: ThreadMessageLike }[];
+    // A delta of the new round has no step of its own yet: only the base's.
+    expect(delta.message.metadata?.steps).toEqual([
+      { usage: { promptTokens: 1, completionTokens: 2 } },
+    ]);
+    expect(last.message.metadata).toEqual({
+      custom: { keep: true },
+      steps: [
+        { usage: { promptTokens: 1, completionTokens: 2 } },
+        { usage: { promptTokens: 3, completionTokens: 4 } },
+      ],
+    });
+  });
+
   describe("periodic persistence", () => {
     // A stream that hands out deltas on demand so the test controls the
     // timer between them.

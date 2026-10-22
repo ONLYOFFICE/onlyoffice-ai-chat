@@ -142,10 +142,24 @@ function mergeResume(
 ): ThreadMessageLike {
   const baseContent = Array.isArray(base.content) ? base.content : [];
   const freshContent = Array.isArray(fresh.content) ? fresh.content : [];
+  // `metadata.steps` is one entry per provider round, so a resumed round
+  // appends its step after the ones the base already carries instead of
+  // replacing them; the rest of the metadata follows the fresh snapshot.
+  const baseSteps = base.metadata?.steps ?? [];
+  const freshSteps = fresh.metadata?.steps ?? [];
+  const metadata =
+    baseSteps.length > 0 || freshSteps.length > 0
+      ? {
+          ...base.metadata,
+          ...fresh.metadata,
+          steps: [...baseSteps, ...freshSteps],
+        }
+      : fresh.metadata;
   return {
     ...fresh,
     role: fresh.role ?? base.role,
     content: [...baseContent, ...freshContent],
+    ...(metadata ? { metadata } : {}),
   } as ThreadMessageLike;
 }
 

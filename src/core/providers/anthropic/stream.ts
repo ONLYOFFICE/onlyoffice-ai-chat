@@ -7,6 +7,7 @@ import type {
 } from "@assistant-ui/react";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { toChatError } from "../../services/ai/error";
+import { toStepUsage, withStepUsage } from "../usage";
 
 type ContentArray = (
   | TextMessagePart
@@ -269,12 +270,22 @@ export async function* processStream(
   stream: AnthropicStream
 ): AsyncGenerator<SendMessageResult> {
   let responseMessage: ThreadMessageLike = createEmptyResponse();
+  // Anthropic splits the counts across two frames: `message_start` carries
+  // the prompt side, `message_delta` the (cumulative) output side. Both are
+  // held here and stamped on the terminal snapshot.
+  let promptTokens: number | null = null;
+  let completionTokens: number | null = null;
 
   for await (const event of stream) {
     const prev = responseMessage;
     switch (event.type) {
       case "message_start":
         responseMessage = handleMessageStart(event);
+        promptTokens = event.message.usage?.input_tokens ?? null;
+        break;
+      case "message_delta":
+        promptTokens = event.usage?.input_tokens ?? promptTokens;
+        completionTokens = event.usage?.output_tokens ?? completionTokens;
         break;
       case "content_block_start":
         responseMessage = handleContentBlockStart(event, responseMessage);
@@ -283,7 +294,13 @@ export async function* processStream(
         responseMessage = handleContentBlockDelta(event, responseMessage);
         break;
       case "message_stop":
-        yield { isEnd: true, responseMessage };
+        yield {
+          isEnd: true,
+          responseMessage: withStepUsage(
+            responseMessage,
+            toStepUsage(promptTokens, completionTokens)
+          ),
+        };
         return;
       default:
         break;
@@ -291,13 +308,19 @@ export async function* processStream(
 
     // Only emit a snapshot when an event actually mutated the message. The
     // content handlers each return a fresh object, so an unchanged reference
-    // means a no-op event (ping, usage/`message_delta` frame,
-    // `content_block_stop`) — skip the redundant downstream write + re-render.
+    // means a no-op event (ping, `message_delta`, which only updates the
+    // usage counters, `content_block_stop`) — skip the redundant downstream write + re-render.
     if (responseMessage !== prev) yield responseMessage;
   }
 
   // Stream closed without a `message_stop` event (network interruption,
   // CDN timeout, etc.). Emit a terminal event so the caller finalizes
   // the message in storage instead of leaving it in a "forever streaming" state.
-  yield { isEnd: true, responseMessage };
+  yield {
+    isEnd: true,
+    responseMessage: withStepUsage(
+      responseMessage,
+      toStepUsage(promptTokens, completionTokens)
+    ),
+  };
 }

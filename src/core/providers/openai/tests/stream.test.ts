@@ -400,6 +400,45 @@ async function* toStream(chunks: ChatCompletionChunk[]) {
 }
 
 describe("openai/stream/processStream", () => {
+  it("waits for the trailing usage chunk and records it as a step", async () => {
+    const usageChunk = {
+      id: "u",
+      object: "chat.completion.chunk",
+      created: 0,
+      model: "m",
+      choices: [],
+      usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 },
+    } as unknown as ChatCompletionChunk;
+    const out = await collect(
+      processStream(
+        toStream([createTextDeltaChunk("hi"), createFinishChunk(), usageChunk])
+      )
+    );
+    const last = out[out.length - 1] as unknown as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.isEnd).toBe(true);
+    expect(last.responseMessage.content).toEqual([
+      { type: "text", text: "hi" },
+    ]);
+    expect(last.responseMessage.metadata?.steps).toEqual([
+      { usage: { promptTokens: 20, completionTokens: 5 } },
+    ]);
+  });
+
+  it("still ends cleanly when a backend sends no usage chunk", async () => {
+    const out = await collect(
+      processStream(toStream([createTextDeltaChunk("hi"), createFinishChunk()]))
+    );
+    const last = out[out.length - 1] as unknown as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.isEnd).toBe(true);
+    expect(last.responseMessage.metadata).toBeUndefined();
+  });
+
   it("yields snapshots then a terminal isEnd on finish", async () => {
     const out = await collect(
       processStream(toStream([createTextDeltaChunk("hi"), createFinishChunk()]))

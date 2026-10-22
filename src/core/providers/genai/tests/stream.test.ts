@@ -186,6 +186,35 @@ describe("genai/stream/processChunk", () => {
 });
 
 describe("genai/stream/processStream", () => {
+  it("records the last usageMetadata, folding thinking into completion", async () => {
+    const withUsage = (
+      c: GenerateContentResponse,
+      usageMetadata: Record<string, number>
+    ) => ({ ...c, usageMetadata }) as unknown as GenerateContentResponse;
+    const out = await drain(
+      processStream(
+        iter([
+          withUsage(chunk({ text: "hi" } as never), {
+            promptTokenCount: 10,
+            candidatesTokenCount: 1,
+          }),
+          withUsage(chunk({ text: "!" } as never), {
+            promptTokenCount: 10,
+            candidatesTokenCount: 4,
+            thoughtsTokenCount: 6,
+          }),
+        ])
+      )
+    );
+    const last = out[out.length - 1] as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.responseMessage.metadata?.steps).toEqual([
+      { usage: { promptTokens: 10, completionTokens: 10 } },
+    ]);
+  });
+
   it("yields snapshots and a terminal isEnd on stream end", async () => {
     const out = await drain(
       processStream(

@@ -5,6 +5,7 @@ import type {
 } from "@mistralai/mistralai/models/components";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { toChatError } from "../../services/ai/error";
+import { toStepUsage, withStepUsage } from "../usage";
 
 // ---------------------------------------------------------------------------
 // Response factories
@@ -155,7 +156,16 @@ export async function* processStream(
     responseMessage = handleTextContent(delta, responseMessage);
 
     if (choice.finishReason) {
-      yield { isEnd: true, responseMessage };
+      // Mistral puts the counts on the same chunk that carries the finish
+      // reason, so nothing has to be held back.
+      const usage = event.data.usage;
+      yield {
+        isEnd: true,
+        responseMessage: withStepUsage(
+          responseMessage,
+          toStepUsage(usage?.promptTokens, usage?.completionTokens)
+        ),
+      };
       return;
     }
 

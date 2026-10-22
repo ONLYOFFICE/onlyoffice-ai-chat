@@ -237,6 +237,51 @@ describe("anthropic/stream/handleContentBlockDelta", () => {
 });
 
 describe("anthropic/stream/processStream", () => {
+  it("records the round's usage from message_start + message_delta", async () => {
+    const out = await drain(
+      processStream(
+        iter([
+          makeEvent({
+            type: "message_start",
+            message: { role: "assistant", usage: { input_tokens: 12 } },
+          }),
+          makeEvent({
+            type: "content_block_start",
+            content_block: { type: "text", text: "hi" },
+          }),
+          makeEvent({
+            type: "message_delta",
+            delta: { stop_reason: "end_turn" },
+            usage: { output_tokens: 7 },
+          }),
+          makeEvent({ type: "message_stop" }),
+        ])
+      )
+    );
+    const last = out[out.length - 1] as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.responseMessage.metadata?.steps).toEqual([
+      { usage: { promptTokens: 12, completionTokens: 7 } },
+    ]);
+    // The usage-only frame must not produce a snapshot of its own.
+    expect(out).toHaveLength(3);
+  });
+
+  it("leaves metadata alone when no usage frame arrived", async () => {
+    const out = await drain(
+      processStream(
+        iter([
+          makeEvent({ type: "message_start", message: { role: "assistant" } }),
+          makeEvent({ type: "message_stop" }),
+        ])
+      )
+    );
+    const last = out[out.length - 1] as { responseMessage: ThreadMessageLike };
+    expect(last.responseMessage.metadata).toBeUndefined();
+  });
+
   it("yields snapshots and a terminal isEnd on message_stop", async () => {
     const out = await drain(
       processStream(

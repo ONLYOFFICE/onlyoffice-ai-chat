@@ -147,6 +147,32 @@ describe("mistral/stream/getChoiceFromEvent", () => {
 });
 
 describe("mistral/stream/processStream", () => {
+  it("records the usage carried by the finishing chunk", async () => {
+    const finish = makeEvent({}, "stop") as unknown as {
+      data: { usage?: Record<string, number> };
+    };
+    finish.data.usage = {
+      promptTokens: 8,
+      completionTokens: 2,
+      totalTokens: 10,
+    };
+    const out = await drain(
+      processStream(
+        iter([
+          makeEvent({ content: "hi" }),
+          finish as unknown as CompletionEvent,
+        ])
+      )
+    );
+    const last = out[out.length - 1] as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.responseMessage.metadata?.steps).toEqual([
+      { usage: { promptTokens: 8, completionTokens: 2 } },
+    ]);
+  });
+
   it("yields snapshots and isEnd on finishReason", async () => {
     const out = await drain(
       processStream(iter([makeEvent({ content: "hi" }), makeEvent({}, "stop")]))

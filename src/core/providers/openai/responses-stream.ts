@@ -5,6 +5,7 @@ import type {
 } from "@assistant-ui/react";
 import type { ResponseStreamEvent } from "openai/resources/responses/responses";
 import type { SendMessageResult } from "../../../shared/send-message-args";
+import { toStepUsage, withStepUsage } from "../usage";
 import {
   createEmptyResponse,
   createErrorResponse,
@@ -212,7 +213,14 @@ export async function* processResponsesStream(
           responseMessage = finalizeReasoning(responseMessage, true);
           hasUnfinalizedReasoning = false;
         }
-        yield { isEnd: true, responseMessage };
+        const usage = event.response.usage;
+        yield {
+          isEnd: true,
+          responseMessage: withStepUsage(
+            responseMessage,
+            toStepUsage(usage?.input_tokens, usage?.output_tokens)
+          ),
+        };
         return;
       }
 
