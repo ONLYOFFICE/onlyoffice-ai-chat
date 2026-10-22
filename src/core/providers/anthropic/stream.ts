@@ -309,7 +309,8 @@ export async function* processStream(
     // Only emit a snapshot when an event actually mutated the message. The
     // content handlers each return a fresh object, so an unchanged reference
     // means a no-op event (ping, `message_delta`, which only updates the
-    // usage counters, `content_block_stop`) — skip the redundant downstream write + re-render.
+    // usage counters, `content_block_stop`) — skip the redundant downstream
+    // write + re-render.
     if (responseMessage !== prev) yield responseMessage;
   }
 

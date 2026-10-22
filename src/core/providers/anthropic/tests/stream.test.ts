@@ -269,6 +269,52 @@ describe("anthropic/stream/processStream", () => {
     expect(out).toHaveLength(3);
   });
 
+  it("records usage on a stream that closed without message_stop", async () => {
+    const out = await drain(
+      processStream(
+        iter([
+          makeEvent({
+            type: "message_start",
+            message: { role: "assistant", usage: { input_tokens: 3 } },
+          }),
+          makeEvent({
+            type: "content_block_start",
+            content_block: { type: "text", text: "cut" },
+          }),
+          makeEvent({
+            type: "message_delta",
+            delta: { stop_reason: "end_turn" },
+            usage: { output_tokens: 2 },
+          }),
+        ])
+      )
+    );
+    const last = out[out.length - 1] as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.isEnd).toBe(true);
+    expect(last.responseMessage.metadata?.steps).toEqual([
+      { usage: { promptTokens: 3, completionTokens: 2 } },
+    ]);
+  });
+
+  it("records nothing when only one side of the count arrived", async () => {
+    const out = await drain(
+      processStream(
+        iter([
+          makeEvent({
+            type: "message_start",
+            message: { role: "assistant", usage: { input_tokens: 3 } },
+          }),
+          makeEvent({ type: "message_stop" }),
+        ])
+      )
+    );
+    const last = out[out.length - 1] as { responseMessage: ThreadMessageLike };
+    expect(last.responseMessage.metadata).toBeUndefined();
+  });
+
   it("leaves metadata alone when no usage frame arrived", async () => {
     const out = await drain(
       processStream(

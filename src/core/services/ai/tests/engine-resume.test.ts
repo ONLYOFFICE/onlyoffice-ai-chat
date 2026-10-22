@@ -157,6 +157,51 @@ describe("AIEngine.approveToolCall", () => {
     expect(storage.messages.update).toHaveBeenCalled();
   });
 
+  it("adds the resumed round's usage step after the first round's", async () => {
+    const final = {
+      role: "assistant",
+      content: [{ type: "text", text: "after-tool" }],
+      metadata: {
+        steps: [{ usage: { promptTokens: 30, completionTokens: 4 } }],
+      },
+    } as ThreadMessageLike;
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([{ isEnd: true, responseMessage: final }])
+    );
+    const store = makeStorage();
+    const { storage } = store;
+    const firstRound = {
+      ...toolCallMessage,
+      metadata: {
+        steps: [{ usage: { promptTokens: 10, completionTokens: 5 } }],
+      },
+    } as ThreadMessageLike;
+    await storage.messages.create("t1", firstRound);
+    const engine = new AIEngine({ storage });
+
+    const events = [];
+    for await (const e of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      message: firstRound,
+      result: "tool-result",
+    })) {
+      events.push(e);
+    }
+    const end = events[events.length - 1] as { message: ThreadMessageLike };
+    expect(end.message.metadata?.steps).toEqual([
+      { usage: { promptTokens: 10, completionTokens: 5 } },
+      { usage: { promptTokens: 30, completionTokens: 4 } },
+    ]);
+    // `store.messages` is a getter: `update` swaps the backing array, so
+    // the lookup must run after the round, not on a reference taken before.
+    const stored = store.messages.find(
+      (m) => (m as { id?: string }).id === "m1"
+    );
+    expect(stored?.metadata?.steps).toEqual(end.message.metadata?.steps);
+  });
+
   it("keeps the MCP server instructions in the resumed round", async () => {
     sendMessageMock.mockReturnValueOnce(
       arrayToStream([

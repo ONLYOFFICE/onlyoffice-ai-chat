@@ -253,6 +253,15 @@ describe("processResponsesStream", () => {
     expect(msg.status?.reason).toBe("error");
   });
 
+  it("records nothing when response.completed carries no usage", async () => {
+    const results = await collect(
+      processResponsesStream(iter([textDelta("hi"), completed()]))
+    );
+    const final = lastTerminal(results);
+    if (!("isEnd" in final)) throw new Error("expected terminal");
+    expect(final.responseMessage.metadata).toBeUndefined();
+  });
+
   it("records response.usage as the round's step", async () => {
     const results = await collect(
       processResponsesStream(

@@ -147,6 +147,14 @@ describe("mistral/stream/getChoiceFromEvent", () => {
 });
 
 describe("mistral/stream/processStream", () => {
+  it("records nothing when the finishing chunk has no usage", async () => {
+    const out = await drain(
+      processStream(iter([makeEvent({ content: "hi" }), makeEvent({}, "stop")]))
+    );
+    const last = out[out.length - 1] as { responseMessage: ThreadMessageLike };
+    expect(last.responseMessage.metadata).toBeUndefined();
+  });
+
   it("records the usage carried by the finishing chunk", async () => {
     const finish = makeEvent({}, "stop") as unknown as {
       data: { usage?: Record<string, number> };

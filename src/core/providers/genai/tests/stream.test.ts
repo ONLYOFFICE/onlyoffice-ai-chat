@@ -186,6 +186,24 @@ describe("genai/stream/processChunk", () => {
 });
 
 describe("genai/stream/processStream", () => {
+  it("records nothing when the chunks carry no usageMetadata", async () => {
+    const out = await drain(
+      processStream(iter([chunk({ text: "hi" } as never)]))
+    );
+    const last = out[out.length - 1] as { responseMessage: ThreadMessageLike };
+    expect(last.responseMessage.metadata).toBeUndefined();
+  });
+
+  it("ignores a usageMetadata that has no candidate count yet", async () => {
+    const first = {
+      ...chunk({ text: "hi" } as never),
+      usageMetadata: { promptTokenCount: 10 },
+    } as unknown as GenerateContentResponse;
+    const out = await drain(processStream(iter([first])));
+    const last = out[out.length - 1] as { responseMessage: ThreadMessageLike };
+    expect(last.responseMessage.metadata).toBeUndefined();
+  });
+
   it("records the last usageMetadata, folding thinking into completion", async () => {
     const withUsage = (
       c: GenerateContentResponse,

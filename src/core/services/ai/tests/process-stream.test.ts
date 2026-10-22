@@ -526,6 +526,69 @@ describe("processStream", () => {
     expect(content[content.length - 1]).toMatchObject({ type: "text" });
   });
 
+  it("persists the round's steps and carries them on message-end", async () => {
+    const { storage, update } = makeStorage();
+    const final = {
+      role: "assistant",
+      content: [{ type: "text", text: "final" }],
+      metadata: {
+        steps: [{ usage: { promptTokens: 7, completionTokens: 2 } }],
+      },
+    } as ThreadMessageLike;
+    const stream = feed([
+      { role: "assistant", content: [{ type: "text", text: "fi" }] },
+      { isEnd: true, responseMessage: final },
+    ]);
+    const events = [];
+    for await (const e of processStream(stream, { storage, threadId: "t" })) {
+      events.push(e);
+    }
+    const last = events[events.length - 1] as {
+      type: string;
+      message: ThreadMessageLike;
+    };
+    expect(last.type).toBe("message-end");
+    expect(last.message.metadata?.steps).toEqual([
+      { usage: { promptTokens: 7, completionTokens: 2 } },
+    ]);
+    expect(update).toHaveBeenLastCalledWith(
+      "m1",
+      expect.objectContaining({ metadata: final.metadata })
+    );
+  });
+
+  it("keeps the fresh metadata as is on resume when neither side has steps", async () => {
+    const { storage } = makeStorage();
+    const base = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "c", toolName: "x", args: {} },
+      ],
+    } as ThreadMessageLike;
+    const stream = feed([
+      {
+        isEnd: true,
+        responseMessage: {
+          role: "assistant",
+          content: [{ type: "text", text: "after" }],
+          metadata: { custom: { fresh: true } },
+        } as ThreadMessageLike,
+      },
+    ]);
+    const events = [];
+    for await (const e of processStream(stream, {
+      storage,
+      threadId: "t",
+      isResume: true,
+      resumeMessageId: "existing",
+      resumeBaseMessage: base,
+    })) {
+      events.push(e);
+    }
+    const last = events[events.length - 1] as { message: ThreadMessageLike };
+    expect(last.message.metadata).toEqual({ custom: { fresh: true } });
+  });
+
   it("appends the resumed round's usage step after the base message's steps", async () => {
     const { storage } = makeStorage();
     const base: ThreadMessageLike = {

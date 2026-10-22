@@ -211,6 +211,19 @@ describe("OpenAIProvider", () => {
       );
     });
 
+    it("asks for the trailing usage chunk on every streaming request", async () => {
+      chatCreateMock.mockResolvedValueOnce(
+        createMockStream([createFinishChunk()])
+      );
+      const p = new OpenAIProvider({ baseUrl: "https://x", apiKey: "sk" });
+      await drain(
+        p.sendMessage({ messages: [], model: "gpt-4o", systemPrompt: "" })
+      );
+      expect(chatCreateMock.mock.calls[0]?.[0]?.stream_options).toEqual({
+        include_usage: true,
+      });
+    });
+
     it("omits parallel_tool_calls when no tools are provided", async () => {
       chatCreateMock.mockResolvedValueOnce(
         createMockStream([createFinishChunk()])
