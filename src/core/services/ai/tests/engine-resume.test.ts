@@ -569,6 +569,59 @@ describe("AIEngine tool-call finality (bugs 84283, 84285, 84287, 84288, 84291)",
   });
 });
 
+describe("AIEngine approve / deny without a message snapshot (bug 84608)", () => {
+  const finalReply = () =>
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([
+        {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [{ type: "text", text: "ok" }],
+          },
+        },
+      ])
+    );
+
+  it("approves from the stored message when the caller sends none", async () => {
+    finalReply();
+    const { storage } = makeStorage();
+    await storage.messages.create("t1", toolCallMessage);
+    const engine = new AIEngine({ storage });
+    const events = [];
+    for await (const e of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      result: "tool-result",
+    })) {
+      events.push(e);
+    }
+    expect(events.map((e) => e.type)).toEqual(["message-end"]);
+    const persisted = (storage.messages.update as ReturnType<typeof vi.fn>).mock
+      .calls[0][1] as ThreadMessageLike;
+    expect(
+      (persisted.content as unknown as Array<{ result?: unknown }>)[0].result
+    ).toBe("tool-result");
+  });
+
+  it("denies from the stored message when the caller sends none", async () => {
+    finalReply();
+    const { storage } = makeStorage();
+    await storage.messages.create("t1", toolCallMessage);
+    const engine = new AIEngine({ storage });
+    const events = [];
+    for await (const e of engine.denyToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+    })) {
+      events.push(e);
+    }
+    expect(events.map((e) => e.type)).toEqual(["message-end"]);
+  });
+});
+
 describe("AIEngine.denyToolCall", () => {
   it("resumes the chat with a deny payload", async () => {
     sendMessageMock.mockReturnValueOnce(

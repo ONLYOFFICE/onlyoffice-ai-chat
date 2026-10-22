@@ -171,6 +171,7 @@ export type {
   CreateProfileInput,
   CreatePromptInput,
   DenyToolCallInput,
+  PendingToolCallData,
   FolderMutationResult,
   HttpMethod,
   ImportError,

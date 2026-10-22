@@ -768,8 +768,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             messageUID: event.messageId,
           });
           if (mw.action === "approve") {
-            if (isServerExecuted)
-              await approveServerExecuted(event, event.message);
+            if (isServerExecuted) await approveServerExecuted(event);
             else await dispatchAndApprove(event, toolCall.toolName, toolArgs);
             return;
           }
@@ -779,7 +778,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
               threadId: event.threadId,
               messageId: event.messageId,
               idx: event.idx,
-              message: event.message,
               ...resumeCommon(),
             });
             await processStream(next, resolvedThreadId, {
@@ -803,8 +801,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             : event.message;
 
         if (event.autoAllow) {
-          if (isServerExecuted)
-            await approveServerExecuted(event, dialogMessage);
+          if (isServerExecuted) await approveServerExecuted(event);
           else await dispatchAndApprove(event, toolCall.toolName, toolArgs);
           return;
         }
@@ -826,8 +823,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // Approve a server-executed (system) tool: no local dispatch — just
       // resume; the engine runs the tool in-process and streams the result.
       async function approveServerExecuted(
-        event: Extract<ChatEvent, { type: "tool-call-pending" }>,
-        message: ThreadMessageLike
+        event: Extract<ChatEvent, { type: "tool-call-pending" }>
       ) {
         setIsToolPending(false);
         // No resume after Stop — or after the round was orphaned (the
@@ -838,7 +834,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           threadId: event.threadId,
           messageId: event.messageId,
           idx: event.idx,
-          message,
           result: undefined,
           ...resumeCommon(),
         });
@@ -923,7 +918,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           threadId: event.threadId,
           messageId: event.messageId,
           idx: event.idx,
-          message: event.message,
           result,
           ...resumeCommon(),
         });
@@ -1167,7 +1161,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           threadId: data.threadId,
           messageId: data.messageId,
           idx: data.idx,
-          message: data.message,
           result: undefined,
           allowAlways,
           ...resumeCommon(),
@@ -1261,7 +1254,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         threadId: data.threadId,
         messageId: data.messageId,
         idx: data.idx,
-        message: data.message,
         result,
         allowAlways,
         ...resumeCommon(),
@@ -1299,7 +1291,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       threadId: data.threadId,
       messageId: data.messageId,
       idx: data.idx,
-      message: data.message,
       ...resumeCommon(),
     });
     await processStream(stream, data.threadId, {

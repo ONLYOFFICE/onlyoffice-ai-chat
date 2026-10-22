@@ -44,6 +44,7 @@ import { resolveRoomSkills, withSkillsIndex } from "../context/skills";
 import type {
   AIEngineDeps,
   ApproveToolCallInput,
+  PendingToolCallData,
   ChatEvent,
   DenyToolCallInput,
   RegenerateStreamInput,
@@ -856,7 +857,10 @@ export class AIEngine {
     // Decide on the persisted message, before any side effect (the host
     // hook, the always-allow pin): a replayed or stale approve must change
     // nothing (DocSpace bugs 84283, 84287, 84291).
-    input = { ...input, message: await this.loadPendingToolCall(input) };
+    const pending: ApproveToolCallInput & PendingToolCallData = {
+      ...input,
+      message: await this.loadPendingToolCall(input),
+    };
     const contextScope = input.contextEntityId ?? input.entityId;
     // Resolved once here and handed to whichever branch resumes the chat, so
     // the host's hook runs a single time per entry point.
@@ -864,7 +868,7 @@ export class AIEngine {
       { entityId: contextScope, threadId: input.threadId },
       input.actionArgs
     );
-    const toolCall = readToolCall(input.message, input.idx);
+    const toolCall = readToolCall(pending.message, pending.idx);
     const systemServerTypes = this.getSystemServerTypes();
     const skills = resolveRoomSkills(input.actionArgs?.contextRoom);
     // The merged tool list is needed to attribute the approved call to its
@@ -938,7 +942,7 @@ export class AIEngine {
           this.deps.toolsAdapter,
           {
             type: "tool-call-pending",
-            message: input.message,
+            message: pending.message,
             idx: input.idx,
             messageId: input.messageId,
             threadId: input.threadId,
@@ -951,7 +955,7 @@ export class AIEngine {
       }
     }
 
-    yield* this.resumeAndContinue(input, input.result, meta ?? {});
+    yield* this.resumeAndContinue(pending, input.result, meta ?? {});
   }
 
   /**
@@ -962,8 +966,11 @@ export class AIEngine {
     // Same finality check as `approveToolCall`: a deny replayed for a call
     // that was already answered overwrote its result and ran another
     // assistant round (DocSpace bugs 84285, 84288).
-    input = { ...input, message: await this.loadPendingToolCall(input) };
-    yield* this.resumeAndContinue(input, "User deny tool call");
+    const pending: PendingToolCallData = {
+      ...input,
+      message: await this.loadPendingToolCall(input),
+    };
+    yield* this.resumeAndContinue(pending, "User deny tool call");
   }
 
   /**
@@ -985,7 +992,7 @@ export class AIEngine {
    * {@link approveToolCall} and {@link denyToolCall}.
    */
   private async *resumeAndContinue(
-    input: DenyToolCallInput,
+    input: PendingToolCallData,
     result: unknown,
     resolved?: RoundMeta | undefined
   ): AsyncGenerator<ChatEvent> {

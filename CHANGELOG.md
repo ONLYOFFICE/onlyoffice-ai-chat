@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- Stop sending the assistant message snapshot with an approve / deny. The engine has resumed from the stored message since the finality fix below, so the copy was dead weight — and for `upload_file` it carried the whole document in the tool arguments, which pushed the request past the host's 100 KB body limit and left the approval dialog hanging on a 413. `ToolCallData.message` is now optional and ignored by the engine (Bug 84608).
 - Refuse an approve / deny for a tool call that is no longer pending. The decision is now taken on the stored message: a call that already carries a result, or one in an earlier message of the thread, answers 409 instead of overwriting the result and running another assistant round (Bugs 84283, 84285, 84287, 84288, 84291).
 - Pin host tools (caller-supplied tools without a `serverType`) under `host_<tool>` everywhere. The approval dialog and the live round used the bare name while the settings routes composed `host_<tool>`, so a permission saved by one side was invisible to the other; a pin saved under the bare name before this change still counts (Bugs 84292, 84293).
 - Validate a prompt bundle before any write, in both import modes: non-empty names and text, and case-insensitive uniqueness of folder names and of prompt names per folder inside the bundle. A storage rejection used to arrive after part of a merge was written or after a replace had wiped the library; replace now also restores the previous library if the storage fails anyway (Bugs 84421, 84422, 84424, 84425).
