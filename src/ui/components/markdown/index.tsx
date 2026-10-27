@@ -1,6 +1,15 @@
 "use client";
 
-import { lazy, memo, Suspense } from "react";
+import {
+  Component,
+  lazy,
+  memo,
+  Suspense,
+  type ComponentType,
+  type ErrorInfo,
+  type LazyExoticComponent,
+  type ReactNode,
+} from "react";
 
 // Markdown / KaTeX stylesheets are imported *statically* here, not inside the
 // lazy Promise.all blocks below, on purpose. As peer dependencies their CSS is
@@ -16,6 +25,7 @@ import { lazy, memo, Suspense } from "react";
 import "@assistant-ui/react-markdown/styles/dot.css";
 import "katex/dist/katex.min.css";
 
+import logger from "../../../shared/logger";
 import { normalizeLinkDestinations } from "./normalize-links";
 import { normalizeMathDelimiters } from "./normalize-math";
 import { markdownUrlTransform } from "./url-transform";
@@ -33,7 +43,35 @@ const remarkMathOptions = { singleDollarTextMath: false };
 const preprocessMarkdown = (text: string): string =>
   normalizeLinkDestinations(normalizeMathDelimiters(text));
 
-const LazyMarkdownText = lazy(async () => {
+/**
+ * `React.lazy` keeps a rejected load forever, so a renderer chunk that failed
+ * once (host offline) would stay broken after the connection is back. This
+ * holder swaps in a fresh `lazy` on `retry()` — only after a failure, so the
+ * many boundaries that all hear the same `online` event trigger one reload.
+ */
+const retryableLazy = <P extends object>(
+  load: () => Promise<{ default: ComponentType<P> }>
+) => {
+  let failed = false;
+  const create = () =>
+    lazy(() =>
+      load().catch((err: unknown) => {
+        failed = true;
+        throw err;
+      })
+    );
+  let current: LazyExoticComponent<ComponentType<P>> = create();
+  return {
+    get: () => current,
+    retry: () => {
+      if (!failed) return;
+      failed = false;
+      current = create();
+    },
+  };
+};
+
+const LazyMarkdownText = retryableLazy(async () => {
   const [
     { MarkdownTextPrimitive },
     { default: remarkGfm },
@@ -61,7 +99,7 @@ const LazyMarkdownText = lazy(async () => {
   };
 });
 
-const LazyMarkdownContent = lazy(async () => {
+const LazyMarkdownContent = retryableLazy(async () => {
   const [
     { default: ReactMarkdown },
     { default: remarkGfm },
@@ -95,21 +133,87 @@ const LazyMarkdownContent = lazy(async () => {
   };
 });
 
-const MarkdownTextImpl = () => {
+const PlainText = ({ text }: { text: string }) => (
+  <div className="aui-md">
+    <p className="whitespace-pre-wrap break-words">{text}</p>
+  </div>
+);
+
+type FallbackBoundaryProps = {
+  text: string;
+  onRetry: () => void;
+  children: ReactNode;
+};
+
+/**
+ * The renderer chunks above are fetched on first use — in a new chat that is
+ * the first message sent. With the host offline the fetch fails, and without
+ * a boundary the rejected `lazy` tears down the whole widget root, error
+ * banner included. Show the raw text instead and try the renderer again once
+ * the browser reports the connection is back.
+ */
+class FallbackBoundary extends Component<
+  FallbackBoundaryProps,
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(err: Error, info: ErrorInfo) {
+    logger.warn(
+      "markdown: renderer failed, showing plain text:",
+      err,
+      info.componentStack
+    );
+  }
+
+  componentDidMount() {
+    window.addEventListener("online", this.handleOnline);
+  }
+
+  componentWillUnmount() {
+    window.removeEventListener("online", this.handleOnline);
+  }
+
+  private handleOnline = () => {
+    if (!this.state.failed) return;
+    this.props.onRetry();
+    this.setState({ failed: false });
+  };
+
+  render() {
+    if (this.state.failed) return <PlainText text={this.props.text} />;
+    return this.props.children;
+  }
+}
+
+// assistant-ui renders this as a message part's `Text` component and passes
+// the part's `text`; the primitive itself reads it from context, the prop
+// only feeds the fallback.
+const MarkdownTextImpl = ({ text = "" }: { text?: string }) => {
   if (typeof document === "undefined") return null;
+  const Lazy = LazyMarkdownText.get();
   return (
-    <Suspense fallback={null}>
-      <LazyMarkdownText />
-    </Suspense>
+    <FallbackBoundary text={text} onRetry={LazyMarkdownText.retry}>
+      <Suspense fallback={null}>
+        <Lazy />
+      </Suspense>
+    </FallbackBoundary>
   );
 };
 
 const MarkdownContentImpl = ({ children }: { children: string }) => {
   if (typeof document === "undefined") return null;
+  const Lazy = LazyMarkdownContent.get();
   return (
-    <Suspense fallback={null}>
-      <LazyMarkdownContent>{children}</LazyMarkdownContent>
-    </Suspense>
+    <FallbackBoundary text={children} onRetry={LazyMarkdownContent.retry}>
+      <Suspense fallback={null}>
+        <Lazy>{children}</Lazy>
+      </Suspense>
+    </FallbackBoundary>
   );
 };
 
