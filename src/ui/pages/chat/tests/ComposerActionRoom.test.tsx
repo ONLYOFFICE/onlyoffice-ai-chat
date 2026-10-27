@@ -5,12 +5,16 @@ import type { RoomSkill } from "../../../../core/storage";
 
 const mockFetchRoomSkills = vi.fn();
 const mockSetSkillEnabled = vi.fn();
-const mockClearContextFolder = vi.fn();
+const mockDeselectContextFolder = vi.fn();
 
 let mockSelected: { cloud: string; room: { id: string; name: string } } | null =
   null;
 let mockRoomSkills: RoomSkill[] = [];
 let mockDisabledSkillIds: string[] = [];
+// Further connected rooms and their (already tagged) skills.
+let mockOtherRooms: { cloud: string; room: { id: string; name: string } }[] =
+  [];
+let mockOtherSkills: (RoomSkill & { cloud: string; roomId: string })[] = [];
 
 vi.mock("../../../providers/LocalesProvider", () => ({
   useI18n: () => ({ t: (k: string) => k }),
@@ -25,12 +29,22 @@ vi.mock("../../../store/context", () => ({
   useStores: () => ({
     useCloudsStore: (selector?: (s: Record<string, unknown>) => unknown) => {
       const state = {
-        selectedContextFolder: mockSelected,
-        roomSkills: mockRoomSkills,
+        selectedContextFolders: [
+          ...(mockSelected ? [mockSelected] : []),
+          ...mockOtherRooms,
+        ],
+        roomSkills: [
+          ...mockRoomSkills.map((skill) => ({
+            ...skill,
+            cloud: mockSelected?.cloud ?? "",
+            roomId: mockSelected?.room.id ?? "",
+          })),
+          ...mockOtherSkills,
+        ],
         disabledSkillIds: mockDisabledSkillIds,
         fetchRoomSkills: mockFetchRoomSkills,
         setSkillEnabled: mockSetSkillEnabled,
-        clearContextFolder: mockClearContextFolder,
+        deselectContextFolder: mockDeselectContextFolder,
       };
       return typeof selector === "function" ? selector(state) : state;
     },
@@ -104,6 +118,8 @@ describe("ComposerActionRoom", () => {
     mockSelected = null;
     mockRoomSkills = [];
     mockDisabledSkillIds = [];
+    mockOtherRooms = [];
+    mockOtherSkills = [];
     mockHideDisconnect = false;
     mockDropdownItems = [];
     mockDropdownOpen = undefined;
@@ -213,17 +229,17 @@ describe("ComposerActionRoom", () => {
       expect(mockSetSkillEnabled).toHaveBeenCalledWith("s2", false);
       items()[0].onToggleChange!(true);
       expect(mockSetSkillEnabled).toHaveBeenCalledWith("s1", true);
-      expect(mockClearContextFolder).not.toHaveBeenCalled();
+      expect(mockDeselectContextFolder).not.toHaveBeenCalled();
     });
 
     it("clicking a skill row itself changes nothing", () => {
       render(<ComposerActionRoom />);
       items()[0].onClick!();
       expect(mockSetSkillEnabled).not.toHaveBeenCalled();
-      expect(mockClearContextFolder).not.toHaveBeenCalled();
+      expect(mockDeselectContextFolder).not.toHaveBeenCalled();
     });
 
-    it("Disconnect room clears the selection and closes the menu", () => {
+    it("Disconnect room disconnects that room and closes the menu", () => {
       render(<ComposerActionRoom />);
       act(() => {
         mockOnOpenChange!(true);
@@ -232,7 +248,10 @@ describe("ComposerActionRoom", () => {
       act(() => {
         footer().find((i) => i.id === "disconnect-room")!.onClick!();
       });
-      expect(mockClearContextFolder).toHaveBeenCalledTimes(1);
+      expect(mockDeselectContextFolder).toHaveBeenCalledWith(
+        "nct2.onlyoffice.com",
+        "r1"
+      );
       expect(mockDropdownOpen).toBe(false);
     });
 
@@ -267,6 +286,22 @@ describe("ComposerActionRoom", () => {
         const { container } = render(<ComposerActionRoom />);
         expect(container).toBeEmptyDOMElement();
       });
+    });
+
+    it("draws one pill per connected room, each with its own skills", () => {
+      mockOtherRooms = [
+        { cloud: "nct2.onlyoffice.com", room: { id: "r2", name: "Legal" } },
+      ];
+      mockOtherSkills = [
+        { id: "l1", name: "Legal 1", description: "", cloud: "nct2.onlyoffice.com", roomId: "r2" },
+      ];
+      render(<ComposerActionRoom />);
+      const pills = screen.getAllByTestId("composer-room-button");
+      expect(pills).toHaveLength(2);
+      expect(pills[0]).toHaveTextContent("Vacations");
+      expect(pills[1]).toHaveTextContent("Legal");
+      // The last rendered menu is the second pill's: only its room's skill.
+      expect(items().map((i) => i.text)).toEqual(["Legal 1"]);
     });
 
     it("disappears once the room is disconnected", () => {

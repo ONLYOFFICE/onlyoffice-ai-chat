@@ -7,6 +7,10 @@
 - Token usage of every provider round is recorded on the reply as `metadata.steps[].usage` (`promptTokens`, `completionTokens`); a tool-call resume appends one step per round. OpenAI chat completions now requests `stream_options.include_usage`.
 - `parallelToolCalls` on `AIEngineDeps` and as an `AIChatWidget` prop lets the model call several tools in one turn. Adapter-served tools run side by side; calls that need the consumer still surface as `tool-call-pending` one at a time, and the model is resumed once every call has a result. Honoured by OpenAI (both APIs), Anthropic and Mistral; Gemini always allows it.
 
+### Changed
+
+- **Several context and knowledge rooms per conversation.** The clouds store keeps `selectedContextFolders` and `selectedKnowledgeFolders` (arrays) in place of the single `selectedContextFolder` / `selectedKnowledgeFolder`; `selectContextFolder` / `selectKnowledgeFolder` now add a room, `deselectContextFolder` / `deselectKnowledgeFolder` drop one, `selectContextFolders` / `selectKnowledgeFolders` replace the set, and `clear*` drop every room. `roomSkills` entries carry the `cloud` and `roomId` they were read from (`ConnectedRoomSkill`). Rounds send `actionArgs.contextRooms` and `actionArgs.knowledgeRooms` (arrays) instead of `contextRoom` / `knowledgeRoom`; `resolveRoomSkills` takes the array and merges the rooms' skills, the first room winning a duplicate id, and `read_skill` reads a body from the skill's own room. The composer shows one pill per connected room and its pickers offer only the rooms not yet connected. Only the latest skills read applies, so a read started over fewer rooms never overwrites a later complete one.
+
 ### Fixed
 
 - Mistral streams dropped every tool call of a delta but the first.

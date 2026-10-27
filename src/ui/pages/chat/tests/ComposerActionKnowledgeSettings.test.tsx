@@ -21,7 +21,9 @@ vi.mock("../../../store/context", () => ({
       const state = {
         knowledgeFolders: mockKnowledgeFolders,
         fetchKnowledgeFolders: mockFetchKnowledgeFolders,
-        selectedKnowledgeFolder: mockSelectedKnowledgeFolder,
+        selectedKnowledgeFolders: mockSelectedKnowledgeFolder
+          ? [mockSelectedKnowledgeFolder]
+          : [],
         selectKnowledgeFolder: mockSelectKnowledgeFolder,
       };
       return typeof selector === "function" ? selector(state) : state;
@@ -134,11 +136,18 @@ describe("ComposerActionKnowledgeSettings", () => {
     expect(mockDropdownOpen).toBe(false);
   });
 
-  it("gives way to the connected knowledge base's own pill", () => {
+  it("offers only the rooms not yet connected", () => {
     mockKnowledgeFolders = [{ cloud: "docspace", rooms: [legal, hr] }];
     mockSelectedKnowledgeFolder = { cloud: "docspace", room: legal };
     render(<ComposerActionKnowledgeSettings />);
     expect(mockFetchKnowledgeFolders).toHaveBeenCalledTimes(1);
+    expect(mockDropdownItems.map((item) => item.text)).toEqual([hr.name]);
+  });
+
+  it("gives way to the pills once every knowledge base is connected", () => {
+    mockKnowledgeFolders = [{ cloud: "docspace", rooms: [legal] }];
+    mockSelectedKnowledgeFolder = { cloud: "docspace", room: legal };
+    render(<ComposerActionKnowledgeSettings />);
     expect(screen.queryByTestId("dropdown-menu")).toBeNull();
   });
 });

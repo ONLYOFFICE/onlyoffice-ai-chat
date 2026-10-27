@@ -20,8 +20,8 @@ const ComposerActionKnowledgeSettings = () => {
   const { t } = useI18n();
   const knowledgeFolders = useCloudsStore((s) => s.knowledgeFolders);
   const fetchKnowledgeFolders = useCloudsStore((s) => s.fetchKnowledgeFolders);
-  const selectedKnowledgeFolder = useCloudsStore(
-    (s) => s.selectedKnowledgeFolder
+  const selectedKnowledgeFolders = useCloudsStore(
+    (s) => s.selectedKnowledgeFolders
   );
   const selectKnowledgeFolder = useCloudsStore((s) => s.selectKnowledgeFolder);
 
@@ -42,9 +42,20 @@ const ComposerActionKnowledgeSettings = () => {
     />
   );
 
-  // Nothing to offer, nothing to open. A connected knowledge base shows as
-  // its own pill instead (ComposerActionKnowledge).
-  if (knowledgeFolders.length === 0 || selectedKnowledgeFolder) return null;
+  // Connected knowledge bases show as pills of their own
+  // (ComposerActionKnowledge); the picker offers the rest. Nothing left to
+  // offer, nothing to open.
+  const isConnected = (cloud: string, roomId: string) =>
+    selectedKnowledgeFolders.some(
+      (item) => item.cloud === cloud && item.room.id === roomId
+    );
+  const available = knowledgeFolders
+    .map((folder) => ({
+      ...folder,
+      rooms: folder.rooms.filter((room) => !isConnected(folder.cloud, room.id)),
+    }))
+    .filter((folder) => folder.rooms.length > 0);
+  if (available.length === 0) return null;
 
   // Room ids are only unique within their cloud, so a row's id carries
   // both halves.
@@ -69,7 +80,7 @@ const ComposerActionKnowledgeSettings = () => {
     },
   });
 
-  const items: DropDownItemProps[] = knowledgeFolders.flatMap((folder) =>
+  const items: DropDownItemProps[] = available.flatMap((folder) =>
     folder.rooms.map((room) => roomRow(folder.cloud, room))
   );
 

@@ -35,7 +35,9 @@ vi.mock("../../../store/context", () => ({
       const state = {
         contextFolders: mockContextFolders,
         fetchContextFolders: mockFetchContextFolders,
-        selectedContextFolder: mockSelectedContextFolder,
+        selectedContextFolders: mockSelectedContextFolder
+          ? [mockSelectedContextFolder]
+          : [],
         selectContextFolder: mockSelectContextFolder,
       };
       return typeof selector === "function" ? selector(state) : state;
@@ -162,7 +164,7 @@ describe("ComposerActionSettings", () => {
     expect(slot.textContent).toContain("InstructionsSource");
   });
 
-  it("gives way to the connected room's own pill", () => {
+  it("gives way to the pills once every room is connected", () => {
     mockContextFolders = [
       { cloud: "a.example.com", rooms: [{ id: "r1", name: "Room 1" }] },
     ];

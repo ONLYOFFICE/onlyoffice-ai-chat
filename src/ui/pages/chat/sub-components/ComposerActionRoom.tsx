@@ -7,29 +7,54 @@ import { ComposerSourcePill } from "./ComposerSourcePill";
 import { useWidgetConfig } from "../../../../widget-config";
 
 /**
- * The connected context room, shown in the composer's bottom row next to the
- * settings cog. Its menu lists the room's skills — one switch each — and the
- * way out ("Disconnect room") unless the host hid it with
- * `hideContextRoomDisconnect`. Renders nothing while no room is connected,
- * and — with the way out hidden — nothing for a room without skills: an
- * empty `.ai` folder is not worth a button.
+ * The connected context rooms, shown in the composer's bottom row next to
+ * the settings cog: one pill per room. A pill's menu lists that room's
+ * skills — one switch each — and the way out ("Disconnect room") unless the
+ * host hid it with `hideContextRoomDisconnect`. Renders nothing while no
+ * room is connected, and — with the way out hidden — nothing for a room
+ * without skills: an empty `.ai` folder is not worth a button.
  */
 const ComposerActionRoom = () => {
+  const { useCloudsStore } = useStores();
+  const selected = useCloudsStore((s) => s.selectedContextFolders);
+
+  if (selected.length === 0) return null;
+
+  return (
+    <>
+      {selected.map((item) => (
+        <ComposerActionRoomPill
+          key={`${item.cloud}:${item.room.id}`}
+          cloud={item.cloud}
+          room={item.room}
+        />
+      ))}
+    </>
+  );
+};
+
+type ComposerActionRoomPillProps = {
+  cloud: string;
+  room: { id: string; name: string };
+};
+
+const ComposerActionRoomPill = ({ cloud, room }: ComposerActionRoomPillProps) => {
   const { DropdownMenu, IconButton } = useComponents();
   const { t } = useI18n();
   const { hideContextRoomDisconnect } = useWidgetConfig();
   const { useCloudsStore } = useStores();
   const [isOpen, setIsOpen] = React.useState(false);
 
-  const selected = useCloudsStore((s) => s.selectedContextFolder);
-  const roomSkills = useCloudsStore((s) => s.roomSkills);
+  const allSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
   const setSkillEnabled = useCloudsStore((s) => s.setSkillEnabled);
-  const clearContextFolder = useCloudsStore((s) => s.clearContextFolder);
+  const deselectContextFolder = useCloudsStore((s) => s.deselectContextFolder);
 
-  // The store reads the skills when the room is picked and resets the list
-  // on a switch, so the menu never shows the previous room's skills.
-  if (!selected) return null;
+  // The store reads the skills when the room is picked and drops them when
+  // it is disconnected, so the menu never shows another room's skills.
+  const roomSkills = allSkills.filter(
+    (skill) => skill.cloud === cloud && skill.roomId === room.id
+  );
 
   const items: DropDownItemProps[] = roomSkills.map((skill) => ({
     id: `room-skill:${skill.id}`,
@@ -66,7 +91,7 @@ const ComposerActionRoom = () => {
       "data-testid": "composer-room-disconnect",
       onClick: () => {
         setIsOpen(false);
-        clearContextFolder();
+        deselectContextFolder(cloud, room.id);
       },
     });
   }
@@ -82,7 +107,7 @@ const ComposerActionRoom = () => {
   const trigger = (
     <ComposerSourcePill
       kind="skills"
-      label={selected.room.name}
+      label={room.name}
       meta={
         roomSkills.length > 0
           ? `${enabledCount}/${roomSkills.length}`

@@ -416,7 +416,7 @@ export class AIEngine {
     // The room's skills travel with the request; the index rides the prompt
     // override, the tool the tool list, and both are absent when nothing is
     // enabled.
-    const skills = resolveRoomSkills(input.actionArgs?.contextRoom);
+    const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
     const toolCtx = await buildToolContext(
@@ -797,7 +797,7 @@ export class AIEngine {
       stored.slice(0, userIdx + 1)
     ).filter(hasSendableContent);
 
-    const skills = resolveRoomSkills(input.actionArgs?.contextRoom);
+    const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
     const toolCtx = await buildToolContext(
@@ -883,7 +883,7 @@ export class AIEngine {
     );
     const toolCall = readToolCall(input.message, input.idx);
     const systemServerTypes = this.getSystemServerTypes();
-    const skills = resolveRoomSkills(input.actionArgs?.contextRoom);
+    const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     // The merged tool list is needed to attribute the approved call to its
     // server (for the always-allow token) and to tell a system tool apart;
     // built once, only when either consumer asks for it.
@@ -1008,7 +1008,7 @@ export class AIEngine {
         input.actionArgs
       ));
 
-    const skills = resolveRoomSkills(input.actionArgs?.contextRoom);
+    const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
     const toolCtx = await buildToolContext(
       this.deps.storage,

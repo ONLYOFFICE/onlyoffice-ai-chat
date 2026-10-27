@@ -645,9 +645,15 @@ describe("executeAdapterTool source", () => {
       toolPrefs: { readDisabled: vi.fn().mockResolvedValue({}) },
     } as never;
     const skills = {
-      cloud: "nct2.onlyoffice.com",
-      roomId: "r1",
-      items: [{ id: "s1", name: "Summaries", description: "" }],
+      items: [
+        {
+          id: "s1",
+          name: "Summaries",
+          description: "",
+          cloud: "nct2.onlyoffice.com",
+          roomId: "r1",
+        },
+      ],
     };
 
     it("groups read_skill under the skills type, from the resolved skills", async () => {

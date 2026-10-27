@@ -62,20 +62,20 @@ export type ActionArgs = {
    */
   toolInstructions?: Record<string, string>;
   /**
-   * The room connected as context in the composer, with the skills the
-   * round may use. Consumed by the engine, not the action: it folds the
-   * skill index into {@link prompt} and offers the built-in `read_skill`
-   * tool. Rides in `actionArgs` so every resume path carries it without
-   * further plumbing.
+   * The rooms connected as context in the composer, each with the skills
+   * the round may use from it. Consumed by the engine, not the action: it
+   * folds the merged skill index into {@link prompt} and offers the
+   * built-in `read_skill` tool. Rides in `actionArgs` so every resume path
+   * carries it without further plumbing.
    */
-  contextRoom?: import("../storage").ContextRoomRef;
+  contextRooms?: import("../storage").ContextRoomRef[];
   /**
-   * The room connected as the knowledge base in the composer. Not consumed
-   * by the engine: the host reads it off the request and scopes its
-   * knowledge search tool to that room. Rides in `actionArgs` so every
+   * The rooms connected as knowledge bases in the composer. Not consumed
+   * by the engine: the host reads them off the request and scopes its
+   * knowledge search tool to those rooms. Rides in `actionArgs` so every
    * resume path carries it without further plumbing.
    */
-  knowledgeRoom?: import("../storage").KnowledgeRoomRef;
+  knowledgeRooms?: import("../storage").KnowledgeRoomRef[];
   /**
    * The folder connected as the round's context in the composer. Not consumed
    * by the engine: the host reads it off the request. Rides in `actionArgs`

@@ -312,6 +312,7 @@ export type {
   PromptFoldersStorage,
   PromptsStorage,
   RoomSkill,
+  ConnectedRoomSkill,
   ContextRoomRef,
   StorageAdapter,
   ThreadsCursor,

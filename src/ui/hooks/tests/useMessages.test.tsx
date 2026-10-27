@@ -25,15 +25,25 @@ vi.mock("../../../core/services/ai/tool-call", () => ({
 
 const stores = {
   cloudsState: {
-    selectedContextFolder: null as {
+    selectedContextFolders: [] as {
       cloud: string;
       room: { id: string; name: string };
-    } | null,
+    }[],
+    selectedKnowledgeFolders: [] as {
+      cloud: string;
+      room: { id: string; name: string };
+    }[],
     selectedFolderContext: null as {
       cloud: string;
       room: { id: string; name: string };
     } | null,
-    roomSkills: [] as { id: string; name: string; description: string }[],
+    roomSkills: [] as {
+      id: string;
+      name: string;
+      description: string;
+      cloud: string;
+      roomId: string;
+    }[],
     disabledSkillIds: [] as string[],
   },
   messageState: {
@@ -201,7 +211,8 @@ beforeEach(() => {
   stores.messageState.messages = [];
   stores.messageState.hasMoreOlderMessages = false;
   stores.messageState._currentThreadId = "";
-  stores.cloudsState.selectedContextFolder = null;
+  stores.cloudsState.selectedContextFolders = [];
+  stores.cloudsState.selectedKnowledgeFolders = [];
   stores.cloudsState.selectedFolderContext = null;
   stores.cloudsState.roomSkills = [];
   stores.cloudsState.disabledSkillIds = [];
@@ -312,10 +323,9 @@ describe("useMessages.onNew", () => {
   });
 
   it("sends the connected room along with the user message", async () => {
-    stores.cloudsState.selectedContextFolder = {
-      cloud: "nct2.onlyoffice.com",
-      room: { id: "r1", name: "Vacations" },
-    };
+    stores.cloudsState.selectedContextFolders = [
+      { cloud: "nct2.onlyoffice.com", room: { id: "r1", name: "Vacations" } },
+    ];
     stores.profilesState.chatProfile = profile;
     apiAi.sendWithStream.mockReturnValue(
       arr([
@@ -351,8 +361,8 @@ describe("useMessages.onNew", () => {
       expect.any(Object)
     );
     expect(
-      apiAi.sendWithStream.mock.calls[0][0].actionArgs.contextRoom
-    ).toEqual({ cloud: "nct2.onlyoffice.com", id: "r1", skills: [] });
+      apiAi.sendWithStream.mock.calls[0][0].actionArgs.contextRooms
+    ).toEqual([{ cloud: "nct2.onlyoffice.com", id: "r1", skills: [] }]);
     expect(
       apiAi.sendWithStream.mock.calls[0][0].contextEntityId
     ).toBeUndefined();
@@ -1681,19 +1691,20 @@ describe("useMessages.regenerate", () => {
     expect(arg.actionArgs.reasoningLevel).toBe("high");
     expect(arg.actionArgs.tools).toEqual([{ name: "foo" }]);
     // No room connected: the field is absent, not an empty object.
-    expect(arg.actionArgs.contextRoom).toBeUndefined();
+    expect(arg.actionArgs.contextRooms).toBeUndefined();
+    expect(arg.actionArgs.knowledgeRooms).toBeUndefined();
   });
 
   it("names the connected room and ships its enabled skills in actionArgs", async () => {
     stores.profilesState.chatProfile = profile;
     stores.threadsState.threadId = "t1";
-    stores.cloudsState.selectedContextFolder = {
-      cloud: "nct2.onlyoffice.com",
-      room: { id: "r1", name: "Vacations" },
-    };
+    stores.cloudsState.selectedContextFolders = [
+      { cloud: "nct2.onlyoffice.com", room: { id: "r1", name: "Vacations" } },
+    ];
+    const tag = { cloud: "nct2.onlyoffice.com", roomId: "r1" };
     stores.cloudsState.roomSkills = [
-      { id: "s1", name: "Summaries", description: "How to summarise." },
-      { id: "s2", name: "Emails", description: "House style." },
+      { id: "s1", name: "Summaries", description: "How to summarise.", ...tag },
+      { id: "s2", name: "Emails", description: "House style.", ...tag },
     ];
     stores.cloudsState.disabledSkillIds = ["s2"];
     stores.messageState.messages = [
@@ -1707,13 +1718,15 @@ describe("useMessages.regenerate", () => {
     });
 
     const arg = apiAi.regenerateStream.mock.calls[0][0];
-    expect(arg.actionArgs.contextRoom).toEqual({
-      cloud: "nct2.onlyoffice.com",
-      id: "r1",
-      skills: [
-        { id: "s1", name: "Summaries", description: "How to summarise." },
-      ],
-    });
+    expect(arg.actionArgs.contextRooms).toEqual([
+      {
+        cloud: "nct2.onlyoffice.com",
+        id: "r1",
+        skills: [
+          { id: "s1", name: "Summaries", description: "How to summarise." },
+        ],
+      },
+    ]);
     // Without the host's opt-in the room only contributes its skills; the
     // round keeps the configured scope so local tool prefs stay reachable.
     expect(arg.contextEntityId).toBeUndefined();
@@ -1736,6 +1749,52 @@ describe("useMessages.regenerate", () => {
     expect(apiAi.regenerateStream.mock.calls[0][0].contextEntityId).toBe(
       "agent-ctx"
     );
+  });
+
+  it("ships one entry per connected room, each with its own enabled skills", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.threadsState.threadId = "t1";
+    stores.cloudsState.selectedContextFolders = [
+      { cloud: "nct2.onlyoffice.com", room: { id: "r1", name: "Vacations" } },
+      { cloud: "nct2.onlyoffice.com", room: { id: "r2", name: "Legal" } },
+    ];
+    stores.cloudsState.selectedKnowledgeFolders = [
+      { cloud: "nct2.onlyoffice.com", room: { id: "k1", name: "Docs" } },
+      { cloud: "nct2.onlyoffice.com", room: { id: "k2", name: "Pricing" } },
+    ];
+    stores.cloudsState.roomSkills = [
+      { id: "s1", name: "A", description: "", cloud: "nct2.onlyoffice.com", roomId: "r1" },
+      { id: "s2", name: "B", description: "", cloud: "nct2.onlyoffice.com", roomId: "r2" },
+      { id: "s3", name: "C", description: "", cloud: "nct2.onlyoffice.com", roomId: "r2" },
+    ];
+    stores.cloudsState.disabledSkillIds = ["s3"];
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: [{ type: "text", text: "hi" }] },
+    ];
+    apiAi.regenerateStream.mockReturnValue(arr([]));
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+
+    const arg = apiAi.regenerateStream.mock.calls[0][0];
+    expect(arg.actionArgs.contextRooms).toEqual([
+      {
+        cloud: "nct2.onlyoffice.com",
+        id: "r1",
+        skills: [{ id: "s1", name: "A", description: "" }],
+      },
+      {
+        cloud: "nct2.onlyoffice.com",
+        id: "r2",
+        skills: [{ id: "s2", name: "B", description: "" }],
+      },
+    ]);
+    expect(arg.actionArgs.knowledgeRooms).toEqual([
+      { cloud: "nct2.onlyoffice.com", id: "k1" },
+      { cloud: "nct2.onlyoffice.com", id: "k2" },
+    ]);
   });
 
   it("with contextRoomScopesRounds but no room the configured scope stays", async () => {
@@ -1763,10 +1822,9 @@ describe("useMessages.regenerate", () => {
     widgetConfig.contextRoomScopesRounds = true;
     stores.profilesState.chatProfile = profile;
     stores.threadsState.threadId = "t1";
-    stores.cloudsState.selectedContextFolder = {
-      cloud: "nct2.onlyoffice.com",
-      room: { id: "r1", name: "Vacations" },
-    };
+    stores.cloudsState.selectedContextFolders = [
+      { cloud: "nct2.onlyoffice.com", room: { id: "r1", name: "Vacations" } },
+    ];
     stores.cloudsState.selectedFolderContext = {
       cloud: "nct2.onlyoffice.com",
       room: { id: "f7", name: "Q3 reports" },
@@ -1787,7 +1845,7 @@ describe("useMessages.regenerate", () => {
       cloud: "nct2.onlyoffice.com",
       id: "f7",
     });
-    expect(arg.actionArgs.contextRoom?.id).toBe("r1");
+    expect(arg.actionArgs.contextRooms?.[0]?.id).toBe("r1");
   });
 
   it("without contextRoomScopesRounds a connected context folder leaves the scope alone", async () => {
@@ -1818,10 +1876,9 @@ describe("useMessages.regenerate", () => {
     widgetConfig.contextRoomScopesRounds = true;
     stores.profilesState.chatProfile = profile;
     stores.threadsState.threadId = "t1";
-    stores.cloudsState.selectedContextFolder = {
-      cloud: "nct2.onlyoffice.com",
-      room: { id: "r1", name: "Vacations" },
-    };
+    stores.cloudsState.selectedContextFolders = [
+      { cloud: "nct2.onlyoffice.com", room: { id: "r1", name: "Vacations" } },
+    ];
     stores.messageState.messages = [
       { id: "u1", role: "user", content: [{ type: "text", text: "hi" }] },
     ];

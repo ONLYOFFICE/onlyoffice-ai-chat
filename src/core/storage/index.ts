@@ -2,6 +2,7 @@ export type { StorageAdapter } from "./adapter";
 export type { AssignmentsStorage } from "./assignments";
 export type { Attachment, AttachmentsStorage } from "./attachments";
 export type {
+  ConnectedRoomSkill,
   ContextFolder,
   ContextRoom,
   ContextRoomRef,

@@ -24,7 +24,9 @@ const ComposerActionSettings = () => {
   const { t } = useI18n();
   const contextFolders = useCloudsStore((s) => s.contextFolders);
   const fetchContextFolders = useCloudsStore((s) => s.fetchContextFolders);
-  const selectedContextFolder = useCloudsStore((s) => s.selectedContextFolder);
+  const selectedContextFolders = useCloudsStore(
+    (s) => s.selectedContextFolders
+  );
   const selectContextFolder = useCloudsStore((s) => s.selectContextFolder);
   // The menu is rendered controlled so a room pick can close it: a flyout
   // submenu is its own Radix root, and selecting a row inside it dismisses
@@ -36,8 +38,9 @@ const ComposerActionSettings = () => {
     void fetchContextFolders();
   }, [fetchContextFolders]);
 
-  // The empty Skills slot of the sources row; the menu below lists the
-  // rooms to connect.
+  // The Skills slot of the sources row; the menu below lists the rooms
+  // still to connect. Shown empty before the first pick, as a plain "+"
+  // slot next to the connected pills after it.
   const trigger = (
     <ComposerSourcePill
       kind="skills"
@@ -48,9 +51,19 @@ const ComposerActionSettings = () => {
     />
   );
 
-  // Nothing to offer, nothing to open: the slot only ever lists clouds.
-  // A connected room shows as its own pill instead (ComposerActionRoom).
-  if (contextFolders.length === 0 || selectedContextFolder) return null;
+  // Connected rooms show as pills of their own (ComposerActionRoom); the
+  // picker offers the rest. Nothing left to offer, nothing to open.
+  const isConnected = (cloud: string, roomId: string) =>
+    selectedContextFolders.some(
+      (item) => item.cloud === cloud && item.room.id === roomId
+    );
+  const available = contextFolders
+    .map((folder) => ({
+      ...folder,
+      rooms: folder.rooms.filter((room) => !isConnected(folder.cloud, room.id)),
+    }))
+    .filter((folder) => folder.rooms.length > 0);
+  if (available.length === 0) return null;
 
   // Room ids are only unique within their cloud, so a row's id carries
   // both halves.
@@ -83,10 +96,10 @@ const ComposerActionSettings = () => {
   // A host that is one cloud to the widget skips that level and lists the
   // rooms at the root.
   const items: DropDownItemProps[] = hideContextClouds
-    ? contextFolders.flatMap((folder) =>
+    ? available.flatMap((folder) =>
         folder.rooms.map((room) => roomRow(folder.cloud, room))
       )
-    : contextFolders.map((folder) => ({
+    : available.map((folder) => ({
         id: `context-cloud:${folder.cloud}`,
         text: folder.cloud,
         "data-testid": "context-menu-cloud",

@@ -30,9 +30,15 @@ export type RoomSkill = {
   description: string;
 };
 
+/** A skill together with the connected room it was read from. */
+export type ConnectedRoomSkill = RoomSkill & {
+  cloud: string;
+  roomId: string;
+};
+
 /**
- * The room a round runs with as context, as the composer sends it in
- * `ActionArgs.contextRoom`: the cloud and room id from `getContextFolders`,
+ * One room a round runs with as context, as the composer sends them in
+ * `ActionArgs.contextRooms`: the cloud and room id from `getContextFolders`,
  * plus the skills the round may use — the frontmatter the clouds store read
  * once through `getRoomSkills` when the room was connected, minus the ones
  * the user switched off. The engine builds the skill index and the
@@ -46,10 +52,10 @@ export type ContextRoomRef = {
 };
 
 /**
- * The knowledge base a round searches, as the composer sends it in
- * `ActionArgs.knowledgeRoom`: the cloud and room id from
- * `getKnowledgeFolders`. The widget only passes it back; the host scopes
- * its knowledge search to that room.
+ * One knowledge base a round searches, as the composer sends them in
+ * `ActionArgs.knowledgeRooms`: the cloud and room id from
+ * `getKnowledgeFolders`. The widget only passes them back; the host scopes
+ * its knowledge search to those rooms.
  */
 export type KnowledgeRoomRef = {
   cloud: string;

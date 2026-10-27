@@ -190,9 +190,11 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     onToolCallApproveResult,
     toolProgress,
   } = useWidgetConfig();
-  const selectedContextFolder = useCloudsStore((s) => s.selectedContextFolder);
-  const selectedKnowledgeFolder = useCloudsStore(
-    (s) => s.selectedKnowledgeFolder
+  const selectedContextFolders = useCloudsStore(
+    (s) => s.selectedContextFolders
+  );
+  const selectedKnowledgeFolders = useCloudsStore(
+    (s) => s.selectedKnowledgeFolders
   );
   const selectedFolderContext = useCloudsStore((s) => s.selectedFolderContext);
   const roomSkills = useCloudsStore((s) => s.roomSkills);
@@ -210,39 +212,46 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   const contextEntityId = (() => {
     if (!contextRoomScopesRounds) return configuredContextEntityId;
     if (selectedFolderContext) return selectedFolderContext.room.id;
-    if (selectedContextFolder) return selectedContextFolder.room.id;
+    // Several rooms, one scope: the first connected room is the round's.
+    if (selectedContextFolders.length > 0) return selectedContextFolders[0].room.id;
     return configuredContextEntityId;
   })();
-  // The connected room, as the engine wants it: the reference plus the
-  // skills the round may use — the list the store read when the room was
-  // picked, minus the switched-off ones. The engine builds the index and
-  // the `read_skill` tool from this, with no read of its own. `undefined`
-  // while no room is connected — the field then stays out of `actionArgs`.
-  const contextRoom = useMemo<ContextRoomRef | undefined>(
+  // The connected rooms, as the engine wants them: each reference plus the
+  // skills the round may use from it — the lists the store read when the
+  // rooms were picked, minus the switched-off ones. The engine builds the
+  // merged index and the `read_skill` tool from this, with no read of its
+  // own. `undefined` while no room is connected — the field then stays out
+  // of `actionArgs`.
+  const contextRooms = useMemo<ContextRoomRef[] | undefined>(
     () =>
-      selectedContextFolder
-        ? {
-            cloud: selectedContextFolder.cloud,
-            id: selectedContextFolder.room.id,
-            skills: roomSkills.filter(
-              (skill) => !disabledSkillIds.includes(skill.id)
-            ),
-          }
+      selectedContextFolders.length > 0
+        ? selectedContextFolders.map((item) => ({
+            cloud: item.cloud,
+            id: item.room.id,
+            skills: roomSkills
+              .filter(
+                (skill) =>
+                  skill.cloud === item.cloud &&
+                  skill.roomId === item.room.id &&
+                  !disabledSkillIds.includes(skill.id)
+              )
+              .map(({ id, name, description }) => ({ id, name, description })),
+          }))
         : undefined,
-    [selectedContextFolder, roomSkills, disabledSkillIds]
+    [selectedContextFolders, roomSkills, disabledSkillIds]
   );
-  // The connected knowledge base, as the host wants it: the reference only.
+  // The connected knowledge bases, as the host wants them: references only.
   // `undefined` while none is connected — the field then stays out of
   // `actionArgs`.
-  const knowledgeRoom = useMemo<KnowledgeRoomRef | undefined>(
+  const knowledgeRooms = useMemo<KnowledgeRoomRef[] | undefined>(
     () =>
-      selectedKnowledgeFolder
-        ? {
-            cloud: selectedKnowledgeFolder.cloud,
-            id: selectedKnowledgeFolder.room.id,
-          }
+      selectedKnowledgeFolders.length > 0
+        ? selectedKnowledgeFolders.map((item) => ({
+            cloud: item.cloud,
+            id: item.room.id,
+          }))
         : undefined,
-    [selectedKnowledgeFolder]
+    [selectedKnowledgeFolders]
   );
   // The connected context folder, the same way: the reference only.
   const folderContext = useMemo<FolderContextRef | undefined>(
@@ -273,8 +282,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         tools: currentTools(),
         toolInstructions: currentToolInstructions(),
         prompt: systemPrompt,
-        contextRoom,
-        knowledgeRoom,
+        contextRooms,
+        knowledgeRooms,
         folderContext,
         signal: ensureAbortSignal(),
       },
@@ -288,8 +297,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       currentTools,
       currentToolInstructions,
       systemPrompt,
-      contextRoom,
-      knowledgeRoom,
+      contextRooms,
+      knowledgeRooms,
       folderContext,
       ensureAbortSignal,
     ]
@@ -1208,8 +1217,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // servers — before it, a server's notes may not have arrived yet.
         toolInstructions: currentToolInstructions(),
         prompt: systemPrompt,
-        contextRoom,
-        knowledgeRoom,
+        contextRooms,
+        knowledgeRooms,
         folderContext,
       },
     });
@@ -1470,8 +1479,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           tools: freshTools.length > 0 ? freshTools : undefined,
           toolInstructions: currentToolInstructions(),
           prompt: systemPrompt,
-          contextRoom,
-          knowledgeRoom,
+          contextRooms,
+          knowledgeRooms,
           folderContext,
         },
       });
@@ -1489,8 +1498,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       processStream,
       setAbortController,
       systemPrompt,
-      contextRoom,
-      knowledgeRoom,
+      contextRooms,
+      knowledgeRooms,
       folderContext,
       threadId,
       truncateMessagesAfter,

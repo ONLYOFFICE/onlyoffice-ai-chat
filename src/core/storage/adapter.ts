@@ -96,8 +96,8 @@ export interface StorageAdapter {
   /**
    * List the rooms the user may connect to the conversation as a knowledge
    * base, grouped by cloud account like {@link getContextFolders}. The
-   * connected room travels in `ActionArgs.knowledgeRoom`; the host scopes
-   * its knowledge search to it.
+   * connected rooms travel in `ActionArgs.knowledgeRooms`; the host scopes
+   * its knowledge search to them.
    *
    * Optional: a host without knowledge bases leaves it out and the menu
    * shows no knowledge rows.
