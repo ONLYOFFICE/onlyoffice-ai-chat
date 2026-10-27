@@ -157,6 +157,7 @@
   "Permissions": "권한",
   "PermissionsAskEveryTime": "매번 확인",
   "PermissionsAutoApprove": "자동 승인",
+  "PermissionsAutoApproveDescription": "안전한 작업은 자동으로 허용하고, 위험한 작업은 확인합니다.",
   "PermissionsAllowWithoutAsking": "확인 없이 허용",
   "DropFilesHere": "파일을 여기에 놓아 첨부하세요",
   "Uploading": "업로드 중…",

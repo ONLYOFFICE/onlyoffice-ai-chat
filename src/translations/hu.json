@@ -157,6 +157,7 @@
   "Permissions": "Engedélyek",
   "PermissionsAskEveryTime": "Kérdezzen minden alkalommal",
   "PermissionsAutoApprove": "Automatikus jóváhagyás",
+  "PermissionsAutoApproveDescription": "Biztonságos műveletek automatikus engedélyezése; kockázatosaknál rákérdez.",
   "PermissionsAllowWithoutAsking": "Engedélyezés kérdés nélkül",
   "DropFilesHere": "Húzza ide a fájlokat a csatoláshoz",
   "Uploading": "Feltöltés…",

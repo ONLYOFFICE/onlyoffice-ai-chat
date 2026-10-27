@@ -157,6 +157,7 @@
   "Permissions": "Permissões",
   "PermissionsAskEveryTime": "Perguntar sempre",
   "PermissionsAutoApprove": "Aprovar automaticamente",
+  "PermissionsAutoApproveDescription": "Permitir automaticamente ações seguras; perguntar sobre as arriscadas.",
   "PermissionsAllowWithoutAsking": "Permitir sem perguntar",
   "DropFilesHere": "Largue ficheiros aqui para anexar",
   "Uploading": "A enviar…",

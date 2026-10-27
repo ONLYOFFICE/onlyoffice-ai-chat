@@ -157,6 +157,7 @@
   "Permissions": "Permisiuni",
   "PermissionsAskEveryTime": "Întreabă de fiecare dată",
   "PermissionsAutoApprove": "Aprobă automat",
+  "PermissionsAutoApproveDescription": "Permite automat acțiunile sigure; întreabă pentru cele riscante.",
   "PermissionsAllowWithoutAsking": "Permite fără a întreba",
   "DropFilesHere": "Trageți fișierele aici pentru a le atașa",
   "Uploading": "Se încarcă…",

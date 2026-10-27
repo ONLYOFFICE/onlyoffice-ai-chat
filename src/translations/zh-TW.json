@@ -157,6 +157,7 @@
   "Permissions": "權限",
   "PermissionsAskEveryTime": "每次詢問",
   "PermissionsAutoApprove": "自動核准",
+  "PermissionsAutoApproveDescription": "自動允許安全的操作；有風險的操作則詢問。",
   "PermissionsAllowWithoutAsking": "無需詢問即允許",
   "DropFilesHere": "將檔案拖曳至此以附加",
   "Uploading": "正在上傳…",

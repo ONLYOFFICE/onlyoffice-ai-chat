@@ -157,6 +157,7 @@
   "Permissions": "Izin",
   "PermissionsAskEveryTime": "Tanya setiap kali",
   "PermissionsAutoApprove": "Setujui otomatis",
+  "PermissionsAutoApproveDescription": "Izinkan tindakan aman secara otomatis; tanyakan untuk tindakan berisiko.",
   "PermissionsAllowWithoutAsking": "Izinkan tanpa bertanya",
   "DropFilesHere": "Seret file ke sini untuk melampirkan",
   "Uploading": "Mengunggah…",

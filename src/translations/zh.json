@@ -157,6 +157,7 @@
   "Permissions": "权限",
   "PermissionsAskEveryTime": "每次询问",
   "PermissionsAutoApprove": "自动批准",
+  "PermissionsAutoApproveDescription": "自动允许安全的操作；有风险的操作则询问。",
   "PermissionsAllowWithoutAsking": "无需询问即允许",
   "DropFilesHere": "将文件拖放至此以附加",
   "Uploading": "正在上传…",

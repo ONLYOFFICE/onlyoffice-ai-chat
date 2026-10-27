@@ -157,6 +157,7 @@
   "Permissions": "الأذونات",
   "PermissionsAskEveryTime": "اسأل في كل مرة",
   "PermissionsAutoApprove": "الموافقة تلقائيًا",
+  "PermissionsAutoApproveDescription": "السماح تلقائيًا بالإجراءات الآمنة؛ والسؤال عن الإجراءات الخطرة.",
   "PermissionsAllowWithoutAsking": "السماح دون سؤال",
   "DropFilesHere": "أسقط الملفات هنا للإرفاق",
   "Uploading": "جارٍ الرفع…",

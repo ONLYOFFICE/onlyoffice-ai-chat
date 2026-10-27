@@ -157,6 +157,7 @@
   "Permissions": "הרשאות",
   "PermissionsAskEveryTime": "לשאול בכל פעם",
   "PermissionsAutoApprove": "אישור אוטומטי",
+  "PermissionsAutoApproveDescription": "אפשר אוטומטית פעולות בטוחות; שאל לגבי פעולות מסוכנות.",
   "PermissionsAllowWithoutAsking": "לאפשר ללא שאלה",
   "DropFilesHere": "גרור קבצים לכאן כדי לצרף",
   "Uploading": "מעלה…",

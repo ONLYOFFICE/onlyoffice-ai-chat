@@ -157,6 +157,7 @@
   "Permissions": "Разрешения",
   "PermissionsAskEveryTime": "Спрашивать каждый раз",
   "PermissionsAutoApprove": "Одобрять автоматически",
+  "PermissionsAutoApproveDescription": "Автоматически разрешать безопасные действия; спрашивать о рискованных.",
   "PermissionsAllowWithoutAsking": "Разрешать без запроса",
   "DropFilesHere": "Перетащите файлы сюда, чтобы прикрепить",
   "Uploading": "Загрузка…",

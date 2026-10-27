@@ -157,6 +157,7 @@
   "Permissions": "Oprávnenia",
   "PermissionsAskEveryTime": "Vždy sa opýtať",
   "PermissionsAutoApprove": "Schvaľovať automaticky",
+  "PermissionsAutoApproveDescription": "Automaticky povoľovať bezpečné akcie; pri rizikových sa pýtať.",
   "PermissionsAllowWithoutAsking": "Povoliť bez pýtania",
   "DropFilesHere": "Sem presuňte súbory na priloženie",
   "Uploading": "Nahrávanie…",

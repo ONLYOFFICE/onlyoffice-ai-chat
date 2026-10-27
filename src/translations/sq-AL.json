@@ -157,6 +157,7 @@
   "Permissions": "Lejet",
   "PermissionsAskEveryTime": "Pyet çdo herë",
   "PermissionsAutoApprove": "Mirato automatikisht",
+  "PermissionsAutoApproveDescription": "Lejo automatikisht veprimet e sigurta; pyet për ato të rrezikshme.",
   "PermissionsAllowWithoutAsking": "Lejo pa pyetur",
   "DropFilesHere": "Hidh skedarët këtu për t'i bashkëngjitur",
   "Uploading": "Po ngarkohet…",

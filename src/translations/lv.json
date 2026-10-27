@@ -157,6 +157,7 @@
   "Permissions": "Atļaujas",
   "PermissionsAskEveryTime": "Jautāt katru reizi",
   "PermissionsAutoApprove": "Apstiprināt automātiski",
+  "PermissionsAutoApproveDescription": "Automātiski atļaut drošas darbības; jautāt par riskantām.",
   "PermissionsAllowWithoutAsking": "Atļaut bez jautāšanas",
   "DropFilesHere": "Nometiet failus šeit, lai pievienotu",
   "Uploading": "Notiek augšupielāde…",

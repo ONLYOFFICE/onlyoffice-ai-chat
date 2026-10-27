@@ -157,6 +157,7 @@
   "Permissions": "Käyttöoikeudet",
   "PermissionsAskEveryTime": "Kysy joka kerta",
   "PermissionsAutoApprove": "Hyväksy automaattisesti",
+  "PermissionsAutoApproveDescription": "Salli turvalliset toiminnot automaattisesti; kysy riskialttiista.",
   "PermissionsAllowWithoutAsking": "Salli kysymättä",
   "DropFilesHere": "Lisää tiedostoja pudottamalla ne tähän",
   "Uploading": "Ladataan…",

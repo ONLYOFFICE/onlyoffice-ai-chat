@@ -157,6 +157,7 @@
   "Permissions": "Дозволи",
   "PermissionsAskEveryTime": "Запитувати щоразу",
   "PermissionsAutoApprove": "Схвалювати автоматично",
+  "PermissionsAutoApproveDescription": "Автоматично дозволяти безпечні дії; запитувати про ризиковані.",
   "PermissionsAllowWithoutAsking": "Дозволяти без запиту",
   "DropFilesHere": "Перетягніть файли сюди для прикріплення",
   "Uploading": "Завантаження…",

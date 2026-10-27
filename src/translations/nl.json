@@ -157,6 +157,7 @@
   "Permissions": "Machtigingen",
   "PermissionsAskEveryTime": "Elke keer vragen",
   "PermissionsAutoApprove": "Automatisch goedkeuren",
+  "PermissionsAutoApproveDescription": "Veilige acties automatisch toestaan; vragen bij riskante.",
   "PermissionsAllowWithoutAsking": "Toestaan zonder te vragen",
   "DropFilesHere": "Sleep bestanden hierheen om toe te voegen",
   "Uploading": "Uploaden…",

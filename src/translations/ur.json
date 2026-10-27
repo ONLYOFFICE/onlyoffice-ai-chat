@@ -157,6 +157,7 @@
   "Permissions": "اجازتیں",
   "PermissionsAskEveryTime": "ہر بار پوچھیں",
   "PermissionsAutoApprove": "خودکار منظوری",
+  "PermissionsAutoApproveDescription": "محفوظ کارروائیوں کی خودکار اجازت دیں؛ خطرناک کے لیے پوچھیں۔",
   "PermissionsAllowWithoutAsking": "بغیر پوچھے اجازت دیں",
   "DropFilesHere": "منسلک کرنے کے لیے فائلیں یہاں ڈراپ کریں",
   "Uploading": "اپ لوڈ ہو رہا ہے…",

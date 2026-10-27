@@ -157,6 +157,7 @@
   "Permissions": "権限",
   "PermissionsAskEveryTime": "毎回確認する",
   "PermissionsAutoApprove": "自動承認",
+  "PermissionsAutoApproveDescription": "安全な操作は自動的に許可し、リスクのある操作は確認します。",
   "PermissionsAllowWithoutAsking": "確認せずに許可",
   "DropFilesHere": "ここにファイルをドロップして添付",
   "Uploading": "アップロード中…",

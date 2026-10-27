@@ -157,6 +157,7 @@
   "Permissions": "Δικαιώματα",
   "PermissionsAskEveryTime": "Ερώτηση κάθε φορά",
   "PermissionsAutoApprove": "Αυτόματη έγκριση",
+  "PermissionsAutoApproveDescription": "Αυτόματη άδεια για ασφαλείς ενέργειες· ερώτηση για τις επικίνδυνες.",
   "PermissionsAllowWithoutAsking": "Να επιτρέπεται χωρίς ερώτηση",
   "DropFilesHere": "Αποθέστε εδώ αρχεία για επισύναψη",
   "Uploading": "Μεταφόρτωση…",

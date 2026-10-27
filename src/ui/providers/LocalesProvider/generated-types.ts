@@ -107,6 +107,7 @@ export type TranslationKey =
   | "PermissionsAllowWithoutAsking"
   | "PermissionsAskEveryTime"
   | "PermissionsAutoApprove"
+  | "PermissionsAutoApproveDescription"
   | "Previous30Days"
   | "Previous7Days"
   | "ProfileCreateFailed"

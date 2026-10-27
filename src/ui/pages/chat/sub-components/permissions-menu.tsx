@@ -19,6 +19,9 @@ export const TOOL_PERMISSION_MODE_LABELS: Record<
   allow: "PermissionsAllowWithoutAsking",
 };
 
+/** Where the auto-approve hint's "Read more" leads. */
+const AUTO_APPROVE_HELP_URL = "https://helpcenter.onlyoffice.com";
+
 /**
  * The composer's "Permissions" row, pinned at the foot of the model picker
  * right after Effort: its trailing value is the mode tool calls are
@@ -27,7 +30,7 @@ export const TOOL_PERMISSION_MODE_LABELS: Record<
  */
 export function usePermissionsMenuItem(): DropDownItemProps {
   const { t } = useI18n();
-  const { IconButton } = useComponents();
+  const { Button, IconButton } = useComponents();
   const { useServersStore } = useStores();
   const mode = useServersStore((s) => s.toolPermissionMode);
   const setMode = useServersStore((s) => s.setToolPermissionMode);
@@ -48,8 +51,29 @@ export function usePermissionsMenuItem(): DropDownItemProps {
         onClick: () => {
           void setMode(m);
         },
+        // Only "auto" needs explaining: which actions count as safe is not
+        // obvious from the label, unlike "ask" and "allow".
+        ...(m === "auto"
+          ? {
+              withAbout: true,
+              aboutContent: (
+                <div className="flex flex-col items-start gap-[12px] p-[16px] max-w-[280px] leading-[var(--lh-16)] text-[var(--text-secondary)]">
+                  <p>{t("PermissionsAutoApproveDescription")}</p>
+                  <Button
+                    variant="default"
+                    data-testid="permissions-auto-read-more"
+                    onClick={() =>
+                      window.open(AUTO_APPROVE_HELP_URL, "_blank", "noopener")
+                    }
+                  >
+                    {t("ReadMore")}
+                  </Button>
+                </div>
+              ),
+            }
+          : {}),
       })),
     }),
-    [IconButton, mode, setMode, t]
+    [Button, IconButton, mode, setMode, t]
   );
 }

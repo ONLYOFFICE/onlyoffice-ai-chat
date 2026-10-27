@@ -157,6 +157,7 @@
   "Permissions": "Tillatelser",
   "PermissionsAskEveryTime": "Spør hver gang",
   "PermissionsAutoApprove": "Godkjenn automatisk",
+  "PermissionsAutoApproveDescription": "Tillat trygge handlinger automatisk; spør ved risikable.",
   "PermissionsAllowWithoutAsking": "Tillat uten å spørre",
   "DropFilesHere": "Slipp filer her for å legge ved",
   "Uploading": "Laster opp…",

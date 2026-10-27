@@ -157,6 +157,7 @@
   "Permissions": "İzinler",
   "PermissionsAskEveryTime": "Her seferinde sor",
   "PermissionsAutoApprove": "Otomatik onayla",
+  "PermissionsAutoApproveDescription": "Güvenli işlemlere otomatik olarak izin ver; riskli olanlar için sor.",
   "PermissionsAllowWithoutAsking": "Sormadan izin ver",
   "DropFilesHere": "Eklemek için dosyaları buraya bırakın",
   "Uploading": "Yükleniyor…",

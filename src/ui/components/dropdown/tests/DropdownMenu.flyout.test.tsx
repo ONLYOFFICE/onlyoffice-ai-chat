@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("../../../../hooks/useDirection", () => ({
@@ -56,6 +56,15 @@ const moveTo = (clientX: number, clientY: number) =>
   });
 
 const leaf = (text: string) => ({ text, onClick: vi.fn() });
+
+beforeAll(() => {
+  // Radix positions the hint popover with ResizeObserver, absent in jsdom.
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -133,5 +142,53 @@ describe("DropdownMenu hover flyouts", () => {
 
     expect(screen.getByTestId("tools-submenu")).toBeInTheDocument();
     expect(screen.getByTestId("server-submenu")).toBeInTheDocument();
+  });
+
+  it("keeps a row's flyout open while the pointer is in an option's open hint", () => {
+    render(
+      <DropdownMenu
+        trigger={<button>Open</button>}
+        open={true}
+        items={[
+          {
+            text: "Permissions",
+            onClick: vi.fn(),
+            "data-testid": "perms",
+            subMenu: [
+              leaf("Ask"),
+              {
+                text: "Auto",
+                onClick: vi.fn(),
+                "data-testid": "auto",
+                withAbout: true,
+                aboutContent: <button>Read more</button>,
+              },
+            ],
+          },
+        ]}
+      />
+    );
+
+    fireEvent.mouseEnter(screen.getByTestId("perms"));
+    fireEvent.click(screen.getByTestId("auto-help-button"));
+    expect(screen.getByTestId("auto-help-button-content")).toBeInTheDocument();
+
+    // The hint is portaled outside the flyout, so only its own box holds
+    // the pointer here.
+    mockRects({
+      "auto-help-button-content": {
+        left: 400,
+        right: 600,
+        top: 400,
+        bottom: 600,
+      },
+    });
+    moveTo(500, 500);
+
+    expect(screen.getByTestId("perms-submenu")).toBeInTheDocument();
+    expect(screen.getByTestId("auto-help-button-content")).toBeInTheDocument();
+
+    moveTo(900, 900);
+    expect(screen.queryByTestId("perms-submenu")).not.toBeInTheDocument();
   });
 });

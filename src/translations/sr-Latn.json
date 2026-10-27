@@ -157,6 +157,7 @@
   "Permissions": "Dozvole",
   "PermissionsAskEveryTime": "Pitaj svaki put",
   "PermissionsAutoApprove": "Automatski odobri",
+  "PermissionsAutoApproveDescription": "Automatski dozvoli bezbedne radnje; pitaj za rizične.",
   "PermissionsAllowWithoutAsking": "Dozvoli bez pitanja",
   "DropFilesHere": "Prevucite fajlove ovde da biste ih priložili",
   "Uploading": "Otpremanje…",
