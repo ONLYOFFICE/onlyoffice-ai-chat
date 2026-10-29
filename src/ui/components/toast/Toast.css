@@ -1,7 +1,9 @@
+/* Enters from the edge its stack is anchored to: up from below for the
+   bottom stack, down from above for the top one. */
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(var(--aui-toast-enter-offset, 4px));
   }
   to {
     opacity: 1;
@@ -22,6 +24,10 @@
    thread underneath — only the pills themselves take pointer events. */
 .aui-toast-viewport {
   pointer-events: none;
+}
+
+[data-toast-position="top"] {
+  --aui-toast-enter-offset: -4px;
 }
 
 @media (prefers-reduced-motion: reduce) {

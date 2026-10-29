@@ -305,24 +305,71 @@ describe("createAttachmentsStore", () => {
       expect(pending[1]).toMatchObject({ title: "b.png", kind: "image" });
     });
 
-    it("truncates to the free slots of each bucket independently", async () => {
+    it("truncates the tail to the slots files and images share", async () => {
       const { store } = createStore();
       await store.getState().addAttachmentFile([
         { path: "a", content: "", type: 1 },
         { path: "b", content: "", type: 1 },
         { path: "c", content: "", type: 1 },
-        { path: "d", content: "", type: 1 },
       ]);
-      // 1 file slot free, 5 image slots free — the full image gets in even
-      // though the second file is refused.
+      // 2 slots left on the draft, whatever the kind — the image after them
+      // is refused like a file would be.
       const ids = store.getState().beginPendingAttachments([
-        { title: "e", kind: "file" },
-        { title: "f", kind: "file" },
-        { title: "g.png", kind: "image" },
+        { title: "d", kind: "file" },
+        { title: "e.png", kind: "image" },
+        { title: "f.png", kind: "image" },
       ]);
       const pending = store.getState().pendingAttachments;
       expect(ids).toHaveLength(2);
-      expect(pending.map((p) => p.title)).toEqual(["e", "g.png"]);
+      expect(pending.map((p) => p.title)).toEqual(["d", "e.png"]);
+    });
+
+    it("refuses an image when five files are attached", async () => {
+      const { store } = createStore();
+      await store.getState().addAttachmentFile(
+        Array.from({ length: 5 }, (_, i) => ({
+          path: `f${i}.txt`,
+          content: "",
+          type: 1,
+        }))
+      );
+      const ids = store
+        .getState()
+        .beginPendingAttachments([{ title: "photo.jpg", kind: "image" }]);
+      expect(ids).toEqual([]);
+      await store
+        .getState()
+        .addAttachmentImage({ name: "photo.jpg", base64: "x" });
+      expect(store.getState().attachmentImages).toEqual([]);
+    });
+
+    it("refuses a file when five images are attached", async () => {
+      const { store } = createStore();
+      await store.getState().addAttachmentImage(
+        Array.from({ length: 5 }, (_, i) => ({
+          name: `i${i}.png`,
+          base64: "x",
+        }))
+      );
+      await store
+        .getState()
+        .addAttachmentFile({ path: "a.txt", content: "", type: 1 });
+      expect(store.getState().attachmentFiles).toEqual([]);
+    });
+
+    it("counts placeholders of either kind toward the cap", () => {
+      const { store } = createStore();
+      store.getState().beginPendingAttachments([
+        { title: "a", kind: "file" },
+        { title: "b", kind: "file" },
+        { title: "c.png", kind: "image" },
+        { title: "d.png", kind: "image" },
+        { title: "e.png", kind: "image" },
+      ]);
+      const ids = store
+        .getState()
+        .beginPendingAttachments([{ title: "f", kind: "file" }]);
+      expect(ids).toEqual([]);
     });
 
     it("counts standing placeholders toward the cap (no 6th chip)", () => {
@@ -349,9 +396,7 @@ describe("createAttachmentsStore", () => {
         { title: "b", kind: "file" },
       ]);
       store.getState().failPendingAttachments([a, "nope"]);
-      expect(store.getState().pendingAttachments.map((p) => p.id)).toEqual([
-        b,
-      ]);
+      expect(store.getState().pendingAttachments.map((p) => p.id)).toEqual([b]);
       store.getState().cancelPendingAttachment(b);
       expect(store.getState().pendingAttachments).toEqual([]);
     });
@@ -412,11 +457,12 @@ describe("createAttachmentsStore", () => {
       const [pendingId] = store
         .getState()
         .beginPendingAttachments([{ title: "a", kind: "file" }]);
-      await store
-        .getState()
-        .addAttachmentFile({ path: "a", content: "", type: 1 }, {
+      await store.getState().addAttachmentFile(
+        { path: "a", content: "", type: 1 },
+        {
           pendingIds: [pendingId],
-        });
+        }
+      );
       unsubscribe();
       // Every observed frame holds at most one of the two representations.
       for (const frame of frames) {
@@ -538,11 +584,12 @@ describe("createAttachmentsStore", () => {
       const pendingIds = store
         .getState()
         .beginPendingAttachments([{ title: "img.png", kind: "image" }]);
-      await store
-        .getState()
-        .addAttachmentImage({ name: "img.png", base64: "data:x" }, {
+      await store.getState().addAttachmentImage(
+        { name: "img.png", base64: "data:x" },
+        {
           pendingIds,
-        });
+        }
+      );
       const state = store.getState();
       expect(state.pendingAttachments).toEqual([]);
       expect(state.attachmentImages).toHaveLength(1);

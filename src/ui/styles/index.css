@@ -311,7 +311,7 @@
      `--model-card-logo-*`). `--model-card-logo-size` is the square box;
      `--model-card-logo-image-size` is the logo image inside it. */
   --model-card-logo-size: 32px;
-  --model-card-logo-image-size: 18px;
+  --model-card-logo-image-size: 24px;
 
   /* Inner padding of the add/edit model card shell (its colors / border /
      radius live in the theme files as `--model-config-card-*`). */

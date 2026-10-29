@@ -89,6 +89,10 @@ function makeStorage() {
         messages.push(stored);
         return stored;
       }),
+      readById: vi.fn(
+        async (id: string) =>
+          messages.find((m) => (m as { id?: string }).id === id) ?? null
+      ),
       readByThread: vi.fn(async () => [...messages]),
       update: vi.fn(async (id: string, m: ThreadMessageLike) => {
         messages = messages.map((x) =>

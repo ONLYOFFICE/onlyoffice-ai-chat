@@ -401,7 +401,25 @@ export type ToolCallData = Pick<
    */
   idx: number;
 
-  /** Snapshot of the assistant message at the time the tool call surfaced. */
+  /**
+   * Snapshot of the assistant message at the time the tool call surfaced.
+   *
+   * Optional and ignored by the engine: an approve / deny resumes from
+   * the stored message (`messageId`), never from this copy. Sending it
+   * only inflated the request — a `tool-call-pending` message carries the
+   * full tool arguments, so a large document in them pushed the body past
+   * the host's request-size limit (DocSpace bug 84608). Older UIs may
+   * still send it; new ones leave it out.
+   */
+  message?: ThreadMessageLike;
+};
+
+/**
+ * A {@link ToolCallData} whose message was read back from storage — what
+ * the engine resumes from once {@link AIEngine.approveToolCall} /
+ * {@link AIEngine.denyToolCall} have verified the call is still pending.
+ */
+export type PendingToolCallData = ToolCallData & {
   message: ThreadMessageLike;
 };
 

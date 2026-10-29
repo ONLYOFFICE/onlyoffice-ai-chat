@@ -230,6 +230,7 @@ export interface ThemeTokens {
   "--toast-text-color"?: string;
   "--toast-viewport-bottom"?: string;
   "--toast-viewport-inline"?: string;
+  "--toast-viewport-top"?: string;
   "--toggle-button-background-color"?: string;
   "--toggle-button-background-hover-color"?: string;
   "--toggle-button-circle-color"?: string;

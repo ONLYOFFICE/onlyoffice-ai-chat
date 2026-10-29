@@ -307,12 +307,12 @@ describe("plainMarkdownComponents", () => {
     ).toBeTruthy();
   });
 
-  it("keeps inline code inline with font-bold, not italic", () => {
+  it("keeps inline code inline with italic, not font-bold", () => {
     const { container } = render(<PlainCode>{"x"}</PlainCode>);
     const code = container.querySelector("code");
     expect(code).toBeTruthy();
-    expect(code!.className).toContain("font-bold");
-    expect(code!.className).not.toContain("italic");
+    expect(code!.className).toContain("italic");
+    expect(code!.className).not.toContain("font-bold");
   });
 
   it("pre unwraps a single element child (the block UI owns the markup)", () => {

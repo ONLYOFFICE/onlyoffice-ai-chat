@@ -221,7 +221,8 @@ See [`docs/ui/tools.md`](../docs/ui/tools.md).
 | `Tools`      | 0x100 | Tool / function calling |
 
 `ActionType` values: `Default`, `Chat`, `Code`, `Summarization`,
-`Translation`, `TextAnalyze`, `ImageGeneration`, `OCR`, `Vision`.
+`Translation`, `TextAnalyze`, `ImageGeneration`, `OCR`, `Vision`,
+`FormAnalysis`, `GenerateMeta`.
 `AssignmentsEngine` binds each `ActionType` to a `profileId` and
 validates the profile's capabilities against the action's
 requirement.

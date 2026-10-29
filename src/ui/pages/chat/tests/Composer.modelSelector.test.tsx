@@ -36,6 +36,7 @@ vi.mock("../../../store/context", () => {
       useProfilesStore: () => profile,
       useMessageStore: (selector: (s: typeof messageState) => unknown) =>
         selector(messageState),
+      useThreadsStore: { subscribe: () => () => undefined },
       selectCurrentChatProfile: () => profile,
     }),
   };

@@ -449,6 +449,37 @@ describe("callRoute", () => {
       await expect(collect(stream)).rejects.toThrow(/500/);
     });
 
+    it("hands back a refused engine result sent with a 4xx status", async () => {
+      const refusal = {
+        success: false,
+        error: {
+          field: "name",
+          message: "Prompt name already exists in this folder",
+        },
+      };
+      fetchMock.mockResolvedValue({
+        ok: false,
+        status: 409,
+        statusText: "Conflict",
+        text: () => Promise.resolve(JSON.stringify(refusal)),
+      } as unknown as Response);
+      const res = await callRoute(config, "ai", "send", [{ q: 1 }] as never);
+      expect(res).toEqual(refusal);
+    });
+
+    it("still throws for a non-2xx answer whose body is not a refused result", async () => {
+      fetchMock.mockResolvedValue({
+        ok: false,
+        status: 404,
+        statusText: "Not Found",
+        text: () =>
+          Promise.resolve(JSON.stringify({ error: "no such thread" })),
+      } as unknown as Response);
+      await expect(
+        callRoute(config, "ai", "send", [{ q: 1 }] as never)
+      ).rejects.toThrow(/404/);
+    });
+
     it("non-streaming methods on the same service still parse as JSON", async () => {
       fetchMock.mockResolvedValue({
         ok: true as const,

@@ -43,7 +43,17 @@ export const ImagesProvider = ({
     if (!overrides) {
       return iconFormat === defaultImages.iconFormat
         ? defaultImages
-        : { ...defaultImages, iconFormat };
+        : {
+            ...defaultImages,
+            iconFormat,
+            getProviderImageSrc: (providerType, theme, scale) =>
+              getProviderImageSrcInternal(
+                providerType,
+                theme,
+                scale,
+                iconFormat
+              ),
+          };
     }
 
     return {
@@ -80,7 +90,12 @@ export const ImagesProvider = ({
           if (typeof override === "string") return override;
           if (isThemeFunction(override)) return override(theme, scale);
         }
-        return getProviderImageSrcInternal(providerType, theme);
+        return getProviderImageSrcInternal(
+          providerType,
+          theme,
+          scale,
+          iconFormat
+        );
       },
     };
   }, [overrides, iconFormat]);

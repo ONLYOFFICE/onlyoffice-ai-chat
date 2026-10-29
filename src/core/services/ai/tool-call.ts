@@ -92,6 +92,95 @@ export function readToolCall(
   return part as ToolCallPart;
 }
 
+/**
+ * An approve / deny that names a tool call no longer waiting for an answer.
+ *
+ * `status` / `expose` let a host that maps thrown errors onto HTTP (the
+ * DocSpace Node service does) answer 409 before the event stream opens —
+ * the engine throws this before its first yield.
+ */
+export class ToolCallNotPendingError extends Error {
+  readonly status = 409;
+  readonly expose = true;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "ToolCallNotPendingError";
+  }
+}
+
+/**
+ * Load the message an approve / deny targets from storage and check the
+ * call is still the one the round is paused on.
+ *
+ * The decision has to be taken on the *persisted* message, not on the
+ * copy the caller sends: `resumeChat` writes whatever result it is handed
+ * onto the message, so an approve / deny replayed for a call that already
+ * has a result overwrote it (DocSpace bugs 84283, 84285, 84287), a repeated
+ * deny ran a fresh assistant round for a call denied long ago (84288), and
+ * an approve for a call in an earlier turn mutated history after the
+ * dialog had moved on (84291). A call counts as pending when its part has
+ * no `result` — the same predicate `findPendingToolCall` pauses the stream
+ * on — and its message is the thread's newest one.
+ *
+ * @returns the stored message, for the caller to resume from.
+ * @throws {ToolCallNotPendingError} when the message is unknown, carries no
+ *   tool call at `idx`, the call already has a result, or a later message
+ *   exists in the thread.
+ */
+export async function loadPendingToolCall(
+  storage: StorageAdapter,
+  pagination: ToolCallContext["pagination"],
+  input: { threadId: string; messageId: string; idx: number }
+): Promise<ThreadMessageLike> {
+  const stored = await storage.messages.readById(input.messageId);
+  if (!stored) {
+    throw new ToolCallNotPendingError(`Message "${input.messageId}" not found`);
+  }
+  const part = readToolCall(stored, input.idx);
+  if (!part) {
+    throw new ToolCallNotPendingError(
+      `Message "${input.messageId}" has no tool call at index ${input.idx}`
+    );
+  }
+  if (part.result) {
+    throw new ToolCallNotPendingError(
+      `Tool call "${part.toolName}" in message "${input.messageId}" is already resolved`
+    );
+  }
+  const tail = await readThreadTail(storage, pagination, input.threadId);
+  const tailId = tail ? (tail as { id?: string }).id : undefined;
+  if (tailId !== undefined && tailId !== input.messageId) {
+    throw new ToolCallNotPendingError(
+      `Message "${input.messageId}" is not the latest message of thread "${input.threadId}"`
+    );
+  }
+  return stored;
+}
+
+/**
+ * The newest message of a thread: one descending page when the storage
+ * paginates, the last entry of a full read otherwise (a storage without
+ * pagination ignores `count` / `direction`, see `MessagesStorage`).
+ */
+async function readThreadTail(
+  storage: StorageAdapter,
+  pagination: ToolCallContext["pagination"],
+  threadId: string
+): Promise<ThreadMessageLike | undefined> {
+  if (isPaginationEnabled(pagination)) {
+    const page = await storage.messages.readByThread(
+      threadId,
+      1,
+      undefined,
+      "desc"
+    );
+    return page[0];
+  }
+  const all = await storage.messages.readByThread(threadId);
+  return all[all.length - 1];
+}
+
 /** Read the `args` payload from a tool-call part, defaulting to `{}`. */
 export function readToolCallArgs(
   message: ThreadMessageLike,

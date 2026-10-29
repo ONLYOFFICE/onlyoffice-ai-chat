@@ -25,6 +25,7 @@ vi.mock("../../../store/context", () => ({
       const state = {
         mcpConfigDirty,
         setMcpConfigDirty: mockSetMcpConfigDirty,
+        setToolPrefsScope: () => {},
       };
       return selector ? selector(state) : state;
     },

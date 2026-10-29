@@ -133,6 +133,43 @@ describe("ImagesProvider", () => {
     );
   });
 
+  it("forwards scale and iconFormat to the bundled provider logo lookup", () => {
+    getProviderImageSrcInternal.mockClear();
+    const { result } = renderHook(() => useImages(), {
+      wrapper: ({ children }) => (
+        <ImagesProvider iconFormat="png">{children}</ImagesProvider>
+      ),
+    });
+    result.current.getProviderImageSrc("openai", "dark", 1.5);
+    expect(getProviderImageSrcInternal).toHaveBeenLastCalledWith(
+      "openai",
+      "dark",
+      1.5,
+      "png"
+    );
+  });
+
+  it("forwards scale and iconFormat when overrides miss the provider", () => {
+    getProviderImageSrcInternal.mockClear();
+    const { result } = renderHook(() => useImages(), {
+      wrapper: ({ children }) => (
+        <ImagesProvider
+          iconFormat="png"
+          overrides={{ logo: "/x.png" } as never}
+        >
+          {children}
+        </ImagesProvider>
+      ),
+    });
+    result.current.getProviderImageSrc("openai", "light", 2);
+    expect(getProviderImageSrcInternal).toHaveBeenLastCalledWith(
+      "openai",
+      "light",
+      2,
+      "png"
+    );
+  });
+
   it("defaults iconFormat to 'svg'", () => {
     const { result } = renderHook(() => useImages(), {
       wrapper: ({ children }) => <ImagesProvider>{children}</ImagesProvider>,

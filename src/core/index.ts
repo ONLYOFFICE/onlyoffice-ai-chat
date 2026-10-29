@@ -30,3 +30,5 @@ export {
   type ToolCallOptions,
   type ToolProgressArtifact,
 } from "../shared/tool-progress";
+
+export * from "../shared/tool-prefs-scope";

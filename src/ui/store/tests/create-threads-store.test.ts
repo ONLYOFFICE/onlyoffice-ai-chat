@@ -13,11 +13,13 @@ import type { ServerAPI } from "../../providers/ApiProvider";
 import { createThreadsStore } from "../create-threads-store";
 import type { MessageStoreState } from "../create-message-store";
 import type { ProfilesStoreState } from "../create-profiles-store";
+import type { AttachmentsStoreState } from "../create-attachments-store";
 import type { StoreApi, UseBoundStore } from "zustand";
 import type { Thread } from "../../../types";
 
 type ProfilesStore = UseBoundStore<StoreApi<ProfilesStoreState>>;
 type MessageStore = UseBoundStore<StoreApi<MessageStoreState>>;
+type AttachmentsStore = UseBoundStore<StoreApi<AttachmentsStoreState>>;
 
 function makeDeps(initialThreads: Thread[] = []) {
   const profilesGetState = vi.fn(() => ({
@@ -40,6 +42,12 @@ function makeDeps(initialThreads: Thread[] = []) {
       orphanStreams,
     }),
   } as unknown as MessageStore;
+
+  const clearAttachmentFiles = vi.fn().mockResolvedValue(undefined);
+  const clearAttachmentImages = vi.fn().mockResolvedValue(undefined);
+  const useAttachmentsStore = {
+    getState: () => ({ clearAttachmentFiles, clearAttachmentImages }),
+  } as unknown as AttachmentsStore;
 
   const api = {
     threads: {
@@ -68,12 +76,15 @@ function makeDeps(initialThreads: Thread[] = []) {
     platform,
     useProfilesStore,
     useMessageStore,
+    useAttachmentsStore,
     callbacksManager,
     profilesGetState,
     clearMessages,
     claimThreadId,
     fetchPrevMessages,
     orphanStreams,
+    clearAttachmentFiles,
+    clearAttachmentImages,
     saveAsFile,
     getExportFormats,
   };
@@ -226,6 +237,47 @@ describe("createThreadsStore", () => {
       "onThreadsUpdated",
       { kind: "switched", threadId: "a", previousThreadId: "" }
     );
+  });
+
+  it("switching to another thread drops the unsent draft", () => {
+    const deps = makeDeps();
+    const s = createThreadsStore(deps);
+    s.setState({ threads: [mkThread("a"), mkThread("b")], threadId: "a" });
+
+    s.getState().onSwitchToThread("b");
+    expect(deps.clearAttachmentFiles).toHaveBeenCalledTimes(1);
+    expect(deps.clearAttachmentImages).toHaveBeenCalledTimes(1);
+    expect(s.getState()._draftEpoch).toBe(1);
+
+    s.getState().onSwitchToNewThread();
+    expect(deps.clearAttachmentFiles).toHaveBeenCalledTimes(2);
+    expect(deps.clearAttachmentImages).toHaveBeenCalledTimes(2);
+    expect(s.getState()._draftEpoch).toBe(2);
+  });
+
+  it("re-opening the active thread keeps the draft", () => {
+    const deps = makeDeps();
+    const s = createThreadsStore(deps);
+    s.setState({ threads: [mkThread("a")], threadId: "a" });
+
+    s.getState().onSwitchToThread("a");
+    s.setState({ threadId: "" });
+    s.getState().onSwitchToNewThread();
+
+    expect(deps.clearAttachmentFiles).not.toHaveBeenCalled();
+    expect(deps.clearAttachmentImages).not.toHaveBeenCalled();
+    expect(s.getState()._draftEpoch).toBe(0);
+  });
+
+  it("insertThread moves threadId without touching the draft", async () => {
+    const deps = makeDeps();
+    const s = createThreadsStore(deps);
+
+    await s.getState().insertThread("new", "New");
+
+    expect(s.getState().threadId).toBe("new");
+    expect(deps.clearAttachmentFiles).not.toHaveBeenCalled();
+    expect(s.getState()._draftEpoch).toBe(0);
   });
 
   it("onDownloadThread fetches messages and saves via platform", async () => {

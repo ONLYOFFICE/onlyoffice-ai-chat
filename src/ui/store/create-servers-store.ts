@@ -10,6 +10,7 @@ import {
   isToolPermissionMode,
   type ToolPermissionMode,
 } from "../../shared/tool-permission-mode";
+import type { ToolPrefsScope } from "../../shared/tool-prefs-scope";
 import logger from "../../shared/logger";
 import { isRouteUnavailable } from "../providers/ApiProvider/fetcher";
 import { reportStoreError } from "./report-error";
@@ -48,6 +49,25 @@ export interface ServersStoreState {
    */
   systemToolsErrors: Record<string, string>;
   disabledTools: Record<string, string[]>;
+  /**
+   * Which disable list the store reads and writes — see
+   * {@link ToolPrefsScope}. Unset means the caller's own list. The portal
+   * settings page sets `"tenant"` while it is mounted so its toggles land in
+   * the list the administrator keeps for everyone, and clears it on unmount
+   * so the composer's web-search toggle stays personal.
+   */
+  toolPrefsScope?: ToolPrefsScope;
+  setToolPrefsScope: (scope: ToolPrefsScope | undefined) => void;
+  /**
+   * The scope the tool listing and the tool toggles address, when it differs
+   * from the bundle's entity: the round's context scope (a picked agent, a
+   * connected context room). The round reaches the tools of that scope, so
+   * the cards the composer renders and switches must be that scope's too.
+   * Unset means the bundle's entity. Custom server configuration (save,
+   * delete) stays on the bundle's entity either way.
+   */
+  toolsEntityId?: string;
+  setToolsEntityId: (entityId: string | undefined) => void;
   manageToolData?: {
     threadId: string;
     message: ThreadMessageLike;
@@ -147,6 +167,10 @@ export function createServersStore(deps: {
 }): UseBoundStore<StoreApi<ServersStoreState>> {
   const { ctx, api, callbacksManager, getEntityId } = deps;
   const entity = () => getEntityId?.();
+  // Read at call time: `store` is assigned below, after this closure is
+  // created, and every caller runs after the store exists.
+  const prefsScope = () => store.getState().toolPrefsScope;
+  const toolsEntity = () => store.getState().toolsEntityId ?? entity();
 
   // Reload the persisted MCP config from storage before starting — otherwise
   // a widget instance that didn't see the in-memory `setCustomServers` (e.g. a
@@ -155,7 +179,7 @@ export function createServersStore(deps: {
   // never spawn anything. Re-reading from storage covers the cross-instance
   // and cold-start cases uniformly.
   const loadAndStartCustomServers = async (): Promise<string[]> => {
-    const mcpServers = (await api.tools.listCustomServers(entity())) ?? {};
+    const mcpServers = (await api.tools.listCustomServers(toolsEntity())) ?? {};
     ctx.servers.setCustomServers({ mcpServers });
     ctx.servers.startCustomServers();
     // Startable entries only: whitelist markers for system servers come
@@ -202,10 +226,10 @@ export function createServersStore(deps: {
         // Single fetch — the server already connected + listed these.
         // Tolerate hosts that haven't wired the route yet.
         api.tools
-          .listSystemTools(entity())
+          .listSystemTools(toolsEntity())
           .catch(() => ({}) as TSystemToolsListing),
-        api.tools.getDisabled(entity()),
-        api.webSearch.isConfigured(entity()),
+        api.tools.getDisabled(toolsEntity(), prefsScope()),
+        api.webSearch.isConfigured(toolsEntity()),
       ]);
     const { groups: systemTools, errors: systemToolsErrors } =
       normalizeSystemListing(systemListing);
@@ -351,6 +375,7 @@ export function createServersStore(deps: {
     systemToolsErrors: {},
     registeredServers: [],
     disabledTools: {},
+    toolPrefsScope: undefined,
     manageToolData: undefined,
     isApprovingTool: false,
     webSearchEnabled: false,
@@ -358,6 +383,11 @@ export function createServersStore(deps: {
     mcpConfigDirty: false,
 
     setMcpConfigDirty: (dirty) => set({ mcpConfigDirty: dirty }),
+
+    setToolPrefsScope: (scope) => set({ toolPrefsScope: scope }),
+
+    toolsEntityId: undefined,
+    setToolsEntityId: (entityId) => set({ toolsEntityId: entityId }),
 
     initServers: async () => {
       // Called without an await from the mount effects (`useServers`,
@@ -423,7 +453,7 @@ export function createServersStore(deps: {
       const next = enabled
         ? current.filter((n) => !names.includes(n))
         : Array.from(new Set([...current, ...names]));
-      await api.tools.setDisabled(type, next, entity());
+      await api.tools.setDisabled(type, next, toolsEntity(), prefsScope());
 
       // Optimistic local flip: just toggle `enabled` on the matching tools.
       // Avoids re-running `buildToolsList` (host getTools + getDisabled +
@@ -469,7 +499,7 @@ export function createServersStore(deps: {
       // The persisted disabled list for this type is empty when enabling
       // all, or every tool name when disabling all.
       const next = enabled ? [] : items.map((tool) => tool.name);
-      await api.tools.setDisabled(type, next, entity());
+      await api.tools.setDisabled(type, next, toolsEntity(), prefsScope());
 
       const systemTypes = new Set(Object.keys(state.systemTools));
       const nextServers = {

@@ -25,6 +25,7 @@ import {
 import { useWidgetConfig } from "../../widget-config";
 import { useStores } from "../store/context";
 import { useToolsContext } from "../tools/context";
+import useRoundContextEntityId from "./useRoundContextEntityId";
 import logger from "../../shared/logger";
 
 type UseMessagesProps = {
@@ -184,8 +185,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   const { servers } = useToolsContext();
   const {
     entityId,
-    contextEntityId: configuredContextEntityId,
-    contextRoomScopesRounds,
     systemPrompt,
     onToolCallApproveResult,
     toolProgress,
@@ -199,23 +198,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   const selectedFolderContext = useCloudsStore((s) => s.selectedFolderContext);
   const roomSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
-  // Where the host asks for it, a connected room *is* the round's context:
-  // its tools, allow-always preferences and assignment fallback take over
-  // from the configured scope, while the thread stays where the user is
-  // (`entityId`). Elsewhere (the desktop editors) the room id would only
-  // point local storage at a scope it has never heard of, so the room
-  // contributes its skills and nothing else. Disconnecting hands the scope
-  // back to the host's value either way.
-  // A folder connected as context through the host's picker is the most
-  // specific scope of all and wins over the room; it is gated the same way,
-  // since its id means as little to a remote-cloud host as the room's.
-  const contextEntityId = (() => {
-    if (!contextRoomScopesRounds) return configuredContextEntityId;
-    if (selectedFolderContext) return selectedFolderContext.room.id;
-    // Several rooms, one scope: the first connected room is the round's.
-    if (selectedContextFolders.length > 0) return selectedContextFolders[0].room.id;
-    return configuredContextEntityId;
-  })();
+  // The round's context scope - a connected folder or room where the host
+  // lets it scope rounds, otherwise the configured one (see the hook).
+  const contextEntityId = useRoundContextEntityId();
   // The connected rooms, as the engine wants them: each reference plus the
   // skills the round may use from it — the lists the store read when the
   // rooms were picked, minus the switched-off ones. The engine builds the
@@ -872,8 +857,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             messageUID: event.messageId,
           });
           if (mw.action === "approve") {
-            if (isServerExecuted)
-              await approveServerExecuted(event, event.message);
+            if (isServerExecuted) await approveServerExecuted(event);
             else await dispatchAndApprove(event, toolCall.toolName, toolArgs);
             return;
           }
@@ -883,7 +867,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
               threadId: event.threadId,
               messageId: event.messageId,
               idx: event.idx,
-              message: event.message,
               ...resumeCommon(),
             });
             await processStream(next, resolvedThreadId, {
@@ -907,8 +890,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             : event.message;
 
         if (event.autoAllow) {
-          if (isServerExecuted)
-            await approveServerExecuted(event, dialogMessage);
+          if (isServerExecuted) await approveServerExecuted(event);
           else await dispatchAndApprove(event, toolCall.toolName, toolArgs);
           return;
         }
@@ -930,8 +912,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // Approve a server-executed (system) tool: no local dispatch — just
       // resume; the engine runs the tool in-process and streams the result.
       async function approveServerExecuted(
-        event: Extract<ChatEvent, { type: "tool-call-pending" }>,
-        message: ThreadMessageLike
+        event: Extract<ChatEvent, { type: "tool-call-pending" }>
       ) {
         setIsToolPending(false);
         // No resume after Stop — or after the round was orphaned (the
@@ -942,7 +923,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           threadId: event.threadId,
           messageId: event.messageId,
           idx: event.idx,
-          message,
           result: undefined,
           ...resumeCommon(),
         });
@@ -1030,7 +1010,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           threadId: event.threadId,
           messageId: event.messageId,
           idx: event.idx,
-          message: event.message,
           result,
           ...resumeCommon(),
         });
@@ -1277,7 +1256,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           threadId: data.threadId,
           messageId: data.messageId,
           idx: data.idx,
-          message: data.message,
           result: undefined,
           allowAlways,
           ...resumeCommon(),
@@ -1373,7 +1351,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         threadId: data.threadId,
         messageId: data.messageId,
         idx: data.idx,
-        message: data.message,
         result,
         allowAlways,
         ...resumeCommon(),
@@ -1412,7 +1389,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       threadId: data.threadId,
       messageId: data.messageId,
       idx: data.idx,
-      message: data.message,
       ...resumeCommon(),
     });
     await processStream(stream, data.threadId, {

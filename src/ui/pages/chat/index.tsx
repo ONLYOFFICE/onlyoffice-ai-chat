@@ -18,6 +18,7 @@ import useEnsureProfiles from "../../hooks/useEnsureProfiles";
 import useEnsureThreads from "../../hooks/useEnsureThreads";
 import useEnsurePrompts from "../../hooks/useEnsurePrompts";
 import useEnsureTools from "../../hooks/useEnsureTools";
+import useRoundContextEntityId from "../../hooks/useRoundContextEntityId";
 import { ManageToolDialog } from "../../components/manage-tool-dialog";
 import { Icon } from "../../components/icon";
 import { AssistantMessage } from "./sub-components/AssistantMessage";
@@ -256,7 +257,7 @@ const Thread = () => {
   useEnsureProfiles();
   useEnsureThreads();
   useEnsurePrompts();
-  useEnsureTools();
+  useEnsureTools({ toolsEntityId: useRoundContextEntityId() });
   const messages = useMessageStore((s) => s.messages);
   const stopMessage = useMessageStore((s) => s.stopMessage);
   // `isStreamRunning` spans the whole round (request → stream → tool calls);

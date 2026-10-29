@@ -136,6 +136,7 @@ const ComposerActionSettings = () => {
             width={16}
             height={16}
             disableHover
+            noColor
           />
         ),
         onClick: () => {
