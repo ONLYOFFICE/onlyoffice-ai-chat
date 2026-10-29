@@ -84,6 +84,14 @@ export interface WidgetConfig {
    */
   hideComposerContext?: boolean;
   /**
+   * Leave the knowledge base picker out of the composer: no empty Knowledge
+   * slot, and no "Change rooms" in a connected base's menu. For a host whose
+   * knowledge search is switched off (DocSpace with vectorization disabled):
+   * a base picked earlier keeps its pill and can be disconnected, but no new
+   * one can be picked.
+   */
+  hideKnowledgePicker?: boolean;
+  /**
    * Opens the host's folder picker for the composer's Context slot. Set →
    * the slot shows as an empty "Context" pill until a folder is connected
    * (the host calls the clouds store's `selectFolderContext` with the pick).

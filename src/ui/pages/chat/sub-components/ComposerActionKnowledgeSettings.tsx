@@ -19,7 +19,7 @@ const ComposerActionKnowledgeSettings = () => {
   const [isOpen, setIsOpen] = React.useState(false);
   const { useCloudsStore } = useStores();
   const { t } = useI18n();
-  const { onPickKnowledgeRooms } = useWidgetConfig();
+  const { onPickKnowledgeRooms, hideKnowledgePicker } = useWidgetConfig();
   const knowledgeFolders = useCloudsStore((s) => s.knowledgeFolders);
   const fetchKnowledgeFolders = useCloudsStore((s) => s.fetchKnowledgeFolders);
   const selectedKnowledgeFolders = useCloudsStore(
@@ -29,11 +29,14 @@ const ComposerActionKnowledgeSettings = () => {
 
   // Read on mount so the button is already there (or already absent) the
   // first time the bar renders, rather than popping in later.
-  // A host with its own room picker needs no list from the engine.
+  // A host with its own room picker, or none at all, needs no list.
   React.useEffect(() => {
-    if (onPickKnowledgeRooms) return;
+    if (onPickKnowledgeRooms || hideKnowledgePicker) return;
     void fetchKnowledgeFolders();
-  }, [fetchKnowledgeFolders, onPickKnowledgeRooms]);
+  }, [fetchKnowledgeFolders, onPickKnowledgeRooms, hideKnowledgePicker]);
+
+  // The host has switched knowledge search off: nothing to pick.
+  if (hideKnowledgePicker) return null;
 
   // The host picks the bases (`onPickKnowledgeRooms`): the empty slot opens
   // its picker, and once bases are connected their pill's menu does.

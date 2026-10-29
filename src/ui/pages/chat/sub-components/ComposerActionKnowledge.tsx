@@ -18,7 +18,8 @@ import { useWidgetConfig } from "../../../../widget-config";
 const ComposerActionKnowledge = () => {
   const { DropdownMenu, IconButton } = useComponents();
   const { t } = useI18n();
-  const { onPickKnowledgeRooms, onOpenKnowledgeRoom } = useWidgetConfig();
+  const { onPickKnowledgeRooms, onOpenKnowledgeRoom, hideKnowledgePicker } =
+    useWidgetConfig();
   const { useCloudsStore } = useStores();
   const [isOpen, setIsOpen] = React.useState(false);
 
@@ -63,7 +64,9 @@ const ComposerActionKnowledge = () => {
       isSeparator: true,
     },
   ];
-  if (onPickKnowledgeRooms) {
+  // With the picker switched off a base connected earlier can still be
+  // disconnected, but not swapped for another.
+  if (onPickKnowledgeRooms && !hideKnowledgePicker) {
     footerItems.push({
       id: "change-knowledge-rooms",
       text: t("ChangeRooms"),

@@ -131,6 +131,20 @@ describe("ComposerActionKnowledgeSettings", () => {
       const { container } = render(<ComposerActionKnowledgeSettings />);
       expect(container).toBeEmptyDOMElement();
     });
+
+    it("renders no slot while the host hides the knowledge picker", () => {
+      mockWidgetConfig = { onPickKnowledgeRooms, hideKnowledgePicker: true };
+      const { container } = render(<ComposerActionKnowledgeSettings />);
+      expect(container).toBeEmptyDOMElement();
+      expect(onPickKnowledgeRooms).not.toHaveBeenCalled();
+    });
+  });
+
+  it("neither reads the bases nor renders while the picker is hidden", () => {
+    mockWidgetConfig = { hideKnowledgePicker: true };
+    const { container } = render(<ComposerActionKnowledgeSettings />);
+    expect(mockFetchKnowledgeFolders).not.toHaveBeenCalled();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("reads the knowledge bases on mount and renders nothing without any", () => {

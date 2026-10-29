@@ -17,6 +17,7 @@ vi.mock("../../../providers/LocalesProvider", () => ({
 let mockConfig: {
   onPickKnowledgeRooms?: () => void;
   onOpenKnowledgeRoom?: (cloud: string, room: Selected["room"]) => void;
+  hideKnowledgePicker?: boolean;
 } = {};
 vi.mock("../../../../widget-config", () => ({
   useWidgetConfig: () => mockConfig,
@@ -196,6 +197,18 @@ describe("ComposerActionKnowledge", () => {
       expect(mockPickKnowledgeRooms).toHaveBeenCalledTimes(1);
     });
 
+    it("keeps the pill and Disconnect, without Change rooms, while the host hides the picker", () => {
+      mockConfig = {
+        onPickKnowledgeRooms: mockPickKnowledgeRooms,
+        hideKnowledgePicker: true,
+      };
+      render(<ComposerActionKnowledge />);
+      expect(screen.getByTestId("composer-knowledge-button")).toBeInTheDocument();
+      expect(footer().map((item) => item.text)).toEqual([
+        "",
+        "DisconnectKnowledge",
+      ]);
+    });
   });
 
   describe("with two and more connected rooms", () => {
