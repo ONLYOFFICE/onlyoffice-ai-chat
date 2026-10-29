@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "فصل السياق",
   "InstructionsSource": "التعليمات",
   "KnowledgeSource": "المعرفة",
-  "ContextSource": "السياق"
+  "ContextSource": "السياق",
+  "SkillsSource": "المهارات",
+  "ChangeRooms": "تغيير الغرف",
+  "DisconnectRooms": "فصل الغرف",
+  "DisconnectKnowledgeBases": "فصل قواعد المعرفة"
 }

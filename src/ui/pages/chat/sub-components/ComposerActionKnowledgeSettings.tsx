@@ -5,6 +5,7 @@ import type { DropDownItemProps } from "../../../components/dropdown-item/DropDo
 import { useStores } from "../../../store/context";
 import type { ContextFolder } from "../../../../core/storage";
 import { ComposerSourcePill } from "./ComposerSourcePill";
+import { useWidgetConfig } from "../../../../widget-config";
 
 /**
  * The empty Knowledge slot of the composer's sources row and its picker:
@@ -18,6 +19,7 @@ const ComposerActionKnowledgeSettings = () => {
   const [isOpen, setIsOpen] = React.useState(false);
   const { useCloudsStore } = useStores();
   const { t } = useI18n();
+  const { onPickKnowledgeRooms } = useWidgetConfig();
   const knowledgeFolders = useCloudsStore((s) => s.knowledgeFolders);
   const fetchKnowledgeFolders = useCloudsStore((s) => s.fetchKnowledgeFolders);
   const selectedKnowledgeFolders = useCloudsStore(
@@ -27,9 +29,31 @@ const ComposerActionKnowledgeSettings = () => {
 
   // Read on mount so the button is already there (or already absent) the
   // first time the bar renders, rather than popping in later.
+  // A host with its own room picker needs no list from the engine.
   React.useEffect(() => {
+    if (onPickKnowledgeRooms) return;
     void fetchKnowledgeFolders();
-  }, [fetchKnowledgeFolders]);
+  }, [fetchKnowledgeFolders, onPickKnowledgeRooms]);
+
+  // The host picks the bases (`onPickKnowledgeRooms`): the empty slot opens
+  // its picker, and once bases are connected their pill's menu does.
+  if (onPickKnowledgeRooms) {
+    if (selectedKnowledgeFolders.length > 0) return null;
+    return (
+      <ComposerSourcePill
+        kind="knowledge"
+        label={t("KnowledgeSource")}
+        empty
+        data-testid="composer-knowledge-settings-button"
+        onClick={() => onPickKnowledgeRooms()}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          onPickKnowledgeRooms();
+        }}
+      />
+    );
+  }
 
   // The empty Knowledge slot of the sources row.
   const trigger = (

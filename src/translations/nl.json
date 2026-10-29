@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Context loskoppelen",
   "InstructionsSource": "Instructies",
   "KnowledgeSource": "Kennis",
-  "ContextSource": "Context"
+  "ContextSource": "Context",
+  "SkillsSource": "Vaardigheden",
+  "ChangeRooms": "Kamers wijzigen",
+  "DisconnectRooms": "Kamers ontkoppelen",
+  "DisconnectKnowledgeBases": "Kennisbanken ontkoppelen"
 }

@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Irrota konteksti",
   "InstructionsSource": "Ohjeet",
   "KnowledgeSource": "Tietämys",
-  "ContextSource": "Konteksti"
+  "ContextSource": "Konteksti",
+  "SkillsSource": "Taidot",
+  "ChangeRooms": "Vaihda huoneet",
+  "DisconnectRooms": "Katkaise huoneiden yhteys",
+  "DisconnectKnowledgeBases": "Katkaise tietokantojen yhteys"
 }

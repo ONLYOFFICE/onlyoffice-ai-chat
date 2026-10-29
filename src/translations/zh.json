@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "断开上下文",
   "InstructionsSource": "指令",
   "KnowledgeSource": "知识",
-  "ContextSource": "上下文"
+  "ContextSource": "上下文",
+  "SkillsSource": "技能",
+  "ChangeRooms": "更改房间",
+  "DisconnectRooms": "断开房间连接",
+  "DisconnectKnowledgeBases": "断开知识库连接"
 }

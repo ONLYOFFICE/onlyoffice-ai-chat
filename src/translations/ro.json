@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Deconectează contextul",
   "InstructionsSource": "Instrucțiuni",
   "KnowledgeSource": "Cunoștințe",
-  "ContextSource": "Context"
+  "ContextSource": "Context",
+  "SkillsSource": "Abilități",
+  "ChangeRooms": "Schimbare camere",
+  "DisconnectRooms": "Deconectare camere",
+  "DisconnectKnowledgeBases": "Deconectare baze de cunoștințe"
 }

@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Прекъсване на контекста",
   "InstructionsSource": "Инструкции",
   "KnowledgeSource": "Знания",
-  "ContextSource": "Контекст"
+  "ContextSource": "Контекст",
+  "SkillsSource": "Умения",
+  "ChangeRooms": "Промяна на стаите",
+  "DisconnectRooms": "Прекъсване на връзката със стаите",
+  "DisconnectKnowledgeBases": "Прекъсване на връзката с базите знания"
 }

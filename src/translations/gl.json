@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Desconectar o contexto",
   "InstructionsSource": "Instrucións",
   "KnowledgeSource": "Coñecemento",
-  "ContextSource": "Contexto"
+  "ContextSource": "Contexto",
+  "SkillsSource": "Habilidades",
+  "ChangeRooms": "Cambiar salas",
+  "DisconnectRooms": "Desconectar salas",
+  "DisconnectKnowledgeBases": "Desconectar bases de coñecemento"
 }

@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Αποσύνδεση πλαισίου",
   "InstructionsSource": "Οδηγίες",
   "KnowledgeSource": "Γνώση",
-  "ContextSource": "Πλαίσιο"
+  "ContextSource": "Πλαίσιο",
+  "SkillsSource": "Δεξιότητες",
+  "ChangeRooms": "Αλλαγή δωματίων",
+  "DisconnectRooms": "Αποσύνδεση δωματίων",
+  "DisconnectKnowledgeBases": "Αποσύνδεση βάσεων γνώσεων"
 }

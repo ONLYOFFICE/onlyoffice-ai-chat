@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Frakobl kontekst",
   "InstructionsSource": "Instruktioner",
   "KnowledgeSource": "Viden",
-  "ContextSource": "Kontekst"
+  "ContextSource": "Kontekst",
+  "SkillsSource": "Færdigheder",
+  "ChangeRooms": "Skift rum",
+  "DisconnectRooms": "Frakobl rum",
+  "DisconnectKnowledgeBases": "Frakobl vidensbaser"
 }

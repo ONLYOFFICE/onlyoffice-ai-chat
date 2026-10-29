@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Odpojit kontext",
   "InstructionsSource": "Instrukce",
   "KnowledgeSource": "Znalosti",
-  "ContextSource": "Kontext"
+  "ContextSource": "Kontext",
+  "SkillsSource": "Dovednosti",
+  "ChangeRooms": "Změnit místnosti",
+  "DisconnectRooms": "Odpojit místnosti",
+  "DisconnectKnowledgeBases": "Odpojit znalostní báze"
 }

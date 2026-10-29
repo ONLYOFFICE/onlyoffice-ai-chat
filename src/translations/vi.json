@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Ngắt kết nối ngữ cảnh",
   "InstructionsSource": "Hướng dẫn",
   "KnowledgeSource": "Kiến thức",
-  "ContextSource": "Ngữ cảnh"
+  "ContextSource": "Ngữ cảnh",
+  "SkillsSource": "Kỹ năng",
+  "ChangeRooms": "Thay đổi phòng",
+  "DisconnectRooms": "Ngắt kết nối phòng",
+  "DisconnectKnowledgeBases": "Ngắt kết nối cơ sở kiến thức"
 }

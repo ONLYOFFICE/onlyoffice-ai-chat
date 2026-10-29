@@ -177,6 +177,32 @@ describe("ComposerActionSettings", () => {
     expect(screen.queryByTestId("dropdown-menu")).toBeNull();
   });
 
+  describe("with the host's room picker", () => {
+    const onPickContextRooms = vi.fn();
+    beforeEach(() => {
+      mockWidgetConfig = { onPickContextRooms };
+    });
+
+    it("shows the empty slot that opens the host picker, without the engine list", () => {
+      render(<ComposerActionSettings />);
+      expect(mockFetchContextFolders).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("dropdown-menu")).toBeNull();
+      const slot = screen.getByTestId("composer-settings-button");
+      expect(slot).toHaveAttribute("data-empty", "true");
+      act(() => slot.click());
+      expect(onPickContextRooms).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves the slot to the rooms' pill once a room is connected", () => {
+      mockSelectedContextFolder = {
+        cloud: "docspace",
+        room: { id: "r1", name: "Room 1" },
+      };
+      const { container } = render(<ComposerActionSettings />);
+      expect(container).toBeEmptyDOMElement();
+    });
+  });
+
   it("heads the menu with the context prompt and an about hint", () => {
     mockContextFolders = [
       { cloud: "a.example.com", rooms: [{ id: "r1", name: "Room 1" }] },

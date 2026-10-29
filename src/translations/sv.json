@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Koppla från kontext",
   "InstructionsSource": "Instruktioner",
   "KnowledgeSource": "Kunskap",
-  "ContextSource": "Kontext"
+  "ContextSource": "Kontext",
+  "SkillsSource": "Färdigheter",
+  "ChangeRooms": "Ändra rum",
+  "DisconnectRooms": "Koppla från rum",
+  "DisconnectKnowledgeBases": "Koppla från kunskapsbaser"
 }

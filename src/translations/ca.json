@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Desconnecta el context",
   "InstructionsSource": "Instruccions",
   "KnowledgeSource": "Coneixement",
-  "ContextSource": "Context"
+  "ContextSource": "Context",
+  "SkillsSource": "Habilitats",
+  "ChangeRooms": "Canviar sales",
+  "DisconnectRooms": "Desconnectar sales",
+  "DisconnectKnowledgeBases": "Desconnectar bases de coneixement"
 }

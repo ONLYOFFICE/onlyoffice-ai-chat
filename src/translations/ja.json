@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "コンテキストを切断",
   "InstructionsSource": "指示",
   "KnowledgeSource": "ナレッジ",
-  "ContextSource": "コンテキスト"
+  "ContextSource": "コンテキスト",
+  "SkillsSource": "スキル",
+  "ChangeRooms": "ルームを変更",
+  "DisconnectRooms": "ルームの接続を解除",
+  "DisconnectKnowledgeBases": "ナレッジベースの接続を解除"
 }

@@ -7,112 +7,96 @@ import { ComposerSourcePill } from "./ComposerSourcePill";
 import { useWidgetConfig } from "../../../../widget-config";
 
 /**
- * The connected context rooms, shown in the composer's bottom row next to
- * the settings cog: one pill per room. A pill's menu lists that room's
- * skills — one switch each — and the way out ("Disconnect room") unless the
- * host hid it with `hideContextRoomDisconnect`. Renders nothing while no
- * room is connected, and — with the way out hidden — nothing for a room
- * without skills: an empty `.ai` folder is not worth a button.
+ * The connected context (Instructions) rooms in the composer's sources row.
+ * One room shows as a pill with its name; two and more as one "Skills" pill
+ * with the number of rooms, so a long list does not crowd the row. The
+ * pill's menu lists the connected rooms — a click opens one through the
+ * host (`onOpenContextRoom`) — and below them the host's room picker
+ * (`onPickContextRooms`, "Change rooms") and the way out, unless the host hid
+ * it with `hideContextRoomDisconnect`. Every skill of a connected room is
+ * used: skills are not switched one by one. Renders nothing while no room
+ * is connected.
  */
 const ComposerActionRoom = () => {
-  const { useCloudsStore } = useStores();
-  const selected = useCloudsStore((s) => s.selectedContextFolders);
-
-  if (selected.length === 0) return null;
-
-  return (
-    <>
-      {selected.map((item) => (
-        <ComposerActionRoomPill
-          key={`${item.cloud}:${item.room.id}`}
-          cloud={item.cloud}
-          room={item.room}
-        />
-      ))}
-    </>
-  );
-};
-
-type ComposerActionRoomPillProps = {
-  cloud: string;
-  room: { id: string; name: string };
-};
-
-const ComposerActionRoomPill = ({ cloud, room }: ComposerActionRoomPillProps) => {
   const { DropdownMenu, IconButton } = useComponents();
   const { t } = useI18n();
-  const { hideContextRoomDisconnect } = useWidgetConfig();
+  const { hideContextRoomDisconnect, onPickContextRooms, onOpenContextRoom } =
+    useWidgetConfig();
   const { useCloudsStore } = useStores();
   const [isOpen, setIsOpen] = React.useState(false);
 
-  const allSkills = useCloudsStore((s) => s.roomSkills);
-  const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
-  const setSkillEnabled = useCloudsStore((s) => s.setSkillEnabled);
+  const selected = useCloudsStore((s) => s.selectedContextFolders);
   const deselectContextFolder = useCloudsStore((s) => s.deselectContextFolder);
+  const clearContextFolder = useCloudsStore((s) => s.clearContextFolder);
 
-  // The store reads the skills when the room is picked and drops them when
-  // it is disconnected, so the menu never shows another room's skills.
-  const roomSkills = allSkills.filter(
-    (skill) => skill.cloud === cloud && skill.roomId === room.id
-  );
+  if (selected.length === 0) return null;
 
-  const items: DropDownItemProps[] = roomSkills.map((skill) => ({
-    id: `room-skill:${skill.id}`,
-    text: skill.name,
-    "data-testid": "composer-room-skill",
-    icon: <IconButton iconName="code.small" size={24} disableHover />,
+  const single = selected.length === 1 ? selected[0] : null;
+
+  const items: DropDownItemProps[] = selected.map(({ cloud, room }) => ({
+    id: `context-room:${cloud}:${room.id}`,
+    text: room.name,
+    withTruncateTooltip: true,
+    "data-testid": "composer-room-item",
+    icon: (
+      <IconButton
+        iconName="source-skills"
+        size={24}
+        color="var(--chat-source-skills-icon-color)"
+        disableHover
+      />
+    ),
     onClick: () => {
-      // ignore — the switch is the control
-    },
-    withToggle: true,
-    toggleChecked: !disabledSkillIds.includes(skill.id),
-    onToggleChange: (checked: boolean) => {
-      setSkillEnabled(skill.id, checked);
+      if (!onOpenContextRoom) return;
+      setIsOpen(false);
+      onOpenContextRoom(cloud, room);
     },
   }));
 
-  // Disconnect room is pinned below the skills, like Effort under the
-  // profiles: a room with many skills scrolls its switches, the way out
-  // stays in view. The separator goes only when there is a list above it.
+  // The picker and the way out are pinned below the rooms, so a long list
+  // scrolls while they stay in view.
   const footerItems: DropDownItemProps[] = [];
-  if (!hideContextRoomDisconnect) {
-    if (items.length > 0) {
-      footerItems.push({
-        text: "",
-        onClick: () => {
-          // ignore
-        },
-        isSeparator: true,
-      });
-    }
+  if (onPickContextRooms) {
     footerItems.push({
-      id: "disconnect-room",
-      text: t("DisconnectRoom"),
-      "data-testid": "composer-room-disconnect",
+      id: "change-context-rooms",
+      text: t("ChangeRooms"),
+      "data-testid": "composer-room-change",
       onClick: () => {
         setIsOpen(false);
-        deselectContextFolder(cloud, room.id);
+        onPickContextRooms();
       },
     });
   }
+  if (!hideContextRoomDisconnect) {
+    footerItems.push({
+      id: "disconnect-room",
+      text: single ? t("DisconnectRoom") : t("DisconnectRooms"),
+      "data-testid": "composer-room-disconnect",
+      onClick: () => {
+        setIsOpen(false);
+        if (single) deselectContextFolder(single.cloud, single.room.id);
+        else clearContextFolder();
+      },
+    });
+  }
+  if (footerItems.length > 0) {
+    footerItems.unshift({
+      text: "",
+      onClick: () => {
+        // ignore
+      },
+      isSeparator: true,
+    });
+  }
 
-  // Nothing to switch and no way out: the room has nothing to show.
-  if (items.length === 0 && footerItems.length === 0) return null;
-
-  // A purple pill in the sources row: the skills glyph, the room name and
-  // how many of its skills are switched on.
-  const enabledCount = roomSkills.filter(
-    (skill) => !disabledSkillIds.includes(skill.id)
-  ).length;
+  // A purple pill in the sources row: the skills glyph and the room's name,
+  // or "Skills" and how many rooms are connected.
   const trigger = (
     <ComposerSourcePill
       kind="skills"
-      label={room.name}
-      meta={
-        roomSkills.length > 0
-          ? `${enabledCount}/${roomSkills.length}`
-          : undefined
-      }
+      label={single ? single.room.name : t("SkillsSource")}
+      title={selected.map((item) => item.room.name).join(", ")}
+      meta={single ? undefined : String(selected.length)}
       isOpen={isOpen}
       data-testid="composer-room-button"
     />

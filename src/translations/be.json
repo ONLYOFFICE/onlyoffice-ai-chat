@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Адключыць кантэкст",
   "InstructionsSource": "Інструкцыі",
   "KnowledgeSource": "Веды",
-  "ContextSource": "Кантэкст"
+  "ContextSource": "Кантэкст",
+  "SkillsSource": "Навыкі",
+  "ChangeRooms": "Змяніць пакоі",
+  "DisconnectRooms": "Адключыць пакоі",
+  "DisconnectKnowledgeBases": "Адключыць базы ведаў"
 }

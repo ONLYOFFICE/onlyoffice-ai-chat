@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Putuskan konteks",
   "InstructionsSource": "Instruksi",
   "KnowledgeSource": "Pengetahuan",
-  "ContextSource": "Konteks"
+  "ContextSource": "Konteks",
+  "SkillsSource": "Keterampilan",
+  "ChangeRooms": "Ubah ruangan",
+  "DisconnectRooms": "Putuskan ruangan",
+  "DisconnectKnowledgeBases": "Putuskan basis pengetahuan"
 }

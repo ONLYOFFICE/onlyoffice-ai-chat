@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Kontextus leválasztása",
   "InstructionsSource": "Utasítások",
   "KnowledgeSource": "Tudás",
-  "ContextSource": "Kontextus"
+  "ContextSource": "Kontextus",
+  "SkillsSource": "Készségek",
+  "ChangeRooms": "Szobák módosítása",
+  "DisconnectRooms": "Szobák leválasztása",
+  "DisconnectKnowledgeBases": "Tudásbázisok leválasztása"
 }

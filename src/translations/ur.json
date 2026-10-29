@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "سیاق منقطع کریں",
   "InstructionsSource": "ہدایات",
   "KnowledgeSource": "علم",
-  "ContextSource": "سیاق"
+  "ContextSource": "سیاق",
+  "SkillsSource": "مہارتیں",
+  "ChangeRooms": "کمرے تبدیل کریں",
+  "DisconnectRooms": "کمرے منقطع کریں",
+  "DisconnectKnowledgeBases": "علمی ذخائر منقطع کریں"
 }

@@ -18,7 +18,8 @@ import { ComposerSourcePill } from "./ComposerSourcePill";
  */
 const ComposerActionSettings = () => {
   const { Button, DropdownMenu, HelpButton, IconButton } = useComponents();
-  const { roomContextHelpUrl, hideContextClouds } = useWidgetConfig();
+  const { roomContextHelpUrl, hideContextClouds, onPickContextRooms } =
+    useWidgetConfig();
   const [isOpen, setIsOpen] = React.useState(false);
   const { useCloudsStore } = useStores();
   const { t } = useI18n();
@@ -34,9 +35,31 @@ const ComposerActionSettings = () => {
 
   // Read on mount so the row is already there (or already absent) the
   // first time the menu opens, rather than popping in mid-hover.
+  // A host with its own room picker needs no list from the engine.
   React.useEffect(() => {
+    if (onPickContextRooms) return;
     void fetchContextFolders();
-  }, [fetchContextFolders]);
+  }, [fetchContextFolders, onPickContextRooms]);
+
+  // The host picks the rooms (`onPickContextRooms`): the empty slot opens
+  // its picker, and once rooms are connected their pill's menu does.
+  if (onPickContextRooms) {
+    if (selectedContextFolders.length > 0) return null;
+    return (
+      <ComposerSourcePill
+        kind="skills"
+        label={t("InstructionsSource")}
+        empty
+        data-testid="composer-settings-button"
+        onClick={() => onPickContextRooms()}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          onPickContextRooms();
+        }}
+      />
+    );
+  }
 
   // The Skills slot of the sources row; the menu below lists the rooms
   // still to connect. Shown empty before the first pick, as a plain "+"

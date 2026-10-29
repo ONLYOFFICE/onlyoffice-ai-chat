@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Koble fra kontekst",
   "InstructionsSource": "Instruksjoner",
   "KnowledgeSource": "Kunnskap",
-  "ContextSource": "Kontekst"
+  "ContextSource": "Kontekst",
+  "SkillsSource": "Ferdigheter",
+  "ChangeRooms": "Endre rom",
+  "DisconnectRooms": "Koble fra rom",
+  "DisconnectKnowledgeBases": "Koble fra kunnskapsbaser"
 }

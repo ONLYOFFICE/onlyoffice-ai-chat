@@ -91,6 +91,29 @@ export interface WidgetConfig {
    */
   onPickFolderContext?: () => void;
   /**
+   * Opens the host's room picker for the composer's Instructions (skills)
+   * slot. Set → the empty slot opens it instead of the engine's room list,
+   * and the connected rooms' menu offers "Change rooms"; the host calls the
+   * clouds store's `selectContextFolders` with the pick. Omitted → the
+   * engine's list (`getContextFolders`).
+   */
+  onPickContextRooms?: () => void;
+  /**
+   * Opens a connected context room in the host, from the rows of the
+   * rooms' menu. Omitted → the rows only list the rooms.
+   */
+  onOpenContextRoom?: (cloud: string, room: { id: string; name: string }) => void;
+  /**
+   * Opens the host's room picker for the composer's Knowledge slot, as
+   * `onPickContextRooms` does for the skills: the empty slot opens it, the
+   * connected bases' menu offers "Change rooms"; the host calls the clouds
+   * store's `selectKnowledgeFolders` with the pick. Omitted → the engine's
+   * list (`getKnowledgeFolders`).
+   */
+  onPickKnowledgeRooms?: () => void;
+  /** Opens a connected knowledge base in the host, from the bases' menu. */
+  onOpenKnowledgeRoom?: (cloud: string, room: { id: string; name: string }) => void;
+  /**
    * Where the "Read more" button in the context menu's hint points: the
    * host's article on connecting a room as chat context. Omitted → the
    * hint has no button, only its text.

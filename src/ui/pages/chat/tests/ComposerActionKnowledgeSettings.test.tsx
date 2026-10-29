@@ -15,6 +15,19 @@ vi.mock("../../../providers/LocalesProvider", () => ({
   useI18n: () => ({ t: (k: string) => k }),
 }));
 
+let mockWidgetConfig: Record<string, unknown> = {};
+vi.mock("../../../../widget-config", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../../../widget-config")>();
+  return {
+    ...actual,
+    useWidgetConfig: () => ({
+      ...actual.useWidgetConfig(),
+      ...mockWidgetConfig,
+    }),
+  };
+});
+
 vi.mock("../../../store/context", () => ({
   useStores: () => ({
     useCloudsStore: (selector?: (s: Record<string, unknown>) => unknown) => {
@@ -92,8 +105,32 @@ describe("ComposerActionKnowledgeSettings", () => {
     vi.clearAllMocks();
     mockKnowledgeFolders = [];
     mockSelectedKnowledgeFolder = null;
+    mockWidgetConfig = {};
     mockDropdownItems = [];
     mockDropdownOpen = undefined;
+  });
+
+  describe("with the host's room picker", () => {
+    const onPickKnowledgeRooms = vi.fn();
+    beforeEach(() => {
+      mockWidgetConfig = { onPickKnowledgeRooms };
+    });
+
+    it("shows the empty slot that opens the host picker, without the engine list", () => {
+      render(<ComposerActionKnowledgeSettings />);
+      expect(mockFetchKnowledgeFolders).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("dropdown-menu")).toBeNull();
+      const slot = screen.getByTestId("composer-knowledge-settings-button");
+      expect(slot).toHaveAttribute("data-empty", "true");
+      act(() => slot.click());
+      expect(onPickKnowledgeRooms).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves the slot to the bases' pill once one is connected", () => {
+      mockSelectedKnowledgeFolder = { cloud: "docspace", room: legal };
+      const { container } = render(<ComposerActionKnowledgeSettings />);
+      expect(container).toBeEmptyDOMElement();
+    });
   });
 
   it("reads the knowledge bases on mount and renders nothing without any", () => {

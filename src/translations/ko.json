@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "컨텍스트 연결 해제",
   "InstructionsSource": "지침",
   "KnowledgeSource": "지식",
-  "ContextSource": "컨텍스트"
+  "ContextSource": "컨텍스트",
+  "SkillsSource": "스킬",
+  "ChangeRooms": "룸 변경",
+  "DisconnectRooms": "룸 연결 해제",
+  "DisconnectKnowledgeBases": "지식 베이스 연결 해제"
 }

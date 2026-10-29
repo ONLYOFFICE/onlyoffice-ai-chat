@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Shkëput kontekstin",
   "InstructionsSource": "Udhëzimet",
   "KnowledgeSource": "Njohuritë",
-  "ContextSource": "Konteksti"
+  "ContextSource": "Konteksti",
+  "SkillsSource": "Aftësitë",
+  "ChangeRooms": "Ndrysho dhomat",
+  "DisconnectRooms": "Shkëput dhomat",
+  "DisconnectKnowledgeBases": "Shkëput bazat e njohurive"
 }

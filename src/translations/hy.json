@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Անջատել համատեքստը",
   "InstructionsSource": "Հրահանգներ",
   "KnowledgeSource": "Գիտելիքներ",
-  "ContextSource": "Համատեքստ"
+  "ContextSource": "Համատեքստ",
+  "SkillsSource": "Հմտություններ",
+  "ChangeRooms": "Փոխել սենյակները",
+  "DisconnectRooms": "Անջատել սենյակները",
+  "DisconnectKnowledgeBases": "Անջատել գիտելիքների բազաները"
 }

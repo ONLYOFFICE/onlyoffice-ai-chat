@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Bağlamı kaldır",
   "InstructionsSource": "Talimatlar",
   "KnowledgeSource": "Bilgi",
-  "ContextSource": "Bağlam"
+  "ContextSource": "Bağlam",
+  "SkillsSource": "Beceriler",
+  "ChangeRooms": "Odaları değiştir",
+  "DisconnectRooms": "Odaların bağlantısını kes",
+  "DisconnectKnowledgeBases": "Bilgi tabanlarının bağlantısını kes"
 }

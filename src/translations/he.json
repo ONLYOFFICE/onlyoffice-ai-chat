@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "נתק הקשר",
   "InstructionsSource": "הוראות",
   "KnowledgeSource": "ידע",
-  "ContextSource": "הקשר"
+  "ContextSource": "הקשר",
+  "SkillsSource": "מיומנויות",
+  "ChangeRooms": "שנה חדרים",
+  "DisconnectRooms": "נתק חדרים",
+  "DisconnectKnowledgeBases": "נתק מאגרי ידע"
 }

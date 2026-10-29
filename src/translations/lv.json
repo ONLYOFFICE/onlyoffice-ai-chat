@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Atvienot kontekstu",
   "InstructionsSource": "Norādījumi",
   "KnowledgeSource": "Zināšanas",
-  "ContextSource": "Konteksts"
+  "ContextSource": "Konteksts",
+  "SkillsSource": "Prasmes",
+  "ChangeRooms": "Mainīt istabas",
+  "DisconnectRooms": "Atvienot istabas",
+  "DisconnectKnowledgeBases": "Atvienot zināšanu bāzes"
 }

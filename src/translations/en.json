@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Disconnect context",
   "InstructionsSource": "Instructions",
   "KnowledgeSource": "Knowledge",
-  "ContextSource": "Context"
+  "ContextSource": "Context",
+  "SkillsSource": "Skills",
+  "ChangeRooms": "Change rooms",
+  "DisconnectRooms": "Disconnect rooms",
+  "DisconnectKnowledgeBases": "Disconnect knowledge bases"
 }

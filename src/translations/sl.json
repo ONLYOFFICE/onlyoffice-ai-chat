@@ -172,5 +172,9 @@
   "DisconnectFolderContext": "Odklopi kontekst",
   "InstructionsSource": "Navodila",
   "KnowledgeSource": "Znanje",
-  "ContextSource": "Kontekst"
+  "ContextSource": "Kontekst",
+  "SkillsSource": "Veščine",
+  "ChangeRooms": "Spremeni sobe",
+  "DisconnectRooms": "Odklopi sobe",
+  "DisconnectKnowledgeBases": "Odklopi baze znanja"
 }
