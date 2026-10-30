@@ -27,6 +27,10 @@ export interface PromptsStoreState {
   addFolder: (name: string) => Promise<string | null>;
   renameFolder: (id: string, name: string) => Promise<void>;
   removeFolder: (id: string) => Promise<void>;
+  /** Loads the prompts and folders once; the prompts menu opens on it. */
+  ensurePrompts: () => Promise<void>;
+  /** The prompts and folders have been read. */
+  promptsLoaded: boolean;
 }
 
 export function createPromptsStore(deps: {
@@ -35,9 +39,23 @@ export function createPromptsStore(deps: {
 }): UseBoundStore<StoreApi<PromptsStoreState>> {
   const { api, callbacksManager } = deps;
 
+  let ensureInFlight: Promise<void> | null = null;
+
   return create<PromptsStoreState>((set, get) => ({
     prompts: [],
     folders: [],
+    promptsLoaded: false,
+
+    ensurePrompts: () => {
+      if (get().promptsLoaded) return Promise.resolve();
+      if (ensureInFlight) return ensureInFlight;
+      ensureInFlight = get()
+        .initPrompts()
+        .finally(() => {
+          ensureInFlight = null;
+        });
+      return ensureInFlight;
+    },
 
     initPrompts: async () => {
       // Called without an await from the mount effects (`useThreads`,
@@ -48,7 +66,7 @@ export function createPromptsStore(deps: {
           api.prompts.list(undefined),
           api.prompts.listFolders(),
         ]);
-        set({ prompts, folders });
+        set({ prompts, folders, promptsLoaded: true });
       } catch (error) {
         reportStoreError(callbacksManager, "prompts:init", error);
       }

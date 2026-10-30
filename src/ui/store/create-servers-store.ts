@@ -109,6 +109,18 @@ export interface ServersStoreState {
   initServers: () => Promise<void>;
   getTools: () => Promise<void>;
   /**
+   * {@link initServers} then {@link getTools}, once per tools entity: the
+   * first round, the attachments menu (web search) and the permissions row
+   * wait for it instead of the chat reading everything on mount.
+   */
+  ensureServers: () => Promise<void>;
+  /** The servers and tools of the current tools entity have been read. */
+  serversLoaded: boolean;
+  /** Reads the tool permission mode once; the Permissions row opens on it. */
+  ensureToolPermissionMode: () => Promise<void>;
+  /** The tool permission mode has been read. */
+  toolPermissionModeLoaded: boolean;
+  /**
    * The client-executed tool list for the next chat round, assembled
    * locally with no API round trip and tagged with each tool's
    * `serverType` so the engine can apply the persisted disabled map
@@ -314,6 +326,8 @@ export function createServersStore(deps: {
   // keep the default and stop asking for the rest of this store's life.
   // A transient failure is rethrown like any other, so a flaky network
   // never downgrades the host.
+  let ensureServersInFlight: Promise<void> | null = null;
+  let ensureModeInFlight: Promise<void> | null = null;
   let modeRouteMissing = false;
   const readMode = async (): Promise<ToolPermissionMode | null> => {
     if (modeRouteMissing) return null;
@@ -356,6 +370,7 @@ export function createServersStore(deps: {
     try {
       const mode = await readMode();
       if (mode !== null) store.setState({ toolPermissionMode: mode });
+      store.setState({ toolPermissionModeLoaded: true });
     } catch (error) {
       logger.error("Failed to read the tool permission mode:", error);
     }
@@ -374,6 +389,8 @@ export function createServersStore(deps: {
     systemTools: {},
     systemToolsErrors: {},
     registeredServers: [],
+    serversLoaded: false,
+    toolPermissionModeLoaded: false,
     disabledTools: {},
     toolPrefsScope: undefined,
     manageToolData: undefined,
@@ -387,7 +404,36 @@ export function createServersStore(deps: {
     setToolPrefsScope: (scope) => set({ toolPrefsScope: scope }),
 
     toolsEntityId: undefined,
-    setToolsEntityId: (entityId) => set({ toolsEntityId: entityId }),
+    setToolsEntityId: (entityId) => {
+      if (get().toolsEntityId === entityId) return;
+      // Another entity has its own servers and tools: read them again.
+      set({ toolsEntityId: entityId, serversLoaded: false });
+    },
+
+    ensureToolPermissionMode: () => {
+      if (get().toolPermissionModeLoaded) return Promise.resolve();
+      if (ensureModeInFlight) return ensureModeInFlight;
+      ensureModeInFlight = loadMode().finally(() => {
+        ensureModeInFlight = null;
+      });
+      return ensureModeInFlight;
+    },
+
+    ensureServers: () => {
+      if (get().serversLoaded) return Promise.resolve();
+      if (ensureServersInFlight) return ensureServersInFlight;
+      const forEntity = get().toolsEntityId;
+      ensureServersInFlight = (async () => {
+        try {
+          await get().initServers();
+          await get().getTools();
+          if (get().toolsEntityId === forEntity) set({ serversLoaded: true });
+        } finally {
+          ensureServersInFlight = null;
+        }
+      })();
+      return ensureServersInFlight;
+    },
 
     initServers: async () => {
       // Called without an await from the mount effects (`useServers`,

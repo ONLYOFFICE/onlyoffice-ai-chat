@@ -6,6 +6,7 @@ import type { DropDownItemProps } from "../../../components/dropdown-item/DropDo
 import { Dialog } from "../../../components/dialog";
 import { cn } from "../../../../shared/utils";
 import { useStores } from "../../../store/context";
+import { useGatedOpen } from "../../../hooks/useGatedOpen";
 import { useWidgetConfig } from "../../../../widget-config";
 import logger from "../../../../shared/logger";
 
@@ -292,19 +293,23 @@ const ComposerActionPrompts = () => {
   } = useWidgetConfig();
   const prompts = usePromptsStore((s) => s.prompts);
   const folders = usePromptsStore((s) => s.folders);
+  const promptsLoaded = usePromptsStore((s) => s.promptsLoaded);
+  const ensurePrompts = usePromptsStore((s) => s.ensurePrompts);
   const editPrompt = usePromptsStore((s) => s.editPrompt);
   const renameFolder = usePromptsStore((s) => s.renameFolder);
   const removeFolder = usePromptsStore((s) => s.removeFolder);
   const removePrompt = usePromptsStore((s) => s.removePrompt);
   const composerRuntime = useComposerRuntime();
-  const [isOpen, setIsOpen] = useState(false);
+  // The menu opens once the saved prompts and folders are read.
+  const { open: isOpen, onOpenChange: setOpen } = useGatedOpen(ensurePrompts);
+  const setIsOpen = setOpen;
   // Closing the outer menu is driven from here (it's rendered controlled).
   // Flyout submenus are independent Radix roots, so selecting an item inside
   // one — "Edit", "Delete", a folder pick — only dismisses that inner root;
   // the outer prompts menu has to be closed explicitly, otherwise it lingers
   // (and, when a dialog opens on top of the still-open modal menu, stacked
   // modal layers block outside-click dismissal). Every leaf action calls this.
-  const closeMenu = useCallback(() => setIsOpen(false), []);
+  const closeMenu = useCallback(() => setIsOpen(false), [setIsOpen]);
   const [renamingFolder, setRenamingFolder] = useState<{
     id: string;
     name: string;
@@ -644,7 +649,9 @@ const ComposerActionPrompts = () => {
     t,
   ]);
 
+  // Hidden only once the read says there is nothing to offer.
   if (
+    promptsLoaded &&
     prompts.length === 0 &&
     folders.length === 0 &&
     builtInPrompts.length === 0

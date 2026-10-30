@@ -15,8 +15,6 @@ import { useWidgetConfig } from "../../../widget-config";
 import { useStores } from "../../store/context";
 import { useMessages, useSanitizedCopy } from "../../hooks";
 import useEnsureProfiles from "../../hooks/useEnsureProfiles";
-import useEnsureThreads from "../../hooks/useEnsureThreads";
-import useEnsurePrompts from "../../hooks/useEnsurePrompts";
 import useEnsureTools from "../../hooks/useEnsureTools";
 import useRoundContextEntityId from "../../hooks/useRoundContextEntityId";
 import { ManageToolDialog } from "../../components/manage-tool-dialog";
@@ -254,10 +252,11 @@ const ThreadInner = memo(() => {
 const Thread = () => {
   const { useMessageStore, useProfilesStore, useRouter, useServersStore } =
     useStores();
+  // One read on mount: the assigned profiles. The threads, prompts,
+  // servers and tools are read when the history, the prompts menu, the
+  // attachments menu or the first round asks for them.
   useEnsureProfiles();
-  useEnsureThreads();
-  useEnsurePrompts();
-  useEnsureTools({ toolsEntityId: useRoundContextEntityId() });
+  useEnsureTools({ toolsEntityId: useRoundContextEntityId(), lazy: true });
   const messages = useMessageStore((s) => s.messages);
   const stopMessage = useMessageStore((s) => s.stopMessage);
   // `isStreamRunning` spans the whole round (request → stream → tool calls);
@@ -265,7 +264,7 @@ const Thread = () => {
   // `thread.run-start`, which drives its built-in scroll-to-bottom on send.
   const isStreamRunning = useMessageStore((s) => s.isStreamRunning);
   const profilesInitialized = useProfilesStore((s) => s.initialized);
-  const hasProfiles = useProfilesStore((s) => s.profiles.length > 0);
+  const hasProfiles = useProfilesStore((s) => s.hasProfiles);
   const currentPage = useRouter((s) => s.currentPage);
   const setCurrentPage = useRouter((s) => s.setCurrentPage);
   const manageToolData = useServersStore((s) => s.manageToolData);

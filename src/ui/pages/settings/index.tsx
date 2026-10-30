@@ -41,7 +41,7 @@ const Settings = ({
   const { onDiscardMcpChanges } = widgetConfig;
   const isAddModelCardHorizontal =
     isAddModelCardHorizontalProp ?? widgetConfig.isAddModelCardHorizontal;
-  useEnsureProfiles();
+  useEnsureProfiles({ full: true });
 
   const profiles = useProfilesStore((s) => s.profiles);
   const mcpConfigDirty = useServersStore((s) => s.mcpConfigDirty);

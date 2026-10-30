@@ -336,6 +336,13 @@ export interface WidgetConfig {
    */
   onProfilePickerSelect?: (profile: Profile, actionId?: string) => void;
   /**
+   * Awaited when the composer's model picker is asked to open, before the
+   * menu shows: the host refreshes what its
+   * {@link WidgetConfig.profilePickerActions} list (the AI projects) so the
+   * picker opens on a current list instead of reading it on every mount.
+   */
+  onProfilePickerOpen?: () => void | Promise<void>;
+  /**
    * Show the built-in "Add local image" item in the composer's "+"
    * (attachments) dropdown. Opt-in: the item appears only when this is `true`.
    * `false` / omitted hides it. The item rides on an internal HTML `<input>`

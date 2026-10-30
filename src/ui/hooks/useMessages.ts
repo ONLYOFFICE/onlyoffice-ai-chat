@@ -1173,13 +1173,20 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     const controller = new AbortController();
     setAbortController(controller);
 
-    // Build the tool list locally instead of refreshing the store: the
-    // render-time `tools` snapshot can be stale (an MCP server that
-    // connected since the last commit), but a pre-send `getTools()` would
-    // pay three API round trips for it. `getUserTools()` reads the live
-    // aggregator, waits out any still-connecting MCP server, and leaves
-    // the disabled filtering to the engine.
+    // The chat starts on the assignments read alone, so the servers, the
+    // disabled map and the thinking depth are read here, once, before the
+    // first round (later rounds find them loaded). Then the tool list is
+    // built locally: the render-time `tools` snapshot can be stale (an MCP
+    // server that connected since the last commit), and `getUserTools()`
+    // reads the live aggregator, waits out any still-connecting MCP server,
+    // and leaves the disabled filtering to the engine.
+    await Promise.all([
+      useServersStore.getState().ensureServers(),
+      useProfilesStore.getState().ensureReasoningLevel(),
+    ]);
     const freshTools = await useServersStore.getState().getUserTools();
+    const { extendedThinking: isReasoning, reasoningLevel: depth } =
+      useProfilesStore.getState();
 
     const stream = api.ai.sendWithStream({
       threadId: inputThreadId,
@@ -1188,8 +1195,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       contextEntityId,
       profileId: currentProfile.id,
       actionArgs: {
-        isReasoning: extendedThinking,
-        reasoningLevel,
+        isReasoning,
+        reasoningLevel: depth,
         signal: controller.signal,
         tools: freshTools.length > 0 ? freshTools : undefined,
         // Read after `getUserTools()`, which waits out the still-connecting
@@ -1425,7 +1432,13 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       setAbortController(controller);
 
       // Local build, no API round trip — see the send path above.
+      await Promise.all([
+        useServersStore.getState().ensureServers(),
+        useProfilesStore.getState().ensureReasoningLevel(),
+      ]);
       const freshTools = await useServersStore.getState().getUserTools();
+      const { extendedThinking: isReasoning, reasoningLevel: depth } =
+        useProfilesStore.getState();
 
       const stream = api.ai.regenerateStream({
         threadId,
@@ -1449,8 +1462,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         contextEntityId,
         profileId: currentProfile.id,
         actionArgs: {
-          isReasoning: extendedThinking,
-          reasoningLevel,
+          isReasoning,
+          reasoningLevel: depth,
           signal: controller.signal,
           tools: freshTools.length > 0 ? freshTools : undefined,
           toolInstructions: currentToolInstructions(),
@@ -1469,8 +1482,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       currentToolInstructions,
       entityId,
       contextEntityId,
-      extendedThinking,
-      reasoningLevel,
       processStream,
       setAbortController,
       systemPrompt,
@@ -1480,6 +1491,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       threadId,
       truncateMessagesAfter,
       useMessageStore,
+      useProfilesStore,
       useServersStore,
     ]
   );

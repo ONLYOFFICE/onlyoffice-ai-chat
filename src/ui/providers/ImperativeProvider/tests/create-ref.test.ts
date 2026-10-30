@@ -26,6 +26,7 @@ function makeStores() {
     goToChat: vi.fn(),
     goToSettings: vi.fn(),
     setCurrentPage: vi.fn(),
+    openHistory: vi.fn().mockResolvedValue(undefined),
     currentPage: "chat",
   };
   const profilesState = {
@@ -214,7 +215,9 @@ describe("createWidgetRef", () => {
     ref.openSettings();
     expect(states.routerState.goToSettings).toHaveBeenCalled();
     ref.openHistory();
-    expect(states.routerState.setCurrentPage).toHaveBeenCalledWith("history");
+    // The router reads the threads first, so the ref goes through it.
+    expect(states.routerState.openHistory).toHaveBeenCalledTimes(1);
+    expect(states.routerState.setCurrentPage).not.toHaveBeenCalled();
     expect(ref.getCurrentPage()).toBe("chat");
   });
 

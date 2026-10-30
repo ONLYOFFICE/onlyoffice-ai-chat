@@ -156,7 +156,9 @@ export function createStores(config: CreateStoresConfig): Stores {
     callbacksManager: ctx.callbacksManager,
   });
   const useThemeStore = createThemeStore(ctx);
-  const useRouter = createRouterStore();
+  const useRouter = createRouterStore({
+    beforeHistory: () => useThreadsStore.getState().ensureThreads(getEntityId()),
+  });
   const useCloudsStore = createCloudsStore({ ctx, api });
 
   const selectCurrentChatProfile = (s: ProfilesStoreState) =>

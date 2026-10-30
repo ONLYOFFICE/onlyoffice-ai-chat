@@ -15,15 +15,31 @@ export type Page = "chat" | "settings" | "initial-setup" | "history";
 export interface RouterStoreState {
   currentPage: Page;
   setCurrentPage: (page: Page) => void;
+  /**
+   * Shows the history once its list is there: the page does not change
+   * until the threads have been read, so nothing is drawn half-empty. A
+   * failed read still opens it (the store keeps its last list).
+   */
+  openHistory: () => Promise<void>;
   goToChat: () => void;
   goToSettings: () => void;
   goToInitialSetup: () => void;
 }
 
-export function createRouterStore(): UseBoundStore<StoreApi<RouterStoreState>> {
+export function createRouterStore(deps?: {
+  /** Reads what the history shows; `openHistory` waits for it. */
+  beforeHistory?: () => Promise<void>;
+}): UseBoundStore<StoreApi<RouterStoreState>> {
   return create<RouterStoreState>((set) => ({
     currentPage: "chat",
     setCurrentPage: (page) => set({ currentPage: page }),
+    openHistory: async () => {
+      try {
+        await deps?.beforeHistory?.();
+      } finally {
+        set({ currentPage: "history" });
+      }
+    },
     goToChat: () => set({ currentPage: "chat" }),
     goToSettings: () => set({ currentPage: "settings" }),
     goToInitialSetup: () => set({ currentPage: "initial-setup" }),

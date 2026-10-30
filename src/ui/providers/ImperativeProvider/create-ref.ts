@@ -125,7 +125,7 @@ export function createWidgetRef(
     },
 
     openHistory() {
-      stores.useRouter.getState().setCurrentPage("history");
+      void stores.useRouter.getState().openHistory();
     },
 
     getCurrentPage() {

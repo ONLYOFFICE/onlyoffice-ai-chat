@@ -78,6 +78,9 @@ const stores = {
     tools: [] as unknown[],
     manageToolData: undefined as unknown,
     getTools: vi.fn().mockResolvedValue(undefined),
+    // A round reads the servers and the disabled map first (the chat no
+    // longer loads them on mount), then builds its tool list.
+    ensureServers: vi.fn().mockResolvedValue(undefined),
     // The send / regenerate paths read the round's tools from here, not
     // from the `tools` snapshot — mirror it so both stay in step.
     getUserTools: vi.fn(async () => stores.serversState.tools),
@@ -93,6 +96,8 @@ const stores = {
   profilesState: {
     extendedThinking: false,
     reasoningLevel: "off",
+    // The depth is read lazily before a round; the store is read afterwards.
+    ensureReasoningLevel: vi.fn().mockResolvedValue(undefined),
     sessionChatProfile: null as unknown,
     chatProfile: null as unknown,
     defaultProfile: null as unknown,
@@ -178,9 +183,13 @@ vi.mock("../../store/context", () => ({
         getState: () => stores.attachmentsState,
       }
     ),
-    useProfilesStore: (
-      selector?: (s: typeof stores.profilesState) => unknown
-    ) => (selector ? selector(stores.profilesState) : stores.profilesState),
+    useProfilesStore: Object.assign(
+      ((selector?: (s: typeof stores.profilesState) => unknown) =>
+        selector
+          ? selector(stores.profilesState)
+          : stores.profilesState) as never,
+      { getState: () => stores.profilesState }
+    ),
     useCloudsStore: (selector?: (s: typeof stores.cloudsState) => unknown) =>
       selector ? selector(stores.cloudsState) : stores.cloudsState,
     api: { ai: apiAi, attachments: apiAttachments },
@@ -1739,6 +1748,34 @@ describe("useMessages.regenerate", () => {
     // No room connected: the field is absent, not an empty object.
     expect(arg.actionArgs.contextRooms).toBeUndefined();
     expect(arg.actionArgs.knowledgeRooms).toBeUndefined();
+  });
+
+  it("reads the servers and the depth before the round and takes the depth the read sets", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.threadsState.threadId = "t1";
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: [{ type: "text", text: "hi" }] },
+    ];
+    // The read lands the depth in the store; the round must send that, not
+    // the value rendered before the read.
+    stores.profilesState.ensureReasoningLevel.mockImplementationOnce(
+      async () => {
+        stores.profilesState.extendedThinking = true;
+        stores.profilesState.reasoningLevel = "max";
+      }
+    );
+    apiAi.regenerateStream.mockReturnValue(arr([]));
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+
+    expect(stores.serversState.ensureServers).toHaveBeenCalledTimes(1);
+    expect(stores.profilesState.ensureReasoningLevel).toHaveBeenCalledTimes(1);
+    const arg = apiAi.regenerateStream.mock.calls[0][0];
+    expect(arg.actionArgs.isReasoning).toBe(true);
+    expect(arg.actionArgs.reasoningLevel).toBe("max");
   });
 
   it("names the connected room and ships its enabled skills in actionArgs", async () => {

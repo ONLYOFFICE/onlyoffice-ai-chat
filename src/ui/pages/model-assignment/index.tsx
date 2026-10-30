@@ -21,7 +21,7 @@ const ModelAssignmentPage = ({
 }: ModelAssignmentPageProps) => {
   void noPadding;
   const { t } = useI18n();
-  useEnsureProfiles();
+  useEnsureProfiles({ full: true });
 
   return (
     <div

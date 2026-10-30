@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 const mockSetCurrentPage = vi.fn();
+const mockOpenHistory = vi.fn().mockResolvedValue(undefined);
 const mockOnSwitchToNewThread = vi.fn();
 const mockUseWidgetConfig = vi.fn();
 
@@ -24,6 +25,7 @@ vi.mock("../../../store/context", () => ({
       const state = {
         currentPage: "chat" as string,
         setCurrentPage: mockSetCurrentPage,
+        openHistory: mockOpenHistory,
       };
       return selector ? selector(state) : state;
     },
@@ -116,10 +118,12 @@ describe("Navigation (Header)", () => {
     expect(mockSetCurrentPage).toHaveBeenCalledWith("settings");
   });
 
-  it("clicking chat history toggles to history page", () => {
+  it("clicking chat history opens the history through the router", () => {
     render(<Navigation />);
     fireEvent.click(screen.getByTestId("chat-history-button"));
-    expect(mockSetCurrentPage).toHaveBeenCalledWith("history");
+    // `openHistory` reads the threads first; the page is not set directly.
+    expect(mockOpenHistory).toHaveBeenCalledTimes(1);
+    expect(mockSetCurrentPage).not.toHaveBeenCalledWith("history");
   });
 
   it("clicking settings when already on settings toggles back to chat", async () => {
@@ -130,6 +134,7 @@ describe("Navigation (Header)", () => {
         const state = {
           currentPage: "settings",
           setCurrentPage: mockSetCurrentPage,
+          openHistory: mockOpenHistory,
         };
         return selector ? selector(state) : state;
       }) as unknown as ReturnType<typeof mod.useStores>["useRouter"],
@@ -151,6 +156,7 @@ describe("Navigation (Header)", () => {
         const state = {
           currentPage: "history",
           setCurrentPage: mockSetCurrentPage,
+          openHistory: mockOpenHistory,
         };
         return selector ? selector(state) : state;
       }) as unknown as ReturnType<typeof mod.useStores>["useRouter"],
@@ -196,6 +202,7 @@ describe("Navigation (Header)", () => {
         const state = {
           currentPage: "settings",
           setCurrentPage: mockSetCurrentPage,
+          openHistory: mockOpenHistory,
         };
         return selector ? selector(state) : state;
       }) as unknown as ReturnType<typeof mod.useStores>["useRouter"],
