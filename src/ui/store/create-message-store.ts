@@ -239,6 +239,14 @@ export function createMessageStore(deps: {
         hasMoreOlderMessages: false,
         isLoadingOlderMessages: false,
       });
+      // A new chat has no thread yet: nothing to read, and a server asked
+      // for the messages of no thread answers 400. The store is claimed
+      // for the empty id all the same, so the `useMessages` effect does
+      // not fetch again on a remount.
+      if (!threadId) {
+        set({ messages: [] });
+        return;
+      }
       let loaded: { messages: ThreadMessageLike[]; hasMoreOlder: boolean };
       try {
         loaded = await readWindow(threadId);
