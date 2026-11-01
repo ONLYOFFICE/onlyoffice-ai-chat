@@ -9,6 +9,7 @@ const STICK_THRESHOLD = 8;
 const LINE_COLOR = "var(--chat-message-tool-call-progress-line-color)";
 const STEP_COLOR = "var(--chat-message-tool-call-progress-step-color)";
 const CURRENT_COLOR = "var(--chat-message-tool-call-progress-current-color)";
+const PANEL_COLOR = "var(--chat-message-tool-call-body-background-color)";
 
 // Share of `total` done; a progress without a total says nothing a reader
 // can use as a share.
@@ -43,8 +44,9 @@ const keysOf = (entries: readonly Progress[]): string[] => {
  * (start margin 11px) and the step text lines up with the header label
  * (24px glyph + 10px gap).
  *
- * The whole log is kept and scrolls inside a box about five steps tall, so
- * a long run does not push the reply down. The box follows the newest step
+ * The whole log is kept and scrolls inside a panel about five steps tall
+ * (the tool card body's background), so a long run does not push the reply
+ * down. The box follows the newest step
  * until the reader scrolls up, and again once they scroll back down.
  */
 export const ProgressThread = ({
@@ -74,8 +76,12 @@ export const ProgressThread = ({
         stickRef.current =
           box.scrollHeight - box.scrollTop - box.clientHeight <= STICK_THRESHOLD;
       }}
-      // Padding keeps the current step's pulse inside the clipped box.
-      className="max-h-[calc(5lh+32px)] overflow-y-auto overflow-x-hidden py-[4px]"
+      // A panel like the tool card's body, so the log scrolls inside a
+      // surface rather than being cut off in the open. No start padding: the
+      // hairline stays under the header glyph. The vertical padding keeps
+      // the current step's pulse inside the clipped box.
+      className="mt-[4px] max-h-[calc(5lh+40px)] overflow-y-auto overflow-x-hidden rounded-[12px] py-[8px] pe-[12px]"
+      style={{ background: PANEL_COLOR }}
     >
       <div
         className="ms-[11px] flex flex-col gap-[4px] border-s py-[2px] ps-[22px]"
@@ -105,7 +111,7 @@ export const ProgressThread = ({
                 className="absolute -start-[26px] top-[0.5lh] size-[7px] -translate-y-1/2 rounded-full border"
                 style={{
                   borderColor: isCurrent ? CURRENT_COLOR : STEP_COLOR,
-                  background: isCurrent ? "var(--background-normal)" : STEP_COLOR,
+                  background: isCurrent ? PANEL_COLOR : STEP_COLOR,
                 }}
               >
                 {isCurrent && !reduceMotion ? (
