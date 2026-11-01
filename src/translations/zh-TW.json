@@ -76,7 +76,6 @@
   "Allow": "允許",
   "ToolCall": "工具呼叫",
   "ToolCallArguments": "工具呼叫參數",
-  "ToolCallProgressEarlier": "先前步驟：{{count}}",
   "ToolCallResult": "工具呼叫結果",
   "ToolCallSource": "來源",
   "Confirmation": "確認",

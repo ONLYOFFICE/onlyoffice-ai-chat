@@ -76,7 +76,6 @@
   "Allow": "Lejoni",
   "ToolCall": "Thirrje e mjetit",
   "ToolCallArguments": "Argumentet e thirrjes së mjetit",
-  "ToolCallProgressEarlier": "Hapat e mëparshëm: {{count}}",
   "ToolCallResult": "Rezultati i thirrjes së mjetit",
   "ToolCallSource": "Burimi",
   "Confirmation": "Konfirmim",

@@ -76,7 +76,6 @@
   "Allow": "Povolit",
   "ToolCall": "Volání nástroje",
   "ToolCallArguments": "Argumenty volání nástroje",
-  "ToolCallProgressEarlier": "Předchozí kroky: {{count}}",
   "ToolCallResult": "Výsledek volání nástroje",
   "ToolCallSource": "Zdroj",
   "Confirmation": "Potvrzení",

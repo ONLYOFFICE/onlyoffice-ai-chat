@@ -76,7 +76,6 @@
   "Allow": "Izinkan",
   "ToolCall": "Panggilan alat",
   "ToolCallArguments": "Argumen pemanggilan alat",
-  "ToolCallProgressEarlier": "Langkah sebelumnya: {{count}}",
   "ToolCallResult": "Hasil pemanggilan alat",
   "ToolCallSource": "Sumber",
   "Confirmation": "Konfirmasi",

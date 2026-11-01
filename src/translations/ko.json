@@ -76,7 +76,6 @@
   "Allow": "허용",
   "ToolCall": "도구 호출",
   "ToolCallArguments": "도구 호출 매개변수",
-  "ToolCallProgressEarlier": "이전 단계: {{count}}",
   "ToolCallResult": "도구 호출 결과",
   "ToolCallSource": "출처",
   "Confirmation": "확인",

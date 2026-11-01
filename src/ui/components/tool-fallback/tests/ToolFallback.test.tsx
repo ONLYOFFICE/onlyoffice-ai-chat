@@ -835,11 +835,11 @@ describe("ToolFallback", () => {
         .getAllByTestId("tool-call-progress-step")
         .map((el) => el.textContent?.replace(/\.+$/, ""));
 
-    it("draws the last steps under the header while the call runs", () => {
+    it("draws every step under the header while the call runs", () => {
       render(
         <ToolFallback {...defaultProps} artifact={{ progress: entries }} />
       );
-      expect(stepTexts()).toEqual(steps.slice(-3));
+      expect(stepTexts()).toEqual(steps);
       const current = screen
         .getAllByTestId("tool-call-progress-step")
         .filter((el) => el.dataset.current);
@@ -848,23 +848,16 @@ describe("ToolFallback", () => {
       ]);
     });
 
-    it("reveals the earlier steps on demand", () => {
-      render(
-        <ToolFallback {...defaultProps} artifact={{ progress: entries }} />
+    it("keeps a long log in its scrolled box, with no toggle", () => {
+      const long = Array.from({ length: 60 }, (_, i) => ({
+        progress: i + 1,
+        message: `Step ${i + 1}`,
+      }));
+      render(<ToolFallback {...defaultProps} artifact={{ progress: long }} />);
+      expect(screen.getAllByTestId("tool-call-progress-step")).toHaveLength(60);
+      expect(screen.getByTestId("tool-call-progress").className).toContain(
+        "overflow-y-auto"
       );
-      fireEvent.click(screen.getByTestId("tool-call-progress-earlier"));
-      expect(stepTexts()).toEqual(steps);
-      expect(screen.queryByTestId("tool-call-progress-earlier")).toBeNull();
-    });
-
-    it("has no toggle while every step fits", () => {
-      render(
-        <ToolFallback
-          {...defaultProps}
-          artifact={{ progress: entries.slice(0, 2) }}
-        />
-      );
-      expect(stepTexts()).toEqual(steps.slice(0, 2));
       expect(screen.queryByTestId("tool-call-progress-earlier")).toBeNull();
     });
 

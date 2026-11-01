@@ -76,7 +76,6 @@
   "Allow": "Consenti",
   "ToolCall": "Chiamata strumento",
   "ToolCallArguments": "Argomenti della chiamata dello strumento",
-  "ToolCallProgressEarlier": "Passaggi precedenti: {{count}}",
   "ToolCallResult": "Risultato della chiamata dello strumento",
   "ToolCallSource": "Origine",
   "Confirmation": "Conferma",

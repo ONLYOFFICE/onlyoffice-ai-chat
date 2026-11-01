@@ -76,7 +76,6 @@
   "Allow": "許可",
   "ToolCall": "ツール呼び出し",
   "ToolCallArguments": "ツール呼び出し引数",
-  "ToolCallProgressEarlier": "以前のステップ: {{count}}",
   "ToolCallResult": "ツール呼び出し結果",
   "ToolCallSource": "ソース",
   "Confirmation": "確認",

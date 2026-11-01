@@ -76,7 +76,6 @@
   "Allow": "Дозволити",
   "ToolCall": "Виклик інструмента",
   "ToolCallArguments": "Аргументи виклику інструменту",
-  "ToolCallProgressEarlier": "Попередні кроки: {{count}}",
   "ToolCallResult": "Результат виклику інструменту",
   "ToolCallSource": "Джерело",
   "Confirmation": "Підтвердження",

@@ -79,13 +79,10 @@ export function readToolProgress(artifact: unknown): Progress[] {
     .filter((entry): entry is Progress => entry !== undefined);
 }
 
-/** Entries kept per call; the oldest go first. */
-export const MAX_PROGRESS_ENTRIES = 40;
-
 /**
  * Collects the notifications of one call into the entries the artifact
- * carries (see {@link ToolProgressArtifact.progress}), keeping the newest
- * {@link MAX_PROGRESS_ENTRIES}. `push` returns whether the entries changed,
+ * carries (see {@link ToolProgressArtifact.progress}), every one of them:
+ * the card shows the whole log. `push` returns whether the entries changed,
  * so the caller redraws only then.
  */
 export function createProgressLog(): {
@@ -110,7 +107,6 @@ export function createProgressLog(): {
         return true;
       }
       entries.push(next);
-      if (entries.length > MAX_PROGRESS_ENTRIES) entries.shift();
       return true;
     },
     entries: () => entries.map((entry) => ({ ...entry })),

@@ -76,7 +76,6 @@
   "Allow": "Tillåt",
   "ToolCall": "Verktygsanrop",
   "ToolCallArguments": "Argument för verktygsanrop",
-  "ToolCallProgressEarlier": "Tidigare steg: {{count}}",
   "ToolCallResult": "Resultat av verktygsanrop",
   "ToolCallSource": "Källa",
   "Confirmation": "Bekräftelse",

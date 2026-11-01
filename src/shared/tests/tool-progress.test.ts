@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  MAX_PROGRESS_ENTRIES,
   createProgressLog,
   readProgressNotification,
   readToolProgress,
@@ -73,14 +72,14 @@ describe("createProgressLog", () => {
     ]);
   });
 
-  it("keeps the newest entries only", () => {
+  it("keeps every entry of a long run", () => {
     const log = createProgressLog();
-    for (let i = 0; i < MAX_PROGRESS_ENTRIES + 5; i++) {
+    for (let i = 0; i < 120; i++) {
       log.push({ progress: i, message: `step ${i}` });
     }
     const entries = log.entries();
-    expect(entries).toHaveLength(MAX_PROGRESS_ENTRIES);
-    expect(entries[0].message).toBe("step 5");
+    expect(entries).toHaveLength(120);
+    expect(entries[0].message).toBe("step 0");
   });
 });
 

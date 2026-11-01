@@ -76,7 +76,6 @@
   "Allow": "Թույլատրել",
   "ToolCall": "Գործիքի կանչ",
   "ToolCallArguments": "Գործիքի կանչի արգումենտներ",
-  "ToolCallProgressEarlier": "Նախորդ քայլերը՝ {{count}}",
   "ToolCallResult": "Գործիքի կանչի արդյունքներ",
   "ToolCallSource": "Աղբյուր",
   "Confirmation": "Հաստատում",

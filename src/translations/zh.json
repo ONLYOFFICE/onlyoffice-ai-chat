@@ -76,7 +76,6 @@
   "Allow": "允许",
   "ToolCall": "工具调用",
   "ToolCallArguments": "工具调用参数",
-  "ToolCallProgressEarlier": "之前的步骤：{{count}}",
   "ToolCallResult": "工具调用结果",
   "ToolCallSource": "来源",
   "Confirmation": "确认",

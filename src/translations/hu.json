@@ -76,7 +76,6 @@
   "Allow": "Engedélyezás",
   "ToolCall": "Eszközhívás",
   "ToolCallArguments": "Eszközhívás paramétrei",
-  "ToolCallProgressEarlier": "Korábbi lépések: {{count}}",
   "ToolCallResult": "Eszközhívás eredményei",
   "ToolCallSource": "Forrás",
   "Confirmation": "Megerősítés",

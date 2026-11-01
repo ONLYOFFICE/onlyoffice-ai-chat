@@ -76,7 +76,6 @@
   "Allow": "سماح",
   "ToolCall": "استدعاء الأداة",
   "ToolCallArguments": "وسيطات استدعاء الأداة",
-  "ToolCallProgressEarlier": "الخطوات السابقة: {{count}}",
   "ToolCallResult": "نتيجة استدعاء الأداة",
   "ToolCallSource": "المصدر",
   "Confirmation": "تأكيد",
