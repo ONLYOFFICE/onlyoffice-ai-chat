@@ -24,10 +24,6 @@ vi.mock("../../../providers/ComponentsProvider", () => ({
   }),
 }));
 
-vi.mock("../../../components/icon", () => ({
-  Icon: ({ name }: { name: string }) => <span data-testid={`icon-${name}`} />,
-}));
-
 vi.mock("../../../components/tooltip", () => ({
   Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   TooltipTrigger: ({ children }: { children: React.ReactNode }) => (
@@ -96,21 +92,17 @@ describe("ComposerSkillsMenu", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("lists the chat's skills as cards with their descriptions, read-only", () => {
+  it("lists the chat's skills by name only, read-only", () => {
     mockText = "/";
     render(<ComposerSkillsMenu />);
     const items = screen.getAllByTestId("composer-skills-menu-item");
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent("sales-report");
-    expect(items[0]).toHaveTextContent("Writes the weekly sales report.");
-    expect(items[0]).toContainElement(
-      screen.getAllByTestId("icon-source-skills")[0]
-    );
+    expect(items[0]).toHaveTextContent(/^sales-report$/);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("option")).toBeNull();
   });
 
-  it("gives every card a tooltip with the whole description", () => {
+  it("shows a skill's description in its tooltip", () => {
     mockText = "/";
     mockRoomSkills = [
       skill("3", "long", "A long description. ".repeat(20).trim()),
