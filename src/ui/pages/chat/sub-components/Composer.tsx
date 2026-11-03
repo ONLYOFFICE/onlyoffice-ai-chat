@@ -157,7 +157,21 @@ const Composer = () => {
       data-testid="composer"
       className="relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-[var(--chat-composer-wrapper-gap,8px)] px-[var(--chat-composer-wrapper-padding-x,12px)] pb-[var(--chat-composer-wrapper-padding-bottom,4px)]"
     >
-      <ComposerSkillsMenu />
+      <ComposerSkillsMenu
+        onPick={(draft) => {
+          // Replaces the "/query" the menu was opened with; the caret goes
+          // after the space, where the request is typed.
+          composerRuntime.setText(draft);
+          history.reset();
+          requestAnimationFrame(() => {
+            const textarea = rootRef.current?.querySelector("textarea");
+            if (!textarea) return;
+            textarea.focus();
+            textarea.selectionStart = textarea.selectionEnd =
+              textarea.value.length;
+          });
+        }}
+      />
       <ComposerPrimitive.Root
         ref={rootRef}
         data-testid="composer-root"

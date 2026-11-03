@@ -6,6 +6,7 @@ import type { ConnectedRoomSkill } from "../../../../core/storage";
 let mockText = "";
 let mockRoomSkills: ConnectedRoomSkill[] = [];
 let mockDisabled: string[] = [];
+const mockPick = vi.fn();
 
 vi.mock("@assistant-ui/react", () => ({
   useComposer: (selector: (s: { text: string }) => unknown) =>
@@ -42,6 +43,7 @@ import {
   ComposerSkillsMenu,
   filterChatSkills,
   getSlashQuery,
+  skillCommand,
 } from "../sub-components/ComposerSkillsMenu";
 
 const skill = (
@@ -69,6 +71,12 @@ describe("getSlashQuery", () => {
   });
 });
 
+describe("skillCommand", () => {
+  it("calls the skill by name and leaves room for the request", () => {
+    expect(skillCommand("gollum")).toBe("/gollum ");
+  });
+});
+
 describe("filterChatSkills", () => {
   it("drops switched-off skills and matches the name or the description", () => {
     expect(filterChatSkills([REPORT, GOLLUM], ["2"], "")).toEqual([REPORT]);
@@ -84,17 +92,18 @@ describe("ComposerSkillsMenu", () => {
     mockText = "";
     mockRoomSkills = [REPORT, GOLLUM];
     mockDisabled = [];
+    mockPick.mockClear();
   });
 
   it("renders nothing unless the draft starts with a slash", () => {
     mockText = "hello";
-    const { container } = render(<ComposerSkillsMenu />);
+    const { container } = render(<ComposerSkillsMenu onPick={mockPick} />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it("lists each skill on one line: its name, then its description", () => {
     mockText = "/";
-    render(<ComposerSkillsMenu />);
+    render(<ComposerSkillsMenu onPick={mockPick} />);
     const items = screen.getAllByTestId("composer-skills-menu-item");
     expect(items).toHaveLength(2);
     expect(
@@ -103,13 +112,64 @@ describe("ComposerSkillsMenu", () => {
     expect(
       screen.getAllByTestId("composer-skills-menu-item-description")[0]
     ).toHaveTextContent("Writes the weekly sales report.");
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.queryByRole("option")).toBeNull();
+  });
+
+  it("picks a skill on click, leaving the input focused", () => {
+    mockText = "/";
+    render(<ComposerSkillsMenu onPick={mockPick} />);
+    const item = screen.getAllByTestId("composer-skills-menu-item")[1];
+    const mouseDown = fireEvent.mouseDown(item);
+    expect(mouseDown).toBe(false);
+    fireEvent.click(item);
+    expect(mockPick).toHaveBeenCalledWith("/gollum ");
+  });
+
+  it("moves with the arrows and picks with Enter or Tab before the composer sees them", () => {
+    mockText = "/";
+    render(<ComposerSkillsMenu onPick={mockPick} />);
+    const options = () => screen.getAllByRole("option");
+    expect(options()[0]).toHaveAttribute("aria-selected", "true");
+    act(() => {
+      fireEvent.keyDown(window, { key: "ArrowDown" });
+    });
+    expect(options()[1]).toHaveAttribute("aria-selected", "true");
+    act(() => {
+      fireEvent.keyDown(window, { key: "ArrowDown" });
+    });
+    expect(options()[0]).toHaveAttribute("aria-selected", "true");
+    const enter = new KeyboardEvent("keydown", {
+      key: "Enter",
+      cancelable: true,
+    });
+    act(() => {
+      window.dispatchEvent(enter);
+    });
+    expect(enter.defaultPrevented).toBe(true);
+    expect(mockPick).toHaveBeenLastCalledWith("/sales-report ");
+    act(() => {
+      fireEvent.keyDown(window, { key: "ArrowUp" });
+    });
+    act(() => {
+      fireEvent.keyDown(window, { key: "Tab" });
+    });
+    expect(mockPick).toHaveBeenLastCalledWith("/gollum ");
+  });
+
+  it("leaves Enter to the composer when nothing matches", () => {
+    mockText = "/zzz";
+    render(<ComposerSkillsMenu onPick={mockPick} />);
+    const enter = new KeyboardEvent("keydown", {
+      key: "Enter",
+      cancelable: true,
+    });
+    window.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
+    expect(mockPick).not.toHaveBeenCalled();
   });
 
   it("names no --text-tertiary in a class, which DocSpace shrinks to a caption", () => {
     mockText = "/";
-    render(<ComposerSkillsMenu />);
+    render(<ComposerSkillsMenu onPick={mockPick} />);
     const menu = screen.getByTestId("composer-skills-menu");
     expect(menu.querySelector('[class*="--text-tertiary"]')).toBeNull();
   });
@@ -119,7 +179,7 @@ describe("ComposerSkillsMenu", () => {
     mockRoomSkills = [
       skill("3", "long", "A long description. ".repeat(20).trim()),
     ];
-    render(<ComposerSkillsMenu />);
+    render(<ComposerSkillsMenu onPick={mockPick} />);
     expect(
       screen.getByTestId("composer-skills-menu-tooltip")
     ).toHaveTextContent(mockRoomSkills[0].description);
@@ -127,10 +187,10 @@ describe("ComposerSkillsMenu", () => {
 
   it("filters by the query and says when nothing matches", () => {
     mockText = "/gol";
-    const { rerender } = render(<ComposerSkillsMenu />);
+    const { rerender } = render(<ComposerSkillsMenu onPick={mockPick} />);
     expect(screen.getAllByTestId("composer-skills-menu-item")).toHaveLength(1);
     mockText = "/zzz";
-    rerender(<ComposerSkillsMenu />);
+    rerender(<ComposerSkillsMenu onPick={mockPick} />);
     expect(screen.getByTestId("composer-skills-menu-empty")).toHaveTextContent(
       "NoMatchingSkills"
     );
@@ -139,7 +199,7 @@ describe("ComposerSkillsMenu", () => {
   it("says when no skill is connected", () => {
     mockText = "/";
     mockRoomSkills = [];
-    render(<ComposerSkillsMenu />);
+    render(<ComposerSkillsMenu onPick={mockPick} />);
     expect(screen.getByTestId("composer-skills-menu-empty")).toHaveTextContent(
       "NoConnectedSkills"
     );
@@ -147,13 +207,13 @@ describe("ComposerSkillsMenu", () => {
 
   it("hides on Escape until the query changes", () => {
     mockText = "/";
-    const { rerender } = render(<ComposerSkillsMenu />);
+    const { rerender } = render(<ComposerSkillsMenu onPick={mockPick} />);
     act(() => {
       fireEvent.keyDown(window, { key: "Escape" });
     });
     expect(screen.queryByTestId("composer-skills-menu")).toBeNull();
     mockText = "/s";
-    rerender(<ComposerSkillsMenu />);
+    rerender(<ComposerSkillsMenu onPick={mockPick} />);
     expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
   });
 });

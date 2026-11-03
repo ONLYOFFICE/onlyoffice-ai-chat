@@ -1,5 +1,5 @@
 import { useComposer } from "@assistant-ui/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ConnectedRoomSkill } from "../../../../core/storage";
 import { Tooltip, TooltipTrigger } from "../../../components/tooltip";
 import { useComponents } from "../../../providers/ComponentsProvider";
@@ -48,18 +48,33 @@ export function filterChatSkills(
 }
 
 /**
- * The skills of the current chat, listed above the composer while the draft
- * is "/" or "/query". Read-only: a row is neither picked nor inserted — the
- * model reads a skill on its own when a request matches its description, so
- * the list only shows what the chat can do. It is a dropdown with one line
- * per skill: the name, then the description cut to what fits; hovering the
- * line shows the whole description. Every text in it is 13px, fixed rather
- * than scaled with the widget's font base, so the host's base size does not
- * set the menu apart from the DocSpace dropdowns
- * (`--chat-skills-menu-font-size` overrides it). Escape hides the list until
- * the query changes. The input keeps the focus throughout.
+ * The draft a picked skill leaves in the composer: the skill called by name,
+ * then a space for the request. It goes to the model as typed — the model
+ * already has the skill index and `read_skill`, so naming the skill is
+ * enough for it to read and follow that skill.
  */
-const ComposerSkillsMenu = () => {
+export function skillCommand(name: string): string {
+  return `/${name} `;
+}
+
+type ComposerSkillsMenuProps = {
+  /** Called with the draft that replaces "/query" once a skill is picked. */
+  onPick: (draft: string) => void;
+};
+
+/**
+ * The skills of the current chat, listed above the composer while the draft
+ * is "/" or "/query". It is a dropdown with one line per skill: the name,
+ * then the description cut to what fits; hovering the line shows the whole
+ * description. A click, or Enter / Tab on the row the arrows moved to, picks
+ * the skill: the draft becomes "/name " and the trailing space closes the
+ * list. Every text in it is 13px, fixed rather than scaled with the widget's
+ * font base, so the host's base size does not set the menu apart from the
+ * DocSpace dropdowns (`--chat-skills-menu-font-size` overrides it). Escape
+ * hides the list until the query changes. The input keeps the focus
+ * throughout: the keys are read before the composer sees them.
+ */
+const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
   const { t } = useI18n();
   const { TooltipContent } = useComponents();
   const { useCloudsStore } = useStores();
@@ -67,25 +82,63 @@ const ComposerSkillsMenu = () => {
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
   const query = useComposer((s) => getSlashQuery(s.text));
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const listRef = useRef<HTMLUListElement>(null);
 
   const isOpen = query !== null && query !== dismissedQuery;
+  const skills = isOpen
+    ? filterChatSkills(roomSkills, disabledSkillIds, query)
+    : [];
+  const active = Math.min(activeIndex, Math.max(skills.length - 1, 0));
+
+  // A new query starts from the first match.
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query]);
+
+  const pick = (skill: ConnectedRoomSkill) => onPick(skillCommand(skill.name));
+
+  // The latest list and handler for the key listener, which is attached once
+  // per open menu rather than on every render.
+  const keysRef = useRef({ skills, active, pick });
+  keysRef.current = { skills, active, pick };
 
   useEffect(() => {
     if (!isOpen) return;
-    // Capture phase, so the Escape does not also close a host panel the
-    // chat sits in.
+    // Capture phase: the arrows must not walk the prompt history, Enter must
+    // not send the bare "/query", and Escape must not also close a host panel
+    // the chat sits in.
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      setDismissedQuery(query);
+      const { skills: list, active: index, pick: choose } = keysRef.current;
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setDismissedQuery(query);
+        return;
+      }
+      if (list.length === 0) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        e.stopPropagation();
+        const step = e.key === "ArrowDown" ? 1 : -1;
+        setActiveIndex((index + step + list.length) % list.length);
+        return;
+      }
+      if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+        choose(list[index]);
+      }
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [isOpen, query]);
 
+  useEffect(() => {
+    listRef.current?.children[active]?.scrollIntoView?.({ block: "nearest" });
+  }, [active]);
+
   if (!isOpen) return null;
 
-  const skills = filterChatSkills(roomSkills, disabledSkillIds, query);
   const hasAny = filterChatSkills(roomSkills, disabledSkillIds, "").length > 0;
 
   return (
@@ -110,15 +163,28 @@ const ComposerSkillsMenu = () => {
         </p>
       ) : (
         <ul
+          ref={listRef}
+          role="listbox"
           aria-label={t("ConnectedSkills")}
           className="min-h-0 overflow-y-auto"
         >
-          {skills.map((skill) => (
+          {skills.map((skill, index) => (
             <Tooltip key={`${skill.cloud}:${skill.roomId}:${skill.id}`}>
               <TooltipTrigger asChild>
                 <li
+                  role="option"
+                  aria-selected={index === active}
                   data-testid="composer-skills-menu-item"
-                  className="flex h-[var(--dropdown-item-height,26px)] min-w-0 cursor-default items-center gap-[8px] px-[var(--dropdown-item-padding-start-text,16px)] text-[length:var(--chat-skills-menu-font-size,13px)] leading-[var(--chat-skills-menu-line-height,20px)] hover:bg-[var(--drop-down-menu-item-hover-color)]"
+                  className={`flex h-[var(--dropdown-item-height,26px)] min-w-0 cursor-pointer items-center gap-[8px] px-[var(--dropdown-item-padding-start-text,16px)] text-[length:var(--chat-skills-menu-font-size,13px)] leading-[var(--chat-skills-menu-line-height,20px)] hover:bg-[var(--drop-down-menu-item-hover-color)] ${
+                    index === active
+                      ? "bg-[var(--drop-down-menu-item-hover-color)]"
+                      : ""
+                  }`}
+                  // Keep the focus in the input: a mousedown on the row
+                  // would otherwise blur it before the click picks.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => pick(skill)}
                 >
                   <span
                     data-testid="composer-skills-menu-item-name"
