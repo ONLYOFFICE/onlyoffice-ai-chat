@@ -83,8 +83,6 @@ export interface ThemeTokens {
   "--chat-message-error-background-color"?: string;
   "--chat-message-error-border-color"?: string;
   "--chat-message-error-color"?: string;
-  "--chat-message-interrupted-action-color"?: string;
-  "--chat-message-interrupted-color"?: string;
   "--chat-message-link-color"?: string;
   "--chat-message-td-color"?: string;
   "--chat-message-th-color"?: string;

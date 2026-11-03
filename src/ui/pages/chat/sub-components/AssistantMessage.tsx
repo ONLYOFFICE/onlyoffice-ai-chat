@@ -128,19 +128,20 @@ const INTERRUPTION_KEYS: Record<string, string> = {
 const NOT_RETRYABLE_CODES = new Set(["auth", "model_not_found", "bad_request"]);
 
 /**
- * What happened to an errored answer, under whatever part of it arrived: a
- * muted, past-tense line ("Response interrupted: ...") that stays in the
- * history as an event. The state that caused it (an empty wallet, a limit)
+ * What happened to an errored answer, under whatever part of it arrived: the
+ * error box with a past-tense sentence ("Response interrupted: ...") that
+ * stays in the history as an event. The state that caused it (an empty wallet, a limit)
  * is not shown here but above the composer (`WidgetConfig.composerNotice`),
  * which goes away with the state while this note stays.
  *
  * Retry sits on the last answer only, for errors a repeat can fix, and not
  * while the composer notice blocks sending. It replays the turn through the
  * regenerate path, replacing the interrupted answer together with its note;
- * a new message from the user leaves the note in place without the link.
+ * a new message from the user leaves the box in place without the button.
  */
 const MessageError = () => {
   const { t } = useI18n();
+  const { Button } = useComponents();
   const { formatChatError, composerNotice } = useWidgetConfig();
   const { useThreadsStore, useProfilesStore, selectCurrentChatProfile } =
     useStores();
@@ -207,7 +208,7 @@ const MessageError = () => {
 
   const title = override?.title ?? defaultTitle;
   // `action` distinguishes three host intents that `??` would collapse:
-  // absent (keep the default Retry), explicitly null (no link — the error
+  // absent (keep the default Retry), explicitly null (no button — the error
   // is not retryable), or an object (relabel and/or take over the click).
   const action = override?.action;
   const onAction = action?.onClick;
@@ -220,51 +221,46 @@ const MessageError = () => {
     (onAction ? true : !NOT_RETRYABLE_CODES.has(code) && !isBlocked);
   const actionText = action?.text ?? t("Retry");
 
-  const linkClassName =
-    "inline-flex shrink-0 cursor-pointer items-center gap-[4px] font-semibold text-[var(--chat-message-interrupted-action-color)] hover:underline disabled:cursor-default disabled:opacity-50";
-  const linkContent = (
-    <>
-      <Icon
-        name="btn-reset"
-        size={16}
-        isStroke
-        color="var(--chat-message-interrupted-action-color)"
-      />
-      {actionText}
-    </>
-  );
+  // Shown only when the host gives one: the default note is one sentence,
+  // with the provider's own words in the title's tooltip.
+  const description = override?.description;
 
   return (
+    // Every built-in theme fills the block and leaves the border
+    // transparent. The border is still painted so a host can outline the box
+    // through `customTheme` without the widget needing a second layout.
     <div
       role="alert"
       data-testid="chat-error"
       data-error-code={code}
-      className="flex flex-wrap items-center gap-x-[16px] gap-y-[4px] text-[var(--chat-message-interrupted-color)]"
+      className="bg-[var(--chat-message-error-background-color)] border border-[var(--chat-message-error-border-color)] rounded-[4px] px-[12px] py-[8px] flex items-center gap-[12px]"
     >
-      <span className="inline-flex min-w-0 items-center gap-[6px]">
-        <Icon
-          name="status.paused"
-          size={16}
-          isStroke
-          color="var(--chat-message-interrupted-color)"
-          className="shrink-0"
-        />
-        <span
+      <div className="min-w-0 flex-1">
+        <div
           data-testid="chat-error-title"
-          // The provider's own words, when the note's sentence is generic.
+          className="text-[var(--chat-message-error-color)] font-semibold"
+          // The provider's own words, when the sentence is generic.
           title={fallback !== title ? fallback : undefined}
         >
           {title}
-        </span>
-      </span>
-      {/* Two link paths, because only the built-in retry needs assistant-ui:
+        </div>
+        {description && (
+          <div
+            data-testid="chat-error-description"
+            className="text-[var(--chat-message-error-color)] leading-[var(--lh-16)] font-normal opacity-60 mt-[2px]"
+          >
+            {description}
+          </div>
+        )}
+      </div>
+      {/* Two button paths, because only the built-in retry needs assistant-ui:
           the Reload primitive supplies the regenerate wiring and disables
           itself mid-round, which a host-owned click neither has nor wants. */}
       {hasAction &&
         (onAction ? (
-          <button
-            type="button"
-            className={linkClassName}
+          <Button
+            variant="default"
+            className="shrink-0"
             data-testid="chat-error-action-button"
             onClick={() => {
               try {
@@ -274,21 +270,21 @@ const MessageError = () => {
               }
             }}
           >
-            {linkContent}
-          </button>
+            {actionText}
+          </Button>
         ) : (
           // Retry replays the errored turn through the regenerate path: the
           // failed assistant message is dropped and the last user message is
-          // re-run from stored history, so nothing is appended and the note
+          // re-run from stored history, so nothing is appended and the box
           // disappears.
           <ActionBarPrimitive.Reload asChild>
-            <button
-              type="button"
-              className={linkClassName}
+            <Button
+              variant="default"
+              className="shrink-0"
               data-testid="chat-error-retry-button"
             >
-              {linkContent}
-            </button>
+              {actionText}
+            </Button>
           </ActionBarPrimitive.Reload>
         ))}
     </div>

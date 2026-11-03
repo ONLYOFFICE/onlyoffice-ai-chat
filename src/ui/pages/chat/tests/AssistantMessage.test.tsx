@@ -580,7 +580,7 @@ describe("AssistantMessage", () => {
       error: { code: "insufficient_funds", message: "402 — no funds" },
     };
 
-    it("replaces the note's text; a description is no longer shown", () => {
+    it("replaces the box's text, with the host's description under it", () => {
       mockMessageStatus = fundsStatus;
       mockFormatChatError = () => ({
         title: "Response interrupted: the wallet ran out of funds",
@@ -591,7 +591,9 @@ describe("AssistantMessage", () => {
       expect(alert.textContent).toContain(
         "Response interrupted: the wallet ran out of funds"
       );
-      expect(alert.textContent).not.toContain("Top up to keep chatting");
+      expect(screen.getByTestId("chat-error-description").textContent).toBe(
+        "Top up to keep chatting"
+      );
       expect(alert.textContent).not.toContain(
         "ChatInterrupted.insufficient_funds"
       );
