@@ -859,6 +859,14 @@ export interface ChatErrorOverride {
    * A throw from `onClick` is caught and logged.
    */
   action?: ChatErrorAction | null;
+  /**
+   * How the error is drawn under the answer:
+   * - `"box"` (default) — the red error box with a button
+   * - `"note"` — a muted line with a pause icon and a Retry link, for an
+   *   answer a state cut short (an empty wallet, a spending limit) while a
+   *   {@link WidgetConfig.composerNotice} tells the user about that state
+   */
+  appearance?: "box" | "note";
 }
 
 /** A state notice above the composer — see {@link WidgetConfig.composerNotice}. */

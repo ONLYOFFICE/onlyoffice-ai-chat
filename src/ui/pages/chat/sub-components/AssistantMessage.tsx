@@ -128,16 +128,18 @@ const INTERRUPTION_KEYS: Record<string, string> = {
 const NOT_RETRYABLE_CODES = new Set(["auth", "model_not_found", "bad_request"]);
 
 /**
- * What happened to an errored answer, under whatever part of it arrived: the
- * error box with a past-tense sentence ("Response interrupted: ...") that
- * stays in the history as an event. The state that caused it (an empty wallet, a limit)
- * is not shown here but above the composer (`WidgetConfig.composerNotice`),
- * which goes away with the state while this note stays.
+ * What happened to an errored answer, under whatever part of it arrived: a
+ * past-tense sentence ("Response interrupted: ...") that stays in the
+ * history as an event. It is the red error box, or - when the host says so
+ * (`ChatErrorOverride.appearance: "note"`), for an answer a money state cut
+ * short - a muted line with a pause icon and a Retry link. That state is
+ * not shown here but above the composer (`WidgetConfig.composerNotice`),
+ * which goes away with the state while this line stays.
  *
  * Retry sits on the last answer only, for errors a repeat can fix, and not
  * while the composer notice blocks sending. It replays the turn through the
- * regenerate path, replacing the interrupted answer together with its note;
- * a new message from the user leaves the box in place without the button.
+ * regenerate path, replacing the interrupted answer together with its error;
+ * a new message from the user leaves the error in place without Retry.
  */
 const MessageError = () => {
   const { t } = useI18n();
@@ -221,9 +223,79 @@ const MessageError = () => {
     (onAction ? true : !NOT_RETRYABLE_CODES.has(code) && !isBlocked);
   const actionText = action?.text ?? t("Retry");
 
-  // Shown only when the host gives one: the default note is one sentence,
+  // Shown only when the host gives one: the default sentence stands alone,
   // with the provider's own words in the title's tooltip.
   const description = override?.description;
+  // The provider's own words, when the sentence is generic.
+  const titleHint = fallback !== title ? fallback : undefined;
+  const runHostAction = () => {
+    try {
+      onAction?.();
+    } catch (err) {
+      logger.error("ChatErrorOverride.action.onClick failed:", err);
+    }
+  };
+
+  if (override?.appearance === "note") {
+    const linkClassName =
+      "inline-flex shrink-0 cursor-pointer items-center gap-[4px] font-semibold text-[var(--chat-message-interrupted-action-color)] hover:underline disabled:cursor-default disabled:opacity-50";
+    const linkContent = (
+      <>
+        <Icon
+          name="btn-reset"
+          size={16}
+          isStroke
+          color="var(--chat-message-interrupted-action-color)"
+        />
+        {actionText}
+      </>
+    );
+
+    return (
+      <div
+        role="alert"
+        data-testid="chat-error"
+        data-error-code={code}
+        data-appearance="note"
+        className="flex flex-wrap items-center gap-x-[16px] gap-y-[4px] text-[var(--chat-message-interrupted-color)]"
+      >
+        <span className="inline-flex min-w-0 items-center gap-[6px]">
+          <Icon
+            name="status.paused"
+            size={16}
+            isStroke
+            color="var(--chat-message-interrupted-color)"
+            className="shrink-0"
+          />
+          <span data-testid="chat-error-title" title={titleHint}>
+            {title}
+          </span>
+        </span>
+        {/* Same two paths as the box's buttons, drawn as links. */}
+        {hasAction &&
+          (onAction ? (
+            <button
+              type="button"
+              className={linkClassName}
+              data-testid="chat-error-action-button"
+              onClick={runHostAction}
+            >
+              {linkContent}
+            </button>
+          ) : (
+            <ActionBarPrimitive.Reload asChild>
+              <button
+                type="button"
+                className={linkClassName}
+                data-testid="chat-error-retry-button"
+              >
+                {linkContent}
+              </button>
+            </ActionBarPrimitive.Reload>
+          ))}
+      </div>
+    );
+  }
 
   return (
     // Every built-in theme fills the block and leaves the border
@@ -239,8 +311,7 @@ const MessageError = () => {
         <div
           data-testid="chat-error-title"
           className="text-[var(--chat-message-error-color)] font-semibold"
-          // The provider's own words, when the sentence is generic.
-          title={fallback !== title ? fallback : undefined}
+          title={titleHint}
         >
           {title}
         </div>
@@ -262,13 +333,7 @@ const MessageError = () => {
             variant="default"
             className="shrink-0"
             data-testid="chat-error-action-button"
-            onClick={() => {
-              try {
-                onAction();
-              } catch (err) {
-                logger.error("ChatErrorOverride.action.onClick failed:", err);
-              }
-            }}
+            onClick={runHostAction}
           >
             {actionText}
           </Button>

@@ -349,6 +349,8 @@
   --chat-message-error-color: var(--text-normal);
   --chat-message-error-background-color: #faeae6;
   --chat-message-error-border-color: transparent;
+  --chat-message-interrupted-color: var(--text-secondary);
+  --chat-message-interrupted-action-color: var(--background-accent-button);
   --chat-composer-notice-background-color: #fff8e1;
   --chat-composer-notice-border-color: #edc409;
   --chat-composer-notice-title-color: var(--text-normal);

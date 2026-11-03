@@ -64,6 +64,7 @@ export type IconName =
   | "source-skills"
   | "spreadsheets"
   | "status.error"
+  | "status.paused"
   | "stop"
   | "summarization"
   | "text-analysis-ai"

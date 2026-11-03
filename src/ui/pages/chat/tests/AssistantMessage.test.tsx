@@ -599,6 +599,41 @@ describe("AssistantMessage", () => {
       );
     });
 
+    it("draws the red box by default", () => {
+      mockMessageStatus = fundsStatus;
+      render(<AssistantMessage />);
+      expect(screen.getByRole("alert")).not.toHaveAttribute("data-appearance");
+    });
+
+    it("draws a muted note with Retry as a link when the host asks for it", () => {
+      mockMessageStatus = fundsStatus;
+      mockFormatChatError = () => ({
+        title: "Response interrupted: the wallet ran out of funds",
+        appearance: "note",
+      });
+      render(<AssistantMessage />);
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveAttribute("data-appearance", "note");
+      expect(screen.getByTestId("chat-error-title").textContent).toBe(
+        "Response interrupted: the wallet ran out of funds"
+      );
+      expect(screen.getByTestId("chat-error-retry-button").tagName).toBe(
+        "BUTTON"
+      );
+    });
+
+    it("keeps Retry off the note while the composer notice blocks sending", () => {
+      mockMessageStatus = fundsStatus;
+      mockComposerNotice = { title: "AI paused", blocksSending: true };
+      mockFormatChatError = () => ({ appearance: "note" });
+      render(<AssistantMessage />);
+      expect(screen.getByRole("alert")).toHaveAttribute(
+        "data-appearance",
+        "note"
+      );
+      expect(screen.queryByTestId("chat-error-retry-button")).toBeNull();
+    });
+
     it("keeps the default text when only the action is overridden", () => {
       mockMessageStatus = fundsStatus;
       mockFormatChatError = () => ({ action: { text: "Try again" } });
