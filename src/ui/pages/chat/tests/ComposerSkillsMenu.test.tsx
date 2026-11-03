@@ -107,6 +107,13 @@ describe("ComposerSkillsMenu", () => {
     expect(screen.queryByRole("option")).toBeNull();
   });
 
+  it("names no --text-tertiary in a class, which DocSpace shrinks to a caption", () => {
+    mockText = "/";
+    render(<ComposerSkillsMenu />);
+    const menu = screen.getByTestId("composer-skills-menu");
+    expect(menu.querySelector('[class*="--text-tertiary"]')).toBeNull();
+  });
+
   it("shows a skill's description in its tooltip", () => {
     mockText = "/";
     mockRoomSkills = [

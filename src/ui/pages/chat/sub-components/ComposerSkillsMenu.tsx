@@ -6,6 +6,13 @@ import { useComponents } from "../../../providers/ComponentsProvider";
 import { useI18n } from "../../../providers/LocalesProvider";
 import { useStores } from "../../../store/context";
 
+// The colour of the header and the descriptions. Set inline, not as a
+// `text-[var(--text-tertiary)]` class: DocSpace restyles every element whose
+// class names `--text-tertiary` as a 10px caption (meant for the disclaimer
+// under the composer), which would shrink these and knock the description
+// off the name's baseline.
+const TERTIARY_TEXT = { color: "var(--text-tertiary)" } as const;
+
 // A draft that is a slash and one word: "/" opens the list, "/rep" filters
 // it, and the first space (the user writing an ordinary message that
 // happens to start with a slash) closes it.
@@ -86,7 +93,10 @@ const ComposerSkillsMenu = () => {
       data-testid="composer-skills-menu"
       className="absolute inset-x-[var(--chat-composer-wrapper-padding-x,12px)] bottom-full z-10 mb-[4px] flex max-h-[var(--chat-skills-menu-max-height,273px)] flex-col overflow-hidden rounded-[4px] border border-[var(--drop-down-menu-border-color)] bg-[var(--drop-down-menu-background-color)] py-[var(--dropdown-menu-padding-y,5px)] shadow-[var(--drop-down-menu-shadow)]"
     >
-      <p className="shrink-0 px-[var(--dropdown-item-padding-start-text,16px)] py-[2px] text-[length:var(--chat-skills-menu-font-size,13px)] leading-[var(--chat-skills-menu-line-height,20px)] text-[var(--text-tertiary)]">
+      <p
+        className="shrink-0 px-[var(--dropdown-item-padding-start-text,16px)] py-[2px] text-[length:var(--chat-skills-menu-font-size,13px)] leading-[var(--chat-skills-menu-line-height,20px)]"
+        style={TERTIARY_TEXT}
+      >
         {t("ConnectedSkills")}
       </p>
       {skills.length === 0 ? (
@@ -118,7 +128,8 @@ const ComposerSkillsMenu = () => {
                   </span>
                   <span
                     data-testid="composer-skills-menu-item-description"
-                    className="min-w-0 flex-1 truncate text-[var(--text-tertiary)]"
+                    className="min-w-0 flex-1 truncate"
+                    style={TERTIARY_TEXT}
                   >
                     {skill.description}
                   </span>
