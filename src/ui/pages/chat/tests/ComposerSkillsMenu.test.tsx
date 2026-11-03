@@ -216,4 +216,17 @@ describe("ComposerSkillsMenu", () => {
     rerender(<ComposerSkillsMenu onPick={mockPick} />);
     expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
   });
+
+  it("opens on the next bare slash once the draft has left the command", () => {
+    mockText = "/";
+    const { rerender } = render(<ComposerSkillsMenu onPick={mockPick} />);
+    act(() => {
+      fireEvent.keyDown(window, { key: "Escape" });
+    });
+    mockText = "";
+    rerender(<ComposerSkillsMenu onPick={mockPick} />);
+    mockText = "/";
+    rerender(<ComposerSkillsMenu onPick={mockPick} />);
+    expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
+  });
 });

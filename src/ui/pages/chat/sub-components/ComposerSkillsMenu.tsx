@@ -71,7 +71,8 @@ type ComposerSkillsMenuProps = {
  * list. Every text in it is 13px, fixed rather than scaled with the widget's
  * font base, so the host's base size does not set the menu apart from the
  * DocSpace dropdowns (`--chat-skills-menu-font-size` overrides it). Escape
- * hides the list until the query changes. The input keeps the focus
+ * hides the list until the query changes or the draft stops being a slash
+ * command. The input keeps the focus
  * throughout: the keys are read before the composer sees them.
  */
 const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
@@ -91,9 +92,11 @@ const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
     : [];
   const active = Math.min(activeIndex, Math.max(skills.length - 1, 0));
 
-  // A new query starts from the first match.
+  // A new query starts from the first match; leaving the slash command
+  // forgets the dismissal, so the next "/" opens the list again.
   useEffect(() => {
     setActiveIndex(0);
+    if (query === null) setDismissedQuery(null);
   }, [query]);
 
   const pick = (skill: ConnectedRoomSkill) => onPick(skillCommand(skill.name));
