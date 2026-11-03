@@ -16,6 +16,25 @@ vi.mock("../../../providers/LocalesProvider", () => ({
   useI18n: () => ({ t: (k: string) => k }),
 }));
 
+vi.mock("../../../providers/ComponentsProvider", () => ({
+  useComponents: () => ({
+    TooltipContent: ({ children }: { children: React.ReactNode }) => (
+      <div data-testid="composer-skills-menu-tooltip">{children}</div>
+    ),
+  }),
+}));
+
+vi.mock("../../../components/icon", () => ({
+  Icon: ({ name }: { name: string }) => <span data-testid={`icon-${name}`} />,
+}));
+
+vi.mock("../../../components/tooltip", () => ({
+  Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  TooltipTrigger: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
+}));
+
 vi.mock("../../../store/context", () => ({
   useStores: () => ({
     useCloudsStore: (selector: (s: Record<string, unknown>) => unknown) =>
@@ -77,15 +96,29 @@ describe("ComposerSkillsMenu", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("lists the chat's skills with their descriptions, read-only", () => {
+  it("lists the chat's skills as cards with their descriptions, read-only", () => {
     mockText = "/";
     render(<ComposerSkillsMenu />);
     const items = screen.getAllByTestId("composer-skills-menu-item");
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("sales-report");
     expect(items[0]).toHaveTextContent("Writes the weekly sales report.");
+    expect(items[0]).toContainElement(
+      screen.getAllByTestId("icon-source-skills")[0]
+    );
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("option")).toBeNull();
+  });
+
+  it("gives every card a tooltip with the whole description", () => {
+    mockText = "/";
+    mockRoomSkills = [
+      skill("3", "long", "A long description. ".repeat(20).trim()),
+    ];
+    render(<ComposerSkillsMenu />);
+    expect(
+      screen.getByTestId("composer-skills-menu-tooltip")
+    ).toHaveTextContent(mockRoomSkills[0].description);
   });
 
   it("filters by the query and says when nothing matches", () => {
