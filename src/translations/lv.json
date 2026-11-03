@@ -97,13 +97,6 @@
   "CheckInfo": "MI tērzētājs var kļūdīties. Pārbaudiet svarīgu informāciju.",
   "Error": "Kļūda",
   "UnknownError": "Nezināma kļūda",
-  "ChatError.auth": "Nederīga API atslēga",
-  "ChatError.model_not_found": "Izvēlētais modelis nav pieejams",
-  "ChatError.rate_limit": "Pieprasījumu limits sasniegts, mēģiniet vēlāk",
-  "ChatError.timeout": "Pieprasījuma laiks beidzās",
-  "ChatError.network": "Tīkla kļūda, pārbaudiet savienojumu",
-  "ChatError.insufficient_funds": "Nepietiek līdzekļu, lai izpildītu šo pieprasījumu.",
-  "ChatError.aborted": "Pieprasījums tika atcelts",
   "ConfigurationError": "Konfigurācija jāievieto parametrā 'mcpServers'",
   "InvalidJsonFormat": "Nederīgs JSON formāts",
   "LocalServersNotSupportedInWebEditor": "Lokālie MCP serveri netiek atbalstīti tīmekļa redaktorā. Lūdzu, izmantojiet tikai HTTP serverus.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Atvienot zināšanu bāzes",
   "ConnectedSkills": "Prasmes šajā tērzēšanā",
   "NoConnectedSkills": "Šai tērzēšanai nav pievienota neviena prasme",
-  "NoMatchingSkills": "Neviena prasme neatbilst “{{query}}”"
+  "NoMatchingSkills": "Neviena prasme neatbilst “{{query}}”",
+  "ChatInterrupted.insufficient_funds": "Atbilde pārtraukta: MI pakalpojumu sniedzējam beigušies kredīti",
+  "ChatInterrupted.rate_limit": "Atbilde pārtraukta: pārāk daudz pieprasījumu. Mēģiniet vēlreiz pēc dažām sekundēm",
+  "ChatInterrupted.network": "Atbilde pārtraukta savienojuma kļūdas dēļ",
+  "ChatInterrupted.auth": "Pieprasījums neizdevās: piekļuve modelim liegta",
+  "ChatInterrupted.model_not_found": "Pieprasījums neizdevās: atlasītais modelis nav pieejams",
+  "ChatInterrupted.bad_request": "Pieprasījums neizdevās: modelis nevarēja apstrādāt pieprasījumu",
+  "ChatInterrupted.aborted": "Atbilde apturēta",
+  "ChatInterrupted.unknown": "Atbilde pārtraukta kļūdas dēļ"
 }

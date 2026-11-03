@@ -97,13 +97,6 @@
   "CheckInfo": "KI-chat kan ta feil. Kontroller viktig informasjon.",
   "Error": "Feil",
   "UnknownError": "Ukjent feil",
-  "ChatError.auth": "Ugyldig API-nøkkel",
-  "ChatError.model_not_found": "Valgt modell er ikke tilgjengelig",
-  "ChatError.rate_limit": "Grense nådd, prøv igjen om litt",
-  "ChatError.timeout": "Forespørselen ble tidsavbrutt",
-  "ChatError.network": "Nettverksfeil, sjekk tilkoblingen din",
-  "ChatError.insufficient_funds": "Ikke nok midler til å fullføre denne forespørselen.",
-  "ChatError.aborted": "Forespørselen ble avbrutt",
   "ConfigurationError": "Konfigurasjonen må plasseres under egenskapen 'mcpServers'",
   "InvalidJsonFormat": "Ugyldig JSON-format",
   "LocalServersNotSupportedInWebEditor": "Lokale MCP-servere støttes ikke i nettredigereren. Bruk kun HTTP-servere.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Koble fra kunnskapsbaser",
   "ConnectedSkills": "Ferdigheter i denne chatten",
   "NoConnectedSkills": "Ingen ferdigheter er koblet til denne chatten",
-  "NoMatchingSkills": "Ingen ferdigheter samsvarer med «{{query}}»"
+  "NoMatchingSkills": "Ingen ferdigheter samsvarer med «{{query}}»",
+  "ChatInterrupted.insufficient_funds": "Svaret ble avbrutt: AI-leverandøren er tom for kreditter",
+  "ChatInterrupted.rate_limit": "Svaret ble avbrutt: for mange forespørsler. Prøv igjen om noen sekunder",
+  "ChatInterrupted.network": "Svaret ble avbrutt på grunn av en tilkoblingsfeil",
+  "ChatInterrupted.auth": "Forespørselen mislyktes: tilgang til modellen ble nektet",
+  "ChatInterrupted.model_not_found": "Forespørselen mislyktes: den valgte modellen er ikke tilgjengelig",
+  "ChatInterrupted.bad_request": "Forespørselen mislyktes: modellen kunne ikke behandle forespørselen",
+  "ChatInterrupted.aborted": "Svaret ble stoppet",
+  "ChatInterrupted.unknown": "Svaret ble avbrutt på grunn av en feil"
 }

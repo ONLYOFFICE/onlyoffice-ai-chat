@@ -97,13 +97,6 @@
   "CheckInfo": "AI Chat can make mistakes. Check important info.",
   "Error": "Error",
   "UnknownError": "Unknown error",
-  "ChatError.auth": "Invalid API key",
-  "ChatError.model_not_found": "Selected model is unavailable",
-  "ChatError.rate_limit": "Rate limit reached, try again shortly",
-  "ChatError.timeout": "Request timed out",
-  "ChatError.network": "Network error, check your connection",
-  "ChatError.insufficient_funds": "Insufficient funds to complete this request.",
-  "ChatError.aborted": "Request was cancelled",
   "ConfigurationError": "Configuration must be placed inside 'mcpServers' property",
   "InvalidJsonFormat": "Invalid JSON format",
   "LocalServersNotSupportedInWebEditor": "Local MCP servers are not supported in the web editor. Please use HTTP servers only.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Disconnect knowledge bases",
   "ConnectedSkills": "Skills in this chat",
   "NoConnectedSkills": "No skills are connected to this chat",
-  "NoMatchingSkills": "No skills match “{{query}}”"
+  "NoMatchingSkills": "No skills match “{{query}}”",
+  "ChatInterrupted.insufficient_funds": "Response interrupted: the AI provider ran out of credits",
+  "ChatInterrupted.rate_limit": "Response interrupted: too many requests. Retry in a few seconds",
+  "ChatInterrupted.network": "Response interrupted by a connection error",
+  "ChatInterrupted.auth": "Request failed: access to the model was denied",
+  "ChatInterrupted.model_not_found": "Request failed: the selected model is unavailable",
+  "ChatInterrupted.bad_request": "Request failed: the model could not process this request",
+  "ChatInterrupted.aborted": "Response stopped",
+  "ChatInterrupted.unknown": "Response interrupted by an error"
 }

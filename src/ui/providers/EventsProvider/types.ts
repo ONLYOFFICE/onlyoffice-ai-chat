@@ -65,6 +65,13 @@ export interface StreamErrorEvent {
      */
     code?: string;
   };
+  /**
+   * Provider type of the profile the round ran on (`"onlyoffice"` is the
+   * DocSpace gateway). Lets a host tell its own billing failure — an empty
+   * wallet — from a provider's own credits running out, which share the
+   * `insufficient_funds` code. Absent when no profile was selected.
+   */
+  providerType?: ProviderType;
 }
 
 /**

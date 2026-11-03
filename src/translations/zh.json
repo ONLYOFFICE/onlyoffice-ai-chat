@@ -97,13 +97,6 @@
   "CheckInfo": "AI 可能会出错。请核对重要信息。",
   "Error": "错误",
   "UnknownError": "未知错误",
-  "ChatError.auth": "API 密钥无效",
-  "ChatError.model_not_found": "所选模型不可用",
-  "ChatError.rate_limit": "已达速率限制，请稍后重试",
-  "ChatError.timeout": "请求超时",
-  "ChatError.network": "网络错误，请检查连接",
-  "ChatError.insufficient_funds": "余额不足，无法完成此请求。",
-  "ChatError.aborted": "请求已取消",
   "ConfigurationError": "配置必须放置在 'mcpServers' 属性内",
   "InvalidJsonFormat": "无效的 JSON 格式",
   "LocalServersNotSupportedInWebEditor": "Web 编辑器不支持本地 MCP 服务器，请仅使用 HTTP 服务器。",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "断开知识库连接",
   "ConnectedSkills": "此聊天中的技能",
   "NoConnectedSkills": "此聊天未连接任何技能",
-  "NoMatchingSkills": "没有与“{{query}}”匹配的技能"
+  "NoMatchingSkills": "没有与“{{query}}”匹配的技能",
+  "ChatInterrupted.insufficient_funds": "回答已中断：AI 提供商的额度已用完",
+  "ChatInterrupted.rate_limit": "回答已中断：请求过多。请在几秒后重试",
+  "ChatInterrupted.network": "回答因连接错误而中断",
+  "ChatInterrupted.auth": "请求失败：访问模型被拒绝",
+  "ChatInterrupted.model_not_found": "请求失败：所选模型不可用",
+  "ChatInterrupted.bad_request": "请求失败：模型无法处理此请求",
+  "ChatInterrupted.aborted": "回答已停止",
+  "ChatInterrupted.unknown": "回答因错误而中断"
 }

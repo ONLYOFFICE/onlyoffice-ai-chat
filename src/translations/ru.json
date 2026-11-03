@@ -97,13 +97,6 @@
   "CheckInfo": "ИИ-чат может ошибаться. Проверьте важную информацию.",
   "Error": "Ошибка",
   "UnknownError": "Неизвестная ошибка",
-  "ChatError.auth": "Неверный API-ключ",
-  "ChatError.model_not_found": "Выбранная модель недоступна",
-  "ChatError.rate_limit": "Превышен лимит запросов, повторите попытку позже",
-  "ChatError.timeout": "Время ожидания запроса истекло",
-  "ChatError.network": "Ошибка сети, проверьте подключение",
-  "ChatError.insufficient_funds": "Недостаточно средств для выполнения этого запроса.",
-  "ChatError.aborted": "Запрос отменён",
   "ConfigurationError": "Конфигурацию необходимо разместить внутри свойства 'mcpServers'",
   "InvalidJsonFormat": "Неверный формат JSON",
   "LocalServersNotSupportedInWebEditor": "Локальные MCP-серверы не поддерживаются в веб-редакторе. Используйте только HTTP-серверы.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Отключить базы знаний",
   "ConnectedSkills": "Навыки в этом чате",
   "NoConnectedSkills": "К этому чату не подключено ни одного навыка",
-  "NoMatchingSkills": "Нет навыков, подходящих под «{{query}}»"
+  "NoMatchingSkills": "Нет навыков, подходящих под «{{query}}»",
+  "ChatInterrupted.insufficient_funds": "Ответ прерван: у провайдера ИИ закончились кредиты",
+  "ChatInterrupted.rate_limit": "Ответ прерван: слишком много запросов. Повторите через несколько секунд",
+  "ChatInterrupted.network": "Ответ прерван из-за ошибки соединения",
+  "ChatInterrupted.auth": "Запрос не выполнен: нет доступа к модели",
+  "ChatInterrupted.model_not_found": "Запрос не выполнен: выбранная модель недоступна",
+  "ChatInterrupted.bad_request": "Запрос не выполнен: модель не смогла обработать запрос",
+  "ChatInterrupted.aborted": "Ответ остановлен",
+  "ChatInterrupted.unknown": "Ответ прерван из-за ошибки"
 }

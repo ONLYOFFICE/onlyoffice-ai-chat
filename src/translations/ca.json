@@ -97,13 +97,6 @@
   "CheckInfo": "El chat con IA puede cometer errores. Comprueba la información importante.",
   "Error": "Error",
   "UnknownError": "Error desconegut",
-  "ChatError.auth": "Clau API no vàlida",
-  "ChatError.model_not_found": "El model seleccionat no està disponible",
-  "ChatError.rate_limit": "Límit de sol·licituds assolit, torneu-ho a provar en breu",
-  "ChatError.timeout": "S'ha esgotat el temps de la sol·licitud",
-  "ChatError.network": "Error de xarxa, comproveu la connexió",
-  "ChatError.insufficient_funds": "Fons insuficients per completar aquesta sol·licitud.",
-  "ChatError.aborted": "La sol·licitud s'ha cancel·lat",
   "ConfigurationError": "La configuración debe colocarse dentro de la propiedad 'mcpServers'.",
   "InvalidJsonFormat": "Format JSON no vàlid",
   "LocalServersNotSupportedInWebEditor": "Els servidors MCP locals no són compatibles amb l'editor web. Utilitzeu només servidors HTTP.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Desconnectar bases de coneixement",
   "ConnectedSkills": "Habilitats d'aquest xat",
   "NoConnectedSkills": "No hi ha cap habilitat connectada a aquest xat",
-  "NoMatchingSkills": "Cap habilitat no coincideix amb «{{query}}»"
+  "NoMatchingSkills": "Cap habilitat no coincideix amb «{{query}}»",
+  "ChatInterrupted.insufficient_funds": "Resposta interrompuda: el proveïdor d'IA s'ha quedat sense crèdits",
+  "ChatInterrupted.rate_limit": "Resposta interrompuda: massa sol·licituds. Torneu-ho a provar d'aquí a uns segons",
+  "ChatInterrupted.network": "Resposta interrompuda per un error de connexió",
+  "ChatInterrupted.auth": "La sol·licitud ha fallat: s'ha denegat l'accés al model",
+  "ChatInterrupted.model_not_found": "La sol·licitud ha fallat: el model seleccionat no està disponible",
+  "ChatInterrupted.bad_request": "La sol·licitud ha fallat: el model no ha pogut processar la sol·licitud",
+  "ChatInterrupted.aborted": "Resposta aturada",
+  "ChatInterrupted.unknown": "Resposta interrompuda per un error"
 }

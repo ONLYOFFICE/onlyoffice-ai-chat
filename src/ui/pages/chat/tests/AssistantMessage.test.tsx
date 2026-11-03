@@ -13,6 +13,9 @@ let mockAssistantActions: unknown[] | undefined = undefined;
 let mockFormatChatError: unknown = undefined;
 const mockReload = vi.fn();
 let mockThreadId = "thread-1";
+let mockProviderType: string | undefined = "openai";
+let mockIsLast: boolean | undefined = true;
+let mockComposerNotice: unknown = undefined;
 let mockIsCopied = false;
 let mockCopyToClipboard: unknown = undefined;
 
@@ -49,6 +52,9 @@ vi.mock("../../../store/context", () => ({
       }) as never,
       { getState: () => ({ threadId: mockThreadId }) }
     ),
+    useProfilesStore: (selector: (s: unknown) => unknown) =>
+      selector({ providerType: mockProviderType }),
+    selectCurrentChatProfile: (s: { providerType?: string }) => s,
   }),
 }));
 
@@ -187,6 +193,7 @@ vi.mock("@assistant-ui/react", () => ({
     ),
   },
   useMessage: () => ({
+    isLast: mockIsLast,
     status: mockMessageStatus,
     parentId: mockMessageParentId,
     content: mockMessageContent,
@@ -308,6 +315,7 @@ vi.mock("../../../../widget-config", () => ({
   useWidgetConfig: () => ({
     assistantActions: mockAssistantActions,
     formatChatError: mockFormatChatError,
+    composerNotice: mockComposerNotice,
   }),
 }));
 
@@ -328,6 +336,9 @@ describe("AssistantMessage", () => {
     mockAssistantActions = undefined;
     mockFormatChatError = undefined;
     mockThreadId = "thread-1";
+    mockProviderType = "openai";
+    mockIsLast = true;
+    mockComposerNotice = undefined;
     mockIsCopied = false;
     mockCopyToClipboard = undefined;
   });
@@ -380,31 +391,47 @@ describe("AssistantMessage", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
-  it("renders typed error banner with localized text for known code", () => {
+  it("notes the interruption in the past tense, without the code", () => {
     mockMessageStatus = {
       type: "incomplete",
       reason: "error",
-      error: { code: "auth", message: "401 Unauthorized" },
+      error: { code: "network", message: "fetch failed" },
     };
     render(<AssistantMessage />);
     const alert = screen.getByRole("alert");
-    expect(alert).toBeInTheDocument();
-    // Localized text for known code, code chip below.
-    expect(alert.textContent).toContain("ChatError.auth");
-    expect(alert.textContent).toContain("auth");
+    expect(screen.getByTestId("chat-error-title")).toHaveTextContent(
+      "ChatInterrupted.network"
+    );
+    // The code no longer shows as a second line.
+    expect(alert.textContent).not.toContain("fetch failed");
     expect(alert.textContent).not.toContain("[object Object]");
   });
 
-  it("falls back to payload message for unknown error code", () => {
+  it("shares one note between the connection-like codes", () => {
+    for (const code of ["timeout", "server"]) {
+      mockMessageStatus = {
+        type: "incomplete",
+        reason: "error",
+        error: { code, message: "x" },
+      };
+      const { unmount } = render(<AssistantMessage />);
+      expect(screen.getByTestId("chat-error-title")).toHaveTextContent(
+        "ChatInterrupted.network"
+      );
+      unmount();
+    }
+  });
+
+  it("gives an unknown code the generic note and the provider's words as a tooltip", () => {
     mockMessageStatus = {
       type: "incomplete",
       reason: "error",
       error: { code: "weirdo", message: "Something went sideways" },
     };
     render(<AssistantMessage />);
-    const alert = screen.getByRole("alert");
-    expect(alert.textContent).toContain("Something went sideways");
-    expect(alert.textContent).not.toContain("[object Object]");
+    const title = screen.getByTestId("chat-error-title");
+    expect(title).toHaveTextContent("ChatInterrupted.unknown");
+    expect(title).toHaveAttribute("title", "Something went sideways");
   });
 
   it("survives legacy plain-object errors without rendering [object Object]", () => {
@@ -415,11 +442,11 @@ describe("AssistantMessage", () => {
     };
     render(<AssistantMessage />);
     const alert = screen.getByRole("alert");
-    expect(alert.textContent).toContain("legacy message, no code");
+    expect(alert.textContent).toContain("ChatInterrupted.unknown");
     expect(alert.textContent).not.toContain("[object Object]");
   });
 
-  it("renders the localized text for the insufficient_funds code", () => {
+  it("keeps the raw provider text out of the insufficient_funds note", () => {
     mockMessageStatus = {
       type: "incomplete",
       reason: "error",
@@ -430,19 +457,18 @@ describe("AssistantMessage", () => {
     };
     render(<AssistantMessage />);
     const alert = screen.getByRole("alert");
-    expect(alert.textContent).toContain("ChatError.insufficient_funds");
-    // The raw provider text must not leak into the box.
+    expect(alert.textContent).toContain("ChatInterrupted.insufficient_funds");
     expect(alert.textContent).not.toContain("402 — insufficient funds");
   });
 
-  describe("error box Retry button", () => {
+  describe("Retry link", () => {
     const errStatus = {
       type: "incomplete",
       reason: "error",
       error: { code: "network", message: "fetch failed" },
     };
 
-    it("renders a Retry button inside the error box", () => {
+    it("sits in the note of the last answer", () => {
       mockMessageStatus = errStatus;
       render(<AssistantMessage />);
       const retry = screen.getByRole("button", { name: "Retry" });
@@ -466,6 +492,47 @@ describe("AssistantMessage", () => {
       expect(mockReload).toHaveBeenCalledTimes(1);
     });
 
+    it("is gone from an older answer: a later message moved on", () => {
+      mockMessageStatus = errStatus;
+      mockIsLast = false;
+      render(<AssistantMessage />);
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    });
+
+    it("is held back while the composer notice blocks sending", () => {
+      mockMessageStatus = errStatus;
+      mockComposerNotice = { title: "AI paused", blocksSending: true };
+      const { unmount } = render(<AssistantMessage />);
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+      unmount();
+      // The state ends (a top-up): the note stays and Retry comes back.
+      mockComposerNotice = null;
+      render(<AssistantMessage />);
+      expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    });
+
+    it("stays under a notice that does not block sending", () => {
+      mockMessageStatus = errStatus;
+      mockComposerNotice = { title: "Provider out of credits" };
+      render(<AssistantMessage />);
+      expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    });
+
+    it("is not offered for errors a repeat cannot fix", () => {
+      for (const code of ["auth", "model_not_found", "bad_request"]) {
+        mockMessageStatus = {
+          type: "incomplete",
+          reason: "error",
+          error: { code, message: "x" },
+        };
+        const { unmount } = render(<AssistantMessage />);
+        expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+        unmount();
+      }
+    });
+
     it("is not rendered for a healthy message", () => {
       render(<AssistantMessage />);
       expect(
@@ -484,7 +551,7 @@ describe("AssistantMessage", () => {
 
     it("is kept when the host overrides only the text", () => {
       mockMessageStatus = errStatus;
-      mockFormatChatError = () => ({ title: "Custom", description: "Detail" });
+      mockFormatChatError = () => ({ title: "Custom" });
       render(<AssistantMessage />);
       expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     });
@@ -513,29 +580,29 @@ describe("AssistantMessage", () => {
       error: { code: "insufficient_funds", message: "402 — no funds" },
     };
 
-    it("replaces the title and the description as text", () => {
+    it("replaces the note's text; a description is no longer shown", () => {
       mockMessageStatus = fundsStatus;
       mockFormatChatError = () => ({
-        title: "Wallet is empty",
+        title: "Response interrupted: the wallet ran out of funds",
         description: "Top up to keep chatting",
       });
       render(<AssistantMessage />);
       const alert = screen.getByRole("alert");
-      expect(alert.textContent).toContain("Wallet is empty");
-      expect(alert.textContent).toContain("Top up to keep chatting");
-      // Both defaults are gone: the localized title and the code line.
-      expect(alert.textContent).not.toContain("ChatError.insufficient_funds");
-      expect(alert.textContent).not.toContain("insufficient_funds");
+      expect(alert.textContent).toContain(
+        "Response interrupted: the wallet ran out of funds"
+      );
+      expect(alert.textContent).not.toContain("Top up to keep chatting");
+      expect(alert.textContent).not.toContain(
+        "ChatInterrupted.insufficient_funds"
+      );
     });
 
-    it("keeps the default for whichever slot is omitted", () => {
+    it("keeps the default text when only the action is overridden", () => {
       mockMessageStatus = fundsStatus;
-      mockFormatChatError = () => ({ description: "Only the detail" });
+      mockFormatChatError = () => ({ action: { text: "Try again" } });
       render(<AssistantMessage />);
-      // Pin the whole composition: the default title survives, the code line
-      // is gone (replaced by the host's description), Retry is untouched.
       expect(screen.getByRole("alert").textContent).toBe(
-        "ChatError.insufficient_fundsOnly the detailRetry"
+        "ChatInterrupted.insufficient_fundsTry again"
       );
     });
 
@@ -585,8 +652,9 @@ describe("AssistantMessage", () => {
       ).not.toThrow();
     });
 
-    it("passes the normalized payload and both resolved defaults", () => {
+    it("passes the normalized payload, the provider type and the defaults", () => {
       mockMessageStatus = fundsStatus;
+      mockProviderType = "onlyoffice";
       const spy = vi.fn().mockReturnValue(null);
       mockFormatChatError = spy;
       render(<AssistantMessage />);
@@ -594,24 +662,10 @@ describe("AssistantMessage", () => {
         { code: "insufficient_funds", message: "402 — no funds" },
         {
           threadId: "thread-1",
-          defaultTitle: "ChatError.insufficient_funds",
+          providerType: "onlyoffice",
+          defaultTitle: "ChatInterrupted.insufficient_funds",
           defaultDescription: "insufficient_funds",
         }
-      );
-    });
-
-    it("passes the provider message as defaultTitle for an unknown code", () => {
-      mockMessageStatus = {
-        type: "incomplete",
-        reason: "error",
-        error: { code: "weirdo", message: "Something went sideways" },
-      };
-      const spy = vi.fn().mockReturnValue(null);
-      mockFormatChatError = spy;
-      render(<AssistantMessage />);
-      expect(spy).toHaveBeenCalledWith(
-        { code: "weirdo", message: "Something went sideways" },
-        expect.objectContaining({ defaultTitle: "Something went sideways" })
       );
     });
 
@@ -626,7 +680,7 @@ describe("AssistantMessage", () => {
       render(<AssistantMessage />);
       expect(spy).toHaveBeenCalledWith(
         { code: "unknown", message: "raw provider text" },
-        expect.objectContaining({ defaultTitle: "raw provider text" })
+        expect.objectContaining({ defaultTitle: "ChatInterrupted.unknown" })
       );
     });
 
@@ -654,7 +708,7 @@ describe("AssistantMessage", () => {
         mockFormatChatError = hook;
         const { unmount } = render(<AssistantMessage />);
         expect(screen.getByRole("alert").textContent).toContain(
-          "ChatError.insufficient_funds"
+          "ChatInterrupted.insufficient_funds"
         );
         unmount();
       }

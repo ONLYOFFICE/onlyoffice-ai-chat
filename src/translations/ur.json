@@ -97,13 +97,6 @@
   "CheckInfo": "AI چیٹ سے غلطیاں ہو سکتی ہیں۔ اہم معلومات چیک کریں۔",
   "Error": "خرابی",
   "UnknownError": "نامعلوم خرابی",
-  "ChatError.auth": "API کی غلط ہے",
-  "ChatError.model_not_found": "منتخب ماڈل دستیاب نہیں",
-  "ChatError.rate_limit": "درخواستوں کی حد پہنچ گئی، تھوڑی دیر بعد دوبارہ کوشش کریں",
-  "ChatError.timeout": "درخواست کا وقت ختم ہو گیا",
-  "ChatError.network": "نیٹ ورک کی خرابی، اپنا کنکشن چیک کریں",
-  "ChatError.insufficient_funds": "اس درخواست کو مکمل کرنے کے لیے رقم ناکافی ہے۔",
-  "ChatError.aborted": "درخواست منسوخ کر دی گئی",
   "ConfigurationError": "کنفیگریشن کو 'mcpServers' پراپرٹی کے اندر رکھا جانا چاہیے۔",
   "InvalidJsonFormat": "غلط JSON فارمیٹ",
   "LocalServersNotSupportedInWebEditor": "ویب ایڈیٹر میں مقامی MCP سرورز معاون نہیں ہیں۔ براہ کرم صرف HTTP سرورز استعمال کریں۔",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "علمی ذخائر منقطع کریں",
   "ConnectedSkills": "اس چیٹ کی مہارتیں",
   "NoConnectedSkills": "اس چیٹ سے کوئی مہارت منسلک نہیں ہے",
-  "NoMatchingSkills": "“{{query}}” سے مماثل کوئی مہارت نہیں ہے"
+  "NoMatchingSkills": "“{{query}}” سے مماثل کوئی مہارت نہیں ہے",
+  "ChatInterrupted.insufficient_funds": "جواب رک گیا: AI فراہم کنندہ کے کریڈٹ ختم ہو گئے",
+  "ChatInterrupted.rate_limit": "جواب رک گیا: بہت زیادہ درخواستیں۔ چند سیکنڈ بعد دوبارہ کوشش کریں",
+  "ChatInterrupted.network": "کنکشن کی خرابی کی وجہ سے جواب رک گیا",
+  "ChatInterrupted.auth": "درخواست ناکام: ماڈل تک رسائی مسترد کر دی گئی",
+  "ChatInterrupted.model_not_found": "درخواست ناکام: منتخب ماڈل دستیاب نہیں ہے",
+  "ChatInterrupted.bad_request": "درخواست ناکام: ماڈل اس درخواست پر کارروائی نہیں کر سکا",
+  "ChatInterrupted.aborted": "جواب روک دیا گیا",
+  "ChatInterrupted.unknown": "خرابی کی وجہ سے جواب رک گیا"
 }

@@ -97,13 +97,6 @@
   "CheckInfo": "AI-чат можа памыляцца. Правярайце важную інфармацыю.",
   "Error": "Памылка",
   "UnknownError": "Невядомая памылка",
-  "ChatError.auth": "Няслушны ключ API",
-  "ChatError.model_not_found": "Выбраная мадэль недаступная",
-  "ChatError.rate_limit": "Перавышаны ліміт запытаў, паспрабуйце крыху пазней",
-  "ChatError.timeout": "Час чакання адказу скончыўся",
-  "ChatError.network": "Памылка сеткі, праверце злучэнне",
-  "ChatError.insufficient_funds": "Недастаткова сродкаў для выканання гэтага запыту.",
-  "ChatError.aborted": "Запыт быў адменены",
   "ConfigurationError": "Канфігурацыя павінна знаходзіцца ўнутры ўласцівасці 'mcpServers'",
   "InvalidJsonFormat": "Няправільны фармат JSON",
   "LocalServersNotSupportedInWebEditor": "Лакальныя MCP-серверы не падтрымліваюцца ў вэб-рэдактары. Выкарыстоўвайце толькі HTTP-серверы.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Адключыць базы ведаў",
   "ConnectedSkills": "Навыкі ў гэтым чаце",
   "NoConnectedSkills": "Да гэтага чата не падключана ніводнага навыку",
-  "NoMatchingSkills": "Няма навыкаў, якія адпавядаюць «{{query}}»"
+  "NoMatchingSkills": "Няма навыкаў, якія адпавядаюць «{{query}}»",
+  "ChatInterrupted.insufficient_funds": "Адказ перапынены: у пастаўшчыка ШІ скончыліся крэдыты",
+  "ChatInterrupted.rate_limit": "Адказ перапынены: занадта шмат запытаў. Паўтарыце праз некалькі секунд",
+  "ChatInterrupted.network": "Адказ перапынены з-за памылкі злучэння",
+  "ChatInterrupted.auth": "Запыт не выкананы: няма доступу да мадэлі",
+  "ChatInterrupted.model_not_found": "Запыт не выкананы: выбраная мадэль недаступная",
+  "ChatInterrupted.bad_request": "Запыт не выкананы: мадэль не змагла апрацаваць запыт",
+  "ChatInterrupted.aborted": "Адказ спынены",
+  "ChatInterrupted.unknown": "Адказ перапынены з-за памылкі"
 }

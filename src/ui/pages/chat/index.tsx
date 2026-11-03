@@ -23,6 +23,7 @@ import { AssistantMessage } from "./sub-components/AssistantMessage";
 import { ThreadWelcome } from "./sub-components/Welcome";
 import { Composer } from "./sub-components/Composer";
 import { ComposerHeader } from "./sub-components/ComposerHeader";
+import { ComposerNotice } from "./sub-components/ComposerNotice";
 import { Suggestions } from "./sub-components/Suggestions";
 import { SuggestionsHeader } from "./sub-components/SuggestionsHeader";
 import { OlderMessages } from "./sub-components/OlderMessages";
@@ -142,6 +143,8 @@ const ThreadInner = memo(() => {
           </div>
 
           <ComposerHeader />
+
+          <ComposerNotice />
           <Composer />
         </ThreadPrimitive.If>
 
@@ -230,6 +233,8 @@ const ThreadInner = memo(() => {
           </div>
 
           <ComposerHeader />
+
+          <ComposerNotice />
           <Composer />
         </ThreadPrimitive.If>
       </ThreadPrimitive.Root>

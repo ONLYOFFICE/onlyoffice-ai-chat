@@ -97,13 +97,6 @@
   "CheckInfo": "Chat-ul cu IA poate greși. Verificați informațiile importante.",
   "Error": "Eroare",
   "UnknownError": "Eroare necunoscută",
-  "ChatError.auth": "Cheie API invalidă",
-  "ChatError.model_not_found": "Modelul selectat nu este disponibil",
-  "ChatError.rate_limit": "Limita de solicitări atinsă, încercați din nou în scurt timp",
-  "ChatError.timeout": "Solicitarea a expirat",
-  "ChatError.network": "Eroare de rețea, verificați conexiunea",
-  "ChatError.insufficient_funds": "Fonduri insuficiente pentru a finaliza această solicitare.",
-  "ChatError.aborted": "Solicitarea a fost anulată",
   "ConfigurationError": "Configurația trebuie plasată în interiorul proprietății 'mcpServers',",
   "InvalidJsonFormat": "Format JSON nevalid",
   "LocalServersNotSupportedInWebEditor": "Serverele MCP locale nu sunt acceptate în editorul web. Utilizați doar servere HTTP.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Deconectare baze de cunoștințe",
   "ConnectedSkills": "Abilități în acest chat",
   "NoConnectedSkills": "Nicio abilitate nu este conectată la acest chat",
-  "NoMatchingSkills": "Nicio abilitate nu corespunde cu „{{query}}”"
+  "NoMatchingSkills": "Nicio abilitate nu corespunde cu „{{query}}”",
+  "ChatInterrupted.insufficient_funds": "Răspuns întrerupt: furnizorul de IA a rămas fără credite",
+  "ChatInterrupted.rate_limit": "Răspuns întrerupt: prea multe solicitări. Reîncercați peste câteva secunde",
+  "ChatInterrupted.network": "Răspuns întrerupt din cauza unei erori de conexiune",
+  "ChatInterrupted.auth": "Solicitarea a eșuat: accesul la model a fost refuzat",
+  "ChatInterrupted.model_not_found": "Solicitarea a eșuat: modelul selectat nu este disponibil",
+  "ChatInterrupted.bad_request": "Solicitarea a eșuat: modelul nu a putut procesa solicitarea",
+  "ChatInterrupted.aborted": "Răspuns oprit",
+  "ChatInterrupted.unknown": "Răspuns întrerupt din cauza unei erori"
 }

@@ -97,13 +97,6 @@
   "CheckInfo": "AI-chat kan fouten maken. Controleer belangrijke informatie.",
   "Error": "Fout",
   "UnknownError": "Onbekende fout",
-  "ChatError.auth": "Ongeldige API-sleutel",
-  "ChatError.model_not_found": "Geselecteerd model is niet beschikbaar",
-  "ChatError.rate_limit": "Limiet bereikt, probeer het zo opnieuw",
-  "ChatError.timeout": "Verzoek is verlopen",
-  "ChatError.network": "Netwerkfout, controleer uw verbinding",
-  "ChatError.insufficient_funds": "Onvoldoende saldo om dit verzoek uit te voeren.",
-  "ChatError.aborted": "Verzoek is geannuleerd",
   "ConfigurationError": "De configuratie dient te worden geplaatst binnen de functie 'mcpServers'",
   "InvalidJsonFormat": "Ongeldig JSON-formaat",
   "LocalServersNotSupportedInWebEditor": "Lokale MCP-servers worden niet ondersteund in de webeditor. Gebruik alleen HTTP-servers.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Kennisbanken ontkoppelen",
   "ConnectedSkills": "Vaardigheden in deze chat",
   "NoConnectedSkills": "Er zijn geen vaardigheden aan deze chat gekoppeld",
-  "NoMatchingSkills": "Geen vaardigheden komen overeen met ‘{{query}}’"
+  "NoMatchingSkills": "Geen vaardigheden komen overeen met ‘{{query}}’",
+  "ChatInterrupted.insufficient_funds": "Antwoord onderbroken: de AI-provider heeft geen tegoed meer",
+  "ChatInterrupted.rate_limit": "Antwoord onderbroken: te veel verzoeken. Probeer het over een paar seconden opnieuw",
+  "ChatInterrupted.network": "Antwoord onderbroken door een verbindingsfout",
+  "ChatInterrupted.auth": "Verzoek mislukt: toegang tot het model geweigerd",
+  "ChatInterrupted.model_not_found": "Verzoek mislukt: het geselecteerde model is niet beschikbaar",
+  "ChatInterrupted.bad_request": "Verzoek mislukt: het model kon dit verzoek niet verwerken",
+  "ChatInterrupted.aborted": "Antwoord gestopt",
+  "ChatInterrupted.unknown": "Antwoord onderbroken door een fout"
 }

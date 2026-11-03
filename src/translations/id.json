@@ -97,13 +97,6 @@
   "CheckInfo": "Chat AI bisa membuat kesalahan. Periksa informasi yang penting.",
   "Error": "Kesalahan",
   "UnknownError": "Kesalahan tidak diketahui",
-  "ChatError.auth": "Kunci API tidak valid",
-  "ChatError.model_not_found": "Model yang dipilih tidak tersedia",
-  "ChatError.rate_limit": "Batas permintaan tercapai, coba lagi sebentar lagi",
-  "ChatError.timeout": "Permintaan habis waktu",
-  "ChatError.network": "Kesalahan jaringan, periksa koneksi Anda",
-  "ChatError.insufficient_funds": "Dana tidak cukup untuk menyelesaikan permintaan ini.",
-  "ChatError.aborted": "Permintaan dibatalkan",
   "ConfigurationError": "Konfigurasi harus ditempatkan di dalam properti 'mcpServers'",
   "InvalidJsonFormat": "Format JSON tidak valid",
   "LocalServersNotSupportedInWebEditor": "Server MCP lokal tidak didukung di editor web. Gunakan server HTTP saja.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Putuskan basis pengetahuan",
   "ConnectedSkills": "Keterampilan di obrolan ini",
   "NoConnectedSkills": "Tidak ada keterampilan yang terhubung ke obrolan ini",
-  "NoMatchingSkills": "Tidak ada keterampilan yang cocok dengan “{{query}}”"
+  "NoMatchingSkills": "Tidak ada keterampilan yang cocok dengan “{{query}}”",
+  "ChatInterrupted.insufficient_funds": "Respons terputus: penyedia AI kehabisan kredit",
+  "ChatInterrupted.rate_limit": "Respons terputus: terlalu banyak permintaan. Coba lagi dalam beberapa detik",
+  "ChatInterrupted.network": "Respons terputus karena kesalahan koneksi",
+  "ChatInterrupted.auth": "Permintaan gagal: akses ke model ditolak",
+  "ChatInterrupted.model_not_found": "Permintaan gagal: model yang dipilih tidak tersedia",
+  "ChatInterrupted.bad_request": "Permintaan gagal: model tidak dapat memproses permintaan ini",
+  "ChatInterrupted.aborted": "Respons dihentikan",
+  "ChatInterrupted.unknown": "Respons terputus karena kesalahan"
 }

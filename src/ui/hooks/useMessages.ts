@@ -183,12 +183,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   const extendedThinking = useProfilesStore((s) => s.extendedThinking);
   const reasoningLevel = useProfilesStore((s) => s.reasoningLevel);
   const { servers } = useToolsContext();
-  const {
-    entityId,
-    systemPrompt,
-    onToolCallApproveResult,
-    toolProgress,
-  } = useWidgetConfig();
+  const { entityId, systemPrompt, onToolCallApproveResult, toolProgress } =
+    useWidgetConfig();
   const selectedContextFolders = useCloudsStore(
     (s) => s.selectedContextFolders
   );
@@ -495,6 +491,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       let lastDisplayedMessage: ThreadMessageLike | null = null;
       let resolvedThreadId = initialThreadId;
       const resolvedProfileId: string | undefined = currentProfile?.id;
+      // The provider behind this round, reported with an error so the host
+      // can tell its own billing (the DocSpace gateway) from a provider's.
+      const resolvedProviderType = currentProfile?.providerType;
       // The signal driving THIS round, captured up front: `stopMessage()`
       // clears `_abortController` from the store right after aborting, so
       // reading it lazily inside the loop would miss the abort.
@@ -619,6 +618,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
                 message: streamError,
                 code: errorPayload.code,
               },
+              providerType: resolvedProviderType,
             });
             continue;
           }
@@ -708,6 +708,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
                 message: extractErrorMessage(status?.error),
                 code: extractErrorCode(status?.error),
               },
+              providerType: resolvedProviderType,
             });
             // Terminal for the round — unblock the composer; the loop
             // keeps draining the tail (`thread-title`) in the background.
@@ -812,6 +813,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
               message: String(status?.error ?? ""),
               code: extractErrorCode(status?.error),
             },
+            providerType: resolvedProviderType,
           });
         }
       } finally {

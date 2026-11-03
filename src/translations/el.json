@@ -97,13 +97,6 @@
   "CheckInfo": "Η συνομιλία AI μπορεί να κάνει λάθη. Ελέγξτε τις σημαντικές πληροφορίες.",
   "Error": "Σφάλμα",
   "UnknownError": "Άγνωστο σφάλμα",
-  "ChatError.auth": "Μη έγκυρο κλειδί API",
-  "ChatError.model_not_found": "Το επιλεγμένο μοντέλο δεν είναι διαθέσιμο",
-  "ChatError.rate_limit": "Υπέρβαση ορίου αιτημάτων, δοκιμάστε ξανά σύντομα",
-  "ChatError.timeout": "Το αίτημα έληξε",
-  "ChatError.network": "Σφάλμα δικτύου, ελέγξτε τη σύνδεσή σας",
-  "ChatError.insufficient_funds": "Ανεπαρκή κεφάλαια για την ολοκλήρωση αυτού του αιτήματος.",
-  "ChatError.aborted": "Το αίτημα ακυρώθηκε",
   "ConfigurationError": "Η διαμόρφωση πρέπει να τοποθετηθεί μέσα στην ιδιότητα «mcpServers»",
   "InvalidJsonFormat": "Μη έγκυρη μορφή JSON",
   "LocalServersNotSupportedInWebEditor": "Οι τοπικοί διακομιστές MCP δεν υποστηρίζονται στον επεξεργαστή ιστού. Χρησιμοποιήστε μόνο διακομιστές HTTP.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Αποσύνδεση βάσεων γνώσεων",
   "ConnectedSkills": "Δεξιότητες σε αυτή τη συνομιλία",
   "NoConnectedSkills": "Δεν υπάρχουν συνδεδεμένες δεξιότητες σε αυτή τη συνομιλία",
-  "NoMatchingSkills": "Καμία δεξιότητα δεν ταιριάζει με «{{query}}»"
+  "NoMatchingSkills": "Καμία δεξιότητα δεν ταιριάζει με «{{query}}»",
+  "ChatInterrupted.insufficient_funds": "Η απάντηση διακόπηκε: ο πάροχος ΤΝ έμεινε χωρίς πιστώσεις",
+  "ChatInterrupted.rate_limit": "Η απάντηση διακόπηκε: πάρα πολλά αιτήματα. Δοκιμάστε ξανά σε λίγα δευτερόλεπτα",
+  "ChatInterrupted.network": "Η απάντηση διακόπηκε λόγω σφάλματος σύνδεσης",
+  "ChatInterrupted.auth": "Το αίτημα απέτυχε: η πρόσβαση στο μοντέλο απορρίφθηκε",
+  "ChatInterrupted.model_not_found": "Το αίτημα απέτυχε: το επιλεγμένο μοντέλο δεν είναι διαθέσιμο",
+  "ChatInterrupted.bad_request": "Το αίτημα απέτυχε: το μοντέλο δεν μπόρεσε να επεξεργαστεί το αίτημα",
+  "ChatInterrupted.aborted": "Η απάντηση σταμάτησε",
+  "ChatInterrupted.unknown": "Η απάντηση διακόπηκε λόγω σφάλματος"
 }

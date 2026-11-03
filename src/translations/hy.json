@@ -97,13 +97,6 @@
   "CheckInfo": "ԱԲ չատը կարող է սխալներ թույլ տալ։ Ստուգեք կարևոր տեղեկությունները",
   "Error": "Սխալ",
   "UnknownError": "Անհայտ սխալ",
-  "ChatError.auth": "API բանալին անվավեր է",
-  "ChatError.model_not_found": "Ընտրված մոդելն անհասանելի է",
-  "ChatError.rate_limit": "Հարցումների սահմանը հատված է, փորձեք կրկին մի փոքր հետո",
-  "ChatError.timeout": "Հարցման ժամկետը լրացել է",
-  "ChatError.network": "Ցանցի սխալ, ստուգեք կապը",
-  "ChatError.insufficient_funds": "Այս հարցումը կատարելու համար միջոցները բավարար չեն։",
-  "ChatError.aborted": "Հարցումը չեղարկվեց",
   "ConfigurationError": "Կոնֆիգուրացիան պետք է գտնվի 'mcpServers' հատկության մեջ",
   "InvalidJsonFormat": "JSON-ի անվավեր ձևաչափ",
   "LocalServersNotSupportedInWebEditor": "Տեղական MCP սերվերները չեն աջակցվում վեբ խմբագրիչում։ Խնդրում ենք օգտագործել միայն HTTP սերվերներ։",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Անջատել գիտելիքների բազաները",
   "ConnectedSkills": "Այս զրույցի հմտությունները",
   "NoConnectedSkills": "Այս զրույցին ոչ մի հմտություն միացված չէ",
-  "NoMatchingSkills": "«{{query}}»-ին համապատասխանող հմտություններ չկան"
+  "NoMatchingSkills": "«{{query}}»-ին համապատասխանող հմտություններ չկան",
+  "ChatInterrupted.insufficient_funds": "Պատասխանն ընդհատվել է․ ԱԲ մատակարարի կրեդիտները սպառվել են",
+  "ChatInterrupted.rate_limit": "Պատասխանն ընդհատվել է․ չափազանց շատ հարցումներ։ Կրկնեք մի քանի վայրկյանից",
+  "ChatInterrupted.network": "Պատասխանն ընդհատվել է կապի սխալի պատճառով",
+  "ChatInterrupted.auth": "Հարցումը ձախողվեց․ մոդելին հասանելիությունը մերժվել է",
+  "ChatInterrupted.model_not_found": "Հարցումը ձախողվեց․ ընտրված մոդելը հասանելի չէ",
+  "ChatInterrupted.bad_request": "Հարցումը ձախողվեց․ մոդելը չկարողացավ մշակել հարցումը",
+  "ChatInterrupted.aborted": "Պատասխանը դադարեցվել է",
+  "ChatInterrupted.unknown": "Պատասխանն ընդհատվել է սխալի պատճառով"
 }

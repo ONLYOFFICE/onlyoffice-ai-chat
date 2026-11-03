@@ -97,13 +97,6 @@
   "CheckInfo": "צ'אט בינה מלאכותית יכול לעשות טעויות. בדוק מידע חשוב.",
   "Error": "שגיאה",
   "UnknownError": "שגיאה לא ידועה",
-  "ChatError.auth": "מפתח API לא תקין",
-  "ChatError.model_not_found": "המודל שנבחר אינו זמין",
-  "ChatError.rate_limit": "הגעת למגבלת הקצב, נסה שוב בקרוב",
-  "ChatError.timeout": "הבקשה פג זמנה",
-  "ChatError.network": "שגיאת רשת, בדוק את החיבור שלך",
-  "ChatError.insufficient_funds": "אין מספיק כספים להשלמת הבקשה הזו.",
-  "ChatError.aborted": "הבקשה בוטלה",
   "ConfigurationError": "יש למקם את התצורה בתוך המאפיין 'mcpServers'",
   "InvalidJsonFormat": "פורמט JSON לא חוקי",
   "LocalServersNotSupportedInWebEditor": "שרתי MCP מקומיים אינם נתמכים בעורך האינטרנט. אנא השתמש בשרתי HTTP בלבד.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "נתק מאגרי ידע",
   "ConnectedSkills": "מיומנויות בצ'אט הזה",
   "NoConnectedSkills": "אין מיומנויות מחוברות לצ'אט הזה",
-  "NoMatchingSkills": "אין מיומנויות שתואמות ל“{{query}}”"
+  "NoMatchingSkills": "אין מיומנויות שתואמות ל“{{query}}”",
+  "ChatInterrupted.insufficient_funds": "התשובה נקטעה: לספק הבינה המלאכותית נגמרו הקרדיטים",
+  "ChatInterrupted.rate_limit": "התשובה נקטעה: יותר מדי בקשות. נסו שוב בעוד כמה שניות",
+  "ChatInterrupted.network": "התשובה נקטעה בגלל שגיאת חיבור",
+  "ChatInterrupted.auth": "הבקשה נכשלה: הגישה למודל נדחתה",
+  "ChatInterrupted.model_not_found": "הבקשה נכשלה: המודל שנבחר אינו זמין",
+  "ChatInterrupted.bad_request": "הבקשה נכשלה: המודל לא הצליח לעבד את הבקשה",
+  "ChatInterrupted.aborted": "התשובה נעצרה",
+  "ChatInterrupted.unknown": "התשובה נקטעה בגלל שגיאה"
 }

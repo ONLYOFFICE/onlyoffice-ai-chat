@@ -9,6 +9,7 @@ import type { Suggestion } from "./ui/pages/chat/suggestions";
 import type { ModelFormValues } from "./ui/components/model-config-cards/sub-components/ModelConfigForm";
 import type { ChatErrorPayload } from "./core/services";
 import type { Profile, Thread } from "./types";
+import type { ProviderType } from "./shared/provider-type";
 
 export interface WidgetConfig {
   /**
@@ -110,7 +111,10 @@ export interface WidgetConfig {
    * Opens a connected context room in the host, from the rows of the
    * rooms' menu. Omitted → the rows only list the rooms.
    */
-  onOpenContextRoom?: (cloud: string, room: { id: string; name: string }) => void;
+  onOpenContextRoom?: (
+    cloud: string,
+    room: { id: string; name: string }
+  ) => void;
   /**
    * Opens the host's room picker for the composer's Knowledge slot, as
    * `onPickContextRooms` does for the skills: the empty slot opens it, the
@@ -120,7 +124,10 @@ export interface WidgetConfig {
    */
   onPickKnowledgeRooms?: () => void;
   /** Opens a connected knowledge base in the host, from the bases' menu. */
-  onOpenKnowledgeRoom?: (cloud: string, room: { id: string; name: string }) => void;
+  onOpenKnowledgeRoom?: (
+    cloud: string,
+    room: { id: string; name: string }
+  ) => void;
   /**
    * Where the "Read more" button in the context menu's hint points: the
    * host's article on connecting a room as chat context. Omitted → the
@@ -456,6 +463,21 @@ export interface WidgetConfig {
    */
   composerHeader?: React.ReactNode;
   /**
+   * What keeps the chat from working right now — an empty wallet, a
+   * spending limit reached — shown as a warning bar directly above the
+   * composer, under {@link WidgetConfig.composerHeader}. It describes a
+   * state, not an event: the host sets it while the state lasts and clears
+   * it (`null`) the moment the state ends, e.g. on a wallet top-up, so the
+   * bar never outlives its cause. The errored answer itself keeps its own
+   * past-tense note in the history.
+   *
+   * With `blocksSending` the user can still type, but the Send button,
+   * Enter and the Retry of an interrupted answer are off until the notice
+   * is cleared — every send would only fail the same way again. Omit or
+   * pass `null` to render nothing.
+   */
+  composerNotice?: ComposerNotice | null;
+  /**
    * Handler for the "Import" link in the add-profile card. The host
    * owns the entire import flow (file picker, parsing, registering a
    * custom provider via `registerProvider`, etc.); the widget only
@@ -689,29 +711,28 @@ export interface WidgetConfig {
     ctx: ToolCallApproveContext
   ) => void | Promise<void>;
   /**
-   * Rewrites the text and the action of the in-chat assistant error box.
-   * Called before the widget renders, with the normalized
-   * {@link ChatErrorPayload} — branch on `payload.code` (e.g.
-   * `"insufficient_funds"`, `"auth"`, `"rate_limit"`), never on the
+   * Rewrites the text and the action of the note under an interrupted
+   * answer ("Response interrupted: ..."). Called before the widget renders,
+   * with the normalized {@link ChatErrorPayload} — branch on `payload.code`
+   * (e.g. `"insufficient_funds"`, `"auth"`, `"rate_limit"`), never on the
    * provider's message text — and the {@link ChatErrorContext} the error
    * belongs to.
    *
-   * Return a {@link ChatErrorOverride} to replace the title, the
-   * description, or the button; every field is optional and an omitted one
-   * keeps the widget's default. Return `null` / `undefined` for the codes
-   * you don't handle. The box itself — layout, fill, `role="alert"` — stays
+   * The note records an event, so write it in the past tense and leave the
+   * current state (an empty wallet, a limit reached) and its call to action
+   * to {@link WidgetConfig.composerNotice}. Return a {@link ChatErrorOverride}
+   * to replace the text (`title`) or the Retry link; every field is optional
+   * and an omitted one keeps the widget's default. `description` is no
+   * longer rendered. Return `null` / `undefined` for the codes you don't
+   * handle. The note itself — layout, colour, `role="alert"` — stays
    * library-owned, so a host cannot break the chat's appearance; a throw is
    * caught and logged and the defaults are used.
    *
    * @example
    * ```tsx
-   * formatChatError={(payload) =>
-   *   payload.code === "insufficient_funds"
-   *     ? {
-   *         title: t("WalletEmpty"),
-   *         description: t("TopUpToContinue"),
-   *         action: { text: t("TopUp"), onClick: () => goToWallet() },
-   *       }
+   * formatChatError={(payload, { providerType }) =>
+   *   payload.code === "insufficient_funds" && providerType === "onlyoffice"
+   *     ? { title: t("InterruptedWalletEmpty") }
    *     : null
    * }
    * ```
@@ -802,12 +823,19 @@ export interface ChatErrorContext {
   /** Thread the errored turn belongs to; empty for a not-yet-persisted chat. */
   threadId?: string;
   /**
-   * Title the widget would render by default — the localized
-   * `ChatError.<code>` string for a known code, otherwise the provider's
-   * `payload.message`. Use it to decorate instead of replacing.
+   * Provider type of the chat's current profile (`"onlyoffice"` is the
+   * DocSpace gateway), to tell the host's own billing failure from a
+   * provider's. It is the profile selected now, which for an older errored
+   * turn may differ from the one that produced it.
+   */
+  providerType?: ProviderType;
+  /**
+   * Text the widget would render by default — the localized past-tense
+   * note for the code (`ChatInterrupted.<code>`, a generic one for an
+   * unknown code). Use it to decorate instead of replacing.
    */
   defaultTitle: string;
-  /** Description the widget would render by default: the error code. */
+  /** The error code; kept for hosts that read it, no longer rendered. */
   defaultDescription: string;
 }
 
@@ -831,6 +859,22 @@ export interface ChatErrorOverride {
    * A throw from `onClick` is caught and logged.
    */
   action?: ChatErrorAction | null;
+}
+
+/** A state notice above the composer — see {@link WidgetConfig.composerNotice}. */
+export interface ComposerNotice {
+  /** Bold first line: what is going on, in the present tense. */
+  title: string;
+  /** Second line: why, or what to do. */
+  description?: string;
+  /** A button on the right that fixes the state, e.g. "Top up wallet". */
+  action?: { text: string; onClick: () => void };
+  /**
+   * Turns sending and Retry off while the notice is shown. Leave it off for
+   * a state the widget cannot see end (credits topped up at a provider):
+   * there the next successful answer is what clears the notice.
+   */
+  blocksSending?: boolean;
 }
 
 /** Button descriptor for {@link ChatErrorOverride.action}. */

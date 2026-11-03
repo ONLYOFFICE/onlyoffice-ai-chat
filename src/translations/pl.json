@@ -97,13 +97,6 @@
   "CheckInfo": "Czat AI może popełniać błędy. Sprawdź ważne informacje.",
   "Error": "Błąd",
   "UnknownError": "Nieznany błąd",
-  "ChatError.auth": "Nieprawidłowy klucz API",
-  "ChatError.model_not_found": "Wybrany model jest niedostępny",
-  "ChatError.rate_limit": "Przekroczono limit zapytań, spróbuj ponownie za chwilę",
-  "ChatError.timeout": "Przekroczono czas oczekiwania",
-  "ChatError.network": "Błąd sieci, sprawdź połączenie",
-  "ChatError.insufficient_funds": "Niewystarczające środki, aby zrealizować to żądanie.",
-  "ChatError.aborted": "Żądanie zostało anulowane",
   "ConfigurationError": "Konfiguracja musi być umieszczona w właściwości 'mcpServers'",
   "InvalidJsonFormat": "Nieprawidłowy format JSON",
   "LocalServersNotSupportedInWebEditor": "Lokalne serwery MCP nie są obsługiwane w edytorze webowym. Używaj wyłącznie serwerów HTTP.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Odłącz bazy wiedzy",
   "ConnectedSkills": "Umiejętności w tym czacie",
   "NoConnectedSkills": "Do tego czatu nie podłączono żadnych umiejętności",
-  "NoMatchingSkills": "Żadna umiejętność nie pasuje do „{{query}}”"
+  "NoMatchingSkills": "Żadna umiejętność nie pasuje do „{{query}}”",
+  "ChatInterrupted.insufficient_funds": "Odpowiedź przerwana: dostawcy AI skończyły się kredyty",
+  "ChatInterrupted.rate_limit": "Odpowiedź przerwana: zbyt wiele żądań. Spróbuj ponownie za kilka sekund",
+  "ChatInterrupted.network": "Odpowiedź przerwana z powodu błędu połączenia",
+  "ChatInterrupted.auth": "Żądanie nie powiodło się: odmowa dostępu do modelu",
+  "ChatInterrupted.model_not_found": "Żądanie nie powiodło się: wybrany model jest niedostępny",
+  "ChatInterrupted.bad_request": "Żądanie nie powiodło się: model nie mógł przetworzyć żądania",
+  "ChatInterrupted.aborted": "Odpowiedź zatrzymana",
+  "ChatInterrupted.unknown": "Odpowiedź przerwana z powodu błędu"
 }

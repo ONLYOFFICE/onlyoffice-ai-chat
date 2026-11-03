@@ -45,8 +45,14 @@ const Composer = () => {
   const currentProfile = useProfilesStore(selectCurrentChatProfile);
   const isStreamRunning = useMessageStore((s) => s.isStreamRunning);
   const { t } = useI18n();
-  const { composerPlaceholder, composerDisabled, hideComposerContext } =
-    useWidgetConfig();
+  const {
+    composerPlaceholder,
+    composerDisabled,
+    hideComposerContext,
+    composerNotice,
+  } = useWidgetConfig();
+  // Typing stays open under a blocking notice; only sending is held back.
+  const isSendBlocked = !!composerNotice?.blocksSending;
   const composerRuntime = useComposerRuntime();
   const composerBridge = useComposerBridge();
   const rootRef = useRef<HTMLFormElement>(null);
@@ -185,6 +191,10 @@ const Composer = () => {
           // attachment list empty. It never sees our `useAttachmentsStore`,
           // so an attachment-only draft would silently fail to submit on
           // Enter. Take over here whenever we have attachments it can't see.
+          if (isSendBlocked) {
+            e.preventDefault();
+            return;
+          }
           if (!currentProfile || hasPending || !hasAttachments) return;
           e.preventDefault();
           composerRuntime.send();
@@ -264,7 +274,7 @@ const Composer = () => {
             // the settled refs. The Enter path bypasses the Send button's
             // disabled state, so it needs its own guard.
             if (
-              (isStreamRunning || hasPending) &&
+              (isStreamRunning || hasPending || isSendBlocked) &&
               e.key === "Enter" &&
               !e.shiftKey
             ) {

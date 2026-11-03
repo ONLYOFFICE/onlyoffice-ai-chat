@@ -97,13 +97,6 @@
   "CheckInfo": "L'AI può commettere errori. Verifica le informazioni importanti.",
   "Error": "Errore",
   "UnknownError": "Errore sconosciuto",
-  "ChatError.auth": "Chiave API non valida",
-  "ChatError.model_not_found": "Il modello selezionato non è disponibile",
-  "ChatError.rate_limit": "Limite di richieste raggiunto, riprova tra poco",
-  "ChatError.timeout": "Richiesta scaduta",
-  "ChatError.network": "Errore di rete, controlla la connessione",
-  "ChatError.insufficient_funds": "Fondi insufficienti per completare questa richiesta.",
-  "ChatError.aborted": "Richiesta annullata",
   "ConfigurationError": "La configurazione deve essere inserita all'interno della proprietà 'mcpServers'",
   "InvalidJsonFormat": "Formato JSON non valido",
   "LocalServersNotSupportedInWebEditor": "I server MCP locali non sono supportati nell'editor web. Utilizza solo server HTTP.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Scollega basi di conoscenza",
   "ConnectedSkills": "Competenze in questa chat",
   "NoConnectedSkills": "Nessuna competenza è collegata a questa chat",
-  "NoMatchingSkills": "Nessuna competenza corrisponde a «{{query}}»"
+  "NoMatchingSkills": "Nessuna competenza corrisponde a «{{query}}»",
+  "ChatInterrupted.insufficient_funds": "Risposta interrotta: il fornitore di IA ha esaurito i crediti",
+  "ChatInterrupted.rate_limit": "Risposta interrotta: troppe richieste. Riprova tra qualche secondo",
+  "ChatInterrupted.network": "Risposta interrotta da un errore di connessione",
+  "ChatInterrupted.auth": "Richiesta non riuscita: accesso al modello negato",
+  "ChatInterrupted.model_not_found": "Richiesta non riuscita: il modello selezionato non è disponibile",
+  "ChatInterrupted.bad_request": "Richiesta non riuscita: il modello non è riuscito a elaborare la richiesta",
+  "ChatInterrupted.aborted": "Risposta interrotta dall'utente",
+  "ChatInterrupted.unknown": "Risposta interrotta da un errore"
 }

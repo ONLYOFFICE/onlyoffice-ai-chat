@@ -44,6 +44,7 @@ export {
   type ChatErrorAction,
   type ChatErrorContext,
   type ChatErrorOverride,
+  type ComposerNotice,
   type ToolCallApproveContext,
   type PromptDraft,
   type PromptFolderInfo,

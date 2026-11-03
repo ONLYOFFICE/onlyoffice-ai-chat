@@ -97,13 +97,6 @@
   "CheckInfo": "AI يمكن لدردشة الذكاء الاصطناعي أن ترتكب أخطاء. تحققوا من المعلومات المهمة.",
   "Error": "خطأ",
   "UnknownError": "خطأ غير معروف",
-  "ChatError.auth": "مفتاح API غير صالح",
-  "ChatError.model_not_found": "النموذج المحدد غير متاح",
-  "ChatError.rate_limit": "تم الوصول إلى حد الطلبات، حاول مجددًا بعد قليل",
-  "ChatError.timeout": "انتهت مهلة الطلب",
-  "ChatError.network": "خطأ في الشبكة، تحقق من اتصالك",
-  "ChatError.insufficient_funds": "الأموال غير كافية لإتمام هذا الطلب.",
-  "ChatError.aborted": "تم إلغاء الطلب",
   "ConfigurationError": " يجب وضع التهيئة داخل ملكية'mcpServers'",
   "InvalidJsonFormat": "تنسيق JSON غير صالح",
   "LocalServersNotSupportedInWebEditor": "خوادم MCP المحلية غير مدعومة في محرر الويب. يُرجى استخدام خوادم HTTP فقط.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "فصل قواعد المعرفة",
   "ConnectedSkills": "المهارات في هذه الدردشة",
   "NoConnectedSkills": "لا توجد مهارات متصلة بهذه الدردشة",
-  "NoMatchingSkills": "لا توجد مهارات تطابق “{{query}}”"
+  "NoMatchingSkills": "لا توجد مهارات تطابق “{{query}}”",
+  "ChatInterrupted.insufficient_funds": "توقفت الاستجابة: نفدت أرصدة مزوّد الذكاء الاصطناعي",
+  "ChatInterrupted.rate_limit": "توقفت الاستجابة: طلبات كثيرة جدًا. أعد المحاولة بعد بضع ثوانٍ",
+  "ChatInterrupted.network": "توقفت الاستجابة بسبب خطأ في الاتصال",
+  "ChatInterrupted.auth": "فشل الطلب: تم رفض الوصول إلى النموذج",
+  "ChatInterrupted.model_not_found": "فشل الطلب: النموذج المحدد غير متاح",
+  "ChatInterrupted.bad_request": "فشل الطلب: تعذّر على النموذج معالجة هذا الطلب",
+  "ChatInterrupted.aborted": "تم إيقاف الاستجابة",
+  "ChatInterrupted.unknown": "توقفت الاستجابة بسبب خطأ"
 }

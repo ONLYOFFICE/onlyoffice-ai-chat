@@ -97,13 +97,6 @@
   "CheckInfo": "AI chat môže robiť chyby. Kontrolujte dôležité informácie.",
   "Error": "Chyba",
   "UnknownError": "Neznáma chyba",
-  "ChatError.auth": "Neplatný API kľúč",
-  "ChatError.model_not_found": "Vybraný model nie je dostupný",
-  "ChatError.rate_limit": "Dosiahnutý limit požiadaviek, skúste to o chvíľu",
-  "ChatError.timeout": "Časový limit požiadavky vypršal",
-  "ChatError.network": "Chyba siete, skontrolujte pripojenie",
-  "ChatError.insufficient_funds": "Nedostatok prostriedkov na dokončenie tejto požiadavky.",
-  "ChatError.aborted": "Požiadavka bola zrušená",
   "ConfigurationError": "Konfigurácia musí byť umiestnená vo vlastníctve 'mcpServers'",
   "InvalidJsonFormat": "Neplatný formát JSON",
   "LocalServersNotSupportedInWebEditor": "Lokálne MCP servery nie sú podporované vo webovom editore. Používajte iba HTTP servery.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Odpojiť znalostné bázy",
   "ConnectedSkills": "Zručnosti v tomto chate",
   "NoConnectedSkills": "K tomuto chatu nie sú pripojené žiadne zručnosti",
-  "NoMatchingSkills": "Žiadne zručnosti nezodpovedajú „{{query}}“"
+  "NoMatchingSkills": "Žiadne zručnosti nezodpovedajú „{{query}}“",
+  "ChatInterrupted.insufficient_funds": "Odpoveď prerušená: poskytovateľovi AI došli kredity",
+  "ChatInterrupted.rate_limit": "Odpoveď prerušená: príliš veľa požiadaviek. Skúste to znova o niekoľko sekúnd",
+  "ChatInterrupted.network": "Odpoveď prerušená pre chybu pripojenia",
+  "ChatInterrupted.auth": "Požiadavka zlyhala: prístup k modelu bol zamietnutý",
+  "ChatInterrupted.model_not_found": "Požiadavka zlyhala: vybraný model nie je dostupný",
+  "ChatInterrupted.bad_request": "Požiadavka zlyhala: model nedokázal spracovať požiadavku",
+  "ChatInterrupted.aborted": "Odpoveď zastavená",
+  "ChatInterrupted.unknown": "Odpoveď prerušená pre chybu"
 }

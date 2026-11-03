@@ -97,13 +97,6 @@
   "CheckInfo": "KI-Chat kann Fehler machen. Überprüfen Sie wichtige Informationen.",
   "Error": "Fehler",
   "UnknownError": "Unbekannter Fehler",
-  "ChatError.auth": "Ungültiger API-Schlüssel",
-  "ChatError.model_not_found": "Das ausgewählte Modell ist nicht verfügbar",
-  "ChatError.rate_limit": "Ratenlimit erreicht, bitte erneut versuchen",
-  "ChatError.timeout": "Anfrage-Timeout",
-  "ChatError.network": "Netzwerkfehler, bitte Verbindung prüfen",
-  "ChatError.insufficient_funds": "Unzureichendes Guthaben, um diese Anfrage auszuführen.",
-  "ChatError.aborted": "Anfrage wurde abgebrochen",
   "ConfigurationError": "Die Konfiguration muss in der Eigenschaft 'mcpServers' platziert werden",
   "InvalidJsonFormat": "Ungültiges JSON-Format",
   "LocalServersNotSupportedInWebEditor": "Lokale MCP-Server werden im Web-Editor nicht unterstützt. Bitte verwenden Sie nur HTTP-Server.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Wissensdatenbanken trennen",
   "ConnectedSkills": "Skills in diesem Chat",
   "NoConnectedSkills": "Mit diesem Chat sind keine Skills verbunden",
-  "NoMatchingSkills": "Keine Skills passen zu „{{query}}“"
+  "NoMatchingSkills": "Keine Skills passen zu „{{query}}“",
+  "ChatInterrupted.insufficient_funds": "Antwort unterbrochen: Der KI-Anbieter hat kein Guthaben mehr",
+  "ChatInterrupted.rate_limit": "Antwort unterbrochen: zu viele Anfragen. Versuchen Sie es in einigen Sekunden erneut",
+  "ChatInterrupted.network": "Antwort wegen eines Verbindungsfehlers unterbrochen",
+  "ChatInterrupted.auth": "Anfrage fehlgeschlagen: Zugriff auf das Modell verweigert",
+  "ChatInterrupted.model_not_found": "Anfrage fehlgeschlagen: Das ausgewählte Modell ist nicht verfügbar",
+  "ChatInterrupted.bad_request": "Anfrage fehlgeschlagen: Das Modell konnte die Anfrage nicht verarbeiten",
+  "ChatInterrupted.aborted": "Antwort angehalten",
+  "ChatInterrupted.unknown": "Antwort wegen eines Fehlers unterbrochen"
 }

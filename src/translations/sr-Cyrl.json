@@ -97,13 +97,6 @@
   "CheckInfo": "ВИ ћет може правити грешке. Проверите важне информације.",
   "Error": "Грешка",
   "UnknownError": "Непозната грешка",
-  "ChatError.auth": "Неважећи API кључ",
-  "ChatError.model_not_found": "Изабрани модел није доступан",
-  "ChatError.rate_limit": "Достигнуто ограничење захтева, покушајте ускоро",
-  "ChatError.timeout": "Истекло је време захтева",
-  "ChatError.network": "Мрежна грешка, проверите везу",
-  "ChatError.insufficient_funds": "Недовољно средстава за довршавање овог захтева.",
-  "ChatError.aborted": "Захтев је отказан",
   "ConfigurationError": "Конфигурација мора бити смештена унутар својства 'mcpServers'",
   "InvalidJsonFormat": "Неважећи JSON формат",
   "LocalServersNotSupportedInWebEditor": "Локални MCP сервери нису подржани у веб едитору. Користите само HTTP сервере.",
@@ -180,5 +173,13 @@
   "DisconnectKnowledgeBases": "Одвоји базе знања",
   "ConnectedSkills": "Вештине у овом ћаскању",
   "NoConnectedSkills": "Овом ћаскању није повезана ниједна вештина",
-  "NoMatchingSkills": "Ниједна вештина не одговара „{{query}}“"
+  "NoMatchingSkills": "Ниједна вештина не одговара „{{query}}“",
+  "ChatInterrupted.insufficient_funds": "Одговор је прекинут: добављачу вештачке интелигенције су понестали кредити",
+  "ChatInterrupted.rate_limit": "Одговор је прекинут: превише захтева. Покушајте поново за неколико секунди",
+  "ChatInterrupted.network": "Одговор је прекинут због грешке у вези",
+  "ChatInterrupted.auth": "Захтев није успео: приступ моделу је одбијен",
+  "ChatInterrupted.model_not_found": "Захтев није успео: изабрани модел није доступан",
+  "ChatInterrupted.bad_request": "Захтев није успео: модел није могао да обради захтев",
+  "ChatInterrupted.aborted": "Одговор је заустављен",
+  "ChatInterrupted.unknown": "Одговор је прекинут због грешке"
 }
