@@ -177,5 +177,8 @@
   "SkillsSource": "المهارات",
   "ChangeRooms": "تغيير الغرف",
   "DisconnectRooms": "فصل الغرف",
-  "DisconnectKnowledgeBases": "فصل قواعد المعرفة"
+  "DisconnectKnowledgeBases": "فصل قواعد المعرفة",
+  "ConnectedSkills": "المهارات في هذه الدردشة",
+  "NoConnectedSkills": "لا توجد مهارات متصلة بهذه الدردشة",
+  "NoMatchingSkills": "لا توجد مهارات تطابق “{{query}}”"
 }

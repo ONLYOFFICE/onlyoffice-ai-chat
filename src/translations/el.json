@@ -177,5 +177,8 @@
   "SkillsSource": "Δεξιότητες",
   "ChangeRooms": "Αλλαγή δωματίων",
   "DisconnectRooms": "Αποσύνδεση δωματίων",
-  "DisconnectKnowledgeBases": "Αποσύνδεση βάσεων γνώσεων"
+  "DisconnectKnowledgeBases": "Αποσύνδεση βάσεων γνώσεων",
+  "ConnectedSkills": "Δεξιότητες σε αυτή τη συνομιλία",
+  "NoConnectedSkills": "Δεν υπάρχουν συνδεδεμένες δεξιότητες σε αυτή τη συνομιλία",
+  "NoMatchingSkills": "Καμία δεξιότητα δεν ταιριάζει με «{{query}}»"
 }

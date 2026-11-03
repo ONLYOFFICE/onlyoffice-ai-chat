@@ -177,5 +177,8 @@
   "SkillsSource": "Veštine",
   "ChangeRooms": "Promeni sobe",
   "DisconnectRooms": "Odvoji sobe",
-  "DisconnectKnowledgeBases": "Odvoji baze znanja"
+  "DisconnectKnowledgeBases": "Odvoji baze znanja",
+  "ConnectedSkills": "Veštine u ovom ćaskanju",
+  "NoConnectedSkills": "Ovom ćaskanju nije povezana nijedna veština",
+  "NoMatchingSkills": "Nijedna veština ne odgovara „{{query}}“"
 }

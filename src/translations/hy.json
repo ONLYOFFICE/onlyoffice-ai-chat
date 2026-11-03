@@ -177,5 +177,8 @@
   "SkillsSource": "Հմտություններ",
   "ChangeRooms": "Փոխել սենյակները",
   "DisconnectRooms": "Անջատել սենյակները",
-  "DisconnectKnowledgeBases": "Անջատել գիտելիքների բազաները"
+  "DisconnectKnowledgeBases": "Անջատել գիտելիքների բազաները",
+  "ConnectedSkills": "Այս զրույցի հմտությունները",
+  "NoConnectedSkills": "Այս զրույցին ոչ մի հմտություն միացված չէ",
+  "NoMatchingSkills": "«{{query}}»-ին համապատասխանող հմտություններ չկան"
 }

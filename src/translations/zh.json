@@ -177,5 +177,8 @@
   "SkillsSource": "技能",
   "ChangeRooms": "更改房间",
   "DisconnectRooms": "断开房间连接",
-  "DisconnectKnowledgeBases": "断开知识库连接"
+  "DisconnectKnowledgeBases": "断开知识库连接",
+  "ConnectedSkills": "此聊天中的技能",
+  "NoConnectedSkills": "此聊天未连接任何技能",
+  "NoMatchingSkills": "没有与“{{query}}”匹配的技能"
 }

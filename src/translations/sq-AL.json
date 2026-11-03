@@ -177,5 +177,8 @@
   "SkillsSource": "Aftësitë",
   "ChangeRooms": "Ndrysho dhomat",
   "DisconnectRooms": "Shkëput dhomat",
-  "DisconnectKnowledgeBases": "Shkëput bazat e njohurive"
+  "DisconnectKnowledgeBases": "Shkëput bazat e njohurive",
+  "ConnectedSkills": "Aftësitë në këtë bisedë",
+  "NoConnectedSkills": "Asnjë aftësi nuk është lidhur me këtë bisedë",
+  "NoMatchingSkills": "Asnjë aftësi nuk përputhet me “{{query}}”"
 }

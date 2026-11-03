@@ -68,6 +68,9 @@ vi.mock("../sub-components/ComposerActionSettings", () => ({
 vi.mock("../sub-components/ComposerActionKnowledgeSettings", () => ({
   ComposerActionKnowledgeSettings: () => null,
 }));
+vi.mock("../sub-components/ComposerSkillsMenu", () => ({
+  ComposerSkillsMenu: () => null,
+}));
 
 // The real actions open menus and dialogs through portals; React still
 // bubbles their events through the composer.

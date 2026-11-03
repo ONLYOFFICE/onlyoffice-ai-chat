@@ -177,5 +177,8 @@
   "SkillsSource": "Competenze",
   "ChangeRooms": "Cambia stanze",
   "DisconnectRooms": "Scollega stanze",
-  "DisconnectKnowledgeBases": "Scollega basi di conoscenza"
+  "DisconnectKnowledgeBases": "Scollega basi di conoscenza",
+  "ConnectedSkills": "Competenze in questa chat",
+  "NoConnectedSkills": "Nessuna competenza è collegata a questa chat",
+  "NoMatchingSkills": "Nessuna competenza corrisponde a «{{query}}»"
 }

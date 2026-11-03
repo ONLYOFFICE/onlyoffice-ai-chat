@@ -177,5 +177,8 @@
   "SkillsSource": "스킬",
   "ChangeRooms": "룸 변경",
   "DisconnectRooms": "룸 연결 해제",
-  "DisconnectKnowledgeBases": "지식 베이스 연결 해제"
+  "DisconnectKnowledgeBases": "지식 베이스 연결 해제",
+  "ConnectedSkills": "이 채팅의 스킬",
+  "NoConnectedSkills": "이 채팅에 연결된 스킬이 없습니다",
+  "NoMatchingSkills": "“{{query}}”와 일치하는 스킬이 없습니다"
 }

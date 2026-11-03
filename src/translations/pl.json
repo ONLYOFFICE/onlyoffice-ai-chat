@@ -177,5 +177,8 @@
   "SkillsSource": "Umiejętności",
   "ChangeRooms": "Zmień pokoje",
   "DisconnectRooms": "Odłącz pokoje",
-  "DisconnectKnowledgeBases": "Odłącz bazy wiedzy"
+  "DisconnectKnowledgeBases": "Odłącz bazy wiedzy",
+  "ConnectedSkills": "Umiejętności w tym czacie",
+  "NoConnectedSkills": "Do tego czatu nie podłączono żadnych umiejętności",
+  "NoMatchingSkills": "Żadna umiejętność nie pasuje do „{{query}}”"
 }

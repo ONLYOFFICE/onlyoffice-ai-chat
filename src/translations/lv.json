@@ -177,5 +177,8 @@
   "SkillsSource": "Prasmes",
   "ChangeRooms": "Mainīt istabas",
   "DisconnectRooms": "Atvienot istabas",
-  "DisconnectKnowledgeBases": "Atvienot zināšanu bāzes"
+  "DisconnectKnowledgeBases": "Atvienot zināšanu bāzes",
+  "ConnectedSkills": "Prasmes šajā tērzēšanā",
+  "NoConnectedSkills": "Šai tērzēšanai nav pievienota neviena prasme",
+  "NoMatchingSkills": "Neviena prasme neatbilst “{{query}}”"
 }

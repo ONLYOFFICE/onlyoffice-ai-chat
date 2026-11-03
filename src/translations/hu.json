@@ -177,5 +177,8 @@
   "SkillsSource": "Készségek",
   "ChangeRooms": "Szobák módosítása",
   "DisconnectRooms": "Szobák leválasztása",
-  "DisconnectKnowledgeBases": "Tudásbázisok leválasztása"
+  "DisconnectKnowledgeBases": "Tudásbázisok leválasztása",
+  "ConnectedSkills": "A csevegés képességei",
+  "NoConnectedSkills": "Ehhez a csevegéshez nincs képesség csatlakoztatva",
+  "NoMatchingSkills": "Egy képesség sem felel meg ennek: „{{query}}”"
 }

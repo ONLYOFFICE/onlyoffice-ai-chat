@@ -177,5 +177,8 @@
   "SkillsSource": "Ferdigheter",
   "ChangeRooms": "Endre rom",
   "DisconnectRooms": "Koble fra rom",
-  "DisconnectKnowledgeBases": "Koble fra kunnskapsbaser"
+  "DisconnectKnowledgeBases": "Koble fra kunnskapsbaser",
+  "ConnectedSkills": "Ferdigheter i denne chatten",
+  "NoConnectedSkills": "Ingen ferdigheter er koblet til denne chatten",
+  "NoMatchingSkills": "Ingen ferdigheter samsvarer med «{{query}}»"
 }

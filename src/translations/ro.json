@@ -177,5 +177,8 @@
   "SkillsSource": "Abilități",
   "ChangeRooms": "Schimbare camere",
   "DisconnectRooms": "Deconectare camere",
-  "DisconnectKnowledgeBases": "Deconectare baze de cunoștințe"
+  "DisconnectKnowledgeBases": "Deconectare baze de cunoștințe",
+  "ConnectedSkills": "Abilități în acest chat",
+  "NoConnectedSkills": "Nicio abilitate nu este conectată la acest chat",
+  "NoMatchingSkills": "Nicio abilitate nu corespunde cu „{{query}}”"
 }

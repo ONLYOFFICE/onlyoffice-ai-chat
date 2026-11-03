@@ -1,0 +1,122 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { ConnectedRoomSkill } from "../../../../core/storage";
+
+let mockText = "";
+let mockRoomSkills: ConnectedRoomSkill[] = [];
+let mockDisabled: string[] = [];
+
+vi.mock("@assistant-ui/react", () => ({
+  useComposer: (selector: (s: { text: string }) => unknown) =>
+    selector({ text: mockText }),
+}));
+
+vi.mock("../../../providers/LocalesProvider", () => ({
+  useI18n: () => ({ t: (k: string) => k }),
+}));
+
+vi.mock("../../../store/context", () => ({
+  useStores: () => ({
+    useCloudsStore: (selector: (s: Record<string, unknown>) => unknown) =>
+      selector({ roomSkills: mockRoomSkills, disabledSkillIds: mockDisabled }),
+  }),
+}));
+
+import {
+  ComposerSkillsMenu,
+  filterChatSkills,
+  getSlashQuery,
+} from "../sub-components/ComposerSkillsMenu";
+
+const skill = (
+  id: string,
+  name: string,
+  description: string
+): ConnectedRoomSkill => ({
+  id,
+  name,
+  description,
+  cloud: "docspace",
+  roomId: "10",
+});
+
+const REPORT = skill("1", "sales-report", "Writes the weekly sales report.");
+const GOLLUM = skill("2", "gollum", "Answers every question as Gollum.");
+
+describe("getSlashQuery", () => {
+  it("opens on a slash and one word, and closes on the first space", () => {
+    expect(getSlashQuery("/")).toBe("");
+    expect(getSlashQuery("/rep")).toBe("rep");
+    expect(getSlashQuery("/rep ")).toBeNull();
+    expect(getSlashQuery("hello /")).toBeNull();
+    expect(getSlashQuery("")).toBeNull();
+  });
+});
+
+describe("filterChatSkills", () => {
+  it("drops switched-off skills and matches the name or the description", () => {
+    expect(filterChatSkills([REPORT, GOLLUM], ["2"], "")).toEqual([REPORT]);
+    expect(filterChatSkills([REPORT, GOLLUM], [], "QUESTION")).toEqual([
+      GOLLUM,
+    ]);
+    expect(filterChatSkills([REPORT, GOLLUM], [], "sales")).toEqual([REPORT]);
+  });
+});
+
+describe("ComposerSkillsMenu", () => {
+  beforeEach(() => {
+    mockText = "";
+    mockRoomSkills = [REPORT, GOLLUM];
+    mockDisabled = [];
+  });
+
+  it("renders nothing unless the draft starts with a slash", () => {
+    mockText = "hello";
+    const { container } = render(<ComposerSkillsMenu />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("lists the chat's skills with their descriptions, read-only", () => {
+    mockText = "/";
+    render(<ComposerSkillsMenu />);
+    const items = screen.getAllByTestId("composer-skills-menu-item");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent("sales-report");
+    expect(items[0]).toHaveTextContent("Writes the weekly sales report.");
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("option")).toBeNull();
+  });
+
+  it("filters by the query and says when nothing matches", () => {
+    mockText = "/gol";
+    const { rerender } = render(<ComposerSkillsMenu />);
+    expect(screen.getAllByTestId("composer-skills-menu-item")).toHaveLength(1);
+    mockText = "/zzz";
+    rerender(<ComposerSkillsMenu />);
+    expect(screen.getByTestId("composer-skills-menu-empty")).toHaveTextContent(
+      "NoMatchingSkills"
+    );
+  });
+
+  it("says when no skill is connected", () => {
+    mockText = "/";
+    mockRoomSkills = [];
+    render(<ComposerSkillsMenu />);
+    expect(screen.getByTestId("composer-skills-menu-empty")).toHaveTextContent(
+      "NoConnectedSkills"
+    );
+  });
+
+  it("hides on Escape until the query changes", () => {
+    mockText = "/";
+    const { rerender } = render(<ComposerSkillsMenu />);
+    act(() => {
+      fireEvent.keyDown(window, { key: "Escape" });
+    });
+    expect(screen.queryByTestId("composer-skills-menu")).toBeNull();
+    mockText = "/s";
+    rerender(<ComposerSkillsMenu />);
+    expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
+  });
+});

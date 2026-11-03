@@ -177,5 +177,8 @@
   "SkillsSource": "Färdigheter",
   "ChangeRooms": "Ändra rum",
   "DisconnectRooms": "Koppla från rum",
-  "DisconnectKnowledgeBases": "Koppla från kunskapsbaser"
+  "DisconnectKnowledgeBases": "Koppla från kunskapsbaser",
+  "ConnectedSkills": "Färdigheter i den här chatten",
+  "NoConnectedSkills": "Inga färdigheter är kopplade till den här chatten",
+  "NoMatchingSkills": "Inga färdigheter matchar ”{{query}}”"
 }

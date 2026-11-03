@@ -72,6 +72,9 @@ vi.mock("../sub-components/ComposerActionSettings", () => ({
 vi.mock("../sub-components/ComposerActionKnowledgeSettings", () => ({
   ComposerActionKnowledgeSettings: () => null,
 }));
+vi.mock("../sub-components/ComposerSkillsMenu", () => ({
+  ComposerSkillsMenu: () => null,
+}));
 
 vi.mock("../../../components/file-item", () => ({
   FileItem: () => <div data-testid="file-item" />,

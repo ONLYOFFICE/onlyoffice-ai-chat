@@ -177,5 +177,8 @@
   "SkillsSource": "Zručnosti",
   "ChangeRooms": "Zmeniť miestnosti",
   "DisconnectRooms": "Odpojiť miestnosti",
-  "DisconnectKnowledgeBases": "Odpojiť znalostné bázy"
+  "DisconnectKnowledgeBases": "Odpojiť znalostné bázy",
+  "ConnectedSkills": "Zručnosti v tomto chate",
+  "NoConnectedSkills": "K tomuto chatu nie sú pripojené žiadne zručnosti",
+  "NoMatchingSkills": "Žiadne zručnosti nezodpovedajú „{{query}}“"
 }

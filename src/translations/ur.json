@@ -177,5 +177,8 @@
   "SkillsSource": "مہارتیں",
   "ChangeRooms": "کمرے تبدیل کریں",
   "DisconnectRooms": "کمرے منقطع کریں",
-  "DisconnectKnowledgeBases": "علمی ذخائر منقطع کریں"
+  "DisconnectKnowledgeBases": "علمی ذخائر منقطع کریں",
+  "ConnectedSkills": "اس چیٹ کی مہارتیں",
+  "NoConnectedSkills": "اس چیٹ سے کوئی مہارت منسلک نہیں ہے",
+  "NoMatchingSkills": "“{{query}}” سے مماثل کوئی مہارت نہیں ہے"
 }

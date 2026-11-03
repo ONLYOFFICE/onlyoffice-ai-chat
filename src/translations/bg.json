@@ -177,5 +177,8 @@
   "SkillsSource": "Умения",
   "ChangeRooms": "Промяна на стаите",
   "DisconnectRooms": "Прекъсване на връзката със стаите",
-  "DisconnectKnowledgeBases": "Прекъсване на връзката с базите знания"
+  "DisconnectKnowledgeBases": "Прекъсване на връзката с базите знания",
+  "ConnectedSkills": "Умения в този чат",
+  "NoConnectedSkills": "Към този чат няма свързани умения",
+  "NoMatchingSkills": "Няма умения, съвпадащи с „{{query}}“"
 }

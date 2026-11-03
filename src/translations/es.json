@@ -177,5 +177,8 @@
   "SkillsSource": "Habilidades",
   "ChangeRooms": "Cambiar salas",
   "DisconnectRooms": "Desconectar salas",
-  "DisconnectKnowledgeBases": "Desconectar bases de conocimiento"
+  "DisconnectKnowledgeBases": "Desconectar bases de conocimiento",
+  "ConnectedSkills": "Habilidades en este chat",
+  "NoConnectedSkills": "No hay habilidades conectadas a este chat",
+  "NoMatchingSkills": "Ninguna habilidad coincide con «{{query}}»"
 }

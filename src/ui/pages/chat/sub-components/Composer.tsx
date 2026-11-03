@@ -15,6 +15,7 @@ import { ComposerActionKnowledge } from "./ComposerActionKnowledge";
 import { ComposerActionFolderContext } from "./ComposerActionFolderContext";
 import { ComposerActionSettings } from "./ComposerActionSettings";
 import { ComposerActionKnowledgeSettings } from "./ComposerActionKnowledgeSettings";
+import { ComposerSkillsMenu } from "./ComposerSkillsMenu";
 
 // Coarse-pointer devices (phones, tablets) must not autofocus the input:
 // focusing on mount pops the virtual keyboard over the chat before the user
@@ -156,6 +157,7 @@ const Composer = () => {
       data-testid="composer"
       className="relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-[var(--chat-composer-wrapper-gap,8px)] px-[var(--chat-composer-wrapper-padding-x,12px)] pb-[var(--chat-composer-wrapper-padding-bottom,4px)]"
     >
+      <ComposerSkillsMenu />
       <ComposerPrimitive.Root
         ref={rootRef}
         data-testid="composer-root"

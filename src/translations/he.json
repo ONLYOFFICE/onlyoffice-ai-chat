@@ -177,5 +177,8 @@
   "SkillsSource": "מיומנויות",
   "ChangeRooms": "שנה חדרים",
   "DisconnectRooms": "נתק חדרים",
-  "DisconnectKnowledgeBases": "נתק מאגרי ידע"
+  "DisconnectKnowledgeBases": "נתק מאגרי ידע",
+  "ConnectedSkills": "מיומנויות בצ'אט הזה",
+  "NoConnectedSkills": "אין מיומנויות מחוברות לצ'אט הזה",
+  "NoMatchingSkills": "אין מיומנויות שתואמות ל“{{query}}”"
 }

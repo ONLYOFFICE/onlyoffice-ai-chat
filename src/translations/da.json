@@ -177,5 +177,8 @@
   "SkillsSource": "Færdigheder",
   "ChangeRooms": "Skift rum",
   "DisconnectRooms": "Frakobl rum",
-  "DisconnectKnowledgeBases": "Frakobl vidensbaser"
+  "DisconnectKnowledgeBases": "Frakobl vidensbaser",
+  "ConnectedSkills": "Færdigheder i denne chat",
+  "NoConnectedSkills": "Der er ingen færdigheder tilknyttet denne chat",
+  "NoMatchingSkills": "Ingen færdigheder matcher “{{query}}”"
 }

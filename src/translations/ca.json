@@ -177,5 +177,8 @@
   "SkillsSource": "Habilitats",
   "ChangeRooms": "Canviar sales",
   "DisconnectRooms": "Desconnectar sales",
-  "DisconnectKnowledgeBases": "Desconnectar bases de coneixement"
+  "DisconnectKnowledgeBases": "Desconnectar bases de coneixement",
+  "ConnectedSkills": "Habilitats d'aquest xat",
+  "NoConnectedSkills": "No hi ha cap habilitat connectada a aquest xat",
+  "NoMatchingSkills": "Cap habilitat no coincideix amb «{{query}}»"
 }

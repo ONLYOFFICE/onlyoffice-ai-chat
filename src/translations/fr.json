@@ -177,5 +177,8 @@
   "SkillsSource": "Compétences",
   "ChangeRooms": "Modifier les salles",
   "DisconnectRooms": "Déconnecter les salles",
-  "DisconnectKnowledgeBases": "Déconnecter les bases de connaissances"
+  "DisconnectKnowledgeBases": "Déconnecter les bases de connaissances",
+  "ConnectedSkills": "Compétences de ce chat",
+  "NoConnectedSkills": "Aucune compétence n'est connectée à ce chat",
+  "NoMatchingSkills": "Aucune compétence ne correspond à « {{query}} »"
 }

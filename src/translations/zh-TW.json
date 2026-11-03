@@ -177,5 +177,8 @@
   "SkillsSource": "技能",
   "ChangeRooms": "變更房間",
   "DisconnectRooms": "中斷房間連接",
-  "DisconnectKnowledgeBases": "中斷知識庫連接"
+  "DisconnectKnowledgeBases": "中斷知識庫連接",
+  "ConnectedSkills": "此聊天中的技能",
+  "NoConnectedSkills": "此聊天沒有連接任何技能",
+  "NoMatchingSkills": "沒有符合「{{query}}」的技能"
 }

@@ -177,5 +177,8 @@
   "SkillsSource": "Skills",
   "ChangeRooms": "Räume ändern",
   "DisconnectRooms": "Räume trennen",
-  "DisconnectKnowledgeBases": "Wissensdatenbanken trennen"
+  "DisconnectKnowledgeBases": "Wissensdatenbanken trennen",
+  "ConnectedSkills": "Skills in diesem Chat",
+  "NoConnectedSkills": "Mit diesem Chat sind keine Skills verbunden",
+  "NoMatchingSkills": "Keine Skills passen zu „{{query}}“"
 }

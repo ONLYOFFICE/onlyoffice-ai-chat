@@ -74,6 +74,9 @@ vi.mock("../sub-components/ComposerActionSettings", () => ({
 vi.mock("../sub-components/ComposerActionKnowledgeSettings", () => ({
   ComposerActionKnowledgeSettings: () => null,
 }));
+vi.mock("../sub-components/ComposerSkillsMenu", () => ({
+  ComposerSkillsMenu: () => null,
+}));
 
 vi.mock("../sub-components/ComposerAction", async () => {
   const { ComboBox } = await import("../../../components/combo-box");

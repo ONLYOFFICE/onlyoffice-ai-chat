@@ -177,5 +177,8 @@
   "SkillsSource": "スキル",
   "ChangeRooms": "ルームを変更",
   "DisconnectRooms": "ルームの接続を解除",
-  "DisconnectKnowledgeBases": "ナレッジベースの接続を解除"
+  "DisconnectKnowledgeBases": "ナレッジベースの接続を解除",
+  "ConnectedSkills": "このチャットのスキル",
+  "NoConnectedSkills": "このチャットに接続されているスキルはありません",
+  "NoMatchingSkills": "「{{query}}」に一致するスキルはありません"
 }

@@ -177,5 +177,8 @@
   "SkillsSource": "Taidot",
   "ChangeRooms": "Vaihda huoneet",
   "DisconnectRooms": "Katkaise huoneiden yhteys",
-  "DisconnectKnowledgeBases": "Katkaise tietokantojen yhteys"
+  "DisconnectKnowledgeBases": "Katkaise tietokantojen yhteys",
+  "ConnectedSkills": "Tämän keskustelun taidot",
+  "NoConnectedSkills": "Tähän keskusteluun ei ole liitetty taitoja",
+  "NoMatchingSkills": "Mikään taito ei vastaa hakua ”{{query}}”"
 }

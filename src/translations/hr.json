@@ -177,5 +177,8 @@
   "SkillsSource": "Vještine",
   "ChangeRooms": "Promijeni sobe",
   "DisconnectRooms": "Odspoji sobe",
-  "DisconnectKnowledgeBases": "Odspoji baze znanja"
+  "DisconnectKnowledgeBases": "Odspoji baze znanja",
+  "ConnectedSkills": "Vještine u ovom chatu",
+  "NoConnectedSkills": "Ovom chatu nisu povezane nikakve vještine",
+  "NoMatchingSkills": "Nijedna vještina ne odgovara „{{query}}”"
 }

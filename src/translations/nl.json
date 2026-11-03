@@ -177,5 +177,8 @@
   "SkillsSource": "Vaardigheden",
   "ChangeRooms": "Kamers wijzigen",
   "DisconnectRooms": "Kamers ontkoppelen",
-  "DisconnectKnowledgeBases": "Kennisbanken ontkoppelen"
+  "DisconnectKnowledgeBases": "Kennisbanken ontkoppelen",
+  "ConnectedSkills": "Vaardigheden in deze chat",
+  "NoConnectedSkills": "Er zijn geen vaardigheden aan deze chat gekoppeld",
+  "NoMatchingSkills": "Geen vaardigheden komen overeen met ‘{{query}}’"
 }

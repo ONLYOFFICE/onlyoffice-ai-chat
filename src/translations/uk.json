@@ -177,5 +177,8 @@
   "SkillsSource": "Навички",
   "ChangeRooms": "Змінити кімнати",
   "DisconnectRooms": "Відключити кімнати",
-  "DisconnectKnowledgeBases": "Відключити бази знань"
+  "DisconnectKnowledgeBases": "Відключити бази знань",
+  "ConnectedSkills": "Навички в цьому чаті",
+  "NoConnectedSkills": "До цього чату не підключено жодної навички",
+  "NoMatchingSkills": "Немає навичок, що відповідають «{{query}}»"
 }

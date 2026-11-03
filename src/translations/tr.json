@@ -177,5 +177,8 @@
   "SkillsSource": "Beceriler",
   "ChangeRooms": "Odaları değiştir",
   "DisconnectRooms": "Odaların bağlantısını kes",
-  "DisconnectKnowledgeBases": "Bilgi tabanlarının bağlantısını kes"
+  "DisconnectKnowledgeBases": "Bilgi tabanlarının bağlantısını kes",
+  "ConnectedSkills": "Bu sohbetteki beceriler",
+  "NoConnectedSkills": "Bu sohbete bağlı beceri yok",
+  "NoMatchingSkills": "“{{query}}” ile eşleşen beceri yok"
 }

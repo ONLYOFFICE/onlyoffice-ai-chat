@@ -177,5 +177,8 @@
   "SkillsSource": "Skills",
   "ChangeRooms": "Change rooms",
   "DisconnectRooms": "Disconnect rooms",
-  "DisconnectKnowledgeBases": "Disconnect knowledge bases"
+  "DisconnectKnowledgeBases": "Disconnect knowledge bases",
+  "ConnectedSkills": "Skills in this chat",
+  "NoConnectedSkills": "No skills are connected to this chat",
+  "NoMatchingSkills": "No skills match “{{query}}”"
 }

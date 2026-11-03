@@ -177,5 +177,8 @@
   "SkillsSource": "Kỹ năng",
   "ChangeRooms": "Thay đổi phòng",
   "DisconnectRooms": "Ngắt kết nối phòng",
-  "DisconnectKnowledgeBases": "Ngắt kết nối cơ sở kiến thức"
+  "DisconnectKnowledgeBases": "Ngắt kết nối cơ sở kiến thức",
+  "ConnectedSkills": "Kỹ năng trong cuộc trò chuyện này",
+  "NoConnectedSkills": "Không có kỹ năng nào được kết nối với cuộc trò chuyện này",
+  "NoMatchingSkills": "Không có kỹ năng nào khớp với “{{query}}”"
 }

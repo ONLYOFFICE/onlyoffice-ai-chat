@@ -177,5 +177,8 @@
   "SkillsSource": "Keterampilan",
   "ChangeRooms": "Ubah ruangan",
   "DisconnectRooms": "Putuskan ruangan",
-  "DisconnectKnowledgeBases": "Putuskan basis pengetahuan"
+  "DisconnectKnowledgeBases": "Putuskan basis pengetahuan",
+  "ConnectedSkills": "Keterampilan di obrolan ini",
+  "NoConnectedSkills": "Tidak ada keterampilan yang terhubung ke obrolan ini",
+  "NoMatchingSkills": "Tidak ada keterampilan yang cocok dengan “{{query}}”"
 }
