@@ -44,8 +44,12 @@ export function filterChatSkills(
  * The skills of the current chat, listed above the composer while the draft
  * is "/" or "/query". Read-only: a row is neither picked nor inserted — the
  * model reads a skill on its own when a request matches its description, so
- * the list only shows what the chat can do. It is a dropdown of skill names;
- * hovering a name shows the skill's description. Escape hides the list until
+ * the list only shows what the chat can do. It is a dropdown with one line
+ * per skill: the name, then the description cut to what fits; hovering the
+ * line shows the whole description. Every text in it is 13px, fixed rather
+ * than scaled with the widget's font base, so the host's base size does not
+ * set the menu apart from the DocSpace dropdowns
+ * (`--chat-skills-menu-font-size` overrides it). Escape hides the list until
  * the query changes. The input keeps the focus throughout.
  */
 const ComposerSkillsMenu = () => {
@@ -82,13 +86,13 @@ const ComposerSkillsMenu = () => {
       data-testid="composer-skills-menu"
       className="absolute inset-x-[var(--chat-composer-wrapper-padding-x,12px)] bottom-full z-10 mb-[4px] flex max-h-[var(--chat-skills-menu-max-height,273px)] flex-col overflow-hidden rounded-[4px] border border-[var(--drop-down-menu-border-color)] bg-[var(--drop-down-menu-background-color)] py-[var(--dropdown-menu-padding-y,5px)] shadow-[var(--drop-down-menu-shadow)]"
     >
-      <p className="shrink-0 px-[var(--dropdown-item-padding-start-text,16px)] py-[2px] text-[length:var(--fs-11,11px)] leading-[var(--lh-16,16px)] font-semibold text-[var(--text-tertiary)]">
+      <p className="shrink-0 px-[var(--dropdown-item-padding-start-text,16px)] py-[2px] text-[length:var(--chat-skills-menu-font-size,13px)] leading-[var(--chat-skills-menu-line-height,20px)] text-[var(--text-tertiary)]">
         {t("ConnectedSkills")}
       </p>
       {skills.length === 0 ? (
         <p
           data-testid="composer-skills-menu-empty"
-          className="px-[var(--dropdown-item-padding-start-text,16px)] py-[4px] text-[length:var(--fs-12,12px)] leading-[var(--lh-16,16px)] text-[var(--text-secondary)]"
+          className="px-[var(--dropdown-item-padding-start-text,16px)] py-[2px] text-[length:var(--chat-skills-menu-font-size,13px)] leading-[var(--chat-skills-menu-line-height,20px)] text-[var(--text-secondary)]"
         >
           {hasAny
             ? t("NoMatchingSkills").replace("{{query}}", () => query)
@@ -104,18 +108,27 @@ const ComposerSkillsMenu = () => {
               <TooltipTrigger asChild>
                 <li
                   data-testid="composer-skills-menu-item"
-                  className="flex h-[var(--dropdown-item-height,26px)] min-w-0 cursor-default items-center px-[var(--dropdown-item-padding-start-text,16px)] hover:bg-[var(--drop-down-menu-item-hover-color)]"
+                  className="flex h-[var(--dropdown-item-height,26px)] min-w-0 cursor-default items-center gap-[8px] px-[var(--dropdown-item-padding-start-text,16px)] text-[length:var(--chat-skills-menu-font-size,13px)] leading-[var(--chat-skills-menu-line-height,20px)] hover:bg-[var(--drop-down-menu-item-hover-color)]"
                 >
-                  <span className="truncate text-[length:var(--fs-12,12px)] leading-[var(--lh-16,16px)] text-[var(--drop-down-menu-item-color)]">
+                  <span
+                    data-testid="composer-skills-menu-item-name"
+                    className="max-w-[50%] shrink-0 truncate text-[var(--drop-down-menu-item-color)]"
+                  >
                     {skill.name}
+                  </span>
+                  <span
+                    data-testid="composer-skills-menu-item-description"
+                    className="min-w-0 flex-1 truncate text-[var(--text-tertiary)]"
+                  >
+                    {skill.description}
                   </span>
                 </li>
               </TooltipTrigger>
               <TooltipContent
-                side="right"
-                align="center"
+                side="top"
+                align="start"
                 sideOffset={4}
-                className="max-w-[272px] whitespace-normal break-words"
+                className="max-w-[min(400px,var(--radix-tooltip-content-available-width))] whitespace-normal break-words text-[length:var(--chat-skills-menu-font-size,13px)] leading-[var(--chat-skills-menu-line-height,20px)]"
               >
                 {skill.description}
               </TooltipContent>

@@ -92,12 +92,17 @@ describe("ComposerSkillsMenu", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("lists the chat's skills by name only, read-only", () => {
+  it("lists each skill on one line: its name, then its description", () => {
     mockText = "/";
     render(<ComposerSkillsMenu />);
     const items = screen.getAllByTestId("composer-skills-menu-item");
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent(/^sales-report$/);
+    expect(
+      screen.getAllByTestId("composer-skills-menu-item-name")[0]
+    ).toHaveTextContent(/^sales-report$/);
+    expect(
+      screen.getAllByTestId("composer-skills-menu-item-description")[0]
+    ).toHaveTextContent("Writes the weekly sales report.");
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("option")).toBeNull();
   });
