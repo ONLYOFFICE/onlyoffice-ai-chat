@@ -439,3 +439,61 @@ describe("OpenRouterProvider on a route that rejects reasoning off", () => {
     expect(chatCreateMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("OpenRouterProvider prompt caching", () => {
+  const EPHEMERAL = { type: "ephemeral" };
+
+  beforeEach(() => {
+    chatCreateMock.mockReset();
+  });
+
+  it("marks the system prompt and the last message of a chat round", async () => {
+    chatCreateMock.mockResolvedValueOnce(completedChat());
+    const p = new OpenRouterProvider({
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "sk",
+    });
+    for await (const _ of p.sendMessage({
+      messages: [
+        { role: "user", content: "one" },
+        { role: "assistant", content: "two" },
+        { role: "user", content: "three" },
+      ],
+      model: "anthropic/claude-sonnet-4.5",
+      systemPrompt: "rules",
+      withReasoning: false,
+    }))
+      void _;
+    const payload = chatCreateMock.mock.calls[0]?.[0];
+    expect(payload.messages[0]).toEqual({
+      role: "system",
+      content: [{ type: "text", text: "rules", cache_control: EPHEMERAL }],
+    });
+    expect(payload.messages[1]).toEqual({ role: "user", content: "one" });
+    expect(payload.messages[3].content[0]).toHaveProperty(
+      "cache_control",
+      EPHEMERAL
+    );
+  });
+
+  it("marks only the system prompt of a one-shot call", async () => {
+    chatCreateMock.mockResolvedValueOnce({
+      choices: [{ message: { content: "t" } }],
+    });
+    await new OpenRouterProvider({
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "sk",
+    }).sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "anthropic/claude-sonnet-4.5",
+      systemPrompt: "summarise",
+      withReasoning: false,
+    });
+    const payload = chatCreateMock.mock.calls[0]?.[0];
+    expect(payload.messages[0].content[0]).toHaveProperty(
+      "cache_control",
+      EPHEMERAL
+    );
+    expect(payload.messages[1]).toEqual({ role: "user", content: "q" });
+  });
+});

@@ -11,6 +11,7 @@ import type {
   SendMessageResult,
 } from "../../../shared/send-message-args";
 import type { SendMessageSyncArgs } from "../../../shared/send-message-sync-args";
+import { withCacheControl } from "../cache-control";
 import { OpenAIProvider } from "../openai";
 import { openrouterInfo } from "./info";
 import { checkCredentials, listModels } from "./models";
@@ -19,10 +20,7 @@ import {
   openRouterReasoningFields,
   retryWhenReasoningMandatory,
 } from "./reasoning";
-import {
-  openRouterModalityFields,
-  openRouterRoutingFields,
-} from "./routing";
+import { openRouterModalityFields, openRouterRoutingFields } from "./routing";
 
 /**
  * OpenRouter — aggregates many upstream models behind an OpenAI-compatible
@@ -82,9 +80,18 @@ class OpenRouterProvider extends OpenAIProvider {
    * upstream get the standard depth — see {@link openRouterReasoningFields}.
    */
   /**
-   * Both request shapes retry once at the standard depth when a route the
-   * catalogue calls switchable answers "reasoning is mandatory" to `none` —
-   * see {@link retryWhenReasoningMandatory}.
+   * Both request shapes carry Anthropic-style prompt-caching breakpoints
+   * ({@link withCacheControl}): OpenRouter forwards `cache_control` to the
+   * routes that need an explicit marker (Claude, Gemini) and drops it for
+   * the ones that cache on their own, so the same request serves every
+   * upstream. A one-shot call marks the system prompt alone — its message
+   * is never resent, and a cache write of it would be billed for nothing.
+   * The thread id in `session_id` only keeps the turns on one endpoint; it
+   * does not mark the prefix.
+   *
+   * Both also retry once at the standard depth when a route the catalogue
+   * calls switchable answers "reasoning is mandatory" to `none` — see
+   * {@link retryWhenReasoningMandatory}.
    */
   protected override getStream(params: {
     messages: OpenAI.Chat.ChatCompletionMessageParam[];
@@ -102,7 +109,12 @@ class OpenRouterProvider extends OpenAIProvider {
           getOpenRouterReasoningSupport
         ),
       },
-      (reasoningLevel) => super.getStream({ ...params, reasoningLevel })
+      (reasoningLevel) =>
+        super.getStream({
+          ...params,
+          reasoningLevel,
+          messages: withCacheControl(params.messages),
+        })
     );
   }
 
@@ -121,7 +133,12 @@ class OpenRouterProvider extends OpenAIProvider {
           getOpenRouterReasoningSupport
         ),
       },
-      (reasoningLevel) => super.getCompletion({ ...params, reasoningLevel })
+      (reasoningLevel) =>
+        super.getCompletion({
+          ...params,
+          reasoningLevel,
+          messages: withCacheControl(params.messages, { lastMessage: false }),
+        })
     );
   }
 
