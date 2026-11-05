@@ -20,7 +20,11 @@ import {
   openRouterReasoningFields,
   retryWhenReasoningMandatory,
 } from "./reasoning";
-import { openRouterModalityFields, openRouterRoutingFields } from "./routing";
+import {
+  isClaudeRoute,
+  openRouterModalityFields,
+  openRouterRoutingFields,
+} from "./routing";
 
 /**
  * OpenRouter — aggregates many upstream models behind an OpenAI-compatible
@@ -81,13 +85,17 @@ class OpenRouterProvider extends OpenAIProvider {
    */
   /**
    * Both request shapes carry Anthropic-style prompt-caching breakpoints
-   * ({@link withCacheControl}): OpenRouter forwards `cache_control` to the
-   * routes that need an explicit marker (Claude, Gemini) and drops it for
-   * the ones that cache on their own, so the same request serves every
-   * upstream. A one-shot call marks the system prompt alone — its message
-   * is never resent, and a cache write of it would be billed for nothing.
-   * The thread id in `session_id` only keeps the turns on one endpoint; it
-   * does not mark the prefix.
+   * ({@link withCacheControl}) on Claude routes only. Claude is the one
+   * upstream that caches nothing without an explicit marker; the others
+   * either cache a repeated prefix on their own at no write cost (OpenAI,
+   * DeepSeek, Grok, Gemini 2.5+ implicit caching) or turn a marker into a
+   * paid explicit write (Gemini, Qwen, GPT-5.6+), so marking them would
+   * cost money for nothing. The marker also normalises a string `content`
+   * into a block array, which some routes (Cloudflare Workers AI) reject —
+   * see `openai/messages.ts`. A one-shot call marks the system prompt
+   * alone: its message is never resent, and a cache write of it would be
+   * billed for nothing. The thread id in `session_id` only keeps the turns
+   * on one endpoint; it does not mark the prefix.
    *
    * Both also retry once at the standard depth when a route the catalogue
    * calls switchable answers "reasoning is mandatory" to `none` — see
@@ -113,7 +121,9 @@ class OpenRouterProvider extends OpenAIProvider {
         super.getStream({
           ...params,
           reasoningLevel,
-          messages: withCacheControl(params.messages),
+          messages: isClaudeRoute(params.model)
+            ? withCacheControl(params.messages)
+            : params.messages,
         })
     );
   }
@@ -137,7 +147,9 @@ class OpenRouterProvider extends OpenAIProvider {
         super.getCompletion({
           ...params,
           reasoningLevel,
-          messages: withCacheControl(params.messages, { lastMessage: false }),
+          messages: isClaudeRoute(params.model)
+            ? withCacheControl(params.messages, { lastMessage: false })
+            : params.messages,
         })
     );
   }

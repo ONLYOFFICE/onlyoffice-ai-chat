@@ -496,4 +496,71 @@ describe("OpenRouterProvider prompt caching", () => {
     );
     expect(payload.messages[1]).toEqual({ role: "user", content: "q" });
   });
+
+  it("marks the user turn of a tool round, never the tool result", async () => {
+    chatCreateMock.mockResolvedValueOnce(completedChat());
+    const p = new OpenRouterProvider({
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "sk",
+    });
+    for await (const _ of p.sendMessage({
+      messages: [
+        { role: "user", content: "run it" },
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "call_1",
+              toolName: "t",
+              args: {},
+              result: "ok",
+            },
+          ],
+        },
+      ],
+      model: "anthropic/claude-sonnet-4.5",
+      systemPrompt: "rules",
+      withReasoning: false,
+    }))
+      void _;
+    const payload = chatCreateMock.mock.calls[0]?.[0];
+    const roles = payload.messages.map((m: { role: string }) => m.role);
+    expect(roles).toEqual(["system", "user", "assistant", "tool"]);
+    expect(payload.messages[1].content[0]).toHaveProperty(
+      "cache_control",
+      EPHEMERAL
+    );
+    expect(payload.messages[2]).not.toHaveProperty("cache_control");
+    expect(payload.messages[3]).toEqual({
+      role: "tool",
+      tool_call_id: "call_1",
+      content: "ok",
+    });
+  });
+
+  it("sends a non-Claude route exactly as converted, string content included", async () => {
+    // Gemini, GPT and the rest cache a repeated prefix on their own, and
+    // some routes reject a block-array `content` outright.
+    for (const model of ["google/gemini-2.5-pro", "openai/gpt-5"]) {
+      chatCreateMock.mockReset();
+      chatCreateMock.mockResolvedValueOnce(completedChat());
+      const p = new OpenRouterProvider({
+        baseUrl: "https://openrouter.ai/api/v1",
+        apiKey: "sk",
+      });
+      for await (const _ of p.sendMessage({
+        messages: [{ role: "user", content: "one" }],
+        model,
+        systemPrompt: "rules",
+        withReasoning: false,
+      }))
+        void _;
+      const payload = chatCreateMock.mock.calls[0]?.[0];
+      expect(payload.messages).toEqual([
+        { role: "system", content: "rules" },
+        { role: "user", content: "one" },
+      ]);
+    }
+  });
 });
