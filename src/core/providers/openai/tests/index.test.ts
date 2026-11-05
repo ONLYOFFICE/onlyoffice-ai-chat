@@ -891,3 +891,81 @@ describe("OpenAIProvider", () => {
     });
   });
 });
+
+describe("OpenAIProvider prompt caching", () => {
+  beforeEach(() => {
+    chatCreateMock.mockReset();
+    responsesCreateMock.mockReset();
+  });
+
+  it("sends the thread id as prompt_cache_key on chat completions", async () => {
+    chatCreateMock.mockResolvedValueOnce({
+      choices: [{ message: { content: "t" } }],
+    });
+    await new OpenAIProvider({
+      baseUrl: openaiInfo.baseUrl,
+      apiKey: "sk",
+      sessionId: "thread-42",
+    }).sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "gpt-4o",
+      systemPrompt: "s",
+    });
+    expect(chatCreateMock.mock.calls[0]?.[0]?.prompt_cache_key).toBe(
+      "thread-42"
+    );
+  });
+
+  it("sends it on the Responses API too", async () => {
+    responsesCreateMock.mockResolvedValueOnce({ output_text: "t" });
+    await new OpenAIProvider({
+      baseUrl: openaiInfo.baseUrl,
+      apiKey: "sk",
+      sessionId: "thread-42",
+    }).sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "gpt-5",
+      systemPrompt: "s",
+      useResponsesApi: true,
+    });
+    expect(responsesCreateMock.mock.calls[0]?.[0]?.prompt_cache_key).toBe(
+      "thread-42"
+    );
+  });
+
+  it("omits the field without a thread id", async () => {
+    chatCreateMock.mockResolvedValueOnce({
+      choices: [{ message: { content: "t" } }],
+    });
+    await new OpenAIProvider({
+      baseUrl: openaiInfo.baseUrl,
+      apiKey: "sk",
+    }).sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "gpt-4o",
+      systemPrompt: "s",
+    });
+    expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      "prompt_cache_key"
+    );
+  });
+
+  it("is not sent by an OpenAI-compatible subclass", async () => {
+    class Compatible extends OpenAIProvider {}
+    chatCreateMock.mockResolvedValueOnce({
+      choices: [{ message: { content: "t" } }],
+    });
+    await new Compatible({
+      baseUrl: "http://localhost:1234/v1",
+      apiKey: "",
+      sessionId: "thread-42",
+    }).sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "local",
+      systemPrompt: "s",
+    });
+    expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      "prompt_cache_key"
+    );
+  });
+});

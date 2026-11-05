@@ -30,12 +30,14 @@ export type ProviderCredentials = {
   basedOn?: import("./builtin-provider-type").BuiltinProviderType;
   /**
    * Identifier of the conversation the request belongs to (the thread
-   * id). Forwarded from {@link ActionArgs.threadId} and honoured by two
+   * id). Forwarded from {@link ActionArgs.threadId} and honoured by three
    * providers: ONLYOFFICE sends it as the `x-session-id` header so the
    * backend can correlate the turns of one chat, OpenRouter as the
    * `session_id` body field that pins the turns of one chat to the
-   * endpoint holding the warm cache. Every other provider ignores it, so
-   * no thread id leaks to any other third-party endpoint.
+   * endpoint holding the warm cache, OpenAI as `prompt_cache_key` so the
+   * turns of one chat reach the machine holding the cached prefix. Every
+   * other provider ignores it, so no thread id leaks to any other
+   * third-party endpoint.
    */
   sessionId?: string;
   /**

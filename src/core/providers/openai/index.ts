@@ -147,6 +147,26 @@ class OpenAIProvider extends AbstractBaseProvider {
     return {};
   }
 
+  /**
+   * `prompt_cache_key` for the requests this provider sends — chat
+   * completions and the Responses API alike. OpenAI caches a prompt prefix
+   * on its own, but routes a request to the machine holding that cache by
+   * this key; without it the turns of one thread land on different
+   * machines and miss. The thread id ({@link ProviderCredentials.sessionId})
+   * is the key, so one conversation stays warm.
+   *
+   * Sent by the genuine OpenAI endpoint only. The field is OpenAI's own,
+   * and the OpenAI-compatible backends the subclasses talk to range from
+   * ignoring an unknown field to rejecting the request — a subclass whose
+   * backend honours it overrides this.
+   */
+  protected cacheKeyFields(): Record<string, unknown> {
+    if (this.constructor !== OpenAIProvider) return {};
+    return this.creds.sessionId
+      ? { prompt_cache_key: this.creds.sessionId }
+      : {};
+  }
+
   async *sendMessage(args: SendMessageArgs): AsyncGenerator<SendMessageResult> {
     if (args.useResponsesApi) {
       yield* this.sendMessageResponses(args);
@@ -216,6 +236,7 @@ class OpenAIProvider extends AbstractBaseProvider {
               summary,
             }),
             stream: true,
+            ...this.cacheKeyFields(),
             ...this.extraBody(model),
           } as OpenAI.Responses.ResponseCreateParamsStreaming,
           { signal }
@@ -326,6 +347,7 @@ class OpenAIProvider extends AbstractBaseProvider {
         // backend appends them as one trailing chunk after `finish_reason`.
         stream_options: { include_usage: true },
         ...this.reasoningRequestFields(params.model, params.reasoningLevel),
+        ...this.cacheKeyFields(),
         ...this.extraBody(params.model),
       } as OpenAI.Chat.ChatCompletionCreateParamsStreaming,
       { signal: params.signal }
@@ -384,6 +406,7 @@ class OpenAIProvider extends AbstractBaseProvider {
           // the summary tokens would be billed and discarded.
           ...this.reasoningResponsesFields(model, reasoningLevel),
           stream: false,
+          ...this.cacheKeyFields(),
           ...this.extraBody(model),
         } as OpenAI.Responses.ResponseCreateParamsNonStreaming,
         { signal }
@@ -421,6 +444,7 @@ class OpenAIProvider extends AbstractBaseProvider {
         messages: params.messages,
         ...this.reasoningRequestFields(params.model, params.reasoningLevel),
         stream: false,
+        ...this.cacheKeyFields(),
         ...this.extraBody(params.model),
       } as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming,
       { signal: params.signal }
