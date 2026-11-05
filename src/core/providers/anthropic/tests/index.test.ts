@@ -649,3 +649,83 @@ describe("AnthropicProvider", () => {
     });
   });
 });
+
+describe("AnthropicProvider prompt caching", () => {
+  const EPHEMERAL = { type: "ephemeral" };
+
+  beforeEach(() => {
+    messagesCreateMock.mockReset();
+  });
+
+  it("marks the tools, the system prompt and the last message of a chat round", async () => {
+    messagesCreateMock.mockResolvedValueOnce(
+      iter([makeEv({ type: "message_stop" })])
+    );
+    const p = new AnthropicProvider({
+      baseUrl: "https://api.anthropic.com",
+      apiKey: "sk",
+    });
+    await drain(
+      p.sendMessage({
+        messages: [
+          { role: "user", content: "one" },
+          { role: "assistant", content: "two" },
+          { role: "user", content: "three" },
+        ],
+        model: "claude-3-opus",
+        systemPrompt: "rules",
+        tools: [
+          { name: "a", description: "d", inputSchema: {} },
+          { name: "b", description: "d", inputSchema: {} },
+        ],
+      })
+    );
+    const payload = messagesCreateMock.mock.calls[0]?.[0];
+    expect(payload.system).toEqual([
+      { type: "text", text: "rules", cache_control: EPHEMERAL },
+    ]);
+    expect(payload.tools[0]).not.toHaveProperty("cache_control");
+    expect(payload.tools[1]).toHaveProperty("cache_control", EPHEMERAL);
+    expect(payload.messages[0]).toEqual({ role: "user", content: "one" });
+    expect(payload.messages[2]).toEqual({
+      role: "user",
+      content: [{ type: "text", text: "three", cache_control: EPHEMERAL }],
+    });
+  });
+
+  it("marks only the system prompt of a one-shot call", async () => {
+    messagesCreateMock.mockResolvedValueOnce({
+      content: [{ type: "text", text: "t" }],
+    });
+    const p = new AnthropicProvider({
+      baseUrl: "https://api.anthropic.com",
+      apiKey: "sk",
+    });
+    await expect(
+      p.sendMessageSync({
+        messages: [{ role: "user", content: "q" }],
+        model: "claude-3-opus",
+        systemPrompt: "summarise",
+      })
+    ).resolves.toBe("t");
+    const payload = messagesCreateMock.mock.calls[0]?.[0];
+    expect(payload.system).toEqual([
+      { type: "text", text: "summarise", cache_control: EPHEMERAL },
+    ]);
+    expect(payload.messages[0]).toEqual({ role: "user", content: "q" });
+  });
+
+  it("keeps an empty system prompt as the empty string", async () => {
+    messagesCreateMock.mockResolvedValueOnce(
+      iter([makeEv({ type: "message_stop" })])
+    );
+    const p = new AnthropicProvider({
+      baseUrl: "https://api.anthropic.com",
+      apiKey: "sk",
+    });
+    await drain(
+      p.sendMessage({ messages: [], model: "claude-3-opus", systemPrompt: "" })
+    );
+    expect(messagesCreateMock.mock.calls[0]?.[0]?.system).toBe("");
+  });
+});
