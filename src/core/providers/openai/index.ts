@@ -71,6 +71,21 @@ type OpenAIImageSize =
  */
 const summaryUnsupported = new Set<string>();
 
+/** Host of {@link openaiInfo.baseUrl}; the genuine endpoint. */
+const OPENAI_HOST = new URL(openaiInfo.baseUrl).hostname;
+
+/**
+ * Whether `baseUrl` is OpenAI's own API host — the only endpoint that
+ * gets OpenAI-specific request fields. Anything unparsable is "no".
+ */
+const isOpenAIHost = (baseUrl: string): boolean => {
+  try {
+    return new URL(baseUrl).hostname === OPENAI_HOST;
+  } catch {
+    return false;
+  }
+};
+
 /** A 400 naming `reasoning.summary` — the field, not the request, is the problem. */
 const isSummaryRejection = (error: unknown): boolean => {
   const e = error as { status?: unknown; message?: unknown } | null;
@@ -150,21 +165,22 @@ class OpenAIProvider extends AbstractBaseProvider {
   /**
    * `prompt_cache_key` for the requests this provider sends — chat
    * completions and the Responses API alike. OpenAI caches a prompt prefix
-   * on its own, but routes a request to the machine holding that cache by
-   * this key; without it the turns of one thread land on different
-   * machines and miss. The thread id ({@link ProviderCredentials.sessionId})
-   * is the key, so one conversation stays warm.
+   * on its own, but steers a request towards the machine holding that
+   * cache by this key; without it the turns of one thread may land on
+   * different machines and miss. The thread id
+   * ({@link ProviderCredentials.sessionId}) is the key, so one conversation
+   * stays warm.
    *
-   * Sent by the genuine OpenAI endpoint only. The field is OpenAI's own,
-   * and the OpenAI-compatible backends the subclasses talk to range from
-   * ignoring an unknown field to rejecting the request — a subclass whose
-   * backend honours it overrides this.
+   * Sent to OpenAI's own host only. The field is OpenAI's, and the other
+   * endpoints this class can be pointed at — a profile with an edited base
+   * URL (Azure, a corporate proxy), an External profile whose backend is
+   * whatever the portal configured, the OpenAI-compatible subclasses —
+   * range from ignoring an unknown field to rejecting the request. A
+   * subclass whose backend honours it overrides this.
    */
   protected cacheKeyFields(): Record<string, unknown> {
-    if (this.constructor !== OpenAIProvider) return {};
-    return this.creds.sessionId
-      ? { prompt_cache_key: this.creds.sessionId }
-      : {};
+    if (!this.creds.sessionId || !isOpenAIHost(this.creds.baseUrl)) return {};
+    return { prompt_cache_key: this.creds.sessionId };
   }
 
   async *sendMessage(args: SendMessageArgs): AsyncGenerator<SendMessageResult> {

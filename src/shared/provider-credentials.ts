@@ -35,9 +35,10 @@ export type ProviderCredentials = {
    * backend can correlate the turns of one chat, OpenRouter as the
    * `session_id` body field that pins the turns of one chat to the
    * endpoint holding the warm cache, OpenAI as `prompt_cache_key` so the
-   * turns of one chat reach the machine holding the cached prefix. Every
-   * other provider ignores it, so no thread id leaks to any other
-   * third-party endpoint.
+   * turns of one chat reach the machine holding the cached prefix — to
+   * OpenAI's own host only, never to an edited base URL or an External
+   * backend. Every other provider ignores it, so no thread id leaks to
+   * any other third-party endpoint.
    */
   sessionId?: string;
   /**

@@ -5,6 +5,7 @@ import {
   createMockStream,
   createTextDeltaChunk,
 } from "../../tests/test-utils";
+import { ExternalProvider } from "../../external";
 import { openaiInfo } from "../info";
 import { OpenAIProvider } from "../index";
 
@@ -950,6 +951,42 @@ describe("OpenAIProvider prompt caching", () => {
     );
   });
 
+  it("sends it on the streaming paths", async () => {
+    chatCreateMock.mockResolvedValueOnce(
+      createMockStream([createTextDeltaChunk("hi"), createFinishChunk()])
+    );
+    const p = new OpenAIProvider({
+      baseUrl: openaiInfo.baseUrl,
+      apiKey: "sk",
+      sessionId: "thread-42",
+    });
+    await drain(
+      p.sendMessage({
+        messages: [{ role: "user", content: "q" }],
+        model: "gpt-4o",
+        systemPrompt: "s",
+      })
+    );
+    expect(chatCreateMock.mock.calls[0]?.[0]?.prompt_cache_key).toBe(
+      "thread-42"
+    );
+
+    responsesCreateMock.mockResolvedValueOnce(
+      createMockStream([{ type: "response.completed", response: {} }])
+    );
+    await drain(
+      p.sendMessage({
+        messages: [{ role: "user", content: "q" }],
+        model: "gpt-5",
+        systemPrompt: "s",
+        useResponsesApi: true,
+      })
+    );
+    expect(responsesCreateMock.mock.calls[0]?.[0]?.prompt_cache_key).toBe(
+      "thread-42"
+    );
+  });
+
   it("is not sent by an OpenAI-compatible subclass", async () => {
     class Compatible extends OpenAIProvider {}
     chatCreateMock.mockResolvedValueOnce({
@@ -962,6 +999,52 @@ describe("OpenAIProvider prompt caching", () => {
     }).sendMessageSync({
       messages: [{ role: "user", content: "q" }],
       model: "local",
+      systemPrompt: "s",
+    });
+    expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      "prompt_cache_key"
+    );
+  });
+
+  it("is not sent to another host behind the OpenAI class", async () => {
+    // An edited base URL (Azure, a corporate proxy) or an External profile
+    // based on OpenAI: the class is the genuine one, the backend is not.
+    for (const baseUrl of [
+      "https://my-proxy.example.com/v1",
+      "https://onlyoffice-external.invalid",
+      "not a url",
+    ]) {
+      chatCreateMock.mockReset();
+      chatCreateMock.mockResolvedValueOnce({
+        choices: [{ message: { content: "t" } }],
+      });
+      await new OpenAIProvider({
+        baseUrl,
+        apiKey: "sk",
+        sessionId: "thread-42",
+      }).sendMessageSync({
+        messages: [{ role: "user", content: "q" }],
+        model: "gpt-4o",
+        systemPrompt: "s",
+      });
+      expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+        "prompt_cache_key"
+      );
+    }
+  });
+
+  it("is not sent through an External profile based on OpenAI", async () => {
+    chatCreateMock.mockResolvedValueOnce({
+      choices: [{ message: { content: "t" } }],
+    });
+    await new ExternalProvider({
+      baseUrl: "https://onlyoffice-external.invalid",
+      apiKey: "",
+      basedOn: "openai",
+      sessionId: "thread-42",
+    }).sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "gpt-4o",
       systemPrompt: "s",
     });
     expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
