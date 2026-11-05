@@ -55,6 +55,15 @@ describe("OnlyOfficeProvider", () => {
       const payload = chatCreateMock.mock.calls[0]?.[0];
       expect(payload.reasoning).toEqual({ effort: "high" });
       expect(payload).not.toHaveProperty("reasoning_effort");
+      // One-shot actions share one static prompt, so it is marked for the
+      // Claude backend; the message itself is never resent and is not.
+      expect(payload.messages[0]).toEqual({
+        role: "system",
+        content: [
+          { type: "text", text: "s", cache_control: { type: "ephemeral" } },
+        ],
+      });
+      expect(payload.messages[1]).toEqual({ role: "user", content: "q" });
     });
   });
 

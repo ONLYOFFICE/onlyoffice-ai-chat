@@ -1,10 +1,11 @@
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
 /**
- * Anthropic-style prompt-caching marker. The ONLYOFFICE AI route proxies
- * to Claude behind an OpenAI-compatible facade, so the marker travels as
- * an extra field on individual content blocks — it is not part of the
- * OpenAI wire format and therefore absent from the SDK's types.
+ * Anthropic-style prompt-caching marker for the OpenAI-compatible wire
+ * format. Gateways that front Claude behind `/chat/completions` (the
+ * ONLYOFFICE AI route, OpenRouter) read it off individual content blocks;
+ * it is not part of OpenAI's own wire format and therefore absent from the
+ * SDK's types. A backend that does not know it ignores the field.
  */
 const EPHEMERAL = { type: "ephemeral" } as const;
 
@@ -86,13 +87,23 @@ const markMessage = (message: LooseMessage): LooseMessage => {
  * cache breakpoint; the history before it still is.
  *
  * Both are pure additions to the request body: a backend that ignores
- * `cache_control` sees an otherwise unchanged request.
+ * `cache_control` sees an otherwise unchanged request. The native
+ * Anthropic provider has its own counterpart in `anthropic/cache-control.ts`.
+ *
+ * A one-shot request (`sendMessageSync`) passes `lastMessage: false` and
+ * gets the first breakpoint only: its system prompt is shared by every
+ * call of that action, but the message itself is never sent again, and a
+ * cache write Claude bills at a premium with nothing ever reading it back
+ * would be pure cost.
  *
  * @param messages - Messages as produced by the OpenAI converters.
+ * @param options.lastMessage - Place the second breakpoint on the final
+ *   message. Default `true`; `false` for a request with no follow-up turn.
  * @returns A new array with the markers attached; the input is untouched.
  */
 export const withCacheControl = (
-  messages: ChatCompletionMessageParam[]
+  messages: ChatCompletionMessageParam[],
+  options: { lastMessage?: boolean } = {}
 ): ChatCompletionMessageParam[] => {
   if (messages.length === 0) return messages;
 
@@ -100,10 +111,12 @@ export const withCacheControl = (
 
   // Manual reverse scan: `findLastIndex` needs an ES2023 lib.
   let last = -1;
-  for (let i = loose.length - 1; i >= 0; i--) {
-    if (loose[i].role !== "tool") {
-      last = i;
-      break;
+  if (options.lastMessage !== false) {
+    for (let i = loose.length - 1; i >= 0; i--) {
+      if (loose[i].role !== "tool") {
+        last = i;
+        break;
+      }
     }
   }
 

@@ -11,6 +11,18 @@ const marks = (message: unknown): boolean[] =>
 const EPHEMERAL = { type: "ephemeral" };
 
 describe("withCacheControl", () => {
+  it("marks the system message alone when the last-message breakpoint is off", () => {
+    const out = withCacheControl(
+      [
+        { role: "system", content: "rules" },
+        { role: "user", content: "one" },
+      ] as ChatCompletionMessageParam[],
+      { lastMessage: false }
+    );
+    expect(marks(out[0])).toEqual([true]);
+    expect(out[1]).toEqual({ role: "user", content: "one" });
+  });
+
   it("marks the leading system message and the final message", () => {
     const out = withCacheControl([
       { role: "system", content: "rules" },
