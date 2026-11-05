@@ -125,7 +125,6 @@ export type TranslationKey =
   | "QuestionPrevious"
   | "QuestionSkipped"
   | "QuestionSubmit"
-  | "QuestionTitle"
   | "ReadMore"
   | "RecentFiles"
   | "Regenerate"

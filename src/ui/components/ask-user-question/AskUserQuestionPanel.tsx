@@ -1,11 +1,12 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { readToolCall } from "../../../core/services/ai/tool-call";
 import type { AskUserQuestion } from "../../../shared/ask-user";
 import { readAskUserQuestionsFromCall } from "../../../shared/ask-user";
+import { cn } from "../../../shared/utils";
 import { useComponents } from "../../providers/ComponentsProvider";
 import { useI18n } from "../../providers/LocalesProvider";
 import { useStores } from "../../store/context";
-import { Icon } from "../icon";
 import type { AnswerQuestion } from "./context";
 import { useAnswerQuestion } from "./context";
 
@@ -100,40 +101,59 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
     if (!isFirst) setStep(step - 1);
   };
 
-  // Same row for every option and for "Other": the whole row is the click
-  // target, the radio / checkbox only shows the state. Both render a native
-  // input, so the indicator is `inert` — otherwise each row would be two
-  // tab stops, and a focusable control would sit inside `aria-hidden`.
+  // Same row for every option and for "Other": the radio / checkbox only
+  // shows the state, the label button carries the role and the focus. The
+  // indicator column is a click target too, but stays out of the tab order
+  // and the accessibility tree — both render a native input, so it is
+  // `inert`, which also lets its clicks fall through to the wrapper.
+  // `extra` (the "Other" field) goes under the label, and the indicator then
+  // centres on label and field together.
   const renderRow = (
     key: string,
     label: string,
     isChecked: boolean,
     onSelect: () => void,
-    testId: string
+    testId: string,
+    extra?: ReactNode
   ) => (
-    <button
+    <div
       key={key}
-      type="button"
-      role={current.multiSelect ? "checkbox" : "radio"}
-      aria-checked={isChecked}
-      disabled={isSubmitted}
-      data-testid={testId}
-      onClick={onSelect}
-      className="flex w-full items-start gap-[12px] rounded-[4px] py-[6px] text-start text-[var(--tool-fallback-color)] enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--input-active-border-color)]"
+      className={cn(
+        "flex w-full gap-[12px] py-[6px]",
+        extra ? "items-center" : "items-start"
+      )}
     >
       <span
         aria-hidden
-        inert
-        className="pointer-events-none flex min-h-[24px] shrink-0 items-center"
-      >
-        {current.multiSelect ? (
-          <Checkbox checked={isChecked} />
-        ) : (
-          <RadioButton checked={isChecked} />
+        onClick={isSubmitted ? undefined : onSelect}
+        className={cn(
+          "flex min-h-[24px] shrink-0 items-center",
+          !isSubmitted && "cursor-pointer"
         )}
+      >
+        <span inert className="flex">
+          {current.multiSelect ? (
+            <Checkbox checked={isChecked} />
+          ) : (
+            <RadioButton checked={isChecked} />
+          )}
+        </span>
       </span>
-      <span className="min-w-0 flex-1 break-words leading-[24px]">{label}</span>
-    </button>
+      <div className="flex min-w-0 flex-1 flex-col gap-[8px]">
+        <button
+          type="button"
+          role={current.multiSelect ? "checkbox" : "radio"}
+          aria-checked={isChecked}
+          disabled={isSubmitted}
+          data-testid={testId}
+          onClick={onSelect}
+          className="w-full break-words rounded-[4px] text-start leading-[24px] text-[var(--tool-fallback-color)] enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--input-active-border-color)]"
+        >
+          {label}
+        </button>
+        {extra}
+      </div>
+    </div>
   );
 
   // The previous-item glyph points left; mirrored for the other direction.
@@ -146,10 +166,6 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
       className="flex w-full flex-col gap-[12px] rounded-[4px] border border-[var(--border-divider)] bg-[var(--layout-background-color)] p-[16px] text-[var(--tool-fallback-color)]"
     >
       <div className="flex items-center gap-[8px]">
-        <Icon name="question" size={24} color="var(--text-tertiary)" isStroke />
-        <p className="min-w-0 flex-1 text-[var(--text-tertiary)]">
-          {t("QuestionTitle")}
-        </p>
         {questions.length > 1 ? (
           <div className="flex items-center gap-[4px]">
             <IconButton
@@ -183,6 +199,8 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
         <IconButton
           iconName="btn-close"
           size={24}
+          // Pinned to the end even when there are no step arrows before it.
+          className="ms-auto"
           aria-label={t("Close")}
           data-testid="ask-user-question-close"
           disabled={isSubmitted}
@@ -218,30 +236,30 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
           t("QuestionOther"),
           choice.isOther,
           toggleOther,
-          "ask-user-question-other-option"
+          "ask-user-question-other-option",
+          choice.isOther ? (
+            <input
+              // Remounted per step so the field never shows the previous
+              // question's text while the state catches up.
+              key={step}
+              type="text"
+              autoFocus
+              value={choice.text}
+              disabled={isSubmitted}
+              placeholder={t("QuestionOtherAnswer")}
+              aria-label={t("QuestionOtherAnswer")}
+              data-testid="ask-user-question-other"
+              onChange={(e) => update({ text: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  goNext();
+                }
+              }}
+              className="box-border h-[40px] w-full min-w-0 rounded-[4px] border border-[var(--border-divider)] bg-transparent px-[12px] text-[var(--tool-fallback-color)] outline-none select-text placeholder:text-[var(--text-tertiary)] focus:border-[var(--input-active-border-color)]"
+            />
+          ) : undefined
         )}
-        {choice.isOther ? (
-          <input
-            // Remounted per step so the field never shows the previous
-            // question's text while the state catches up.
-            key={step}
-            type="text"
-            autoFocus
-            value={choice.text}
-            disabled={isSubmitted}
-            placeholder={t("QuestionOtherAnswer")}
-            aria-label={t("QuestionOtherAnswer")}
-            data-testid="ask-user-question-other"
-            onChange={(e) => update({ text: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                goNext();
-              }
-            }}
-            className="ms-[32px] box-border h-[40px] min-w-0 rounded-[4px] border border-[var(--border-divider)] bg-transparent px-[12px] text-[var(--tool-fallback-color)] outline-none select-text placeholder:text-[var(--text-tertiary)] focus:border-[var(--input-active-border-color)]"
-          />
-        ) : null}
       </div>
 
       <div className="flex items-center justify-end gap-[8px]">

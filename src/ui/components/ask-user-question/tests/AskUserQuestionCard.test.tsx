@@ -135,6 +135,25 @@ describe("AskUserQuestionPanel", () => {
     expect(answer).toHaveBeenCalledWith([["Work on a copy"]]);
   });
 
+  it("has no title: the header holds only the step arrows and Close", () => {
+    renderPanel(DOCUMENT_QUESTIONS);
+    expect(screen.queryByText("QuestionTitle")).toBeNull();
+    expect(screen.getByTestId("ask-user-question-progress").textContent).toBe(
+      "1/2"
+    );
+  });
+
+  it("selects a row from its radio / checkbox as well as its label", () => {
+    const answer = renderPanel([COPY_QUESTION]);
+    const label = screen.getByText("Work on a copy");
+    // label button → content column → row; the indicator is the row's first child.
+    const indicator = label.parentElement!.parentElement!.firstElementChild!;
+    fireEvent.click(indicator);
+    expect(checkedLabels()).toEqual(["Work on a copy"]);
+    fireEvent.click(button("ask-user-question-submit"));
+    expect(answer).toHaveBeenCalledWith([["Work on a copy"]]);
+  });
+
   it("shows the field for an own answer only while Other is selected", () => {
     const answer = renderPanel([COPY_QUESTION]);
     expect(screen.queryByTestId("ask-user-question-other")).toBeNull();
