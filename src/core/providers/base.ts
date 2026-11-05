@@ -85,4 +85,12 @@ export interface ProviderConstructor {
    * question synchronously — see `getReasoningSupport` in the registry.
    */
   getReasoningSupport?(model: string): ReasoningSupport;
+  /**
+   * The context window of one of this provider's models, in tokens, when
+   * the provider knows it without a request. Optional: a provider that
+   * omits it is looked up in the shared id-based table
+   * (`core/providers/context-window`), and an id missing there falls back
+   * to the engine's `CompactionOptions.defaultContextWindow`.
+   */
+  getContextWindow?(model: string): number | undefined;
 }

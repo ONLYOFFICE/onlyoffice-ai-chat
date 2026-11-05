@@ -31,6 +31,7 @@ export type ActionArgs = {
     | "useResponsesApi"
     | "useProxy"
     | "reasoningSupport"
+    | "contextWindow"
   >;
   messages: ThreadMessageLike[];
   tools?: TMCPItem[];

@@ -342,6 +342,23 @@ the caller's tools as given.
 
 ---
 
+## Context windows
+
+The engine's [automatic compaction](../services/ai-engine.md#automatic-compaction)
+measures a thread against the model's context window. Where it comes
+from, in order:
+
+| Source | Providers |
+| --- | --- |
+| The catalogue's `context_length`, carried as `Model.contextWindow` and copied onto the profile when it is saved | OpenRouter, ONLYOFFICE |
+| The id-based table in [`context-window.ts`](../../../src/core/providers/context-window.ts) — Claude, GPT, Gemini, Grok, DeepSeek, Mistral, GLM, Llama, Qwen, Kimi and the other open models, matched by pattern so `vendor/model` and the bare id land on the same row | every provider, for a profile saved before the field existed or whose catalogue carries no size |
+| `CompactionOptions.defaultContextWindow` (128k unless the host says otherwise) | a model in neither — typically a local server's custom model |
+
+`getContextWindow(type, model)` in the registry answers synchronously; a
+custom provider can override the table with a static `getContextWindow`.
+
+---
+
 ## Extended thinking depth
 
 Every provider receives the same provider-neutral

@@ -97,6 +97,7 @@ export const AddModelCard = ({
         capabilities: selectedModel?.capabilities,
         reasoning: selectedModel?.reasoning,
         reasoningSupport: selectedModel?.reasoningSupport,
+        contextWindow: selectedModel?.contextWindow,
         isCloudProvider: values.isCloudProvider,
       });
     } catch (e) {
