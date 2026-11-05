@@ -78,13 +78,17 @@ const markMessage = (message: LooseMessage): LooseMessage => {
  *
  * A trailing `tool` message (the round right after a tool call) is left
  * exactly as the converter produced it, and the second breakpoint moves
- * back to the nearest non-`tool` message. In the chat-completion wire
- * format a `tool` message carries a plain string or `text` blocks only;
- * the gateway's OpenAI-to-Anthropic conversion drops any other block type,
- * and an earlier build that emitted a `tool_result`-typed block there made
- * Claude receive an empty tool result — MCP tool output never reached the
- * model. The tool result itself is a single message and is not worth a
- * cache breakpoint; the history before it still is.
+ * back to the nearest message that can carry one. In the chat-completion
+ * wire format a `tool` message carries a plain string or `text` blocks
+ * only; the gateway's OpenAI-to-Anthropic conversion drops any other block
+ * type, and an earlier build that emitted a `tool_result`-typed block there
+ * made Claude receive an empty tool result — MCP tool output never reached
+ * the model. The tool result itself is a single message and is not worth a
+ * cache breakpoint; the history before it still is. The assistant turn
+ * that issued the calls usually has no text either (`content: ""` next to
+ * `tool_calls`), so the breakpoint keeps walking back, typically to the
+ * user turn that started the round — otherwise an agent loop would resend
+ * its whole history uncached on every round.
  *
  * Both are pure additions to the request body: a backend that ignores
  * `cache_control` sees an otherwise unchanged request. The native
@@ -109,19 +113,24 @@ export const withCacheControl = (
 
   const loose = messages as unknown as LooseMessage[];
 
-  // Manual reverse scan: `findLastIndex` needs an ES2023 lib.
+  // Manual reverse scan: `findLastIndex` needs an ES2023 lib. Stops at the
+  // first message (from the end) that `markMessage` can actually mark.
   let last = -1;
+  let marked: LooseMessage | null = null;
   if (options.lastMessage !== false) {
     for (let i = loose.length - 1; i >= 0; i--) {
-      if (loose[i].role !== "tool") {
+      if (loose[i].role === "tool") continue;
+      const candidate = markMessage(loose[i]);
+      if (candidate !== loose[i]) {
         last = i;
+        marked = candidate;
         break;
       }
     }
   }
 
   const result = loose.map((message, i) => {
-    if (i === last) return markMessage(message);
+    if (i === last && marked) return marked;
     if (i === 0 && message.role === "system") return markMessage(message);
     return message;
   });

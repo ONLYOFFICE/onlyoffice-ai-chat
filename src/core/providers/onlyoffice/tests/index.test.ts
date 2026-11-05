@@ -67,6 +67,53 @@ describe("OnlyOfficeProvider", () => {
     });
   });
 
+  it("marks the user turn of a streamed tool round, never the tool result", async () => {
+    async function* completed() {
+      yield { choices: [{ delta: {}, finish_reason: "stop", index: 0 }] };
+    }
+    chatCreateMock.mockResolvedValueOnce(completed());
+    const p = new OnlyOfficeProvider({
+      baseUrl: "https://internal",
+      apiKey: "k",
+    });
+    for await (const _ of p.sendMessage({
+      messages: [
+        { role: "user", content: "run it" },
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "call_1",
+              toolName: "t",
+              args: {},
+              result: "ok",
+            },
+          ],
+        },
+      ],
+      model: "anthropic/claude-opus-5",
+      systemPrompt: "s",
+      reasoningLevel: "medium",
+    }))
+      void _;
+    const messages = chatCreateMock.mock.calls[0]?.[0]?.messages;
+    expect(messages.map((m: { role: string }) => m.role)).toEqual([
+      "system",
+      "user",
+      "assistant",
+      "tool",
+    ]);
+    expect(messages[1].content[0]).toHaveProperty("cache_control", {
+      type: "ephemeral",
+    });
+    expect(messages[3]).toEqual({
+      role: "tool",
+      tool_call_id: "call_1",
+      content: "ok",
+    });
+  });
+
   it("returns canonical name/baseUrl", () => {
     expect(OnlyOfficeProvider.getName()).toBe(onlyOfficeInfo.name);
     expect(OnlyOfficeProvider.getBaseUrl()).toBe(onlyOfficeInfo.baseUrl);
@@ -162,6 +209,23 @@ describe("OnlyOfficeProvider on a route that rejects reasoning off", () => {
     expect(chatCreateMock.mock.calls[1]?.[0]?.reasoning).toEqual({
       effort: "medium",
     });
+    // Both attempts carry the same two breakpoints, and the retry does
+    // not stack a second marker on the first.
+    for (const call of chatCreateMock.mock.calls) {
+      const messages = call[0].messages;
+      expect(messages[0]).toEqual({
+        role: "system",
+        content: [
+          { type: "text", text: "s", cache_control: { type: "ephemeral" } },
+        ],
+      });
+      expect(messages[1]).toEqual({
+        role: "user",
+        content: [
+          { type: "text", text: "q", cache_control: { type: "ephemeral" } },
+        ],
+      });
+    }
   });
 
   it("retries the one-shot call at the profile's default depth", async () => {
