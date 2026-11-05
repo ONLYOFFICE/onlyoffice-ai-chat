@@ -74,11 +74,12 @@ async function createWithThinking<T>(
 /**
  * Anthropic's native Messages API client.
  *
- * Every request carries prompt-caching breakpoints — on the tool list, the
- * system prompt and the last message (see `./cache-control.ts`). Claude
- * reuses a cached prefix only when the request marks it; the markers are
- * pure additions, so a proxy that ignores them sees an otherwise unchanged
- * request.
+ * Every request carries prompt-caching breakpoints (see
+ * `./cache-control.ts`): a chat round marks the tool list, the system
+ * prompt and the last message; a one-shot call marks the system prompt
+ * only. Claude reuses a cached prefix only when the request marks it; the
+ * markers are pure additions, so a proxy that ignores them sees an
+ * otherwise unchanged request.
  */
 class AnthropicProvider extends AbstractBaseProvider {
   protected client: Anthropic;
