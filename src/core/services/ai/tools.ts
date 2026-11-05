@@ -136,7 +136,13 @@ export async function buildToolContext(
     (t) => t.enabled !== false && !isDisabledByPrefs(t, disabled)
   );
   const adapterTools = flattenAndFilter(grouped, disabled);
-  const mergedTools = mergeToolsByName(adapterTools, enabledUserTools);
+  // Sorted by name: the tool list heads the prefix the model caches, and
+  // the sources answer in whatever order they like (an MCP server's
+  // `tools/list`, the adapter's group map). Any reshuffle between two
+  // rounds would invalidate the whole cached prefix, history included.
+  const mergedTools = mergeToolsByName(adapterTools, enabledUserTools).sort(
+    (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+  );
 
   const systemToolNames = new Set<string>();
   for (const type of systemServerTypes) {
