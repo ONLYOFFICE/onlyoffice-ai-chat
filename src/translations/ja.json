@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "プロンプトを「{{folder}}」に保存しました",
   "WebSearchKeySaved": "APIキーを保存しました。",
   "WebSearchAvailable": "AI チャットでWeb検索を利用できます。",
-  "Close": "閉じる"
+  "Close": "閉じる",
+  "QuestionOther": "その他",
+  "QuestionOtherAnswer": "独自の回答を入力…",
+  "QuestionSubmit": "送信",
+  "QuestionSkipped": "質問をスキップしました",
+  "QuestionNotAnswered": "回答なし",
+  "QuestionNext": "次へ",
+  "QuestionTitle": "質問",
+  "QuestionPrevious": "前へ"
 }

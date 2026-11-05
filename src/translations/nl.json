@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Prompt opgeslagen in “{{folder}}”",
   "WebSearchKeySaved": "API-sleutel opgeslagen.",
   "WebSearchAvailable": "Zoeken op het web is beschikbaar in AI Chat.",
-  "Close": "Sluiten"
+  "Close": "Sluiten",
+  "QuestionOther": "Ander antwoord",
+  "QuestionOtherAnswer": "Typ je eigen antwoord…",
+  "QuestionSubmit": "Verzenden",
+  "QuestionSkipped": "Vraag overgeslagen",
+  "QuestionNotAnswered": "Geen antwoord gegeven",
+  "QuestionNext": "Volgende",
+  "QuestionTitle": "Vraag",
+  "QuestionPrevious": "Vorige"
 }

@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Upit je spremljen u „{{folder}}”",
   "WebSearchKeySaved": "API ključ je spremljen.",
   "WebSearchAvailable": "Pretraživanje weba dostupno je u AI Chat.",
-  "Close": "Zatvori"
+  "Close": "Zatvori",
+  "QuestionOther": "Druga opcija",
+  "QuestionOtherAnswer": "Upišite vlastiti odgovor…",
+  "QuestionSubmit": "Pošalji",
+  "QuestionSkipped": "Pitanje preskočeno",
+  "QuestionNotAnswered": "Nema odgovora",
+  "QuestionNext": "Dalje",
+  "QuestionTitle": "Pitanje",
+  "QuestionPrevious": "Prethodno"
 }

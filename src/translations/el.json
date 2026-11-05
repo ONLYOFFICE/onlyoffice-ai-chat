@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Η οδηγία αποθηκεύτηκε στον φάκελο «{{folder}}»",
   "WebSearchKeySaved": "Το κλειδί API αποθηκεύτηκε.",
   "WebSearchAvailable": "Η αναζήτηση στο διαδίκτυο είναι διαθέσιμη στο AI Chat.",
-  "Close": "Κλείσιμο"
+  "Close": "Κλείσιμο",
+  "QuestionOther": "Άλλη επιλογή",
+  "QuestionOtherAnswer": "Πληκτρολογήστε τη δική σας απάντηση…",
+  "QuestionSubmit": "Υποβολή",
+  "QuestionSkipped": "Η ερώτηση παραλείφθηκε",
+  "QuestionNotAnswered": "Δεν δόθηκε απάντηση",
+  "QuestionNext": "Επόμενο",
+  "QuestionTitle": "Ερώτηση",
+  "QuestionPrevious": "Προηγούμενο"
 }

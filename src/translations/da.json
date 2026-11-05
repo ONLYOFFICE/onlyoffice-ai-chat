@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Prompten er gemt i “{{folder}}”",
   "WebSearchKeySaved": "API-nøglen er gemt.",
   "WebSearchAvailable": "Websøgning er tilgængelig i AI Chat.",
-  "Close": "Luk"
+  "Close": "Luk",
+  "QuestionOther": "Andet svar",
+  "QuestionOtherAnswer": "Skriv dit eget svar…",
+  "QuestionSubmit": "Send",
+  "QuestionSkipped": "Spørgsmål sprunget over",
+  "QuestionNotAnswered": "Intet svar givet",
+  "QuestionNext": "Næste",
+  "QuestionTitle": "Spørgsmål",
+  "QuestionPrevious": "Forrige"
 }

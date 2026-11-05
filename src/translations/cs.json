@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Výzva byla uložena do „{{folder}}“",
   "WebSearchKeySaved": "API klíč byl uložen.",
   "WebSearchAvailable": "Vyhledávání na webu je dostupné v AI Chat.",
-  "Close": "Zavřít"
+  "Close": "Zavřít",
+  "QuestionOther": "Jiná možnost",
+  "QuestionOtherAnswer": "Napište vlastní odpověď…",
+  "QuestionSubmit": "Odeslat",
+  "QuestionSkipped": "Otázka přeskočena",
+  "QuestionNotAnswered": "Bez odpovědi",
+  "QuestionNext": "Další",
+  "QuestionTitle": "Otázka",
+  "QuestionPrevious": "Předchozí"
 }

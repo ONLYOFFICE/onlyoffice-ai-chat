@@ -177,6 +177,21 @@ writes), pass them through `actionArgs.tools` — those surface as
 `tool-call-pending` events for you to handle, and resume via
 `ai.approveToolCall({ ..., result })` / `ai.denyToolCall(...)`.
 
+The chat UI uses this to ask clarifying questions. It sends the
+built-in `ask_user_question` tool (`ASK_USER_TOOL_DEFINITION` in
+`src/shared/ask-user.ts`) with every round. Instead of running anything,
+it shows up to 4 multiple-choice questions in a panel in place of the
+composer (the call itself stays in the thread as a read-only record) and
+resumes with `ai.approveToolCall({ ..., result: { answers: [...] } })`.
+While the tool is in the round, the chat action also appends a short rule
+to the system prompt (`ASK_USER_PROMPT_SECTION`) telling the model to ask
+through the tool rather than in its reply — even under a host `replace`
+prompt. Because it travels as a caller-supplied tool, it works with every
+provider — natively, or through the text tool protocol for profiles with
+`canUseTool: false` — and the engine pauses on it like on any other
+caller tool. A headless consumer that does not render the questions just
+doesn't send the tool; the widget drops it with `disableAskUserTool`.
+
 ### System (server-side) MCP tools
 
 `SystemToolsSource` is a built-in `ToolsAdapter` that connects to

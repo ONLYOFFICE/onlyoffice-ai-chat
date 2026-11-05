@@ -18,6 +18,13 @@ import { useStores } from "../store/context";
 import { useToolsContext } from "../tools/context";
 import useRoundContextEntityId from "./useRoundContextEntityId";
 import logger from "../../shared/logger";
+import type { TMCPItem } from "../../shared/mcp-item";
+import {
+  ASK_USER_TOOL_DEFINITION,
+  buildAskUserResult,
+  isAskUserTool,
+  readAskUserQuestionsFromCall,
+} from "../../shared/ask-user";
 
 type UseMessagesProps = {
   isReady: boolean;
@@ -178,7 +185,21 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     entityId,
     systemPrompt,
     onToolCallApproveResult,
+    disableAskUserTool,
   } = useWidgetConfig();
+  const setPendingQuestion = useServersStore((s) => s.setPendingQuestion);
+  // The clarifying-question tool rides along with the round's own tools: the
+  // engine treats it as a caller-supplied tool and pauses on its call like
+  // any other, so it works for every provider without engine support.
+  const withAskUserTool = useCallback(
+    (tools: TMCPItem[] | undefined): TMCPItem[] | undefined => {
+      if (disableAskUserTool) return tools;
+      const list = tools ?? [];
+      if (list.some((t) => isAskUserTool(t.name))) return list;
+      return [...list, ASK_USER_TOOL_DEFINITION];
+    },
+    [disableAskUserTool]
+  );
   const selectedContextFolder = useCloudsStore((s) => s.selectedContextFolder);
   const roomSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
@@ -218,7 +239,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       actionArgs: {
         isReasoning: extendedThinking,
         reasoningLevel,
-        tools: currentTools(),
+        tools: withAskUserTool(currentTools()),
         toolInstructions: currentToolInstructions(),
         prompt: systemPrompt,
         contextRoom,
@@ -232,6 +253,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       extendedThinking,
       reasoningLevel,
       currentTools,
+      withAskUserTool,
       currentToolInstructions,
       systemPrompt,
       contextRoom,
@@ -753,6 +775,25 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         const toolCall = readToolCall(event.message, event.idx);
         if (!toolCall) return;
 
+        // A clarifying question is not a tool to run: no middleware, no
+        // approval dialog, no auto-allow — the round stays paused until the
+        // user answers the card in the thread (`answerQuestion`). An orphaned
+        // round's thread is off screen; it stays paused in storage instead.
+        if (isAskUserTool(toolCall.toolName)) {
+          // Nothing runs while the card waits, and the composer unlocks once
+          // the paused stream drains — keeping the flag set would hide
+          // "Analyzing" on whatever round the user starts next.
+          setIsToolPending(false);
+          if (isOrphaned()) return;
+          setPendingQuestion({
+            threadId: event.threadId,
+            message: event.message,
+            idx: event.idx,
+            messageId: event.messageId,
+          });
+          return;
+        }
+
         // System tools run on the server: the consumer only approves /
         // denies, never executes locally (no MCP connection in the browser).
         const isServerExecuted = Boolean(event.serverExecuted);
@@ -944,6 +985,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       setIsToolPending,
       setAbortController,
       setManageToolData,
+      setPendingQuestion,
       useMessageStore,
       resumeCommon,
     ]
@@ -956,6 +998,11 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     // only reject a genuinely non-text first block, not an empty one.
     const firstBlock = message.content[0];
     if (firstBlock && firstBlock.type !== "text") return;
+    // Typing a new message instead of answering supersedes the question: the
+    // engine drops the unresolved call from the history it sends.
+    if (useServersStore.getState().pendingQuestion) {
+      setPendingQuestion(undefined);
+    }
 
     let text = firstBlock?.type === "text" ? firstBlock.text : "";
     const originalFiles = [...attachmentFiles];
@@ -1098,7 +1145,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         isReasoning: extendedThinking,
         reasoningLevel,
         signal: controller.signal,
-        tools: freshTools.length > 0 ? freshTools : undefined,
+        tools: withAskUserTool(freshTools.length > 0 ? freshTools : undefined),
         // Read after `getUserTools()`, which waits out the still-connecting
         // servers — before it, a server's notes may not have arrived yet.
         toolInstructions: currentToolInstructions(),
@@ -1305,6 +1352,51 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     resumeCommon,
   ]);
 
+  /**
+   * Answer the pending `ask_user_question` card and resume the round with
+   * the answers as the tool result — one list per question, in the order
+   * asked. `null` (or nothing usable) skips the questions; the model is
+   * told not to assume answers.
+   */
+  const answerQuestion = useCallback(
+    async (answers: string[][] | null) => {
+      const data = useServersStore.getState().pendingQuestion;
+      setPendingQuestion(undefined);
+      if (!data) return;
+
+      // The questions are read off the call itself, so the result names
+      // each one next to its answer no matter what the caller passed.
+      const call = readToolCall(data.message, data.idx);
+      const questions =
+        readAskUserQuestionsFromCall(call?.args, call?.argsText) ?? [];
+      const result = buildAskUserResult(questions, answers);
+      // Show the answer on the card right away; the engine persists the same
+      // result onto the stored message inside `resumeChat`.
+      updateLastMessage(patchToolCallResult(data.message, data.idx, result));
+      setIsToolPending(false);
+
+      const stream = api.ai.approveToolCall({
+        threadId: data.threadId,
+        messageId: data.messageId,
+        idx: data.idx,
+        result,
+        ...resumeCommon(),
+      });
+      await processStream(stream, data.threadId, {
+        hasAssistantPlaceholder: true,
+      });
+    },
+    [
+      api,
+      processStream,
+      setIsToolPending,
+      setPendingQuestion,
+      updateLastMessage,
+      useServersStore,
+      resumeCommon,
+    ]
+  );
+
   const regenerate = useCallback(
     async (parentId: string) => {
       if (!currentProfile) return;
@@ -1312,6 +1404,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
       const state = useMessageStore.getState();
       if (state.isStreamRunning) return;
+      if (useServersStore.getState().pendingQuestion) {
+        setPendingQuestion(undefined);
+      }
 
       const msgs = state.messages;
       // `parentId` is the message id (a uuid) of the user turn to
@@ -1354,7 +1449,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           isReasoning: extendedThinking,
           reasoningLevel,
           signal: controller.signal,
-          tools: freshTools.length > 0 ? freshTools : undefined,
+          tools: withAskUserTool(
+            freshTools.length > 0 ? freshTools : undefined
+          ),
           toolInstructions: currentToolInstructions(),
           prompt: systemPrompt,
           contextRoom,
@@ -1379,6 +1476,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       truncateMessagesAfter,
       useMessageStore,
       useServersStore,
+      setPendingQuestion,
+      withAskUserTool,
     ]
   );
 
@@ -1387,6 +1486,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     regenerate,
     approveToolCall,
     denyToolCall,
+    answerQuestion,
   };
 };
 

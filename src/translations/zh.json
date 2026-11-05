@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "提示词已保存到“{{folder}}”",
   "WebSearchKeySaved": "API 密钥已保存。",
   "WebSearchAvailable": "现在可以在 AI Chat 中使用网络搜索。",
-  "Close": "关闭"
+  "Close": "关闭",
+  "QuestionOther": "其他",
+  "QuestionOtherAnswer": "输入您自己的答案…",
+  "QuestionSubmit": "提交",
+  "QuestionSkipped": "已跳过问题",
+  "QuestionNotAnswered": "未作答",
+  "QuestionNext": "下一步",
+  "QuestionTitle": "问题",
+  "QuestionPrevious": "上一步"
 }

@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Prompt-i u ruajt në “{{folder}}”",
   "WebSearchKeySaved": "Çelësi API u ruajt.",
   "WebSearchAvailable": "Kërkimi në ueb është i disponueshëm në AI Chat.",
-  "Close": "Mbyll"
+  "Close": "Mbyll",
+  "QuestionOther": "Opsion tjetër",
+  "QuestionOtherAnswer": "Shkruani përgjigjen tuaj…",
+  "QuestionSubmit": "Dërgo",
+  "QuestionSkipped": "Pyetja u kapërcye",
+  "QuestionNotAnswered": "Nuk u dha përgjigje",
+  "QuestionNext": "Para",
+  "QuestionTitle": "Pyetje",
+  "QuestionPrevious": "Prapa"
 }

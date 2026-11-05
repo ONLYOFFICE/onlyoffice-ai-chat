@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Prompt salvat în „{{folder}}”",
   "WebSearchKeySaved": "Cheia API a fost salvată.",
   "WebSearchAvailable": "Căutarea pe web este disponibilă în AI Chat.",
-  "Close": "Închide"
+  "Close": "Închide",
+  "QuestionOther": "Altă variantă",
+  "QuestionOtherAnswer": "Scrieți propriul răspuns…",
+  "QuestionSubmit": "Trimite",
+  "QuestionSkipped": "Întrebare omisă",
+  "QuestionNotAnswered": "Niciun răspuns",
+  "QuestionNext": "Înainte",
+  "QuestionTitle": "Întrebare",
+  "QuestionPrevious": "Înapoi"
 }

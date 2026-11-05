@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Prompten har sparats i ”{{folder}}”",
   "WebSearchKeySaved": "API-nyckeln har sparats.",
   "WebSearchAvailable": "Webbsökning är tillgänglig i AI Chat.",
-  "Close": "Stäng"
+  "Close": "Stäng",
+  "QuestionOther": "Annat svar",
+  "QuestionOtherAnswer": "Skriv ditt eget svar…",
+  "QuestionSubmit": "Skicka",
+  "QuestionSkipped": "Frågan hoppades över",
+  "QuestionNotAnswered": "Inget svar",
+  "QuestionNext": "Nästa",
+  "QuestionTitle": "Fråga",
+  "QuestionPrevious": "Föregående"
 }

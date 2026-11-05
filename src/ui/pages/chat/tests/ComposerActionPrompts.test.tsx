@@ -846,7 +846,9 @@ describe("ComposerActionPrompts", () => {
 
   describe("DeletePromptDialog", () => {
     function openDeleteDialog() {
-      mockPrompts = [{ id: "p1", name: "My Prompt", text: "t", folderId: null }];
+      mockPrompts = [
+        { id: "p1", name: "My Prompt", text: "t", folderId: null },
+      ];
       render(<ComposerActionPrompts />);
       const items = mockDropdownItems as {
         text: string;
@@ -902,7 +904,9 @@ describe("ComposerActionPrompts", () => {
     const renderWithHandler = (
       onDeletePrompt: (name: string, id: string) => boolean | Promise<boolean>
     ) => {
-      mockPrompts = [{ id: "p1", name: "My Prompt", text: "t", folderId: null }];
+      mockPrompts = [
+        { id: "p1", name: "My Prompt", text: "t", folderId: null },
+      ];
       render(
         <WidgetConfigProvider config={{ onDeletePrompt }}>
           <ComposerActionPrompts />

@@ -169,6 +169,11 @@ export interface AIChatWidgetProps {
   modelSelectorArrowIcon?: WidgetConfig["modelSelectorArrowIcon"];
   hideToolAllowAlways?: WidgetConfig["hideToolAllowAlways"];
   /**
+   * Stop offering the model the built-in clarifying-question tool. See
+   * {@link WidgetConfig.disableAskUserTool}.
+   */
+  disableAskUserTool?: WidgetConfig["disableAskUserTool"];
+  /**
    * Render the "Add model" form in a two-row (horizontal) layout
    * instead of the default single-column stack. Affects both the
    * Settings → AI Models page and the InitialSetup screen that the
@@ -392,6 +397,7 @@ export const AIChatWidget = React.forwardRef<
       comboBoxArrowIcon,
       modelSelectorArrowIcon,
       hideToolAllowAlways,
+      disableAskUserTool,
       isAddModelCardHorizontal,
       onSettingsClick,
       isSettingsActive,
@@ -440,6 +446,7 @@ export const AIChatWidget = React.forwardRef<
         comboBoxArrowIcon,
         modelSelectorArrowIcon,
         hideToolAllowAlways,
+        disableAskUserTool,
         isAddModelCardHorizontal,
         onSettingsClick,
         isSettingsActive,
@@ -482,6 +489,7 @@ export const AIChatWidget = React.forwardRef<
         comboBoxArrowIcon,
         modelSelectorArrowIcon,
         hideToolAllowAlways,
+        disableAskUserTool,
         isAddModelCardHorizontal,
         onSettingsClick,
         isSettingsActive,

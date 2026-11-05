@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Kehote tallennettu kansioon ”{{folder}}”",
   "WebSearchKeySaved": "API-avain tallennettu.",
   "WebSearchAvailable": "Verkkohaku on käytettävissä: AI-chat.",
-  "Close": "Sulje"
+  "Close": "Sulje",
+  "QuestionOther": "Muu vaihtoehto",
+  "QuestionOtherAnswer": "Kirjoita oma vastauksesi…",
+  "QuestionSubmit": "Lähetä",
+  "QuestionSkipped": "Kysymys ohitettu",
+  "QuestionNotAnswered": "Ei vastausta",
+  "QuestionNext": "Seuraava",
+  "QuestionTitle": "Kysymys",
+  "QuestionPrevious": "Edellinen"
 }

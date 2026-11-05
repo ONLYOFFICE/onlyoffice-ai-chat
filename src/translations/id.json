@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Prompt disimpan ke “{{folder}}”",
   "WebSearchKeySaved": "Kunci API disimpan.",
   "WebSearchAvailable": "Pencarian web tersedia di AI Chat.",
-  "Close": "Tutup"
+  "Close": "Tutup",
+  "QuestionOther": "Pilihan lain",
+  "QuestionOtherAnswer": "Ketik jawaban Anda sendiri…",
+  "QuestionSubmit": "Kirim",
+  "QuestionSkipped": "Pertanyaan dilewati",
+  "QuestionNotAnswered": "Tidak ada jawaban",
+  "QuestionNext": "Berikutnya",
+  "QuestionTitle": "Pertanyaan",
+  "QuestionPrevious": "Sebelumnya"
 }

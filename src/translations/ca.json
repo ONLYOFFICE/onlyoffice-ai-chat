@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "S'ha desat el missatge a «{{folder}}»",
   "WebSearchKeySaved": "S'ha desat la clau API.",
   "WebSearchAvailable": "La cerca web està disponible al Xat d'IA.",
-  "Close": "Tanca"
+  "Close": "Tanca",
+  "QuestionOther": "Una altra opció",
+  "QuestionOtherAnswer": "Escriviu la vostra resposta…",
+  "QuestionSubmit": "Envia",
+  "QuestionSkipped": "Pregunta omesa",
+  "QuestionNotAnswered": "Sense resposta",
+  "QuestionNext": "Següent",
+  "QuestionTitle": "Pregunta",
+  "QuestionPrevious": "Anterior"
 }

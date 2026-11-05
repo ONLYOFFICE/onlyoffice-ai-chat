@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Prompt guardado en «{{folder}}»",
   "WebSearchKeySaved": "Clave de la API guardada.",
   "WebSearchAvailable": "La búsqueda web está disponible en Chat de IA.",
-  "Close": "Cerrar"
+  "Close": "Cerrar",
+  "QuestionOther": "Otra opción",
+  "QuestionOtherAnswer": "Escriba su propia respuesta…",
+  "QuestionSubmit": "Enviar",
+  "QuestionSkipped": "Pregunta omitida",
+  "QuestionNotAnswered": "Sin respuesta",
+  "QuestionNext": "Siguiente",
+  "QuestionTitle": "Pregunta",
+  "QuestionPrevious": "Anterior"
 }

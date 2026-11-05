@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Подканата е запазена в „{{folder}}“",
   "WebSearchKeySaved": "API ключът е запазен.",
   "WebSearchAvailable": "Търсенето в мрежата е достъпно в AI Chat.",
-  "Close": "Затвори"
+  "Close": "Затвори",
+  "QuestionOther": "Друг вариант",
+  "QuestionOtherAnswer": "Въведете свой отговор…",
+  "QuestionSubmit": "Изпрати",
+  "QuestionSkipped": "Въпросът е пропуснат",
+  "QuestionNotAnswered": "Няма отговор",
+  "QuestionNext": "Напред",
+  "QuestionTitle": "Въпрос",
+  "QuestionPrevious": "Назад"
 }

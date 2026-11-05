@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Poziv je shranjen v »{{folder}}«",
   "WebSearchKeySaved": "API ključ je shranjen.",
   "WebSearchAvailable": "Spletno iskanje je na voljo v storitvi AI klepet.",
-  "Close": "Zapri"
+  "Close": "Zapri",
+  "QuestionOther": "Druga možnost",
+  "QuestionOtherAnswer": "Vnesite svoj odgovor…",
+  "QuestionSubmit": "Pošlji",
+  "QuestionSkipped": "Vprašanje preskočeno",
+  "QuestionNotAnswered": "Ni odgovora",
+  "QuestionNext": "Naprej",
+  "QuestionTitle": "Vprašanje",
+  "QuestionPrevious": "Nazaj"
 }

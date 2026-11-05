@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "AI-запит збережено до папки «{{folder}}»",
   "WebSearchKeySaved": "API-ключ збережено.",
   "WebSearchAvailable": "Вебпошук доступний в AI Chat.",
-  "Close": "Закрити"
+  "Close": "Закрити",
+  "QuestionOther": "Інший варіант",
+  "QuestionOtherAnswer": "Введіть власну відповідь…",
+  "QuestionSubmit": "Надіслати",
+  "QuestionSkipped": "Питання пропущено",
+  "QuestionNotAnswered": "Відповіді немає",
+  "QuestionNext": "Далі",
+  "QuestionTitle": "Питання",
+  "QuestionPrevious": "Назад"
 }

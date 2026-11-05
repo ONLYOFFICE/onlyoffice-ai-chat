@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Đã lưu prompt vào “{{folder}}”",
   "WebSearchKeySaved": "Đã lưu khóa API.",
   "WebSearchAvailable": "Tìm kiếm web đã khả dụng trong AI Chat.",
-  "Close": "Đóng"
+  "Close": "Đóng",
+  "QuestionOther": "Lựa chọn khác",
+  "QuestionOtherAnswer": "Nhập câu trả lời của bạn…",
+  "QuestionSubmit": "Gửi",
+  "QuestionSkipped": "Đã bỏ qua câu hỏi",
+  "QuestionNotAnswered": "Chưa có câu trả lời",
+  "QuestionNext": "Tiếp",
+  "QuestionTitle": "Câu hỏi",
+  "QuestionPrevious": "Trước"
 }

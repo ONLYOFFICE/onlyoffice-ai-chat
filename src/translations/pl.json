@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Monit zapisany w folderze „{{folder}}”",
   "WebSearchKeySaved": "Klucz API został zapisany.",
   "WebSearchAvailable": "Wyszukiwanie w sieci jest dostępne w AI Chat.",
-  "Close": "Zamknij"
+  "Close": "Zamknij",
+  "QuestionOther": "Inna odpowiedź",
+  "QuestionOtherAnswer": "Wpisz własną odpowiedź…",
+  "QuestionSubmit": "Wyślij",
+  "QuestionSkipped": "Pytanie pominięte",
+  "QuestionNotAnswered": "Brak odpowiedzi",
+  "QuestionNext": "Dalej",
+  "QuestionTitle": "Pytanie",
+  "QuestionPrevious": "Wstecz"
 }

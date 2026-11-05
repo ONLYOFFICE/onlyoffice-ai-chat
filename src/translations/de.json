@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Prompt in „{{folder}}“ gespeichert",
   "WebSearchKeySaved": "API-Schlüssel gespeichert.",
   "WebSearchAvailable": "Die Websuche ist im AI-Chat verfügbar.",
-  "Close": "Schließen"
+  "Close": "Schließen",
+  "QuestionOther": "Andere Antwort",
+  "QuestionOtherAnswer": "Eigene Antwort eingeben…",
+  "QuestionSubmit": "Senden",
+  "QuestionSkipped": "Frage übersprungen",
+  "QuestionNotAnswered": "Keine Antwort",
+  "QuestionNext": "Weiter",
+  "QuestionTitle": "Frage",
+  "QuestionPrevious": "Zurück"
 }

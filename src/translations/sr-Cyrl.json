@@ -165,5 +165,13 @@
   "PromptSavedToFolder": "Упит је сачуван у „{{folder}}”",
   "WebSearchKeySaved": "API кључ је сачуван.",
   "WebSearchAvailable": "Претрага веба је доступна у AI Chat.",
-  "Close": "Затвори"
+  "Close": "Затвори",
+  "QuestionOther": "Друга опција",
+  "QuestionOtherAnswer": "Унесите сопствени одговор…",
+  "QuestionSubmit": "Пошаљи",
+  "QuestionSkipped": "Питање је прескочено",
+  "QuestionNotAnswered": "Нема одговора",
+  "QuestionNext": "Даље",
+  "QuestionTitle": "Питање",
+  "QuestionPrevious": "Назад"
 }
