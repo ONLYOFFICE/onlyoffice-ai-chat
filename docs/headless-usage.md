@@ -108,9 +108,21 @@ for await (const event of stream) {
     case "thread-title":
       console.log("Auto-titled:", event.title);
       break;
+    case "context-compacted":
+      // With `compaction.enabled` on the engine: the older turns were
+      // folded into event.message, now stored in the thread.
+      break;
   }
 }
 ```
+
+A long thread fills the model's context window eventually. `AIEngine`
+(unless given `compaction: { enabled: false }`) folds the older
+turns into a summary message before the round that would overflow — see
+[Automatic compaction](./core/services/ai-engine.md#automatic-compaction).
+A host that keeps its own history and calls `chat()` directly runs the
+same decision through
+[`compactHistory`](./core/actions/actions.md#compacthistory).
 
 See [`core/services/ai-engine.md`](./core/services/ai-engine.md)
 for the full input/output schema.

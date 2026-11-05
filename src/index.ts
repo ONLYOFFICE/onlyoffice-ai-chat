@@ -138,6 +138,7 @@ export {
   ContextEngine,
   DEFAULT_AI_ROUTES,
   DEFAULT_ASSIGNMENTS_ROUTES,
+  DEFAULT_COMPACTION,
   DEFAULT_CONTEXT_ROUTES,
   READ_SKILL_TOOL,
   SKILLS_TYPE,
@@ -158,6 +159,7 @@ export {
   composeToolsAdapters,
   defaultCanServe,
   meetsRequirements,
+  resolveCompactionOptions,
   toChatError,
   toOpenAIChatCompletionStream,
 } from "./core/services";
@@ -165,6 +167,7 @@ export type {
   AIEngineDeps,
   AIEngineMethod,
   ApproveToolCallInput,
+  CompactionOptions,
   AssignmentMutationResult,
   AssignmentsEngineDeps,
   AssignmentsEngineMethod,

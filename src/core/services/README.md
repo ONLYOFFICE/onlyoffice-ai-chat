@@ -29,7 +29,9 @@ never touches browser-only APIs.
 | [`ContextEngine`](./context/engine.ts)           | `core/services/context`       | Rooms offered as chat context (grouped by cloud) and the skills of a connected room — the optional `StorageAdapter` reads behind the `ServerAPI` bridge |
 
 `AIEngine` composes `AssignmentsEngine` + `ThreadsEngine` to keep
-its three public methods short. `ProfilesEngine.delete` composes
+its three public methods short. Unless `compaction.enabled` is `false`, it
+folds a thread that nears its model's context window into a summary message
+before the round ([`ai/compaction.ts`](./ai/compaction.ts)). `ProfilesEngine.delete` composes
 `AssignmentsEngine` for the cascade. `ToolsEngine` and
 `PromptsEngine` are persistence-only — they don't manage live
 MCP connections (that stays in [`src/tools/`](../../tools)) or

@@ -11,3 +11,22 @@ export { generateImage } from "./image-generation";
 export { recognizeText } from "./ocr";
 export { describeImage } from "./vision";
 export { generateTitle } from "./title";
+export {
+  COMPACTION_PREAMBLE,
+  buildCompactionMessage,
+  compactHistory,
+  compactionMetaOf,
+  compactionSummaryOf,
+  estimateNextRequestTokens,
+  estimateTokens,
+  isCompactionMessage,
+  lastReportedUsage,
+  pickCompactable,
+  shouldCompact,
+  splitAtCompaction,
+} from "./compaction";
+export type {
+  CompactionMeta,
+  CompactionParams,
+  CompactionResult,
+} from "./compaction";

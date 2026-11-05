@@ -12,6 +12,7 @@ import {
   messagesCursorOf,
 } from "../../storage";
 import { chat } from "../../actions/chat";
+import { splitAtCompaction } from "../../actions/compaction";
 import type { ActionArgs } from "../../actions/types";
 import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { StorageAdapter } from "../../storage";
@@ -492,14 +493,16 @@ export async function* resumeChat(
   }
 
   const history = stripUnresolvedToolCalls(
-    isPaginationEnabled(ctx.pagination)
-      ? await drainPages(
-          (count, cursor) =>
-            ctx.storage.messages.readByThread(input.threadId, count, cursor),
-          messagesCursorOf,
-          (m) => m.id ?? ""
-        )
-      : await ctx.storage.messages.readByThread(input.threadId)
+    splitAtCompaction(
+      isPaginationEnabled(ctx.pagination)
+        ? await drainPages(
+            (count, cursor) =>
+              ctx.storage.messages.readByThread(input.threadId, count, cursor),
+            messagesCursorOf,
+            (m) => m.id ?? ""
+          )
+        : await ctx.storage.messages.readByThread(input.threadId)
+    )
   ).filter(hasSendableContent);
 
   const actionArgs: ActionArgs = {

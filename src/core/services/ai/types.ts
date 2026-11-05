@@ -193,6 +193,57 @@ export type AIEngineDeps = {
    * the engine's own {@link ThreadsEngine} unless one is injected.
    */
   resolveSource?: SourceResolver;
+
+  /**
+   * Automatic history compaction. On unless `enabled` is `false`: before a
+   * chat round the engine measures the request it is about to send
+   * against the model's context window and, past the threshold, folds the
+   * older part of the thread into a summary message (see
+   * {@link CompactionOptions}). Pass a function to resolve lazily.
+   */
+  compaction?: CompactionOptions | (() => CompactionOptions);
+};
+
+/**
+ * How {@link AIEngine} compacts a thread that is about to fill its
+ * model's context window.
+ *
+ * The request size is the provider's reported usage of the last round
+ * plus an estimate of what came after it (or a pure estimate when the
+ * provider reports no usage). The window is the profile's
+ * `contextWindow`, else the id-based table (`getContextWindow`), else
+ * {@link CompactionOptions.defaultContextWindow}. Past
+ * `threshold × window` the engine asks the model for a recap of
+ * everything but the newest `keepRecent` messages, stores it as a
+ * user-role message carrying `metadata.custom.compaction`, yields
+ * `context-compacted`, and sends the recap in place of what it covers —
+ * on that round and on every later one, until the next compaction.
+ *
+ * The summary is produced by the thread's own profile unless
+ * `profileId` names another one. A failed summary request is logged and
+ * the round goes ahead on the full history.
+ */
+export type CompactionOptions = {
+  /** Master switch. Default `true`; `false` turns compaction off. */
+  enabled?: boolean;
+  /**
+   * Share of the window at which to compact, `0..1`. Default `0.8`.
+   */
+  threshold?: number;
+  /**
+   * Newest messages kept verbatim behind the summary, extended back to
+   * the nearest user turn. Default `4`.
+   */
+  keepRecent?: number;
+  /**
+   * The window assumed for a model that neither the profile nor the
+   * table knows, in tokens. Default `128000`.
+   */
+  defaultContextWindow?: number;
+  /**
+   * Profile that writes the summary. Default: the thread's own profile.
+   */
+  profileId?: string;
 };
 
 /**
@@ -541,6 +592,19 @@ export type ChatEvent =
       threadId: string;
       title: string;
       profileId?: string;
+    }
+  | {
+      /**
+       * Emitted once per round that compacted the thread, after the
+       * summary message has been persisted and before the assistant
+       * stream starts. `message` is the stored summary (user role, the
+       * compaction marker in `metadata.custom.compaction`); the UI
+       * appends it to the thread and draws it as a divider.
+       */
+      type: "context-compacted";
+      threadId: string;
+      message: ThreadMessageLike;
+      messageId: string;
     };
 
 /**

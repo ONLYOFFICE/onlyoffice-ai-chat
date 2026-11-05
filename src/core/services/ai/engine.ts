@@ -14,6 +14,7 @@ import {
 } from "../../storage";
 import { AttachmentsEngine } from "../attachments";
 import { chat } from "../../actions/chat";
+import { compactionMetaOf, splitAtCompaction } from "../../actions/compaction";
 import { generateTitle } from "../../actions/title";
 import type { SourceScope } from "../../../shared/source-meta";
 import type { ActionArgs } from "../../actions/types";
@@ -33,6 +34,7 @@ import {
   stripUnresolvedToolCalls,
 } from "./stream";
 import { allowAlwaysToken, isAllowAlwaysListed } from "../tools/allow-always";
+import { compactThread, resolveCompactionOptions } from "./compaction";
 import { loadPendingToolCall, readToolCall, resumeChat } from "./tool-call";
 import {
   type AdapterBatchItem,
@@ -348,7 +350,7 @@ export class AIEngine {
 
     if (!isNewThread) {
       priorMessages = stripUnresolvedToolCalls(
-        await this.readAllMessages(threadId)
+        splitAtCompaction(await this.readAllMessages(threadId))
       ).filter(hasSendableContent);
       storedUserMessage = await this.threads.appendUserMessage(
         threadId,
@@ -366,6 +368,26 @@ export class AIEngine {
         message: storedUserMessage,
         messageId,
       };
+
+      // Measured on the history the round would send, before the new user
+      // message: the question of the round is never folded into a summary.
+      // The summary lands after the stored user message, which is why the
+      // request is cut on `coversUntil` rather than on its position.
+      const compacted = await compactThread({
+        storage: this.deps.storage,
+        threadId,
+        actionArgs: {
+          ...input.actionArgs,
+          profile,
+          threadId,
+          ...meta,
+          fetch: this.pickFetch(profile),
+        },
+        messages: priorMessages,
+        options: resolveCompactionOptions(this.deps.compaction),
+      });
+      if (compacted.event) yield compacted.event;
+      priorMessages = compacted.messages;
     } else {
       // Create the thread up-front with a placeholder title so the stream
       // has a stable id to persist messages against. Generate the real
@@ -789,14 +811,55 @@ export class AIEngine {
     }
     if (userIdx < 0) return;
 
+    // A summary is stored after the user message of the round that made
+    // it, so one that covers only turns before the re-rolled message sits
+    // in the tail and must survive the re-roll; one that covers a turn
+    // being re-rolled (a rewind past it) describes an answer that is about
+    // to change and goes with the rest of the tail.
+    const kept = stored.slice(0, userIdx + 1);
+    const keptIds = new Set(kept.map((m) => m.id));
     const tail = stored.slice(userIdx + 1);
+    const keptSummaries: ThreadMessageLike[] = [];
     for (const m of tail) {
+      const meta = compactionMetaOf(m);
+      if (meta && keptIds.has(meta.coversUntil)) {
+        keptSummaries.push(m);
+        continue;
+      }
       if (m.id) await this.deps.storage.messages.delete(m.id);
     }
 
-    const priorMessages = stripUnresolvedToolCalls(
-      stored.slice(0, userIdx + 1)
+    let priorMessages = stripUnresolvedToolCalls(
+      splitAtCompaction([...kept, ...keptSummaries])
     ).filter(hasSendableContent);
+
+    // Same measure as on a fresh round: the re-rolled user message is held
+    // out of the measured history and appended after it, exactly as
+    // `sendWithStream` appends the round's new message — otherwise a
+    // `keepRecent: 0` cut lands past it and the question itself is folded
+    // into the summary, leaving the request without a closing user turn.
+    const last = priorMessages[priorMessages.length - 1];
+    const rerolled =
+      last && last.role === "user" && !compactionMetaOf(last)
+        ? last
+        : undefined;
+    const compacted = await compactThread({
+      storage: this.deps.storage,
+      threadId: input.threadId,
+      actionArgs: {
+        ...input.actionArgs,
+        profile,
+        threadId: input.threadId,
+        ...meta,
+        fetch: this.pickFetch(profile),
+      },
+      messages: rerolled ? priorMessages.slice(0, -1) : priorMessages,
+      options: resolveCompactionOptions(this.deps.compaction),
+    });
+    if (compacted.event) yield compacted.event;
+    priorMessages = rerolled
+      ? [...compacted.messages, rerolled]
+      : compacted.messages;
 
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
