@@ -48,6 +48,18 @@ export interface StreamEndEvent {
 }
 
 /**
+ * Fired when the engine compacted the thread before a round: the older
+ * turns were folded into a summary message, which is now part of the
+ * thread. `message` is that summary (user role, the marker in
+ * `metadata.custom.compaction`).
+ */
+export interface ContextCompactedEvent {
+  threadId: string;
+  messageUID: string;
+  message: ThreadMessageLike;
+}
+
+/**
  * Fired when the provider stream encounters an error and cannot continue.
  */
 export interface StreamErrorEvent {
@@ -320,6 +332,7 @@ export interface ChatCallbacks {
   onStreamEnd?: (data: StreamEndEvent) => void;
   onStreamError?: (data: StreamErrorEvent) => void;
   onStreamStop?: (data: StreamStopEvent) => void;
+  onContextCompacted?: (data: ContextCompactedEvent) => void;
   // Tool calls
   onToolCallPending?: (data: ToolCallPendingEvent) => void;
   onToolCallApproved?: (data: ToolCallApprovedEvent) => void;

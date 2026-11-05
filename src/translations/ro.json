@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Solicitarea a eșuat: modelul selectat nu este disponibil",
   "ChatInterrupted.bad_request": "Solicitarea a eșuat: modelul nu a putut procesa solicitarea",
   "ChatInterrupted.aborted": "Răspuns oprit",
-  "ChatInterrupted.unknown": "Răspuns întrerupt din cauza unei erori"
+  "ChatInterrupted.unknown": "Răspuns întrerupt din cauza unei erori",
+  "ContextCompacted": "Mesajele anterioare au fost condensate într-un rezumat",
+  "ShowSummary": "Afișează rezumatul",
+  "HideSummary": "Ascunde rezumatul"
 }

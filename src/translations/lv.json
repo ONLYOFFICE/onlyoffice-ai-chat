@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Pieprasījums neizdevās: atlasītais modelis nav pieejams",
   "ChatInterrupted.bad_request": "Pieprasījums neizdevās: modelis nevarēja apstrādāt pieprasījumu",
   "ChatInterrupted.aborted": "Atbilde apturēta",
-  "ChatInterrupted.unknown": "Atbilde pārtraukta kļūdas dēļ"
+  "ChatInterrupted.unknown": "Atbilde pārtraukta kļūdas dēļ",
+  "ContextCompacted": "Agrākie ziņojumi tika saspiesti kopsavilkumā",
+  "ShowSummary": "Rādīt kopsavilkumu",
+  "HideSummary": "Slēpt kopsavilkumu"
 }

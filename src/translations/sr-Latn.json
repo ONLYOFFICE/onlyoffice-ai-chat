@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Zahtev nije uspeo: izabrani model nije dostupan",
   "ChatInterrupted.bad_request": "Zahtev nije uspeo: model nije mogao da obradi zahtev",
   "ChatInterrupted.aborted": "Odgovor je zaustavljen",
-  "ChatInterrupted.unknown": "Odgovor je prekinut zbog greške"
+  "ChatInterrupted.unknown": "Odgovor je prekinut zbog greške",
+  "ContextCompacted": "Ranije poruke su sažete u rezime",
+  "ShowSummary": "Prikaži rezime",
+  "HideSummary": "Sakrij rezime"
 }

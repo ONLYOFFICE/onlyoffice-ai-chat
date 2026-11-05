@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "İstek başarısız oldu: seçilen model kullanılamıyor",
   "ChatInterrupted.bad_request": "İstek başarısız oldu: model bu isteği işleyemedi",
   "ChatInterrupted.aborted": "Yanıt durduruldu",
-  "ChatInterrupted.unknown": "Yanıt bir hata nedeniyle kesildi"
+  "ChatInterrupted.unknown": "Yanıt bir hata nedeniyle kesildi",
+  "ContextCompacted": "Önceki iletiler bir özete sıkıştırıldı",
+  "ShowSummary": "Özeti göster",
+  "HideSummary": "Özeti gizle"
 }

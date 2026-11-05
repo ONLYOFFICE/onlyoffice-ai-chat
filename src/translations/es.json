@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "La solicitud ha fallado: el modelo seleccionado no está disponible",
   "ChatInterrupted.bad_request": "La solicitud ha fallado: el modelo no ha podido procesar la solicitud",
   "ChatInterrupted.aborted": "Respuesta detenida",
-  "ChatInterrupted.unknown": "Respuesta interrumpida por un error"
+  "ChatInterrupted.unknown": "Respuesta interrumpida por un error",
+  "ContextCompacted": "Los mensajes anteriores se han condensado en un resumen",
+  "ShowSummary": "Mostrar resumen",
+  "HideSummary": "Ocultar resumen"
 }

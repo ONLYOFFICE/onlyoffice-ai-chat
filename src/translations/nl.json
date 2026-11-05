@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Verzoek mislukt: het geselecteerde model is niet beschikbaar",
   "ChatInterrupted.bad_request": "Verzoek mislukt: het model kon dit verzoek niet verwerken",
   "ChatInterrupted.aborted": "Antwoord gestopt",
-  "ChatInterrupted.unknown": "Antwoord onderbroken door een fout"
+  "ChatInterrupted.unknown": "Antwoord onderbroken door een fout",
+  "ContextCompacted": "Eerdere berichten zijn samengevat",
+  "ShowSummary": "Samenvatting tonen",
+  "HideSummary": "Samenvatting verbergen"
 }

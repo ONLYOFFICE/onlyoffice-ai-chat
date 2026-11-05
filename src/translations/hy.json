@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Հարցումը ձախողվեց․ ընտրված մոդելը հասանելի չէ",
   "ChatInterrupted.bad_request": "Հարցումը ձախողվեց․ մոդելը չկարողացավ մշակել հարցումը",
   "ChatInterrupted.aborted": "Պատասխանը դադարեցվել է",
-  "ChatInterrupted.unknown": "Պատասխանն ընդհատվել է սխալի պատճառով"
+  "ChatInterrupted.unknown": "Պատասխանն ընդհատվել է սխալի պատճառով",
+  "ContextCompacted": "Նախորդ հաղորդագրությունները սեղմվել են ամփոփման մեջ",
+  "ShowSummary": "Ցույց տալ ամփոփումը",
+  "HideSummary": "Թաքցնել ամփոփումը"
 }

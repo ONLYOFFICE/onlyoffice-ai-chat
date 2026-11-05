@@ -12,6 +12,7 @@ import { CallbacksManager, ChatEventBus } from "./ui/providers/EventsProvider";
 import type { ChatCallbacks } from "./ui/providers/EventsProvider";
 import { MiddlewareRunner } from "./core/middleware";
 import type { ChatMiddleware } from "./core/middleware";
+import type { CompactionOptions } from "./core/services";
 import {
   AIEngine,
   AssignmentsEngine,
@@ -235,6 +236,14 @@ export interface AIChatWidgetProps {
    * itself still surface one at a time, each with its own approval.
    */
   parallelToolCalls?: boolean;
+  /**
+   * Fold a thread that nears its model's context window into a summary
+   * before the round (default on). `false` switches
+   * `AIEngineDeps.compaction` off for the in-process engine; an object sets
+   * the threshold and the rest. A remote engine is configured by its own
+   * host.
+   */
+  compaction?: boolean | CompactionOptions;
   /** Optional remote API routing — defaults to in-process engines. */
   apiConfig?: Partial<Pick<ServerAPIConfig, "origin" | "baseUrl" | "headers">>;
   /**
@@ -419,6 +428,7 @@ export const AIChatWidget = React.forwardRef<
       enablePagination,
       toolProgress,
       parallelToolCalls,
+      compaction,
       apiConfig,
       assistantActions,
       composerActions,
@@ -605,6 +615,14 @@ export const AIChatWidget = React.forwardRef<
         ...(enablePagination ? { pagination: true } : {}),
         ...(toolProgress ? { toolProgress: true } : {}),
         ...(parallelToolCalls ? { parallelToolCalls: true } : {}),
+        ...(compaction !== undefined
+          ? {
+              compaction:
+                typeof compaction === "boolean"
+                  ? { enabled: compaction }
+                  : compaction,
+            }
+          : {}),
       });
 
       const ctx: AppContext = {
@@ -665,6 +683,7 @@ export const AIChatWidget = React.forwardRef<
       enablePagination,
       toolProgress,
       parallelToolCalls,
+      compaction,
     ]);
 
     // Tear down MCP servers when this widget instance is replaced (ctx

@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Anfrage fehlgeschlagen: Das ausgewählte Modell ist nicht verfügbar",
   "ChatInterrupted.bad_request": "Anfrage fehlgeschlagen: Das Modell konnte die Anfrage nicht verarbeiten",
   "ChatInterrupted.aborted": "Antwort angehalten",
-  "ChatInterrupted.unknown": "Antwort wegen eines Fehlers unterbrochen"
+  "ChatInterrupted.unknown": "Antwort wegen eines Fehlers unterbrochen",
+  "ContextCompacted": "Frühere Nachrichten wurden zu einer Zusammenfassung verdichtet",
+  "ShowSummary": "Zusammenfassung anzeigen",
+  "HideSummary": "Zusammenfassung ausblenden"
 }

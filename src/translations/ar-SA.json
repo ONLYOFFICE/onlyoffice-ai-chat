@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "فشل الطلب: النموذج المحدد غير متاح",
   "ChatInterrupted.bad_request": "فشل الطلب: تعذّر على النموذج معالجة هذا الطلب",
   "ChatInterrupted.aborted": "تم إيقاف الاستجابة",
-  "ChatInterrupted.unknown": "توقفت الاستجابة بسبب خطأ"
+  "ChatInterrupted.unknown": "توقفت الاستجابة بسبب خطأ",
+  "ContextCompacted": "تم ضغط الرسائل السابقة في ملخص",
+  "ShowSummary": "إظهار الملخص",
+  "HideSummary": "إخفاء الملخص"
 }

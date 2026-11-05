@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Forespørselen mislyktes: den valgte modellen er ikke tilgjengelig",
   "ChatInterrupted.bad_request": "Forespørselen mislyktes: modellen kunne ikke behandle forespørselen",
   "ChatInterrupted.aborted": "Svaret ble stoppet",
-  "ChatInterrupted.unknown": "Svaret ble avbrutt på grunn av en feil"
+  "ChatInterrupted.unknown": "Svaret ble avbrutt på grunn av en feil",
+  "ContextCompacted": "Tidligere meldinger er komprimert til et sammendrag",
+  "ShowSummary": "Vis sammendrag",
+  "HideSummary": "Skjul sammendrag"
 }

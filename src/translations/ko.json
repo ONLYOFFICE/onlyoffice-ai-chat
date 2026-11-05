@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "요청 실패: 선택한 모델을 사용할 수 없습니다",
   "ChatInterrupted.bad_request": "요청 실패: 모델이 이 요청을 처리할 수 없습니다",
   "ChatInterrupted.aborted": "응답이 중지되었습니다",
-  "ChatInterrupted.unknown": "오류로 응답이 중단되었습니다"
+  "ChatInterrupted.unknown": "오류로 응답이 중단되었습니다",
+  "ContextCompacted": "이전 메시지가 요약으로 압축되었습니다",
+  "ShowSummary": "요약 보기",
+  "HideSummary": "요약 숨기기"
 }

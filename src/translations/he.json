@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "הבקשה נכשלה: המודל שנבחר אינו זמין",
   "ChatInterrupted.bad_request": "הבקשה נכשלה: המודל לא הצליח לעבד את הבקשה",
   "ChatInterrupted.aborted": "התשובה נעצרה",
-  "ChatInterrupted.unknown": "התשובה נקטעה בגלל שגיאה"
+  "ChatInterrupted.unknown": "התשובה נקטעה בגלל שגיאה",
+  "ContextCompacted": "ההודעות הקודמות כווצו לסיכום",
+  "ShowSummary": "הצג סיכום",
+  "HideSummary": "הסתר סיכום"
 }

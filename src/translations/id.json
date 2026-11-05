@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Permintaan gagal: model yang dipilih tidak tersedia",
   "ChatInterrupted.bad_request": "Permintaan gagal: model tidak dapat memproses permintaan ini",
   "ChatInterrupted.aborted": "Respons dihentikan",
-  "ChatInterrupted.unknown": "Respons terputus karena kesalahan"
+  "ChatInterrupted.unknown": "Respons terputus karena kesalahan",
+  "ContextCompacted": "Pesan sebelumnya telah dipadatkan menjadi ringkasan",
+  "ShowSummary": "Tampilkan ringkasan",
+  "HideSummary": "Sembunyikan ringkasan"
 }

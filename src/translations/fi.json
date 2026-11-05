@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Pyyntö epäonnistui: valittu malli ei ole käytettävissä",
   "ChatInterrupted.bad_request": "Pyyntö epäonnistui: malli ei pystynyt käsittelemään pyyntöä",
   "ChatInterrupted.aborted": "Vastaus pysäytettiin",
-  "ChatInterrupted.unknown": "Vastaus keskeytyi virheen vuoksi"
+  "ChatInterrupted.unknown": "Vastaus keskeytyi virheen vuoksi",
+  "ContextCompacted": "Aiemmat viestit on tiivistetty yhteenvedoksi",
+  "ShowSummary": "Näytä yhteenveto",
+  "HideSummary": "Piilota yhteenveto"
 }

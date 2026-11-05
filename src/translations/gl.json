@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Produciuse un erro na solicitude: o modelo seleccionado non está dispoñible",
   "ChatInterrupted.bad_request": "Produciuse un erro na solicitude: o modelo non puido procesar a solicitude",
   "ChatInterrupted.aborted": "Resposta detida",
-  "ChatInterrupted.unknown": "Resposta interrompida por un erro"
+  "ChatInterrupted.unknown": "Resposta interrompida por un erro",
+  "ContextCompacted": "As mensaxes anteriores condensáronse nun resumo",
+  "ShowSummary": "Mostrar resumo",
+  "HideSummary": "Ocultar resumo"
 }

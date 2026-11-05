@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Запрос не выполнен: выбранная модель недоступна",
   "ChatInterrupted.bad_request": "Запрос не выполнен: модель не смогла обработать запрос",
   "ChatInterrupted.aborted": "Ответ остановлен",
-  "ChatInterrupted.unknown": "Ответ прерван из-за ошибки"
+  "ChatInterrupted.unknown": "Ответ прерван из-за ошибки",
+  "ContextCompacted": "Ранние сообщения сжаты в краткое содержание",
+  "ShowSummary": "Показать содержание",
+  "HideSummary": "Скрыть содержание"
 }

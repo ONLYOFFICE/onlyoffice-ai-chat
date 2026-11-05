@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "リクエストに失敗しました: 選択したモデルは利用できません",
   "ChatInterrupted.bad_request": "リクエストに失敗しました: モデルがこのリクエストを処理できませんでした",
   "ChatInterrupted.aborted": "応答が停止されました",
-  "ChatInterrupted.unknown": "エラーにより応答が中断されました"
+  "ChatInterrupted.unknown": "エラーにより応答が中断されました",
+  "ContextCompacted": "以前のメッセージは要約に圧縮されました",
+  "ShowSummary": "要約を表示",
+  "HideSummary": "要約を非表示"
 }

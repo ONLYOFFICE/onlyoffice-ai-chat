@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Kërkesa dështoi: modeli i zgjedhur nuk është i disponueshëm",
   "ChatInterrupted.bad_request": "Kërkesa dështoi: modeli nuk mundi ta përpunonte kërkesën",
   "ChatInterrupted.aborted": "Përgjigjja u ndal",
-  "ChatInterrupted.unknown": "Përgjigjja u ndërpre nga një gabim"
+  "ChatInterrupted.unknown": "Përgjigjja u ndërpre nga një gabim",
+  "ContextCompacted": "Mesazhet e mëparshme u përmblodhën",
+  "ShowSummary": "Shfaq përmbledhjen",
+  "HideSummary": "Fshih përmbledhjen"
 }

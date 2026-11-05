@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Запыт не выкананы: выбраная мадэль недаступная",
   "ChatInterrupted.bad_request": "Запыт не выкананы: мадэль не змагла апрацаваць запыт",
   "ChatInterrupted.aborted": "Адказ спынены",
-  "ChatInterrupted.unknown": "Адказ перапынены з-за памылкі"
+  "ChatInterrupted.unknown": "Адказ перапынены з-за памылкі",
+  "ContextCompacted": "Ранейшыя паведамленні сціснуты ў кароткі змест",
+  "ShowSummary": "Паказаць змест",
+  "HideSummary": "Схаваць змест"
 }

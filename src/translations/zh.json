@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "请求失败：所选模型不可用",
   "ChatInterrupted.bad_request": "请求失败：模型无法处理此请求",
   "ChatInterrupted.aborted": "回答已停止",
-  "ChatInterrupted.unknown": "回答因错误而中断"
+  "ChatInterrupted.unknown": "回答因错误而中断",
+  "ContextCompacted": "较早的消息已压缩为摘要",
+  "ShowSummary": "显示摘要",
+  "HideSummary": "隐藏摘要"
 }

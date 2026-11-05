@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "A kérés sikertelen: a kiválasztott modell nem érhető el",
   "ChatInterrupted.bad_request": "A kérés sikertelen: a modell nem tudta feldolgozni a kérést",
   "ChatInterrupted.aborted": "A válasz leállítva",
-  "ChatInterrupted.unknown": "A válasz hiba miatt megszakadt"
+  "ChatInterrupted.unknown": "A válasz hiba miatt megszakadt",
+  "ContextCompacted": "A korábbi üzenetek összefoglalóvá lettek tömörítve",
+  "ShowSummary": "Összefoglaló megjelenítése",
+  "HideSummary": "Összefoglaló elrejtése"
 }

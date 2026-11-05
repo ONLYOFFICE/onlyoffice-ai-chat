@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Požadavek se nezdařil: vybraný model není dostupný",
   "ChatInterrupted.bad_request": "Požadavek se nezdařil: model nedokázal požadavek zpracovat",
   "ChatInterrupted.aborted": "Odpověď zastavena",
-  "ChatInterrupted.unknown": "Odpověď přerušena kvůli chybě"
+  "ChatInterrupted.unknown": "Odpověď přerušena kvůli chybě",
+  "ContextCompacted": "Dřívější zprávy byly zhuštěny do shrnutí",
+  "ShowSummary": "Zobrazit shrnutí",
+  "HideSummary": "Skrýt shrnutí"
 }

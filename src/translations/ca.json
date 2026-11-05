@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "La sol·licitud ha fallat: el model seleccionat no està disponible",
   "ChatInterrupted.bad_request": "La sol·licitud ha fallat: el model no ha pogut processar la sol·licitud",
   "ChatInterrupted.aborted": "Resposta aturada",
-  "ChatInterrupted.unknown": "Resposta interrompuda per un error"
+  "ChatInterrupted.unknown": "Resposta interrompuda per un error",
+  "ContextCompacted": "Els missatges anteriors s'han condensat en un resum",
+  "ShowSummary": "Mostra el resum",
+  "HideSummary": "Amaga el resum"
 }

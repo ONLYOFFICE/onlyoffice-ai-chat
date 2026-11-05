@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Żądanie nie powiodło się: wybrany model jest niedostępny",
   "ChatInterrupted.bad_request": "Żądanie nie powiodło się: model nie mógł przetworzyć żądania",
   "ChatInterrupted.aborted": "Odpowiedź zatrzymana",
-  "ChatInterrupted.unknown": "Odpowiedź przerwana z powodu błędu"
+  "ChatInterrupted.unknown": "Odpowiedź przerwana z powodu błędu",
+  "ContextCompacted": "Wcześniejsze wiadomości zostały skondensowane w podsumowanie",
+  "ShowSummary": "Pokaż podsumowanie",
+  "HideSummary": "Ukryj podsumowanie"
 }

@@ -1,6 +1,7 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type { AppContext } from "../../app-context";
+import { isCompactionMessage } from "../../core/actions/compaction/history";
 import {
   PAGE_SIZE,
   drainPages,
@@ -128,10 +129,13 @@ export interface MessageStoreState {
 // The LAST user message decides the thread's context: a stamped message
 // marks an agent round, a later unstamped one marks the return to a plain
 // conversation — so absence on the newest user message means "no context".
+// A compaction summary is stored with user role but carries no stamp and is
+// not something the user sent, so it is skipped: otherwise every thread
+// reopened after a compaction round would read as a plain conversation.
 function deriveThreadContext(messages: ThreadMessageLike[]): string | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i];
-    if (message.role !== "user") continue;
+    if (message.role !== "user" || isCompactionMessage(message)) continue;
     const value = message.metadata?.custom?.["contextEntityId"];
     return typeof value === "string" ? value : null;
   }

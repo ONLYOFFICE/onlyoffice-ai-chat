@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Заявката не е изпълнена: избраният модел не е наличен",
   "ChatInterrupted.bad_request": "Заявката не е изпълнена: моделът не можа да обработи заявката",
   "ChatInterrupted.aborted": "Отговорът е спрян",
-  "ChatInterrupted.unknown": "Отговорът е прекъснат поради грешка"
+  "ChatInterrupted.unknown": "Отговорът е прекъснат поради грешка",
+  "ContextCompacted": "По-ранните съобщения са обобщени",
+  "ShowSummary": "Покажи обобщението",
+  "HideSummary": "Скрий обобщението"
 }

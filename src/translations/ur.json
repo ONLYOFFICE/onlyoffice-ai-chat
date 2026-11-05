@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "درخواست ناکام: منتخب ماڈل دستیاب نہیں ہے",
   "ChatInterrupted.bad_request": "درخواست ناکام: ماڈل اس درخواست پر کارروائی نہیں کر سکا",
   "ChatInterrupted.aborted": "جواب روک دیا گیا",
-  "ChatInterrupted.unknown": "خرابی کی وجہ سے جواب رک گیا"
+  "ChatInterrupted.unknown": "خرابی کی وجہ سے جواب رک گیا",
+  "ContextCompacted": "پہلے کے پیغامات کو خلاصے میں سمیٹ دیا گیا ہے",
+  "ShowSummary": "خلاصہ دکھائیں",
+  "HideSummary": "خلاصہ چھپائیں"
 }

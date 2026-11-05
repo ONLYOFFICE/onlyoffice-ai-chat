@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Το αίτημα απέτυχε: το επιλεγμένο μοντέλο δεν είναι διαθέσιμο",
   "ChatInterrupted.bad_request": "Το αίτημα απέτυχε: το μοντέλο δεν μπόρεσε να επεξεργαστεί το αίτημα",
   "ChatInterrupted.aborted": "Η απάντηση σταμάτησε",
-  "ChatInterrupted.unknown": "Η απάντηση διακόπηκε λόγω σφάλματος"
+  "ChatInterrupted.unknown": "Η απάντηση διακόπηκε λόγω σφάλματος",
+  "ContextCompacted": "Τα προηγούμενα μηνύματα συμπυκνώθηκαν σε περίληψη",
+  "ShowSummary": "Εμφάνιση περίληψης",
+  "HideSummary": "Απόκρυψη περίληψης"
 }

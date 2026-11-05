@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Yêu cầu thất bại: mô hình đã chọn không khả dụng",
   "ChatInterrupted.bad_request": "Yêu cầu thất bại: mô hình không thể xử lý yêu cầu này",
   "ChatInterrupted.aborted": "Phản hồi đã dừng",
-  "ChatInterrupted.unknown": "Phản hồi bị gián đoạn do lỗi"
+  "ChatInterrupted.unknown": "Phản hồi bị gián đoạn do lỗi",
+  "ContextCompacted": "Các tin nhắn trước đã được rút gọn thành bản tóm tắt",
+  "ShowSummary": "Hiện tóm tắt",
+  "HideSummary": "Ẩn tóm tắt"
 }

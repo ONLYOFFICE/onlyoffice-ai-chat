@@ -664,6 +664,19 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             continue;
           }
 
+          if (event.type === "context-compacted") {
+            // The summary is stored after the user message of the round, so
+            // appending keeps the list in storage order; `UserMessage` draws
+            // it as a divider.
+            addMessage(event.message);
+            callbacksManager.emit("onContextCompacted", {
+              threadId: resolvedThreadId,
+              messageUID: event.messageId,
+              message: event.message,
+            });
+            continue;
+          }
+
           if (event.type === "tool-call-pending") {
             setIsToolPending(true);
             holdBusy();

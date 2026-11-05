@@ -181,5 +181,8 @@
   "ChatInterrupted.model_not_found": "Échec de la requête : le modèle sélectionné n'est pas disponible",
   "ChatInterrupted.bad_request": "Échec de la requête : le modèle n'a pas pu traiter la requête",
   "ChatInterrupted.aborted": "Réponse arrêtée",
-  "ChatInterrupted.unknown": "Réponse interrompue par une erreur"
+  "ChatInterrupted.unknown": "Réponse interrompue par une erreur",
+  "ContextCompacted": "Les messages précédents ont été condensés en un résumé",
+  "ShowSummary": "Afficher le résumé",
+  "HideSummary": "Masquer le résumé"
 }
