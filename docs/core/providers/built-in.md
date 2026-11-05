@@ -314,6 +314,28 @@ Behavioral notes:
 
 ---
 
+## Prompt caching
+
+Every path that can reach Claude marks the request so the model reuses
+its static prefix; the markers are pure additions, so a backend that
+does not know them sees an otherwise unchanged request.
+
+| Provider | What is sent | Where |
+| --- | --- | --- |
+| Anthropic | `cache_control: {type: "ephemeral"}` on the last tool, the `system` prompt (sent as a one-block array) and the last message's last cacheable block — three of the four breakpoints the API allows | [`anthropic/cache-control.ts`](../../../src/core/providers/anthropic/cache-control.ts) |
+| ONLYOFFICE, OpenRouter | OpenAI-format markers on the leading `system` message and the last non-`tool` message; OpenRouter forwards them to the routes that need an explicit marker (Claude, Gemini) and drops them elsewhere | [`cache-control.ts`](../../../src/core/providers/cache-control.ts) |
+| OpenAI | `prompt_cache_key` = the thread id (`ProviderCredentials.sessionId`) on chat completions and the Responses API, so the turns of one thread reach the machine holding the cached prefix. Not sent by the OpenAI-compatible subclasses — override `cacheKeyFields` in one whose backend honours it | [`openai/index.ts`](../../../src/core/providers/openai/index.ts) |
+| External | whatever the `basedOn` provider sends | — |
+| Gemini, DeepSeek, Groq, xAI, Zhipu, local servers | nothing — these cache a repeated prefix on their own | — |
+
+A one-shot action (`sendMessageSync`) marks the tools and the system
+prompt only: every call of the action shares them, while its message is
+sent once and a cache write of it, billed at a premium, would never be
+read back. The engine sends the tool list sorted by name, so the cached
+prefix survives a source answering in a different order.
+
+---
+
 ## Extended thinking depth
 
 Every provider receives the same provider-neutral
