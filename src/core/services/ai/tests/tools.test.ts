@@ -306,6 +306,32 @@ describe("buildToolContext", () => {
     expect(ctx.mergedTools.map((t) => t.name)).toEqual(["legacy_tool"]);
   });
 
+  it("sends the merged tools sorted by name, whatever order the sources answer in", async () => {
+    getWebSearchToolsMock.mockResolvedValue([tool("web_search")]);
+    getImageGenerationToolsMock.mockResolvedValue([]);
+    const adapter: ToolsAdapter = {
+      getTools: vi.fn().mockResolvedValue({
+        zeta: [tool("zeta_tool")],
+        alpha: [tool("beta_tool"), tool("alpha_tool")],
+      }),
+      callTool: vi.fn(),
+    };
+
+    const ctx = await buildToolContext(makeStorage({}), adapter, [
+      { ...tool("mcp_tool"), serverType: "mcp" },
+    ]);
+
+    // The tool list heads the cached prompt prefix; a reshuffle between
+    // two rounds would invalidate it, history included.
+    expect(ctx.mergedTools.map((t) => t.name)).toEqual([
+      "alpha_tool",
+      "beta_tool",
+      "mcp_tool",
+      "web_search",
+      "zeta_tool",
+    ]);
+  });
+
   it("forwards entityId to adapter.getTools", async () => {
     getWebSearchToolsMock.mockResolvedValue([]);
     getImageGenerationToolsMock.mockResolvedValue([]);
