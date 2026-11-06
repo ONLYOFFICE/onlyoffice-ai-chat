@@ -345,8 +345,7 @@ const Thread = () => {
           needs a viewport, not just `AIChatWidget`. Nesting is a no-op when
           the widget already mounted one above. */}
       <ToastProvider>
-        {/* The question card renders deep inside a message; this hands it
-            the answer path without threading it through assistant-ui. */}
+        {/* Hands the clarifying-question panel the answer path. */}
         <AskUserAnswerContext.Provider value={answerQuestion}>
           <ThreadInner />
         </AskUserAnswerContext.Provider>

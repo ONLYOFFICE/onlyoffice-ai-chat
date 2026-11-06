@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import type { ComponentProps } from "react";
 
 const { serversState, messageState } = vi.hoisted(() => ({
   serversState: { pendingQuestion: undefined as unknown },
@@ -21,10 +20,8 @@ vi.mock("../../icon", () => ({
   Icon: ({ name }: { name: string }) => <span data-testid={`icon-${name}`} />,
 }));
 
-import { AskUserQuestionCard, AskUserQuestionPanel, useIsAskingUser } from "..";
+import { AskUserQuestionPanel, useIsAskingUser } from "..";
 import { AskUserAnswerContext } from "../context";
-
-type CardProps = ComponentProps<typeof AskUserQuestionCard>;
 
 const COPY_QUESTION = {
   question: "Edit the original or work on a copy?",
@@ -63,23 +60,6 @@ const pendingFor = (
     ],
   },
 });
-
-const renderCard = (questions: unknown[], props: Partial<CardProps> = {}) => {
-  const args = { questions };
-  render(
-    <AskUserQuestionCard
-      {...({
-        type: "tool-call",
-        toolCallId: "c1",
-        toolName: "ask_user_question",
-        args,
-        argsText: JSON.stringify(args),
-        result: undefined,
-        ...props,
-      } as unknown as CardProps)}
-    />
-  );
-};
 
 const renderPanel = (
   questions: unknown[],
@@ -301,55 +281,5 @@ describe("useIsAskingUser", () => {
     serversState.pendingQuestion = pendingFor("c1", [COPY_QUESTION], "t2");
     renderProbe();
     expect(screen.getByTestId("probe").textContent).toBe("false");
-  });
-});
-
-describe("AskUserQuestionCard", () => {
-  it("lists the questions without controls while they wait for an answer", () => {
-    serversState.pendingQuestion = pendingFor("c1");
-    renderCard(DOCUMENT_QUESTIONS);
-    expect(screen.getByTestId("ask-user-question").dataset.state).toBe(
-      "pending"
-    );
-    expect(screen.getAllByTestId("ask-user-question-text")).toHaveLength(2);
-    expect(screen.queryByTestId("ask-user-question-option")).toBeNull();
-    expect(screen.queryByTestId("ask-user-question-unanswered")).toBeNull();
-  });
-
-  it("reads as unanswered when the paused round waits on another call", () => {
-    serversState.pendingQuestion = pendingFor("other");
-    renderCard([COPY_QUESTION]);
-    expect(screen.getByTestId("ask-user-question").dataset.state).toBe(
-      "inactive"
-    );
-    expect(screen.getByText("QuestionNotAnswered")).toBeTruthy();
-  });
-
-  it("shows the stored answer under each question", () => {
-    renderCard(DOCUMENT_QUESTIONS, {
-      result: {
-        answers: [
-          { question: "Which document?", answer: ["Report"] },
-          { question: "Which sections?", answer: ["Intro", "Summary"] },
-        ],
-      },
-    });
-    expect(
-      screen
-        .getAllByTestId("ask-user-question-answer")
-        .map((n) => n.textContent)
-    ).toEqual(["Report", "Intro, Summary"]);
-  });
-
-  it("shows skipped questions as skipped", () => {
-    renderCard([COPY_QUESTION], {
-      result: JSON.stringify({ skipped: true, note: "n" }),
-    });
-    expect(screen.getByText("QuestionSkipped")).toBeTruthy();
-  });
-
-  it("shows a loader while the arguments are still streaming", () => {
-    renderCard([], { args: {}, argsText: '{"questions": [{"question": "Ed' });
-    expect(screen.queryByTestId("ask-user-question-text")).toBeNull();
   });
 });

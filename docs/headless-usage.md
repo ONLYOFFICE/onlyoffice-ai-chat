@@ -181,7 +181,7 @@ The chat UI uses this to ask clarifying questions. It sends the
 built-in `ask_user_question` tool (`ASK_USER_TOOL_DEFINITION` in
 `src/shared/ask-user.ts`) with every round. Instead of running anything,
 it shows up to 4 multiple-choice questions in a panel in place of the
-composer (the call itself stays in the thread as a read-only record) and
+composer (the call itself renders nothing in the thread) and
 resumes with `ai.approveToolCall({ ..., result: { answers: [...] } })`.
 While the tool is in the round, the chat action also appends a short rule
 to the system prompt (`ASK_USER_PROMPT_SECTION`) telling the model to ask

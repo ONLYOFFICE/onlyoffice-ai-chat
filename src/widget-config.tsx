@@ -222,7 +222,7 @@ export interface WidgetConfig {
    * Stop offering the model the built-in `ask_user_question` tool. By
    * default the chat sends it with every round, so the model can pause and
    * ask a multiple-choice clarifying question (e.g. "edit the original or
-   * work on a copy?") that the user answers in the thread before it acts.
+   * work on a copy?") that the user answers in a panel in place of the composer before it acts.
    */
   disableAskUserTool?: boolean;
   /**

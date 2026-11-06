@@ -3,7 +3,7 @@ import type { TMCPItem } from "./mcp-item";
 /**
  * Name of the built-in clarifying-question tool. The chat UI ships it with
  * every round (see {@link ASK_USER_TOOL_DEFINITION}) and, instead of running
- * anything, renders the call as a question card; the user's choices become
+ * anything, asks through a question panel; the user's choices become
  * the tool result.
  *
  * snake_case and namespaced enough not to collide with an MCP server's own
@@ -100,7 +100,7 @@ const INPUT_SCHEMA: Record<string, unknown> = {
  * the client side on purpose: it reaches the engine as a caller-supplied
  * tool, so every provider sees it (natively, or through the text tool
  * protocol for models without tool calling), a server-side engine needs no
- * changes, and a headless consumer that cannot render the card simply does
+ * changes, and a headless consumer that cannot render the panel simply does
  * not send it.
  */
 export const ASK_USER_TOOL_DEFINITION: TMCPItem = {
@@ -234,42 +234,6 @@ export function buildAskUserResult(
     skipped: true,
     note: "The user closed the questions without answering. Do not ask them again with this tool; continue without these answers where you can, or briefly say what you need and wait for the user's next message.",
   };
-}
-
-/**
- * Read a stored {@link AskUserResult} back, e.g. to show the answers on a
- * reopened thread. Accepts the JSON-string form some transports persist.
- *
- * @returns The result, or `undefined` when `result` is not one.
- */
-export function readAskUserResult(result: unknown): AskUserResult | undefined {
-  const value = parseIfString(result);
-  if (!value || typeof value !== "object") return undefined;
-  const record = value as Record<string, unknown>;
-  if (Array.isArray(record.answers)) {
-    const answers = record.answers.flatMap((raw): AskUserAnswer[] => {
-      // The first, single-question shape stored bare strings.
-      if (typeof raw === "string") return [{ question: "", answer: [raw] }];
-      if (!raw || typeof raw !== "object") return [];
-      const { question, answer } = raw as Record<string, unknown>;
-      return typeof question === "string" && Array.isArray(answer)
-        ? [
-            {
-              question,
-              answer: answer.filter((a): a is string => typeof a === "string"),
-            },
-          ]
-        : [];
-    });
-    return { answers };
-  }
-  if (record.skipped === true) {
-    return {
-      skipped: true,
-      note: typeof record.note === "string" ? record.note : "",
-    };
-  }
-  return undefined;
 }
 
 /**

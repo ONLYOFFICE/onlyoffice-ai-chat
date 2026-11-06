@@ -309,8 +309,6 @@ const useIsAskingUser = (): boolean => usePendingQuestions() !== null;
  * composer, so they are answered where the user types rather than somewhere
  * up the thread. Renders nothing unless the open thread has a pending
  * `ask_user_question` call and the chat page provides the answer path.
- *
- * @see AskUserQuestionCard — the read-only record of the call in the thread.
  */
 const AskUserQuestionPanel = () => {
   const pending = usePendingQuestions();

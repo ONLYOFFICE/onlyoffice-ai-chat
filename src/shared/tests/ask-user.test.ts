@@ -6,7 +6,6 @@ import {
   isAskUserTool,
   readAskUserQuestions,
   readAskUserQuestionsFromCall,
-  readAskUserResult,
 } from "../ask-user";
 import { augmentToolWithIntent } from "../tool-intent";
 
@@ -103,13 +102,13 @@ describe("readAskUserQuestions", () => {
   });
 });
 
-describe("buildAskUserResult / readAskUserResult", () => {
+describe("buildAskUserResult", () => {
   const questions = [
     { question: "Type?", options: [], multiSelect: false },
     { question: "Topic?", options: [], multiSelect: false },
   ];
 
-  it("pairs every answer with its question and round-trips", () => {
+  it("pairs every answer with its question", () => {
     const result = buildAskUserResult(questions, [[" Report ", ""], []]);
     expect(result).toEqual({
       answers: [
@@ -117,8 +116,6 @@ describe("buildAskUserResult / readAskUserResult", () => {
         { question: "Topic?", answer: [] },
       ],
     });
-    expect(readAskUserResult(result)).toEqual(result);
-    expect(readAskUserResult(JSON.stringify(result))).toEqual(result);
   });
 
   it("treats null or all-blank answers as skipped", () => {
@@ -128,21 +125,6 @@ describe("buildAskUserResult / readAskUserResult", () => {
     expect(buildAskUserResult(questions, [["  "], []])).toMatchObject({
       skipped: true,
     });
-    expect(
-      readAskUserResult(buildAskUserResult(questions, null))
-    ).toMatchObject({ skipped: true });
-  });
-
-  it("still reads the earlier bare-string answers", () => {
-    expect(readAskUserResult({ answers: ["Copy"] })).toEqual({
-      answers: [{ question: "", answer: ["Copy"] }],
-    });
-  });
-
-  it("ignores results of another shape", () => {
-    expect(readAskUserResult("plain text")).toBeUndefined();
-    expect(readAskUserResult({ foo: 1 })).toBeUndefined();
-    expect(readAskUserResult(undefined)).toBeUndefined();
   });
 });
 

@@ -777,10 +777,10 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
         // A clarifying question is not a tool to run: no middleware, no
         // approval dialog, no auto-allow — the round stays paused until the
-        // user answers the card in the thread (`answerQuestion`). An orphaned
+        // user answers the question panel (`answerQuestion`). An orphaned
         // round's thread is off screen; it stays paused in storage instead.
         if (isAskUserTool(toolCall.toolName)) {
-          // Nothing runs while the card waits, and the composer unlocks once
+          // Nothing runs while the question waits, and the composer unlocks once
           // the paused stream drains — keeping the flag set would hide
           // "Analyzing" on whatever round the user starts next.
           setIsToolPending(false);
@@ -1353,7 +1353,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   ]);
 
   /**
-   * Answer the pending `ask_user_question` card and resume the round with
+   * Answer the pending `ask_user_question` call and resume the round with
    * the answers as the tool result — one list per question, in the order
    * asked. `null` (or nothing usable) skips the questions; the model is
    * told not to assume answers.
@@ -1370,7 +1370,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       const questions =
         readAskUserQuestionsFromCall(call?.args, call?.argsText) ?? [];
       const result = buildAskUserResult(questions, answers);
-      // Show the answer on the card right away; the engine persists the same
+      // Record the answer on the call right away; the engine persists the same
       // result onto the stored message inside `resumeChat`.
       updateLastMessage(patchToolCallResult(data.message, data.idx, result));
       setIsToolPending(false);
