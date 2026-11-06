@@ -106,8 +106,8 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
   // indicator column is a click target too, but stays out of the tab order
   // and the accessibility tree — both render a native input, so it is
   // `inert`, which also lets its clicks fall through to the wrapper.
-  // `extra` (the "Other" field) goes under the label, and the indicator then
-  // centres on label and field together.
+  // `extra` (the "Other" field) goes under the label; the indicator stays on
+  // the label's first line so revealing the field does not move it.
   const renderRow = (
     key: string,
     label: string,
@@ -116,13 +116,7 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
     testId: string,
     extra?: ReactNode
   ) => (
-    <div
-      key={key}
-      className={cn(
-        "flex w-full gap-[12px] py-[6px]",
-        extra ? "items-center" : "items-start"
-      )}
-    >
+    <div key={key} className="flex w-full items-start gap-[12px] py-[6px]">
       <span
         aria-hidden
         onClick={isSubmitted ? undefined : onSelect}
