@@ -432,7 +432,10 @@ const DropDownItem = ({
             items={subMenu}
             side={submenuSide}
             align={submenuAlign}
-            sideOffset={8}
+            // Above the row the flyout sits flush against it: the hover
+            // tracking closes it the moment the pointer leaves both the row
+            // and the flyout, so a gap there would drop it on the way up.
+            sideOffset={isHorizontalSide ? 8 : 0}
             alignOffset={isHorizontalSide ? -8 : 0}
             open={subMenuIcon ? undefined : isSubMenuOpen}
             // The hover flyout is its own Radix root nested in the parent
