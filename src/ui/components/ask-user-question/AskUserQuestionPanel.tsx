@@ -159,55 +159,56 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
       data-testid="ask-user-question-panel"
       className="flex w-full flex-col gap-[12px] rounded-[4px] border border-[var(--border-divider)] bg-[var(--layout-background-color)] p-[16px] text-[var(--tool-fallback-color)]"
     >
-      <div className="flex items-center gap-[8px]">
-        {questions.length > 1 ? (
-          <div className="flex items-center gap-[4px]">
-            <IconButton
-              iconName="btn-previtem"
-              size={24}
-              isStroke
-              className={prevFlip}
-              aria-label={t("QuestionPrevious")}
-              data-testid="ask-user-question-prev"
-              disabled={isSubmitted || isFirst}
-              onClick={goBack}
-            />
-            <span
-              data-testid="ask-user-question-progress"
-              className="whitespace-nowrap tabular-nums text-[var(--tool-fallback-color)]"
-            >
-              {step + 1}/{questions.length}
-            </span>
-            <IconButton
-              iconName="btn-previtem"
-              size={24}
-              isStroke
-              className={nextFlip}
-              aria-label={t("QuestionNext")}
-              data-testid="ask-user-question-next"
-              disabled={isSubmitted || isLast || !isAnswered}
-              onClick={goNext}
-            />
-          </div>
-        ) : null}
-        <IconButton
-          iconName="btn-close"
-          size={24}
-          // Pinned to the end even when there are no step arrows before it.
-          className="ms-auto"
-          aria-label={t("Close")}
-          data-testid="ask-user-question-close"
-          disabled={isSubmitted}
-          onClick={() => submit(null)}
-        />
+      {/* The question is the header; the step arrows and Close sit at the
+          end, level with its first line when it wraps. */}
+      <div className="flex items-start gap-[16px]">
+        <p
+          data-testid="ask-user-question-text"
+          className="min-w-0 flex-1 break-words font-bold leading-[24px] text-[var(--tool-fallback-color)]"
+        >
+          {current.question}
+        </p>
+        <div className="flex shrink-0 items-center gap-[12px]">
+          {questions.length > 1 ? (
+            <div className="flex items-center gap-[4px]">
+              <IconButton
+                iconName="btn-previtem"
+                size={24}
+                isStroke
+                className={prevFlip}
+                aria-label={t("QuestionPrevious")}
+                data-testid="ask-user-question-prev"
+                disabled={isSubmitted || isFirst}
+                onClick={goBack}
+              />
+              <span
+                data-testid="ask-user-question-progress"
+                className="whitespace-nowrap tabular-nums text-[var(--tool-fallback-color)]"
+              >
+                {step + 1}/{questions.length}
+              </span>
+              <IconButton
+                iconName="btn-previtem"
+                size={24}
+                isStroke
+                className={nextFlip}
+                aria-label={t("QuestionNext")}
+                data-testid="ask-user-question-next"
+                disabled={isSubmitted || isLast || !isAnswered}
+                onClick={goNext}
+              />
+            </div>
+          ) : null}
+          <IconButton
+            iconName="btn-close"
+            size={24}
+            aria-label={t("Close")}
+            data-testid="ask-user-question-close"
+            disabled={isSubmitted}
+            onClick={() => submit(null)}
+          />
+        </div>
       </div>
-
-      <p
-        data-testid="ask-user-question-text"
-        className="break-words font-bold text-[var(--tool-fallback-color)]"
-      >
-        {current.question}
-      </p>
 
       <div
         role={current.multiSelect ? "group" : "radiogroup"}

@@ -115,9 +115,16 @@ describe("AskUserQuestionPanel", () => {
     expect(answer).toHaveBeenCalledWith([["Work on a copy"]]);
   });
 
-  it("has no title: the header holds only the step arrows and Close", () => {
+  it("heads the panel with the question, step arrows and Close beside it", () => {
     renderPanel(DOCUMENT_QUESTIONS);
     expect(screen.queryByText("QuestionTitle")).toBeNull();
+    const header = screen.getByTestId("ask-user-question-text").parentElement!;
+    expect(
+      header.contains(screen.getByTestId("ask-user-question-progress"))
+    ).toBe(true);
+    expect(header.contains(screen.getByTestId("ask-user-question-close"))).toBe(
+      true
+    );
     expect(screen.getByTestId("ask-user-question-progress").textContent).toBe(
       "1/2"
     );
