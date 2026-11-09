@@ -12,13 +12,21 @@ vi.mock("react", () => ({
 const mockInitServers = vi.fn();
 const mockGetTools = vi.fn();
 
+const mockSetToolsEntityId = vi.fn();
+
 const mockStores = {
   useServersStore: (
     selector: (s: {
       initServers: typeof mockInitServers;
       getTools: typeof mockGetTools;
+      setToolsEntityId: typeof mockSetToolsEntityId;
     }) => unknown
-  ) => selector({ initServers: mockInitServers, getTools: mockGetTools }),
+  ) =>
+    selector({
+      initServers: mockInitServers,
+      getTools: mockGetTools,
+      setToolsEntityId: mockSetToolsEntityId,
+    }),
 };
 
 vi.mock("../../store/context", () => ({
@@ -55,6 +63,17 @@ describe("useEnsureTools", () => {
     effectEntries[1].fn();
     expect(mockInitServers).toHaveBeenCalledTimes(1);
     expect(mockGetTools).toHaveBeenCalledTimes(1);
+    expect(mockSetToolsEntityId).toHaveBeenCalledWith(undefined);
+  });
+
+  it("points the store at the requested tools scope before fetching", () => {
+    useEnsureTools({ toolsEntityId: "agent-7" });
+    effectEntries[1].fn();
+    expect(mockSetToolsEntityId).toHaveBeenCalledWith("agent-7");
+    expect(mockSetToolsEntityId.mock.invocationCallOrder[0]).toBeLessThan(
+      mockInitServers.mock.invocationCallOrder[0]
+    );
+    expect(effectEntries[1].deps).toContain("agent-7");
   });
 
   it("subscribes to tools-changed and refetches on event", () => {

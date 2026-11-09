@@ -23,6 +23,7 @@ export const ACTION_REQUIREMENTS: Record<ActionType, number> = {
   [ActionType.OCR]: CapabilitiesUI.Vision,
   [ActionType.Vision]: CapabilitiesUI.Vision,
   [ActionType.FormAnalysis]: CapabilitiesUI.Chat,
+  [ActionType.GenerateMeta]: CapabilitiesUI.Chat,
 };
 
 /**

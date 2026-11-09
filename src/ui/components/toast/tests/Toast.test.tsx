@@ -8,7 +8,10 @@ vi.mock("react-i18next", () => ({
 
 // `showToast` is set per-test to exercise the host-delegation path.
 const platform: {
-  showToast?: (text: string, meta?: { heading?: string }) => void;
+  showToast?: (
+    text: string,
+    meta?: { heading?: string; position?: "top" | "bottom" }
+  ) => void;
 } = {};
 
 vi.mock("../../../providers/PlatformProvider", () => ({
@@ -28,16 +31,18 @@ const Trigger = ({
   title,
   duration,
   heading,
+  position,
 }: {
   title: string;
   duration?: number;
   heading?: string;
+  position?: "top" | "bottom";
 }) => {
   const { showToast } = useToast();
   return (
     <button
       type="button"
-      onClick={() => showToast(title, { duration, heading })}
+      onClick={() => showToast(title, { duration, heading, position })}
     >
       show
     </button>
@@ -124,6 +129,28 @@ describe("ToastProvider", () => {
 
     expect(screen.getByText("first")).toBeTruthy();
     expect(screen.getByText("second")).toBeTruthy();
+  });
+
+  it("puts a toast in the bottom stack unless asked for the top", () => {
+    renderWithProvider(
+      <>
+        <Trigger title="default" />
+        <Trigger title="on top" position="top" />
+      </>
+    );
+
+    const [byDefault, onTop] = screen.getAllByRole("button", { name: "show" });
+    act(() => {
+      byDefault.click();
+      onTop.click();
+    });
+
+    const bottom = screen.getByTestId("toast-viewport-bottom");
+    const top = screen.getByTestId("toast-viewport-top");
+    expect(bottom.textContent).toContain("default");
+    expect(bottom.textContent).not.toContain("on top");
+    expect(top.textContent).toContain("on top");
+    expect(top.textContent).not.toContain("default");
   });
 
   it("closes a toast from its close button", () => {
@@ -215,6 +242,20 @@ describe("ToastProvider", () => {
         "Web search is available in AI Chat.",
         { heading: "API key saved." }
       );
+    });
+
+    it("passes the position to the host as a placement hint", () => {
+      const hostToast = vi.fn();
+      platform.showToast = hostToast;
+
+      renderWithProvider(<Trigger title="Prompt saved" position="top" />);
+      act(() => {
+        screen.getByRole("button", { name: "show" }).click();
+      });
+
+      expect(hostToast).toHaveBeenCalledWith("Prompt saved", {
+        position: "top",
+      });
     });
 
     it("keeps a non-string title in the built-in stack", () => {

@@ -221,6 +221,7 @@ describe("createServersStore", () => {
     expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
       "mcp",
       ["a"],
+      undefined,
       undefined
     );
     expect(deps.callbacksManager.emit).toHaveBeenCalledWith(
@@ -245,6 +246,7 @@ describe("createServersStore", () => {
     expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
       "mcp",
       ["b"],
+      undefined,
       undefined
     );
   });
@@ -263,6 +265,7 @@ describe("createServersStore", () => {
     expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
       "web-search",
       ["web_search", "web_crawling"],
+      undefined,
       undefined
     );
     expect(s.getState().disabledTools["web-search"]).toEqual([
@@ -288,6 +291,7 @@ describe("createServersStore", () => {
     expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
       "mcp",
       ["a"],
+      undefined,
       undefined
     );
   });
@@ -314,6 +318,7 @@ describe("createServersStore", () => {
       expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
         "mcp",
         ["a"],
+        undefined,
         undefined
       );
       // Refactor target: do NOT rebuild the whole tool tree on toggle.
@@ -350,6 +355,7 @@ describe("createServersStore", () => {
       expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
         "mcp",
         [],
+        undefined,
         undefined
       );
       expect(deps.api.tools.getDisabled).not.toHaveBeenCalled();
@@ -384,6 +390,7 @@ describe("createServersStore", () => {
       expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
         "mcp",
         ["a", "b"],
+        undefined,
         undefined
       );
 
@@ -417,6 +424,7 @@ describe("createServersStore", () => {
       expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
         "mcp",
         [],
+        undefined,
         undefined
       );
 
@@ -584,6 +592,102 @@ describe("createServersStore", () => {
       expect(deps.api.preferences.getToolPermissionMode).toHaveBeenCalledTimes(
         1
       );
+    });
+  });
+
+  describe("toolPrefsScope", () => {
+    it("reads and writes the viewer's own list when no scope is set", async () => {
+      const deps = makeDeps({
+        grouped: { mcp: [{ name: "a" }] },
+        disabled: {},
+      });
+      const s = createServersStore(deps);
+      await s.getState().getTools();
+      expect(deps.api.tools.getDisabled).toHaveBeenCalledWith(
+        undefined,
+        undefined
+      );
+      await s.getState().changeToolStatus("mcp", "a", false);
+      expect(deps.api.tools.setDisabled).toHaveBeenLastCalledWith(
+        "mcp",
+        ["a"],
+        undefined,
+        undefined
+      );
+    });
+
+    it("passes the tenant scope to every disabled read and write while set", async () => {
+      const deps = makeDeps({
+        grouped: { mcp: [{ name: "a" }] },
+        disabled: {},
+      });
+      const s = createServersStore(deps);
+      s.getState().setToolPrefsScope("tenant");
+      await s.getState().getTools();
+      expect(deps.api.tools.getDisabled).toHaveBeenLastCalledWith(
+        undefined,
+        "tenant"
+      );
+      await s.getState().changeToolStatus("mcp", "a", false);
+      expect(deps.api.tools.setDisabled).toHaveBeenLastCalledWith(
+        "mcp",
+        ["a"],
+        undefined,
+        "tenant"
+      );
+      await s.getState().changeAllToolStatus("mcp", true);
+      expect(deps.api.tools.setDisabled).toHaveBeenLastCalledWith(
+        "mcp",
+        [],
+        undefined,
+        "tenant"
+      );
+      s.getState().setToolPrefsScope(undefined);
+      await s.getState().changeToolStatus("mcp", "a", true);
+      expect(deps.api.tools.setDisabled).toHaveBeenLastCalledWith(
+        "mcp",
+        [],
+        undefined,
+        undefined
+      );
+    });
+  });
+
+  describe("toolsEntityId", () => {
+    it("lists and toggles the round's scope while set, configures the bundle's", async () => {
+      const deps = makeDeps({
+        grouped: { mcp: [{ name: "a" }] },
+        disabled: {},
+      });
+      const s = createServersStore({ ...deps, getEntityId: () => "room-1" });
+      s.getState().setToolsEntityId("agent-7");
+      await s.getState().initServers();
+      await s.getState().getTools();
+      expect(deps.api.tools.listCustomServers).toHaveBeenLastCalledWith("agent-7");
+      expect(deps.api.tools.listSystemTools).toHaveBeenLastCalledWith("agent-7");
+      expect(deps.api.tools.getDisabled).toHaveBeenLastCalledWith("agent-7", undefined);
+      expect(deps.api.webSearch.isConfigured).toHaveBeenLastCalledWith("agent-7");
+      await s.getState().changeToolStatus("mcp", "a", false);
+      expect(deps.api.tools.setDisabled).toHaveBeenLastCalledWith(
+        "mcp",
+        ["a"],
+        "agent-7",
+        undefined
+      );
+      await s.getState().getConfig();
+      expect(deps.api.tools.listCustomServers).toHaveBeenLastCalledWith("room-1");
+    });
+
+    it("falls back to the bundle's entity when unset", async () => {
+      const deps = makeDeps({
+        grouped: { mcp: [{ name: "a" }] },
+        disabled: {},
+      });
+      const s = createServersStore({ ...deps, getEntityId: () => "room-1" });
+      s.getState().setToolsEntityId("agent-7");
+      s.getState().setToolsEntityId(undefined);
+      await s.getState().getTools();
+      expect(deps.api.tools.getDisabled).toHaveBeenLastCalledWith("room-1", undefined);
     });
   });
 });

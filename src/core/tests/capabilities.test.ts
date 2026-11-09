@@ -53,6 +53,7 @@ describe("ActionType", () => {
       "OCR",
       "Vision",
       "FormAnalysis",
+      "GenerateMeta",
     ]);
   });
 });

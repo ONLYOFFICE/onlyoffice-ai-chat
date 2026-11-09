@@ -21,6 +21,7 @@ export type {
   ChatErrorPayload,
   ChatEvent,
   DenyToolCallInput,
+  PendingToolCallData,
   OpenAIChatCompletionChunk,
   OpenAIChoiceDelta,
   OpenAIChunkChoice,

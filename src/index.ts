@@ -171,6 +171,7 @@ export type {
   CreateProfileInput,
   CreatePromptInput,
   DenyToolCallInput,
+  PendingToolCallData,
   FolderMutationResult,
   HttpMethod,
   ImportError,
@@ -265,6 +266,11 @@ export {
   isToolPermissionMode,
   type ToolPermissionMode,
 } from "./shared/tool-permission-mode";
+export {
+  TOOL_PREFS_SCOPES,
+  isToolPrefsScope,
+  type ToolPrefsScope,
+} from "./shared/tool-prefs-scope";
 
 // ---------------------------------------------------------------------------
 // Settings (key/value adapter contract — implemented by the host)

@@ -683,10 +683,53 @@ describe("useMessages.onNew", () => {
       expect.any(Object)
     );
     expect(apiAi.approveToolCall).toHaveBeenCalled();
+    expect(apiAi.approveToolCall.mock.calls[0][0]).not.toHaveProperty(
+      "message"
+    );
   });
 });
 
 describe("useMessages.approveToolCall / denyToolCall", () => {
+  it("resumes without the message snapshot (bug 84608)", async () => {
+    // The snapshot carries the full tool arguments — a whole translated
+    // document for `upload_file` — and pushed the request past the host's
+    // body limit (413). The engine resumes from storage, so it is not sent.
+    stores.serversState.manageToolData = {
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      message: { role: "assistant", content: [] },
+    };
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: "search",
+      args: { q: 1 },
+    });
+    apiAi.approveToolCall.mockReturnValue(arr([]));
+    apiAi.denyToolCall.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+
+    await act(async () => {
+      await result.current.approveToolCall(false);
+    });
+    expect(apiAi.approveToolCall).toHaveBeenCalledTimes(1);
+    expect(apiAi.approveToolCall.mock.calls[0][0]).not.toHaveProperty(
+      "message"
+    );
+
+    stores.serversState.manageToolData = {
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      message: { role: "assistant", content: [] },
+    };
+    await act(async () => {
+      await result.current.denyToolCall();
+    });
+    expect(apiAi.denyToolCall).toHaveBeenCalledTimes(1);
+    expect(apiAi.denyToolCall.mock.calls[0][0]).not.toHaveProperty("message");
+  });
+
   it("approveToolCall noops when no manageToolData", async () => {
     const { result } = renderHook(() => useMessages({ isReady: true }));
     await act(async () => {
@@ -789,6 +832,9 @@ describe("useMessages.approveToolCall / denyToolCall", () => {
     expect(servers.callTools).not.toHaveBeenCalled();
     expect(apiAi.approveToolCall).toHaveBeenCalledWith(
       expect.objectContaining({ profileId: "p1", allowAlways: true })
+    );
+    expect(apiAi.approveToolCall.mock.calls[0][0]).not.toHaveProperty(
+      "message"
     );
   });
 

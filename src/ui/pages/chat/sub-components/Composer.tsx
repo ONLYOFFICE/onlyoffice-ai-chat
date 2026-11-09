@@ -26,6 +26,7 @@ const Composer = () => {
     useProfilesStore,
     selectCurrentChatProfile,
     useMessageStore,
+    useThreadsStore,
   } = useStores();
   const attachmentFiles = useAttachmentsStore((s) => s.attachmentFiles);
   const attachmentImages = useAttachmentsStore((s) => s.attachmentImages);
@@ -98,16 +99,50 @@ const Composer = () => {
     rootRef.current?.querySelector("textarea")?.focus();
   };
 
+  // Switching threads drops the unsent draft — see `_draftEpoch`. The store
+  // already cleared the attachments; the text and an unfinished history
+  // walk live here. A subscription rather than a selector so mounting with
+  // an epoch that moved earlier (a router that unmounts the chat) does not
+  // wipe a fresh draft.
+  const { reset: resetHistory } = history;
+  useEffect(
+    () =>
+      useThreadsStore.subscribe((state, prev) => {
+        if (state._draftEpoch === prev._draftEpoch) return;
+        composerRuntime.setText("");
+        resetHistory();
+        caretParkedByHistory.current = false;
+      }),
+    [useThreadsStore, composerRuntime, resetHistory]
+  );
+
   useEffect(() => {
     if (!composerBridge) return;
     const bridge = composerBridge.current;
     bridge.setText = (text: string) => {
       composerRuntime.setText(text);
     };
-    return () => {
-      if (bridge.setText) {
-        bridge.setText = null;
+    // Same joining rule as a saved prompt (see `applyPrompt`). The caller sits
+    // outside the composer (a button above it), so focus is brought back here;
+    // `setText` re-renders the textarea, hence the post-paint placement.
+    bridge.insertText = (text: string) => {
+      const draft = composerRuntime.getState().text;
+      if (!draft.trim()) {
+        composerRuntime.setText(text);
+      } else {
+        const separator = draft.endsWith("\n") ? "" : "\n";
+        composerRuntime.setText(`${draft}${separator}${text}`);
       }
+      requestAnimationFrame(() => {
+        const textarea = rootRef.current?.querySelector("textarea");
+        if (!textarea) return;
+        textarea.focus();
+        textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+      });
+    };
+    return () => {
+      bridge.setText = null;
+      bridge.insertText = null;
     };
   }, [composerBridge, composerRuntime]);
 

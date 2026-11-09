@@ -46,6 +46,36 @@ export class RouteError extends Error {
   }
 }
 
+/**
+ * The body of a non-2xx answer when it is an engine result that was refused
+ * — `{ success: false, ... }` with the field-scoped error — or `undefined`
+ * for any other failure. Hosts answer a refused mutation (a duplicate prompt
+ * name, a missing folder) with 4xx and that body; the stores read
+ * `success`, so the refusal is handed back as a value instead of surfacing
+ * as a thrown `RouteError` the dialogs never catch.
+ */
+async function readRefusal(res: Response): Promise<unknown> {
+  let text: string;
+  try {
+    text = await res.text();
+  } catch {
+    return undefined;
+  }
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (
+      parsed !== null &&
+      typeof parsed === "object" &&
+      (parsed as { success?: unknown }).success === false
+    ) {
+      return parsed;
+    }
+  } catch {
+    // Not JSON — a plain error page or an empty body.
+  }
+  return undefined;
+}
+
 /** True when the host answered that it does not serve the route at all. */
 export function isRouteUnavailable(error: unknown): boolean {
   return (
@@ -241,8 +271,12 @@ export function callRoute<
   }
 
   const runFetch = () =>
-    fetch(url, init).then((res) => {
-      if (!res.ok) throw new RouteError(res.status, res.statusText);
+    fetch(url, init).then(async (res) => {
+      if (!res.ok) {
+        const refusal = await readRefusal(res);
+        if (refusal !== undefined) return refusal;
+        throw new RouteError(res.status, res.statusText);
+      }
       return res.json();
     });
 

@@ -32,6 +32,9 @@ function makeStorage(
     };
   }
 
+  // The host's administrator-wide disabled list, apart from every user scope.
+  let tenantDisabled: Record<string, string[]> = {};
+
   const scopeFor = (entityId?: string): Scope => {
     if (entityId === undefined) return global;
     if (!entities[entityId]) {
@@ -69,11 +72,21 @@ function makeStorage(
       }),
     },
     toolPrefs: {
-      readDisabled: vi.fn(async (entityId?: string) => ({
-        ...scopeFor(entityId).disabled,
-      })),
+      readDisabled: vi.fn(async (entityId?: string, scope?: string) =>
+        scope === "tenant"
+          ? { ...tenantDisabled }
+          : { ...scopeFor(entityId).disabled }
+      ),
       upsertDisabled: vi.fn(
-        async (d: Record<string, string[]>, entityId?: string) => {
+        async (
+          d: Record<string, string[]>,
+          entityId?: string,
+          scope?: string
+        ) => {
+          if (scope === "tenant") {
+            tenantDisabled = { ...d };
+            return;
+          }
           scopeFor(entityId).disabled = { ...d };
         }
       ),
@@ -317,6 +330,31 @@ describe("ToolsEngine allow-always", () => {
     expect(await engine.isAllowAlways("a", "c")).toBe(false);
   });
 
+  it('isAllowAlways("host") finds a pin saved by the approval dialog (bug 84293)', async () => {
+    // The dialog pins a caller tool under `host_<tool>`; before, it saved
+    // the bare name and the settings route composed `host_<tool>`.
+    const { storage } = makeStorage({ allow: ["host_get_weather"] });
+    const engine = new ToolsEngine({ storage });
+    expect(await engine.isAllowAlways("host", "get_weather")).toBe(true);
+  });
+
+  it('isAllowAlways("host") still honours a legacy bare-name pin', async () => {
+    const { storage } = makeStorage({ allow: ["get_weather"] });
+    const engine = new ToolsEngine({ storage });
+    expect(await engine.isAllowAlways("host", "get_weather")).toBe(true);
+    // ...but an MCP server never matched its bare name (bug 83161).
+    expect(await engine.isAllowAlways("calculator", "get_weather")).toBe(false);
+  });
+
+  it('setAllowAlways("host", false) clears the legacy bare-name pin too', async () => {
+    const { storage, snapshot } = makeStorage({
+      allow: ["get_weather", "host_get_weather", "mcp_tool1"],
+    });
+    const engine = new ToolsEngine({ storage });
+    await engine.setAllowAlways("host", "get_weather", false);
+    expect(snapshot().allow).toEqual(["mcp_tool1"]);
+  });
+
   it("allow-always is scoped to the server, not the bare tool name", async () => {
     // A permission granted on one server must not leak onto a same-named
     // tool of another server (DocSpace bug 83161).
@@ -369,6 +407,26 @@ describe("ToolsEngine entity scope", () => {
     expect(entitySnapshot("e1")?.disabled).toEqual({ mcp: ["a"] });
     expect(await engine.getDisabled("e1")).toEqual({ mcp: ["a"] });
     expect(await engine.getDisabled()).toEqual({});
+  });
+
+  it("setDisabled + getDisabled with the tenant scope leave the user list alone", async () => {
+    const { storage, snapshot } = makeStorage({ disabled: { mcp: ["u"] } });
+    const engine = new ToolsEngine({ storage });
+    await engine.setDisabled("mcp", ["t"], undefined, "tenant");
+    expect(storage.toolPrefs.readDisabled).toHaveBeenCalledWith(
+      undefined,
+      "tenant"
+    );
+    expect(storage.toolPrefs.upsertDisabled).toHaveBeenCalledWith(
+      { mcp: ["t"] },
+      undefined,
+      "tenant"
+    );
+    expect(snapshot().disabled).toEqual({ mcp: ["u"] });
+    expect(await engine.getDisabled(undefined, "tenant")).toEqual({
+      mcp: ["t"],
+    });
+    expect(await engine.getDisabled()).toEqual({ mcp: ["u"] });
   });
 
   it("isToolDisabled honors entity scope", async () => {

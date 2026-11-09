@@ -86,13 +86,15 @@ const formatsSvgComponentMap = import.meta.glob<SvgComponent>(
   }
 ) as SvgComponentMap;
 
-// Provider logos are theme-specific: each lives under `providers/light` or
-// `providers/dark` and is named `<icon>_<theme>.png` (e.g. `anthropic_light`).
-// Unlike the general icon set, these are looked up via `getProviderImageSrc`
-// through an explicit provider→icon map, so they stay out of the general
-// `light/darkImages` collections.
+// Provider logos are theme-specific, vector and raster alike: both
+// `providers/light` and `providers/dark` hold `<icon>.svg` plus the density
+// set `<icon>.png`, `<icon>@1.25x.png` … `<icon>@2x.png`. Unlike the general
+// icon set, these are looked up via `getProviderImageSrc` through an explicit
+// provider→icon map, so they stay out of the general `light/darkImages`
+// collections. The SVGs are imported as URLs (not `?react`) because logos
+// carry brand colours that `<Icon>`'s recolouring would wipe out.
 const providersLightMap = import.meta.glob<string>(
-  "../assets/providers/light/*.png",
+  "../assets/providers/light/*.{png,svg}",
   {
     eager: true,
     import: "default",
@@ -100,7 +102,7 @@ const providersLightMap = import.meta.glob<string>(
 ) as ImageMap;
 
 const providersDarkMap = import.meta.glob<string>(
-  "../assets/providers/dark/*.png",
+  "../assets/providers/dark/*.{png,svg}",
   {
     eager: true,
     import: "default",
@@ -116,20 +118,8 @@ export const darkImages = buildCollections({
   ...formatsPngMap,
 });
 
-// Flat `<icon>_<theme>` → src maps. Provider PNGs ship at a single scale,
-// so a plain lookup is enough — no scale collection needed.
-const buildProviderMap = (images: ImageMap): ImageMap => {
-  const map: ImageMap = {};
-  for (const [path, src] of Object.entries(images)) {
-    const meta = parseImageMeta(path);
-    if (!meta) continue;
-    map[meta.name] = src;
-  }
-  return map;
-};
-
-const lightProviderImages = buildProviderMap(providersLightMap);
-const darkProviderImages = buildProviderMap(providersDarkMap);
+const lightProviderImages = buildCollections(providersLightMap);
+const darkProviderImages = buildCollections(providersDarkMap);
 
 const bundledIcons: Record<string, SvgComponent> = {};
 for (const [path, component] of Object.entries({
@@ -189,7 +179,7 @@ export const getImageSrc = (
 
 import type { ProviderType } from "../types";
 
-// Maps a provider type to its icon base name (theme suffix added at lookup).
+// Maps a provider type to its icon base name (the theme picks the folder).
 // Providers without a dedicated logo fall through to `custom_provider`.
 const PROVIDER_ICON_NAMES: Record<string, string> = {
   anthropic: "anthropic",
@@ -208,13 +198,38 @@ const PROVIDER_ICON_NAMES: Record<string, string> = {
 
 const FALLBACK_PROVIDER_ICON = "custom_provider";
 
+// Same precedence as `<Icon>`: in `"svg"` mode the vector wins whenever it
+// exists; in `"png"` mode the densest-enough raster wins, falling back to the
+// vector once `scale` exceeds the densest raster (an upscaled bitmap blurs).
+export const pickProviderImage = (
+  entries: ImageCollectionEntry[],
+  scale: number,
+  format: "svg" | "png"
+): string => {
+  const vector = entries.find((e) => e.scale === VECTOR_IMAGE_SCALE);
+  const rasters = entries.filter((e) => e.scale !== VECTOR_IMAGE_SCALE);
+  const raster = rasters.find((e) => e.scale >= scale);
+
+  if (format === "png" && raster) return raster.src;
+  return (vector ?? raster ?? rasters[rasters.length - 1])?.src ?? "";
+};
+
+/**
+ * Resolve a provider logo URL for the given theme and pixel density.
+ * `format` mirrors the images context's `iconFormat`: `"svg"` (default)
+ * prefers the vector logo, `"png"` prefers a raster that covers `scale`.
+ * Unmapped providers, and mapped ones with no logo shipped, resolve to the
+ * `custom_provider` logo.
+ */
 export const getProviderImageSrc = (
   providerType: ProviderType,
-  theme: ThemeType = "light"
+  theme: ThemeType = "light",
+  scale: number = 1,
+  format: "svg" | "png" = "svg"
 ): string => {
   const base = PROVIDER_ICON_NAMES[providerType] ?? FALLBACK_PROVIDER_ICON;
-  const map = theme === "dark" ? darkProviderImages : lightProviderImages;
-  return (
-    map[`${base}_${theme}`] ?? map[`${FALLBACK_PROVIDER_ICON}_${theme}`] ?? ""
-  );
+  const collections =
+    theme === "dark" ? darkProviderImages : lightProviderImages;
+  const entries = collections[base] ?? collections[FALLBACK_PROVIDER_ICON];
+  return entries ? pickProviderImage(entries, scale, format) : "";
 };

@@ -50,6 +50,13 @@ const OPENAI_IMAGE_SIZES = new Set([
   "1024x1792",
 ]);
 
+/**
+ * Intermediate frames requested from a streamed `gpt-image-*` generation
+ * (the API caps it at 3). They are discarded: their only job is to keep
+ * bytes flowing through the proxies while the final image renders.
+ */
+const IMAGE_PARTIAL_FRAMES = 3;
+
 type OpenAIImageSize =
   | "256x256"
   | "512x512"
@@ -422,13 +429,44 @@ class OpenAIProvider extends AbstractBaseProvider {
     const isGptImage = model.includes("gpt-image");
 
     try {
+      if (isGptImage) {
+        // A `gpt-image-*` render can take longer than the read timeout of
+        // the proxies between here and OpenAI (Bug 84453: nginx in front of
+        // the AI gateway answers 504 after ~60 s of silence). The streamed
+        // variant is served as `text/event-stream`, which the DocSpace
+        // gateway proxies without a deadline, and `partial_images` makes
+        // the upstream emit intermediate frames so the connection never
+        // idles long enough to trip the limit. Only the completed event
+        // carries the final image; the partials are keep-alive here.
+        const stream = await this.client.images.generate(
+          {
+            model,
+            prompt,
+            n: 1,
+            size,
+            stream: true,
+            partial_images: IMAGE_PARTIAL_FRAMES,
+            ...this.extraBody(model),
+          } as OpenAI.Images.ImageGenerateParamsStreaming,
+          { signal }
+        );
+        let b64 = "";
+        for await (const event of stream) {
+          if (event.type === "image_generation.completed") {
+            b64 = event.b64_json ?? "";
+          }
+        }
+        return b64;
+      }
+
+      // `dall-e-*` (and anything unknown) has no streaming variant.
       const response = await this.client.images.generate(
         {
           model,
           prompt,
           n: 1,
           size,
-          ...(isGptImage ? {} : { response_format: "b64_json" }),
+          response_format: "b64_json",
           ...this.extraBody(model),
         } as OpenAI.Images.ImageGenerateParamsNonStreaming,
         { signal }

@@ -28,7 +28,33 @@ describe("attachment-resolution — image attached by path", () => {
   const user = (parts: unknown[]): ThreadMessageLike =>
     ({ role: "user", content: parts }) as ThreadMessageLike;
 
-  it("sends the path, not the preview, for an image record with a path", async () => {
+  // Bug 84454: a JPG uploaded in DocSpace comes back with both a path and
+  // the inlined bytes; the model must receive the picture, not a path block
+  // that sends it to a text tool.
+  it("sends the image bytes for an image record with a path and a data URL", async () => {
+    const storage = storageWith([
+      {
+        id: "img-1",
+        kind: "image",
+        title: "shot.jpg",
+        base64: "data:image/jpeg;base64,/9j/BYTES",
+        path: "12345/shot.jpg",
+      },
+    ]);
+    const [msg] = await resolveAttachmentRefs(
+      [user([buildImageRefBlock({ id: "img-1", title: "shot.jpg" })])],
+      storage
+    );
+    expect(msg.content).toEqual([
+      {
+        type: "image",
+        image: "data:image/jpeg;base64,/9j/BYTES",
+        name: "shot.jpg",
+      },
+    ]);
+  });
+
+  it("sends a desktop host's preview data URL as the image, not the path", async () => {
     const storage = storageWith([
       {
         id: "img-1",
@@ -42,12 +68,49 @@ describe("attachment-resolution — image attached by path", () => {
       [user([buildImageRefBlock({ id: "img-1", title: "shot.png" })])],
       storage
     );
-    const [block] = msg.content as unknown as { type: string; text: string }[];
-    expect(block.type).toBe("text");
-    expect(block.text).toContain("[attached image: shot.png]");
-    expect(block.text).toContain("Path: C:\\pics\\shot.png");
-    expect(block.text).not.toContain("PREVIEW");
+    expect(msg.content).toEqual([
+      {
+        type: "image",
+        image: "data:image/png;base64,PREVIEW",
+        name: "shot.png",
+      },
+    ]);
   });
+
+  it.each([
+    ["no base64", undefined],
+    ["an empty base64", ""],
+    [
+      "a presigned URL that was not inlined",
+      "https://portal/presigned/shot.png",
+    ],
+    ["a non-image data URL", "data:application/octet-stream;base64,AAAA"],
+  ])(
+    "sends the path for an image record with a path and %s",
+    async (_, base64) => {
+      const storage = storageWith([
+        {
+          id: "img-1",
+          kind: "image",
+          title: "shot.png",
+          ...(base64 === undefined ? {} : { base64 }),
+          path: "C:\\pics\\shot.png",
+        },
+      ]);
+      const [msg] = await resolveAttachmentRefs(
+        [user([buildImageRefBlock({ id: "img-1", title: "shot.png" })])],
+        storage
+      );
+      const [block] = msg.content as unknown as {
+        type: string;
+        text: string;
+      }[];
+      expect(block.type).toBe("text");
+      expect(block.text).toContain("[attached image: shot.png]");
+      expect(block.text).toContain("Path: C:\\pics\\shot.png");
+      expect(block.text).not.toContain("AAAA");
+    }
+  );
 
   it("keeps an image without a path inline", async () => {
     const [msg] = await resolveAttachmentRefs(

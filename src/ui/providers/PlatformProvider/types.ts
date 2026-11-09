@@ -48,6 +48,13 @@ export interface ToastMeta {
    * available in AI Chat.". Maps onto the title of the host's own toast.
    */
   heading?: string;
+  /**
+   * Where the chat would place this toast in its own stack — `"top"` for
+   * pages without a composer, such as web-search settings. Only a hint: a
+   * host anchoring notifications to the whole page may ignore it. Absent
+   * means the default, bottom.
+   */
+  position?: "top" | "bottom";
 }
 
 /**
@@ -87,11 +94,13 @@ export interface PlatformFileOperations {
   pickImage?(): Promise<{ name: string; base64: string } | null>;
 
   /**
-   * Read an image at a host path as a data URL, for the attachment chip's
-   * thumbnail. Consulted only under `WidgetConfig.attachFilesByPath`, where
-   * "Add local image" attaches by path: with this the image still shows its
-   * preview and the model still gets the path. `null` when the file cannot
-   * be read; the image is then attached as a plain file chip.
+   * Read an image at a host path as a data URL. Consulted only under
+   * `WidgetConfig.attachFilesByPath`, where "Add local image" attaches by
+   * path: with this the image shows its preview on the chip and the data
+   * URL is what the model receives — without it the model only gets the
+   * path, as a text block, since no host tool returns pixels (Bug 84454).
+   * `null` when the file cannot be read; the image is then attached as a
+   * plain file chip.
    */
   readImage?(path: string): Promise<string | null>;
 
@@ -345,8 +354,8 @@ export interface PlatformAdapter {
    * rather than having hosts guess.
    *
    * The optional second argument {@link ToastMeta} carries a heading for
-   * two-line toasts ("API key saved." over its explanation). It is additive:
-   * a host that ignores it still shows `text`.
+   * two-line toasts ("API key saved." over its explanation) and a placement
+   * hint. It is additive: a host that ignores it still shows `text`.
    */
   showToast?: (text: string, meta?: ToastMeta) => void;
 

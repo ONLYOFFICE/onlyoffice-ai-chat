@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.0.2
+
+### Changed
+
+- Highlight code blocks through a fine-grained shiki bundle: the two kanagawa themes and 28 common languages (JS/TS/JSX/TSX, JSON, HTML, CSS/SCSS, XML, Markdown, YAML, TOML, INI, shell, PowerShell, Dockerfile, SQL, Python, Java, Kotlin, C#, C, C++, Go, Rust, PHP, Swift, diff), on the JavaScript regex engine. The full bundle `react-shiki` pulled in emitted all 66 themes, ~230 grammars and the oniguruma WASM into every consumer's build (~10 MB of chunks) although only two themes were ever drawn; a fence in any other language now renders as plain text. Each grammar is still fetched only when a block first needs it.
+- `shiki` is a new optional peer dependency (`^3.11.0`, already installed alongside `react-shiki`), and `SyntaxHighlighter`'s `theme` prop accepts only `"kanagawa-wave"` / `"kanagawa-lotus"`, since no other theme is loaded.
+
+### Fixed
+
+- Keep the chat alive when the markdown renderer chunk cannot be fetched. The chunk loads with the first message that renders, so in a new chat with the host offline the first send rejected the lazy import, and with no error boundary React tore down the whole widget root, the "no connection" banner included; an existing chat already had the chunk and showed the banner. `MarkdownText` / `MarkdownContent` now fall back to the raw text and retry the renderer on the browser's `online` event.
+- Stop sending the assistant message snapshot with an approve / deny. The engine has resumed from the stored message since the finality fix below, so the copy was dead weight — and for `upload_file` it carried the whole document in the tool arguments, which pushed the request past the host's 100 KB body limit and left the approval dialog hanging on a 413. `ToolCallData.message` is now optional and ignored by the engine (Bug 84608).
+- Refuse an approve / deny for a tool call that is no longer pending. The decision is now taken on the stored message: a call that already carries a result, or one in an earlier message of the thread, answers 409 instead of overwriting the result and running another assistant round (Bugs 84283, 84285, 84287, 84288, 84291).
+- Pin host tools (caller-supplied tools without a `serverType`) under `host_<tool>` everywhere. The approval dialog and the live round used the bare name while the settings routes composed `host_<tool>`, so a permission saved by one side was invisible to the other; a pin saved under the bare name before this change still counts (Bugs 84292, 84293).
+- Validate a prompt bundle before any write, in both import modes: non-empty names and text, and case-insensitive uniqueness of folder names and of prompt names per folder inside the bundle. A storage rejection used to arrive after part of a merge was written or after a replace had wiped the library; replace now also restores the previous library if the storage fails anyway (Bugs 84421, 84422, 84424, 84425).
+- Send an image attached by path to the model when its record carries real image bytes. The path-only block assumed a host tool would read the image, but none returns pixels, so the model called a text tool on a JPG (Bug 84454).
+- Stream `gpt-image-*` generations with partial frames so a long render keeps bytes flowing through the proxies instead of tripping their read timeout with a 504 (Bug 84453).
+- Tag only Gemini models that advertise `generateContent` and are not a TTS / Live / AQA / LearnLM / agent-preview / task-specific family as chat models. The catalogue carries no release date, so the model form took the alphabetically first "chat" entry and landed on `antigravity-preview-*`, which rejected the first request (Bug 83730).
+- Count files and images against one shared 5-item attachment cap in the composer, instead of 5 of each.
+- Keep a single flyout submenu open at a time: opening a sibling row's submenu closes the previous one, while a row's own deeper flyouts keep it open.
+- Update the download button icons.
+- Hand a refused engine result back as a value when the host answers it with a 4xx status: `callRoute` now reads a non-2xx body and returns it when it is `{ success: false, ... }`, instead of throwing a `RouteError` the prompt dialogs never catch. The prompts engine also tags every refusal with `code` (`required`, `conflict`, `not_found`, `invalid`) so a host can pick the status without parsing the message (Bugs 84307, 84308, 84309, 84310, 84311, 84423, 84429).
+- Render the composer's tool cards for the scope the round runs in. With a context scope set (a picked agent, or a connected context room where it scopes rounds) the round reached that scope's tools, while the cards listed and switched the widget entity's, so a toggle had no effect on what the model could call. The servers store gets `toolsEntityId`, which the chat page sets from the round's context scope; custom server configuration stays on the widget entity.
+- Link file paths that contain a space. CommonMark rejects a space in an unbracketed link destination, so `[book](/Users/me/My Docs/book.epub)` rendered as raw text; a local-path destination with a space is now wrapped in `<…>` before parsing, and the anchor gets a `%20`-encoded `href`. Drive paths and `sandbox:` targets become `file:///` URLs, which `markdownUrlTransform` would otherwise blank. Code blocks (``` and ~~~ fences, indented code, inline code) and `$$` math are left as written, and web links are untouched (Bugs 84347, 84348).
+- Draw dropdown menus with a `--border-divider` border. The menu background matches the chat background in every theme, and the old 10% black border was invisible on the dark ones, so menus blended into the messages behind them (Bug 84030).
+- Give the context cloud button the "Add room context" tooltip instead of "Settings", left over from when it was a settings cog (Bug 84328).
+
+### Added
+
+- `GenerateMeta` action type: a new assignment slot for metadata generation, shown on the Model Assignment page under "Override for tasks" and requiring the `Chat` capability. The server-side enum has to carry the same member before a binding can be saved.
+- Tool-prefs scopes: `setDisabled` / `getDisabled` and the `ToolPrefsStorage` disabled quartet take an optional `scope` (`"user"`, the default, or `"tenant"`), and `McpServersPage` takes a `toolPrefsScope` prop. A host that renders the page in its administrator settings passes `"tenant"` so a switched-off tool is off for every user; the composer's web-search toggle stays on the viewer's own list. A host without a tenant list ignores the scope (Bug 84381).
+
 ## 1.0.1
 
 ### Fixed

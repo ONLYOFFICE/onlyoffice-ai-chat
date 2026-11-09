@@ -1,3 +1,5 @@
+import type { ToolPrefsScope } from "../../shared/tool-prefs-scope";
+
 /**
  * Storage interface for per-tool user preferences that are independent of
  * the tool's originating server.
@@ -15,20 +17,31 @@
 export interface ToolPrefsStorage {
   // --- Disabled tools ---
   //
-  // Each method takes an optional opaque `entityId` last argument. When
+  // Each method takes an optional opaque `entityId` argument. When
   // provided the implementation should scope the read/write to that
   // entity ("room"); when omitted the unscoped (global) entry is used.
+  //
+  // The optional `scope` after it names the list: the caller's own
+  // (`"user"`, the default) or the one an administrator sets for everyone
+  // (`"tenant"`). A read without a scope returns the effective list — the
+  // tenant list folded into the user's — on hosts that keep both; a host
+  // without a tenant list ignores the argument.
 
   createDisabled(
     disabled: Record<string, string[]>,
-    entityId?: string
+    entityId?: string,
+    scope?: ToolPrefsScope
   ): Promise<void>;
 
-  readDisabled(entityId?: string): Promise<Record<string, string[]>>;
+  readDisabled(
+    entityId?: string,
+    scope?: ToolPrefsScope
+  ): Promise<Record<string, string[]>>;
 
   updateDisabled(
     disabled: Record<string, string[]>,
-    entityId?: string
+    entityId?: string,
+    scope?: ToolPrefsScope
   ): Promise<void>;
 
   /**
@@ -37,10 +50,11 @@ export interface ToolPrefsStorage {
    */
   upsertDisabled(
     disabled: Record<string, string[]>,
-    entityId?: string
+    entityId?: string,
+    scope?: ToolPrefsScope
   ): Promise<void>;
 
-  deleteDisabled(entityId?: string): Promise<void>;
+  deleteDisabled(entityId?: string, scope?: ToolPrefsScope): Promise<void>;
 
   // --- Auto-approved tools ---
 

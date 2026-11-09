@@ -31,8 +31,8 @@ import {
   processStream,
   stripUnresolvedToolCalls,
 } from "./stream";
-import { allowAlwaysToken } from "../tools/allow-always";
-import { readToolCall, resumeChat } from "./tool-call";
+import { allowAlwaysToken, isAllowAlwaysListed } from "../tools/allow-always";
+import { loadPendingToolCall, readToolCall, resumeChat } from "./tool-call";
 import {
   type AdapterRunContext,
   buildToolContext,
@@ -44,6 +44,7 @@ import { resolveRoomSkills, withSkillsIndex } from "../context/skills";
 import type {
   AIEngineDeps,
   ApproveToolCallInput,
+  PendingToolCallData,
   ChatEvent,
   DenyToolCallInput,
   RegenerateStreamInput,
@@ -853,6 +854,13 @@ export class AIEngine {
   async *approveToolCall(
     input: ApproveToolCallInput
   ): AsyncGenerator<ChatEvent> {
+    // Decide on the persisted message, before any side effect (the host
+    // hook, the always-allow pin): a replayed or stale approve must change
+    // nothing (DocSpace bugs 84283, 84287, 84291).
+    const pending: ApproveToolCallInput & PendingToolCallData = {
+      ...input,
+      message: await this.loadPendingToolCall(input),
+    };
     const contextScope = input.contextEntityId ?? input.entityId;
     // Resolved once here and handed to whichever branch resumes the chat, so
     // the host's hook runs a single time per entry point.
@@ -860,7 +868,7 @@ export class AIEngine {
       { entityId: contextScope, threadId: input.threadId },
       input.actionArgs
     );
-    const toolCall = readToolCall(input.message, input.idx);
+    const toolCall = readToolCall(pending.message, pending.idx);
     const systemServerTypes = this.getSystemServerTypes();
     const skills = resolveRoomSkills(input.actionArgs?.contextRoom);
     // The merged tool list is needed to attribute the approved call to its
@@ -891,7 +899,7 @@ export class AIEngine {
       const token = allowAlwaysToken(tool?.serverType, toolCall.toolName);
       const current =
         await this.deps.storage.toolPrefs.readAllowAlways(contextScope);
-      if (!current.includes(token)) {
+      if (!isAllowAlwaysListed(current, tool?.serverType, toolCall.toolName)) {
         await this.deps.storage.toolPrefs.upsertAllowAlways(
           [...current, token],
           contextScope
@@ -934,7 +942,7 @@ export class AIEngine {
           this.deps.toolsAdapter,
           {
             type: "tool-call-pending",
-            message: input.message,
+            message: pending.message,
             idx: input.idx,
             messageId: input.messageId,
             threadId: input.threadId,
@@ -947,7 +955,7 @@ export class AIEngine {
       }
     }
 
-    yield* this.resumeAndContinue(input, input.result, meta ?? {});
+    yield* this.resumeAndContinue(pending, input.result, meta ?? {});
   }
 
   /**
@@ -955,7 +963,25 @@ export class AIEngine {
    * `"User deny tool call"` as the result.
    */
   async *denyToolCall(input: DenyToolCallInput): AsyncGenerator<ChatEvent> {
-    yield* this.resumeAndContinue(input, "User deny tool call");
+    // Same finality check as `approveToolCall`: a deny replayed for a call
+    // that was already answered overwrote its result and ran another
+    // assistant round (DocSpace bugs 84285, 84288).
+    const pending: PendingToolCallData = {
+      ...input,
+      message: await this.loadPendingToolCall(input),
+    };
+    yield* this.resumeAndContinue(pending, "User deny tool call");
+  }
+
+  /**
+   * The stored message an approve / deny may resume from — see
+   * {@link loadPendingToolCall}. Throws before the first event is yielded,
+   * so a host streaming the generator can still answer with a status.
+   */
+  private loadPendingToolCall(
+    input: DenyToolCallInput
+  ): Promise<ThreadMessageLike> {
+    return loadPendingToolCall(this.deps.storage, this.deps.pagination, input);
   }
 
   /**
@@ -966,7 +992,7 @@ export class AIEngine {
    * {@link approveToolCall} and {@link denyToolCall}.
    */
   private async *resumeAndContinue(
-    input: DenyToolCallInput,
+    input: PendingToolCallData,
     result: unknown,
     resolved?: RoundMeta | undefined
   ): AsyncGenerator<ChatEvent> {

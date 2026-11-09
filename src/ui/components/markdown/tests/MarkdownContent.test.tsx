@@ -87,8 +87,8 @@ describe("MarkdownContent code blocks", () => {
       expect(el).not.toBeNull();
       return el as HTMLElement;
     });
-    expect(code.className).toContain("font-bold");
-    expect(code.className).not.toContain("italic");
+    expect(code.className).toContain("italic");
+    expect(code.className).not.toContain("font-bold");
     expect(screen.queryByTestId("copy-button")).not.toBeInTheDocument();
   });
 });
@@ -103,6 +103,53 @@ describe("MarkdownContent links", () => {
       "file:///C:/Users/me/ai-tools-out/report.docx"
     );
     expect(anchor!.getAttribute("target")).toBe("_blank");
+  });
+
+  it("links a file path that holds a space", () => {
+    const md = "[book](/Users/me/My Docs/Report (1).epub)";
+    const { container } = render(<MarkdownContent>{md}</MarkdownContent>);
+    const anchor = container.querySelector("a");
+    expect(anchor).toBeTruthy();
+    expect(anchor!.textContent).toBe("book");
+    expect(anchor!.getAttribute("href")).toBe(
+      "/Users/me/My%20Docs/Report%20(1).epub"
+    );
+  });
+
+  it("links a file:// target that holds a space", () => {
+    const md = "[pic](file:///Users/me/My Docs/pic.png)";
+    const { container } = render(<MarkdownContent>{md}</MarkdownContent>);
+    expect(container.querySelector("a")!.getAttribute("href")).toBe(
+      "file:///Users/me/My%20Docs/pic.png"
+    );
+  });
+
+  it("links a Windows or sandbox: path that holds a space as a file URL", () => {
+    const cases: [string, string][] = [
+      [
+        "[a](C:\\Users\\me\\My Docs\\a.png)",
+        "file:///C:/Users/me/My%20Docs/a.png",
+      ],
+      [
+        "[a](sandbox:/mnt/data/My Docs/a.epub)",
+        "file:///mnt/data/My%20Docs/a.epub",
+      ],
+      ["[a](\\\\srv\\My Docs\\a.png)", "%5C%5Csrv%5CMy%20Docs%5Ca.png"],
+    ];
+    for (const [md, href] of cases) {
+      const { container, unmount } = render(
+        <MarkdownContent>{md}</MarkdownContent>
+      );
+      expect(container.querySelector("a")!.getAttribute("href")).toBe(href);
+      unmount();
+    }
+  });
+
+  it("shows a link with a space inside a ~~~ block exactly as written", () => {
+    const md = "~~~\n[a](/My Docs/a.epub)\n~~~";
+    const { container } = render(<MarkdownContent>{md}</MarkdownContent>);
+    expect(container.querySelector("a")).toBeNull();
+    expect(container.textContent).toContain("[a](/My Docs/a.epub)");
   });
 
   it("renders a link with a blanked scheme as an inert anchor", () => {

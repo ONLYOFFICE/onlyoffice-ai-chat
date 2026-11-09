@@ -437,6 +437,11 @@ describe("createProfilesStore", () => {
       "FormAnalysis",
       "1"
     );
+    await s.getState().setGenerateMetaProfile(p);
+    expect(deps.api.assignments.assign).toHaveBeenCalledWith(
+      "GenerateMeta",
+      "1"
+    );
     expect(s.getState().summarizationProfile).toEqual(p);
     expect(s.getState().translationProfile).toBeNull();
     expect(s.getState().textAnalysisProfile).toEqual(p);
@@ -444,6 +449,7 @@ describe("createProfilesStore", () => {
     expect(s.getState().ocrProfile).toEqual(p);
     expect(s.getState().visionProfile).toEqual(p);
     expect(s.getState().formAnalysisProfile).toEqual(p);
+    expect(s.getState().generateMetaProfile).toEqual(p);
   });
 
   it("setSessionChatProfile updates state and emits session scope", () => {

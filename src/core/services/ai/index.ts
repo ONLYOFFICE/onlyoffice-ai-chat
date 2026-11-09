@@ -20,6 +20,7 @@ export type {
   ApproveToolCallInput,
   ChatEvent,
   DenyToolCallInput,
+  PendingToolCallData,
   RegenerateStreamInput,
   SendCustomInput,
   SendInput,

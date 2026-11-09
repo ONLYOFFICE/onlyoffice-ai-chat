@@ -123,6 +123,10 @@ function makeStorage() {
           return stored;
         }
       ),
+      readById: vi.fn(
+        async (id: string) =>
+          messages.find((m) => (m as { id?: string }).id === id) ?? null
+      ),
       readByThread: vi.fn(async () => [...messages]),
       update: vi.fn(),
       delete: vi.fn(async (id: string) => {

@@ -38,7 +38,7 @@ const ComposerActionSettings = () => {
   // The glyph names the first level of the menu: a cloud where the rows are
   // accounts, a room where the rooms are listed straight away.
   const trigger = (
-    <TooltipIconButton tooltip={t("Settings")} visible={!isOpen}>
+    <TooltipIconButton tooltip={t("AddRoomContext")} visible={!isOpen}>
       <IconButton
         iconName={hideContextClouds ? "btn-room" : "btn-cloud"}
         size={20}
@@ -96,6 +96,7 @@ const ComposerActionSettings = () => {
             width={16}
             height={16}
             disableHover
+            noColor
           />
         ),
         onClick: () => {

@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { create } from "zustand";
 import type { ThreadMessageLike } from "@assistant-ui/react";
 
 vi.mock("react-i18next", () => ({
@@ -100,6 +107,9 @@ type MessageState = {
 };
 
 let messageState: MessageState;
+// Only the slice the composer watches — see `ThreadsStoreState._draftEpoch`.
+const createThreadsStub = () => create(() => ({ _draftEpoch: 0 }));
+let threadsStore: ReturnType<typeof createThreadsStub>;
 
 function setup(messages: ThreadMessageLike[] = []) {
   const attachmentsState = {
@@ -108,6 +118,7 @@ function setup(messages: ThreadMessageLike[] = []) {
     pendingAttachments: [],
     cancelPendingAttachment: vi.fn(),
   };
+  threadsStore = createThreadsStub();
   messageState = {
     isStreamRunning: false,
     messages,
@@ -128,6 +139,7 @@ function setup(messages: ThreadMessageLike[] = []) {
         typeof selector === "function" ? selector(messageState) : messageState,
       { getState: () => messageState }
     ),
+    useThreadsStore: threadsStore,
     selectCurrentChatProfile: () => ({ id: "1", name: "GPT" }),
   });
   mockUseWidgetConfig.mockReturnValue({});
@@ -165,6 +177,35 @@ async function expectNotRecalled() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+describe("Composer draft on thread switch", () => {
+  const switchThread = () =>
+    act(() => {
+      threadsStore.setState((s) => ({ _draftEpoch: s._draftEpoch + 1 }));
+    });
+
+  it("leaves a fresh draft alone on mount", () => {
+    renderComposer();
+    expect(mockSetText).not.toHaveBeenCalled();
+  });
+
+  it("clears the text when the thread switches", () => {
+    renderComposer();
+    switchThread();
+    expect(mockSetText).toHaveBeenCalledWith("");
+  });
+
+  it("restarts the history walk in the new thread", async () => {
+    const input = renderComposer(thread("older", "newest"));
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    await expectRecalled("newest");
+
+    switchThread();
+    // Without the reset the next Up would continue to "older".
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    await expectRecalled("newest");
+  });
 });
 
 describe("Composer history navigation", () => {

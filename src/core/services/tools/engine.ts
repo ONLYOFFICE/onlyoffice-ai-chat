@@ -1,11 +1,16 @@
 import type { McpServerConfig } from "../../storage";
+import type { ToolPrefsScope } from "../../../shared/tool-prefs-scope";
 import type {
   ToolsBulkResult,
   ToolsEngineDeps,
   ToolsMutationResult,
   TSystemToolsListing,
 } from "./types";
-import { allowAlwaysToken } from "./allow-always";
+import {
+  allowAlwaysToken,
+  isAllowAlwaysListed,
+  withoutAllowAlways,
+} from "./allow-always";
 import { validateServerName, validateTransportConfig } from "./validation";
 
 /**
@@ -164,23 +169,36 @@ export class ToolsEngine {
   // Tool prefs — disabled
   // ---------------------------------------------------------------------------
 
+  /**
+   * Replace the disabled list of one server type. `scope` picks the list
+   * (see {@link ToolPrefsScope}); the read-modify-write stays inside that
+   * one list, so a tenant write never copies the caller's own list into
+   * the tenant one or vice versa.
+   */
   async setDisabled(
     serverType: string,
     toolNames: string[],
-    entityId?: string
+    entityId?: string,
+    scope?: ToolPrefsScope
   ): Promise<void> {
-    const current = await this.deps.storage.toolPrefs.readDisabled(entityId);
+    const current = await this.deps.storage.toolPrefs.readDisabled(
+      entityId,
+      scope
+    );
     const next = { ...current };
     if (toolNames.length === 0) {
       delete next[serverType];
     } else {
       next[serverType] = [...toolNames];
     }
-    await this.deps.storage.toolPrefs.upsertDisabled(next, entityId);
+    await this.deps.storage.toolPrefs.upsertDisabled(next, entityId, scope);
   }
 
-  async getDisabled(entityId?: string): Promise<Record<string, string[]>> {
-    return this.deps.storage.toolPrefs.readDisabled(entityId);
+  async getDisabled(
+    entityId?: string,
+    scope?: ToolPrefsScope
+  ): Promise<Record<string, string[]>> {
+    return this.deps.storage.toolPrefs.readDisabled(entityId, scope);
   }
 
   async isToolDisabled(
@@ -208,16 +226,16 @@ export class ToolsEngine {
     // (DocSpace bug 83161).
     const token = allowAlwaysToken(serverType, toolName);
     const current = await this.deps.storage.toolPrefs.readAllowAlways(entityId);
-    const has = current.includes(token);
+    const has = isAllowAlwaysListed(current, serverType, toolName);
 
-    if (value && !has) {
+    if (value && !current.includes(token)) {
       await this.deps.storage.toolPrefs.upsertAllowAlways(
         [...current, token],
         entityId
       );
     } else if (!value && has) {
       await this.deps.storage.toolPrefs.upsertAllowAlways(
-        current.filter((t) => t !== token),
+        withoutAllowAlways(current, serverType, toolName),
         entityId
       );
     }
@@ -236,6 +254,6 @@ export class ToolsEngine {
     // `true` for any server carrying a tool with that name (DocSpace bug
     // 83161).
     const list = await this.deps.storage.toolPrefs.readAllowAlways(entityId);
-    return list.includes(allowAlwaysToken(serverType, toolName));
+    return isAllowAlwaysListed(list, serverType, toolName);
   }
 }

@@ -6,7 +6,7 @@ import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
 import logger from "../../../shared/logger";
 import type { Profile } from "../../types";
-import { allowAlwaysToken } from "../tools/allow-always";
+import { isAllowAlwaysListed } from "../tools/allow-always";
 import { readToolPermissionMode, resolveAutoAllow } from "../tools/auto-allow";
 import { readToolCall } from "./tool-call";
 import type { ChatEvent } from "./types";
@@ -319,8 +319,10 @@ export async function* processStream(
             const autoAllow =
               !!toolName &&
               resolveAutoAllow(mode, {
-                allowListed: allowList.includes(
-                  allowAlwaysToken(tool?.serverType, toolName)
+                allowListed: isAllowAlwaysListed(
+                  allowList,
+                  tool?.serverType,
+                  toolName
                 ),
                 requireApproval: tool?.requireApproval,
                 annotations: tool?.annotations,

@@ -2,6 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProviderCredentials } from "../../../../shared/provider-credentials";
 import { OnlyOfficeProvider } from "../index";
 
+// A `gpt-image-*` generation is streamed (Bug 84453): the SDK call resolves
+// to an async iterable of events, the final image on the completed one.
+async function* imageStream(b64: string) {
+  yield { type: "image_generation.completed", b64_json: b64 };
+}
+
 const { chatCreate, responsesCreate, imagesGenerate } = vi.hoisted(() => ({
   chatCreate: vi.fn(),
   responsesCreate: vi.fn(),
@@ -90,7 +96,7 @@ describe("OnlyOfficeProvider request metadata", () => {
   });
 
   it("sends metadata on an image-generation request", async () => {
-    imagesGenerate.mockResolvedValueOnce({ data: [{ b64_json: "b" }] });
+    imagesGenerate.mockResolvedValueOnce(imageStream("b"));
     await new OnlyOfficeProvider(CREDS).imageGeneration({
       model: "gpt-image-1",
       prompt: "a cat",
@@ -146,7 +152,7 @@ describe("OnlyOfficeProvider source metadata", () => {
   });
 
   it("sends the source on an image-generation request", async () => {
-    imagesGenerate.mockResolvedValueOnce({ data: [{ b64_json: "b" }] });
+    imagesGenerate.mockResolvedValueOnce(imageStream("b"));
     await new OnlyOfficeProvider(SOURCE_CREDS).imageGeneration({
       model: "gpt-image-1",
       prompt: "a cat",

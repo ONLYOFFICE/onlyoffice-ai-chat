@@ -16,6 +16,7 @@ import {
 import { useWidgetConfig } from "../../widget-config";
 import { useStores } from "../store/context";
 import { useToolsContext } from "../tools/context";
+import useRoundContextEntityId from "./useRoundContextEntityId";
 import logger from "../../shared/logger";
 
 type UseMessagesProps = {
@@ -175,25 +176,15 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   const { servers } = useToolsContext();
   const {
     entityId,
-    contextEntityId: configuredContextEntityId,
-    contextRoomScopesRounds,
     systemPrompt,
     onToolCallApproveResult,
   } = useWidgetConfig();
   const selectedContextFolder = useCloudsStore((s) => s.selectedContextFolder);
   const roomSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
-  // Where the host asks for it, a connected room *is* the round's context:
-  // its tools, allow-always preferences and assignment fallback take over
-  // from the configured scope, while the thread stays where the user is
-  // (`entityId`). Elsewhere (the desktop editors) the room id would only
-  // point local storage at a scope it has never heard of, so the room
-  // contributes its skills and nothing else. Disconnecting hands the scope
-  // back to the host's value either way.
-  const contextEntityId =
-    contextRoomScopesRounds && selectedContextFolder
-      ? selectedContextFolder.room.id
-      : configuredContextEntityId;
+  // The round's context scope - a connected room where the host lets it
+  // scope rounds, otherwise the configured one (see the hook).
+  const contextEntityId = useRoundContextEntityId();
   // The connected room, as the engine wants it: the reference plus the
   // skills the round may use — the list the store read when the room was
   // picked, minus the switched-off ones. The engine builds the index and
@@ -777,8 +768,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             messageUID: event.messageId,
           });
           if (mw.action === "approve") {
-            if (isServerExecuted)
-              await approveServerExecuted(event, event.message);
+            if (isServerExecuted) await approveServerExecuted(event);
             else await dispatchAndApprove(event, toolCall.toolName, toolArgs);
             return;
           }
@@ -788,7 +778,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
               threadId: event.threadId,
               messageId: event.messageId,
               idx: event.idx,
-              message: event.message,
               ...resumeCommon(),
             });
             await processStream(next, resolvedThreadId, {
@@ -812,8 +801,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             : event.message;
 
         if (event.autoAllow) {
-          if (isServerExecuted)
-            await approveServerExecuted(event, dialogMessage);
+          if (isServerExecuted) await approveServerExecuted(event);
           else await dispatchAndApprove(event, toolCall.toolName, toolArgs);
           return;
         }
@@ -835,8 +823,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // Approve a server-executed (system) tool: no local dispatch — just
       // resume; the engine runs the tool in-process and streams the result.
       async function approveServerExecuted(
-        event: Extract<ChatEvent, { type: "tool-call-pending" }>,
-        message: ThreadMessageLike
+        event: Extract<ChatEvent, { type: "tool-call-pending" }>
       ) {
         setIsToolPending(false);
         // No resume after Stop — or after the round was orphaned (the
@@ -847,7 +834,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           threadId: event.threadId,
           messageId: event.messageId,
           idx: event.idx,
-          message,
           result: undefined,
           ...resumeCommon(),
         });
@@ -932,7 +918,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           threadId: event.threadId,
           messageId: event.messageId,
           idx: event.idx,
-          message: event.message,
           result,
           ...resumeCommon(),
         });
@@ -1176,7 +1161,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           threadId: data.threadId,
           messageId: data.messageId,
           idx: data.idx,
-          message: data.message,
           result: undefined,
           allowAlways,
           ...resumeCommon(),
@@ -1270,7 +1254,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         threadId: data.threadId,
         messageId: data.messageId,
         idx: data.idx,
-        message: data.message,
         result,
         allowAlways,
         ...resumeCommon(),
@@ -1308,7 +1291,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       threadId: data.threadId,
       messageId: data.messageId,
       idx: data.idx,
-      message: data.message,
       ...resumeCommon(),
     });
     await processStream(stream, data.threadId, {
