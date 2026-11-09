@@ -166,8 +166,17 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
   // separator: however many profiles there are, only they scroll and the
   // two rows stay in view. With nothing above them (locked, no profile yet)
   // the separator would separate nothing, so it goes too.
+  //
+  // Effort and Permissions are pick-one-of-few settings: a hover flyout
+  // reads like any native menu, and where the pane is too narrow for a side
+  // flyout it opens above the row, so it never leaves the pane. Drill-down
+  // would trade the whole list away for a five-row choice. Only these rows
+  // are forced: the host's `profilePickerActions` submenus above keep
+  // `WidgetConfig.dropdownNavigation`.
   const footerItems = React.useMemo<DropDownItemProps[]>(() => {
-    const rows = effortItem ? [effortItem, permissionsItem] : [permissionsItem];
+    const rows = (
+      effortItem ? [effortItem, permissionsItem] : [permissionsItem]
+    ).map((row) => ({ ...row, navigation: "flyout" as const }));
     return items.length > 0 ? [SEPARATOR, ...rows] : rows;
   }, [effortItem, permissionsItem, items]);
 
@@ -200,11 +209,6 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
       maxWidth="min(var(--dropdown-model-selector-max-width), var(--radix-dropdown-menu-content-available-width))"
       className="h-[22px] ps-[4px] pe-0 rounded-[4px] hover:bg-[var(--icon-button-hover-background-color)] aria-expanded:bg-[var(--icon-button-hover-background-color)] text-[length:var(--chat-model-selector-font-size,var(--fs-12,12px))]"
       arrowIcon={modelSelectorArrowIcon ?? "arrow"}
-      // Effort and Permissions are pick-one-of-few settings: a hover flyout
-      // reads like any native menu, and where the pane is too narrow for a
-      // side flyout it opens above the row, so it never leaves the pane.
-      // Drill-down would trade the whole list away for a five-row choice.
-      navigation="flyout"
       data-testid="model-selector"
     />
   );
