@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "قاعدة المعرفة",
   "AddKnowledgeContextDescription": "اربط غرفة معرفة ليتمكن الذكاء الاصطناعي من البحث في ملفاتها والاستشهاد بها عند الإجابة في هذه المحادثة.",
   "DisconnectKnowledge": "فصل قاعدة المعرفة",
-  "FolderContextLabel": "السياق: {{name}}",
-  "DisconnectFolderContext": "فصل السياق",
+  "FolderContextLabel": "المجلد: {{name}}",
+  "DisconnectFolderContext": "فصل المجلد",
   "InstructionsSource": "التعليمات",
   "KnowledgeSource": "المعرفة",
-  "ContextSource": "السياق",
   "SkillsSource": "المهارات",
   "ChangeRooms": "تغيير الغرف",
   "DisconnectRooms": "فصل الغرف",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "توقفت الاستجابة بسبب خطأ",
   "ContextCompacted": "تم ضغط الرسائل السابقة في ملخص",
   "ShowSummary": "إظهار الملخص",
-  "HideSummary": "إخفاء الملخص"
+  "HideSummary": "إخفاء الملخص",
+  "FolderSource": "المجلد",
+  "FolderContextHint": "تقرأ الدردشة ملفات هذا المجلد وتحفظ نتائجها فيه",
+  "ChangeFolder": "تغيير المجلد"
 }

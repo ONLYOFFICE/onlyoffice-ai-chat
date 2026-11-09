@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Bilgi tabanı",
   "AddKnowledgeContextDescription": "Yapay zekânın dosyalarında arama yapıp bu sohbetteki yanıtlarda alıntı yapabilmesi için bir bilgi odası bağlayın.",
   "DisconnectKnowledge": "Bilgi tabanı bağlantısını kes",
-  "FolderContextLabel": "Bağlam: {{name}}",
-  "DisconnectFolderContext": "Bağlamı kaldır",
+  "FolderContextLabel": "Klasör: {{name}}",
+  "DisconnectFolderContext": "Klasör bağlantısını kes",
   "InstructionsSource": "Talimatlar",
   "KnowledgeSource": "Bilgi",
-  "ContextSource": "Bağlam",
   "SkillsSource": "Beceriler",
   "ChangeRooms": "Odaları değiştir",
   "DisconnectRooms": "Odaların bağlantısını kes",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Yanıt bir hata nedeniyle kesildi",
   "ContextCompacted": "Önceki iletiler bir özete sıkıştırıldı",
   "ShowSummary": "Özeti göster",
-  "HideSummary": "Özeti gizle"
+  "HideSummary": "Özeti gizle",
+  "FolderSource": "Klasör",
+  "FolderContextHint": "Sohbet bu klasördeki dosyaları okur ve sonuçlarını oraya kaydeder",
+  "ChangeFolder": "Klasörü değiştir"
 }

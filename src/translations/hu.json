@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Tudásbázis",
   "AddKnowledgeContextDescription": "Csatlakoztasson egy tudásszobát, hogy az MI kereshessen a fájljai között és hivatkozhasson rájuk ebben a csevegésben.",
   "DisconnectKnowledge": "Tudásbázis leválasztása",
-  "FolderContextLabel": "Kontextus: {{name}}",
-  "DisconnectFolderContext": "Kontextus leválasztása",
+  "FolderContextLabel": "Mappa: {{name}}",
+  "DisconnectFolderContext": "Mappa leválasztása",
   "InstructionsSource": "Utasítások",
   "KnowledgeSource": "Tudás",
-  "ContextSource": "Kontextus",
   "SkillsSource": "Készségek",
   "ChangeRooms": "Szobák módosítása",
   "DisconnectRooms": "Szobák leválasztása",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "A válasz hiba miatt megszakadt",
   "ContextCompacted": "A korábbi üzenetek összefoglalóvá lettek tömörítve",
   "ShowSummary": "Összefoglaló megjelenítése",
-  "HideSummary": "Összefoglaló elrejtése"
+  "HideSummary": "Összefoglaló elrejtése",
+  "FolderSource": "Mappa",
+  "FolderContextHint": "A csevegés olvassa a mappa fájljait, és oda menti az eredményeit",
+  "ChangeFolder": "Mappa módosítása"
 }

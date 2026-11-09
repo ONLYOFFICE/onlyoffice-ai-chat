@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "نالج بیس",
   "AddKnowledgeContextDescription": "نالج روم منسلک کریں تاکہ AI اس کی فائلوں میں تلاش کر سکے اور اس چیٹ کے جوابات میں ان کا حوالہ دے سکے۔",
   "DisconnectKnowledge": "نالج بیس منقطع کریں",
-  "FolderContextLabel": "سیاق: {{name}}",
-  "DisconnectFolderContext": "سیاق منقطع کریں",
+  "FolderContextLabel": "فولڈر: {{name}}",
+  "DisconnectFolderContext": "فولڈر منقطع کریں",
   "InstructionsSource": "ہدایات",
   "KnowledgeSource": "علم",
-  "ContextSource": "سیاق",
   "SkillsSource": "مہارتیں",
   "ChangeRooms": "کمرے تبدیل کریں",
   "DisconnectRooms": "کمرے منقطع کریں",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "خرابی کی وجہ سے جواب رک گیا",
   "ContextCompacted": "پہلے کے پیغامات کو خلاصے میں سمیٹ دیا گیا ہے",
   "ShowSummary": "خلاصہ دکھائیں",
-  "HideSummary": "خلاصہ چھپائیں"
+  "HideSummary": "خلاصہ چھپائیں",
+  "FolderSource": "فولڈر",
+  "FolderContextHint": "چیٹ اس فولڈر کی فائلیں پڑھتی ہے اور اپنے نتائج وہیں محفوظ کرتی ہے",
+  "ChangeFolder": "فولڈر تبدیل کریں"
 }

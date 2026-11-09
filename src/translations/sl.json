@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Baza znanja",
   "AddKnowledgeContextDescription": "Povežite sobo znanja, da lahko UI išče po njenih datotekah in jih navaja v odgovorih v tem klepetu.",
   "DisconnectKnowledge": "Odklopi bazo znanja",
-  "FolderContextLabel": "Kontekst: {{name}}",
-  "DisconnectFolderContext": "Odklopi kontekst",
+  "FolderContextLabel": "Mapa: {{name}}",
+  "DisconnectFolderContext": "Odklopi mapo",
   "InstructionsSource": "Navodila",
   "KnowledgeSource": "Znanje",
-  "ContextSource": "Kontekst",
   "SkillsSource": "Veščine",
   "ChangeRooms": "Spremeni sobe",
   "DisconnectRooms": "Odklopi sobe",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Odgovor je prekinjen zaradi napake",
   "ContextCompacted": "Prejšnja sporočila so bila strnjena v povzetek",
   "ShowSummary": "Pokaži povzetek",
-  "HideSummary": "Skrij povzetek"
+  "HideSummary": "Skrij povzetek",
+  "FolderSource": "Mapa",
+  "FolderContextHint": "Klepet bere datoteke te mape in vanjo shranjuje svoje rezultate",
+  "ChangeFolder": "Spremeni mapo"
 }

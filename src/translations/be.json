@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "База ведаў",
   "AddKnowledgeContextDescription": "Падключыце пакой ведаў, каб ШІ мог шукаць у яго файлах і спасылацца на іх у адказах гэтага чата.",
   "DisconnectKnowledge": "Адключыць базу ведаў",
-  "FolderContextLabel": "Кантэкст: {{name}}",
-  "DisconnectFolderContext": "Адключыць кантэкст",
+  "FolderContextLabel": "Папка: {{name}}",
+  "DisconnectFolderContext": "Адключыць папку",
   "InstructionsSource": "Інструкцыі",
   "KnowledgeSource": "Веды",
-  "ContextSource": "Кантэкст",
   "SkillsSource": "Навыкі",
   "ChangeRooms": "Змяніць пакоі",
   "DisconnectRooms": "Адключыць пакоі",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Адказ перапынены з-за памылкі",
   "ContextCompacted": "Ранейшыя паведамленні сціснуты ў кароткі змест",
   "ShowSummary": "Паказаць змест",
-  "HideSummary": "Схаваць змест"
+  "HideSummary": "Схаваць змест",
+  "FolderSource": "Папка",
+  "FolderContextHint": "Чат чытае файлы гэтай папкі і захоўвае ў ёй свае вынікі",
+  "ChangeFolder": "Змяніць папку"
 }

@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Kunskapsbas",
   "AddKnowledgeContextDescription": "Anslut ett kunskapsrum så att AI kan söka i dess filer och citera dem i svaren i den här chatten.",
   "DisconnectKnowledge": "Koppla från kunskapsbas",
-  "FolderContextLabel": "Kontext: {{name}}",
-  "DisconnectFolderContext": "Koppla från kontext",
+  "FolderContextLabel": "Mapp: {{name}}",
+  "DisconnectFolderContext": "Koppla från mapp",
   "InstructionsSource": "Instruktioner",
   "KnowledgeSource": "Kunskap",
-  "ContextSource": "Kontext",
   "SkillsSource": "Färdigheter",
   "ChangeRooms": "Ändra rum",
   "DisconnectRooms": "Koppla från rum",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Svaret avbröts på grund av ett fel",
   "ContextCompacted": "Tidigare meddelanden har komprimerats till en sammanfattning",
   "ShowSummary": "Visa sammanfattning",
-  "HideSummary": "Dölj sammanfattning"
+  "HideSummary": "Dölj sammanfattning",
+  "FolderSource": "Mapp",
+  "FolderContextHint": "Chatten läser filerna i den här mappen och sparar sina resultat där",
+  "ChangeFolder": "Byt mapp"
 }

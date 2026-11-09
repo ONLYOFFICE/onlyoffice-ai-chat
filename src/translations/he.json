@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "מאגר ידע",
   "AddKnowledgeContextDescription": "חברו חדר ידע כדי שהבינה המלאכותית תוכל לחפש בקבצים שלו ולצטט אותם בתשובות בצ'אט הזה.",
   "DisconnectKnowledge": "ניתוק מאגר הידע",
-  "FolderContextLabel": "הקשר: {{name}}",
-  "DisconnectFolderContext": "נתק הקשר",
+  "FolderContextLabel": "תיקייה: {{name}}",
+  "DisconnectFolderContext": "ניתוק התיקייה",
   "InstructionsSource": "הוראות",
   "KnowledgeSource": "ידע",
-  "ContextSource": "הקשר",
   "SkillsSource": "מיומנויות",
   "ChangeRooms": "שנה חדרים",
   "DisconnectRooms": "נתק חדרים",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "התשובה נקטעה בגלל שגיאה",
   "ContextCompacted": "ההודעות הקודמות כווצו לסיכום",
   "ShowSummary": "הצג סיכום",
-  "HideSummary": "הסתר סיכום"
+  "HideSummary": "הסתר סיכום",
+  "FolderSource": "תיקייה",
+  "FolderContextHint": "הצ'אט קורא את הקבצים בתיקייה זו ושומר בה את התוצאות",
+  "ChangeFolder": "שינוי תיקייה"
 }

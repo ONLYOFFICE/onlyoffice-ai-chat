@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Baza znanja",
   "AddKnowledgeContextDescription": "Povežite sobu znanja kako bi VI mogla da pretražuje njene datoteke i da ih citira u odgovorima u ovom ćaskanju.",
   "DisconnectKnowledge": "Isključi bazu znanja",
-  "FolderContextLabel": "Kontekst: {{name}}",
-  "DisconnectFolderContext": "Isključi kontekst",
+  "FolderContextLabel": "Fascikla: {{name}}",
+  "DisconnectFolderContext": "Isključi fasciklu",
   "InstructionsSource": "Uputstva",
   "KnowledgeSource": "Znanje",
-  "ContextSource": "Kontekst",
   "SkillsSource": "Veštine",
   "ChangeRooms": "Promeni sobe",
   "DisconnectRooms": "Odvoji sobe",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Odgovor je prekinut zbog greške",
   "ContextCompacted": "Ranije poruke su sažete u rezime",
   "ShowSummary": "Prikaži rezime",
-  "HideSummary": "Sakrij rezime"
+  "HideSummary": "Sakrij rezime",
+  "FolderSource": "Fascikla",
+  "FolderContextHint": "Ćaskanje čita datoteke ove fascikle i tamo čuva svoje rezultate",
+  "ChangeFolder": "Promeni fasciklu"
 }

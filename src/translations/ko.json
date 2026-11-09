@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "지식 베이스",
   "AddKnowledgeContextDescription": "지식 룸을 연결하면 AI가 해당 파일을 검색하고 이 채팅의 답변에서 인용할 수 있습니다.",
   "DisconnectKnowledge": "지식 베이스 연결 해제",
-  "FolderContextLabel": "컨텍스트: {{name}}",
-  "DisconnectFolderContext": "컨텍스트 연결 해제",
+  "FolderContextLabel": "폴더: {{name}}",
+  "DisconnectFolderContext": "폴더 연결 해제",
   "InstructionsSource": "지침",
   "KnowledgeSource": "지식",
-  "ContextSource": "컨텍스트",
   "SkillsSource": "스킬",
   "ChangeRooms": "룸 변경",
   "DisconnectRooms": "룸 연결 해제",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "오류로 응답이 중단되었습니다",
   "ContextCompacted": "이전 메시지가 요약으로 압축되었습니다",
   "ShowSummary": "요약 보기",
-  "HideSummary": "요약 숨기기"
+  "HideSummary": "요약 숨기기",
+  "FolderSource": "폴더",
+  "FolderContextHint": "채팅이 이 폴더의 파일을 읽고 결과를 여기에 저장합니다",
+  "ChangeFolder": "폴더 변경"
 }

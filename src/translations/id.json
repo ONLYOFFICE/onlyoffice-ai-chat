@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Basis pengetahuan",
   "AddKnowledgeContextDescription": "Hubungkan ruang pengetahuan agar AI dapat mencari di berkasnya dan mengutipnya saat menjawab di obrolan ini.",
   "DisconnectKnowledge": "Putuskan basis pengetahuan",
-  "FolderContextLabel": "Konteks: {{name}}",
-  "DisconnectFolderContext": "Putuskan konteks",
+  "FolderContextLabel": "Folder: {{name}}",
+  "DisconnectFolderContext": "Putuskan folder",
   "InstructionsSource": "Instruksi",
   "KnowledgeSource": "Pengetahuan",
-  "ContextSource": "Konteks",
   "SkillsSource": "Keterampilan",
   "ChangeRooms": "Ubah ruangan",
   "DisconnectRooms": "Putuskan ruangan",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Respons terputus karena kesalahan",
   "ContextCompacted": "Pesan sebelumnya telah dipadatkan menjadi ringkasan",
   "ShowSummary": "Tampilkan ringkasan",
-  "HideSummary": "Sembunyikan ringkasan"
+  "HideSummary": "Sembunyikan ringkasan",
+  "FolderSource": "Folder",
+  "FolderContextHint": "Obrolan membaca berkas di folder ini dan menyimpan hasilnya di sana",
+  "ChangeFolder": "Ubah folder"
 }

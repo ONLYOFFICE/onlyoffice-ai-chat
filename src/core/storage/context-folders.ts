@@ -5,6 +5,8 @@
 export type ContextRoom = {
   id: string;
   name: string;
+  /** Where the folder sits, as the host shows it ("My documents / Reports"): a folder's pill names it in full. */
+  path?: string;
 };
 
 /**

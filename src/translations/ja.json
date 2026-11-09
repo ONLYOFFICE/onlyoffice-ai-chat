@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "ナレッジベース",
   "AddKnowledgeContextDescription": "ナレッジルームを接続すると、AI がそのファイルを検索し、このチャットの回答で引用できるようになります。",
   "DisconnectKnowledge": "ナレッジベースを切断",
-  "FolderContextLabel": "コンテキスト: {{name}}",
-  "DisconnectFolderContext": "コンテキストを切断",
+  "FolderContextLabel": "フォルダー: {{name}}",
+  "DisconnectFolderContext": "フォルダーを切断",
   "InstructionsSource": "指示",
   "KnowledgeSource": "ナレッジ",
-  "ContextSource": "コンテキスト",
   "SkillsSource": "スキル",
   "ChangeRooms": "ルームを変更",
   "DisconnectRooms": "ルームの接続を解除",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "エラーにより応答が中断されました",
   "ContextCompacted": "以前のメッセージは要約に圧縮されました",
   "ShowSummary": "要約を表示",
-  "HideSummary": "要約を非表示"
+  "HideSummary": "要約を非表示",
+  "FolderSource": "フォルダー",
+  "FolderContextHint": "チャットはこのフォルダーのファイルを読み取り、結果をそこに保存します",
+  "ChangeFolder": "フォルダーを変更"
 }

@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "知識庫",
   "AddKnowledgeContextDescription": "連接知識房間，讓 AI 能搜尋其中的檔案並在此聊天的回答中引用。",
   "DisconnectKnowledge": "中斷知識庫連接",
-  "FolderContextLabel": "情境：{{name}}",
-  "DisconnectFolderContext": "中斷情境連結",
+  "FolderContextLabel": "資料夾：{{name}}",
+  "DisconnectFolderContext": "中斷資料夾連結",
   "InstructionsSource": "指示",
   "KnowledgeSource": "知識",
-  "ContextSource": "上下文",
   "SkillsSource": "技能",
   "ChangeRooms": "變更房間",
   "DisconnectRooms": "中斷房間連接",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "回應因錯誤而中斷",
   "ContextCompacted": "較早的訊息已壓縮為摘要",
   "ShowSummary": "顯示摘要",
-  "HideSummary": "隱藏摘要"
+  "HideSummary": "隱藏摘要",
+  "FolderSource": "資料夾",
+  "FolderContextHint": "聊天會讀取此資料夾的檔案並將結果儲存在此",
+  "ChangeFolder": "變更資料夾"
 }

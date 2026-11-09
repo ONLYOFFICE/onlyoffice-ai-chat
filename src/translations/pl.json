@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Baza wiedzy",
   "AddKnowledgeContextDescription": "Podłącz pokój wiedzy, aby AI mogła przeszukiwać jego pliki i cytować je w odpowiedziach na tym czacie.",
   "DisconnectKnowledge": "Odłącz bazę wiedzy",
-  "FolderContextLabel": "Kontekst: {{name}}",
-  "DisconnectFolderContext": "Odłącz kontekst",
+  "FolderContextLabel": "Folder: {{name}}",
+  "DisconnectFolderContext": "Odłącz folder",
   "InstructionsSource": "Instrukcje",
   "KnowledgeSource": "Wiedza",
-  "ContextSource": "Kontekst",
   "SkillsSource": "Umiejętności",
   "ChangeRooms": "Zmień pokoje",
   "DisconnectRooms": "Odłącz pokoje",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Odpowiedź przerwana z powodu błędu",
   "ContextCompacted": "Wcześniejsze wiadomości zostały skondensowane w podsumowanie",
   "ShowSummary": "Pokaż podsumowanie",
-  "HideSummary": "Ukryj podsumowanie"
+  "HideSummary": "Ukryj podsumowanie",
+  "FolderSource": "Folder",
+  "FolderContextHint": "Czat czyta pliki z tego folderu i zapisuje w nim swoje wyniki",
+  "ChangeFolder": "Zmień folder"
 }

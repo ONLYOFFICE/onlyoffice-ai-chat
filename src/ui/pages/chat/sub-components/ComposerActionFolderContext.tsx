@@ -7,16 +7,19 @@ import { useWidgetConfig } from "../../../../widget-config";
 import { ComposerSourcePill } from "./ComposerSourcePill";
 
 /**
- * The Context slot of the sources row: the folder connected as the round's
- * context through the host's picker, as a grey pill whose menu holds only
- * the way out ("Disconnect context"). While none is connected it is an
- * empty "Context" pill that opens the host's picker — or nothing, for a
- * host without one (`onPickFolderContext` unset).
+ * The Folder slot of the sources row: the folder connected as the round's
+ * context through the host's picker, as a grey pill named after the folder
+ * (its path in the tooltip). The pill's menu opens the folder in the host
+ * (`onOpenFolderContext`), swaps it through the picker ("Change folder")
+ * and disconnects it. While none is connected it is an empty "Folder" pill
+ * that opens the host's picker, with a tooltip saying what the folder does
+ * for the chat — or nothing, for a host without a picker
+ * (`onPickFolderContext` unset).
  */
 const ComposerActionFolderContext = () => {
-  const { DropdownMenu } = useComponents();
+  const { DropdownMenu, IconButton } = useComponents();
   const { t } = useI18n();
-  const { onPickFolderContext } = useWidgetConfig();
+  const { onPickFolderContext, onOpenFolderContext } = useWidgetConfig();
   const { useCloudsStore } = useStores();
   const [isOpen, setIsOpen] = React.useState(false);
 
@@ -28,7 +31,8 @@ const ComposerActionFolderContext = () => {
     return (
       <ComposerSourcePill
         kind="context"
-        label={t("ContextSource")}
+        label={t("FolderSource")}
+        title={t("FolderContextHint")}
         empty
         data-testid="composer-folder-context-empty"
         onClick={() => onPickFolderContext()}
@@ -41,28 +45,69 @@ const ComposerActionFolderContext = () => {
     );
   }
 
-  const label = t("FolderContextLabel").replace(
-    "{{name}}",
-    () => selected.room.name
-  );
+  const { cloud, room: folder } = selected;
+  const label = t("FolderContextLabel").replace("{{name}}", () => folder.name);
 
-  const items: DropDownItemProps[] = [
-    {
-      id: "disconnect-folder-context",
-      text: t("DisconnectFolderContext"),
-      "data-testid": "composer-folder-context-disconnect",
+  // The folder itself is the menu's row; the picker and the way out are
+  // pinned below it, as in the rooms' menu.
+  const items: DropDownItemProps[] = [];
+  if (onOpenFolderContext) {
+    items.push({
+      id: "open-folder-context",
+      text: folder.path ?? folder.name,
+      withTruncateTooltip: true,
+      "data-testid": "composer-folder-context-open",
+      icon: (
+        <IconButton
+          iconName="source-context"
+          size={24}
+          color="var(--chat-source-context-icon-color)"
+          disableHover
+        />
+      ),
       onClick: () => {
         setIsOpen(false);
-        clearFolderContext();
+        onOpenFolderContext(cloud, folder);
       },
+    });
+  }
+
+  const footerItems: DropDownItemProps[] = [];
+  if (onPickFolderContext) {
+    footerItems.push({
+      id: "change-folder-context",
+      text: t("ChangeFolder"),
+      "data-testid": "composer-folder-context-change",
+      onClick: () => {
+        setIsOpen(false);
+        onPickFolderContext();
+      },
+    });
+  }
+  footerItems.push({
+    id: "disconnect-folder-context",
+    text: t("DisconnectFolderContext"),
+    "data-testid": "composer-folder-context-disconnect",
+    onClick: () => {
+      setIsOpen(false);
+      clearFolderContext();
     },
-  ];
+  });
+  if (items.length > 0) {
+    footerItems.unshift({
+      text: "",
+      onClick: () => {
+        // ignore
+      },
+      isSeparator: true,
+    });
+  }
 
   const trigger = (
     <ComposerSourcePill
       kind="context"
-      label={selected.room.name}
-      title={label}
+      label={folder.name}
+      title={folder.path ? `${label}\n${folder.path}` : label}
       isOpen={isOpen}
       data-testid="composer-folder-context-button"
     />
@@ -72,6 +117,7 @@ const ComposerActionFolderContext = () => {
     <DropdownMenu
       trigger={trigger}
       items={items}
+      footerItems={footerItems}
       open={isOpen}
       onOpenChange={setIsOpen}
       side="bottom"

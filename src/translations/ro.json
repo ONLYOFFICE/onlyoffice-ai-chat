@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Bază de cunoștințe",
   "AddKnowledgeContextDescription": "Conectați o cameră de cunoștințe pentru ca IA să poată căuta în fișierele ei și să le citeze în răspunsurile din acest chat.",
   "DisconnectKnowledge": "Deconectați baza de cunoștințe",
-  "FolderContextLabel": "Context: {{name}}",
-  "DisconnectFolderContext": "Deconectează contextul",
+  "FolderContextLabel": "Folder: {{name}}",
+  "DisconnectFolderContext": "Deconectează folderul",
   "InstructionsSource": "Instrucțiuni",
   "KnowledgeSource": "Cunoștințe",
-  "ContextSource": "Context",
   "SkillsSource": "Abilități",
   "ChangeRooms": "Schimbare camere",
   "DisconnectRooms": "Deconectare camere",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Răspuns întrerupt din cauza unei erori",
   "ContextCompacted": "Mesajele anterioare au fost condensate într-un rezumat",
   "ShowSummary": "Afișează rezumatul",
-  "HideSummary": "Ascunde rezumatul"
+  "HideSummary": "Ascunde rezumatul",
+  "FolderSource": "Folder",
+  "FolderContextHint": "Chatul citește fișierele din acest folder și își salvează rezultatele acolo",
+  "ChangeFolder": "Schimbă folderul"
 }

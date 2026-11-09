@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Գիտելիքների բազա",
   "AddKnowledgeContextDescription": "Միացրեք գիտելիքների սենյակ, որպեսզի ԱԲ-ն կարողանա որոնել նրա ֆայլերում և հղում կատարել դրանց այս զրույցի պատասխաններում։",
   "DisconnectKnowledge": "Անջատել գիտելիքների բազան",
-  "FolderContextLabel": "Համատեքստ՝ {{name}}",
-  "DisconnectFolderContext": "Անջատել համատեքստը",
+  "FolderContextLabel": "Պանակ՝ {{name}}",
+  "DisconnectFolderContext": "Անջատել պանակը",
   "InstructionsSource": "Հրահանգներ",
   "KnowledgeSource": "Գիտելիքներ",
-  "ContextSource": "Համատեքստ",
   "SkillsSource": "Հմտություններ",
   "ChangeRooms": "Փոխել սենյակները",
   "DisconnectRooms": "Անջատել սենյակները",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Պատասխանն ընդհատվել է սխալի պատճառով",
   "ContextCompacted": "Նախորդ հաղորդագրությունները սեղմվել են ամփոփման մեջ",
   "ShowSummary": "Ցույց տալ ամփոփումը",
-  "HideSummary": "Թաքցնել ամփոփումը"
+  "HideSummary": "Թաքցնել ամփոփումը",
+  "FolderSource": "Պանակ",
+  "FolderContextHint": "Զրույցը կարդում է այս պանակի ֆայլերը և այնտեղ պահում իր արդյունքները",
+  "ChangeFolder": "Փոխել պանակը"
 }

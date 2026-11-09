@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Base de conhecimento",
   "AddKnowledgeContextDescription": "Ligue uma sala de conhecimento para que a IA possa pesquisar nos seus ficheiros e citá-los ao responder neste chat.",
   "DisconnectKnowledge": "Desligar base de conhecimento",
-  "FolderContextLabel": "Contexto: {{name}}",
-  "DisconnectFolderContext": "Desligar contexto",
+  "FolderContextLabel": "Pasta: {{name}}",
+  "DisconnectFolderContext": "Desligar pasta",
   "InstructionsSource": "Instruções",
   "KnowledgeSource": "Conhecimento",
-  "ContextSource": "Contexto",
   "SkillsSource": "Competências",
   "ChangeRooms": "Alterar salas",
   "DisconnectRooms": "Desligar salas",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Resposta interrompida devido a um erro",
   "ContextCompacted": "As mensagens anteriores foram condensadas num resumo",
   "ShowSummary": "Mostrar resumo",
-  "HideSummary": "Ocultar resumo"
+  "HideSummary": "Ocultar resumo",
+  "FolderSource": "Pasta",
+  "FolderContextHint": "O chat lê os ficheiros desta pasta e guarda nela os seus resultados",
+  "ChangeFolder": "Alterar pasta"
 }

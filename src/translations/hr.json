@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Baza znanja",
   "AddKnowledgeContextDescription": "Povežite sobu znanja kako bi AI mogao pretraživati njezine datoteke i citirati ih u odgovorima u ovom razgovoru.",
   "DisconnectKnowledge": "Odspoji bazu znanja",
-  "FolderContextLabel": "Kontekst: {{name}}",
-  "DisconnectFolderContext": "Odspoji kontekst",
+  "FolderContextLabel": "Mapa: {{name}}",
+  "DisconnectFolderContext": "Odspoji mapu",
   "InstructionsSource": "Upute",
   "KnowledgeSource": "Znanje",
-  "ContextSource": "Kontekst",
   "SkillsSource": "Vještine",
   "ChangeRooms": "Promijeni sobe",
   "DisconnectRooms": "Odspoji sobe",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Odgovor je prekinut zbog pogreške",
   "ContextCompacted": "Ranije poruke sažete su u sažetak",
   "ShowSummary": "Prikaži sažetak",
-  "HideSummary": "Sakrij sažetak"
+  "HideSummary": "Sakrij sažetak",
+  "FolderSource": "Mapa",
+  "FolderContextHint": "Chat čita datoteke ove mape i u nju sprema svoje rezultate",
+  "ChangeFolder": "Promijeni mapu"
 }

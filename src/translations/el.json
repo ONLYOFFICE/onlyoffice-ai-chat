@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Βάση γνώσης",
   "AddKnowledgeContextDescription": "Συνδέστε ένα δωμάτιο γνώσης ώστε η ΤΝ να αναζητά στα αρχεία του και να τα παραθέτει στις απαντήσεις αυτής της συνομιλίας.",
   "DisconnectKnowledge": "Αποσύνδεση βάσης γνώσης",
-  "FolderContextLabel": "Πλαίσιο: {{name}}",
-  "DisconnectFolderContext": "Αποσύνδεση πλαισίου",
+  "FolderContextLabel": "Φάκελος: {{name}}",
+  "DisconnectFolderContext": "Αποσύνδεση φακέλου",
   "InstructionsSource": "Οδηγίες",
   "KnowledgeSource": "Γνώση",
-  "ContextSource": "Πλαίσιο",
   "SkillsSource": "Δεξιότητες",
   "ChangeRooms": "Αλλαγή δωματίων",
   "DisconnectRooms": "Αποσύνδεση δωματίων",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Η απάντηση διακόπηκε λόγω σφάλματος",
   "ContextCompacted": "Τα προηγούμενα μηνύματα συμπυκνώθηκαν σε περίληψη",
   "ShowSummary": "Εμφάνιση περίληψης",
-  "HideSummary": "Απόκρυψη περίληψης"
+  "HideSummary": "Απόκρυψη περίληψης",
+  "FolderSource": "Φάκελος",
+  "FolderContextHint": "Η συνομιλία διαβάζει τα αρχεία αυτού του φακέλου και αποθηκεύει εκεί τα αποτελέσματά της",
+  "ChangeFolder": "Αλλαγή φακέλου"
 }

@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Base de coñecemento",
   "AddKnowledgeContextDescription": "Conecte unha sala de coñecemento para que a IA poida buscar nos seus ficheiros e citalos ao responder neste chat.",
   "DisconnectKnowledge": "Desconectar a base de coñecemento",
-  "FolderContextLabel": "Contexto: {{name}}",
-  "DisconnectFolderContext": "Desconectar o contexto",
+  "FolderContextLabel": "Cartafol: {{name}}",
+  "DisconnectFolderContext": "Desconectar cartafol",
   "InstructionsSource": "Instrucións",
   "KnowledgeSource": "Coñecemento",
-  "ContextSource": "Contexto",
   "SkillsSource": "Habilidades",
   "ChangeRooms": "Cambiar salas",
   "DisconnectRooms": "Desconectar salas",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Resposta interrompida por un erro",
   "ContextCompacted": "As mensaxes anteriores condensáronse nun resumo",
   "ShowSummary": "Mostrar resumo",
-  "HideSummary": "Ocultar resumo"
+  "HideSummary": "Ocultar resumo",
+  "FolderSource": "Cartafol",
+  "FolderContextHint": "O chat le os ficheiros deste cartafol e garda nel os seus resultados",
+  "ChangeFolder": "Cambiar cartafol"
 }

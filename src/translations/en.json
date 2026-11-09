@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Knowledge base",
   "AddKnowledgeContextDescription": "Connect a knowledge room so the AI can search its files and cite them when answering in this chat.",
   "DisconnectKnowledge": "Disconnect knowledge base",
-  "FolderContextLabel": "Context: {{name}}",
-  "DisconnectFolderContext": "Disconnect context",
+  "FolderContextLabel": "Folder: {{name}}",
+  "DisconnectFolderContext": "Disconnect folder",
   "InstructionsSource": "Instructions",
   "KnowledgeSource": "Knowledge",
-  "ContextSource": "Context",
   "SkillsSource": "Skills",
   "ChangeRooms": "Change rooms",
   "DisconnectRooms": "Disconnect rooms",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Response interrupted by an error",
   "ContextCompacted": "Earlier messages were compacted into a summary",
   "ShowSummary": "Show summary",
-  "HideSummary": "Hide summary"
+  "HideSummary": "Hide summary",
+  "FolderSource": "Folder",
+  "FolderContextHint": "The chat reads the files of this folder and saves its results there",
+  "ChangeFolder": "Change folder"
 }

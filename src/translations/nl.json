@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Kennisbank",
   "AddKnowledgeContextDescription": "Verbind een kennisruimte zodat de AI in de bestanden kan zoeken en ze kan citeren in de antwoorden van deze chat.",
   "DisconnectKnowledge": "Kennisbank loskoppelen",
-  "FolderContextLabel": "Context: {{name}}",
-  "DisconnectFolderContext": "Context loskoppelen",
+  "FolderContextLabel": "Map: {{name}}",
+  "DisconnectFolderContext": "Map loskoppelen",
   "InstructionsSource": "Instructies",
   "KnowledgeSource": "Kennis",
-  "ContextSource": "Context",
   "SkillsSource": "Vaardigheden",
   "ChangeRooms": "Kamers wijzigen",
   "DisconnectRooms": "Kamers ontkoppelen",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Antwoord onderbroken door een fout",
   "ContextCompacted": "Eerdere berichten zijn samengevat",
   "ShowSummary": "Samenvatting tonen",
-  "HideSummary": "Samenvatting verbergen"
+  "HideSummary": "Samenvatting verbergen",
+  "FolderSource": "Map",
+  "FolderContextHint": "De chat leest de bestanden in deze map en slaat zijn resultaten daar op",
+  "ChangeFolder": "Map wijzigen"
 }

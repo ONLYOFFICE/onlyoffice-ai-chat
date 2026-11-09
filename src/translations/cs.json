@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Znalostní báze",
   "AddKnowledgeContextDescription": "Připojte znalostní místnost, aby AI mohla prohledávat její soubory a citovat je v odpovědích v tomto chatu.",
   "DisconnectKnowledge": "Odpojit znalostní bázi",
-  "FolderContextLabel": "Kontext: {{name}}",
-  "DisconnectFolderContext": "Odpojit kontext",
+  "FolderContextLabel": "Složka: {{name}}",
+  "DisconnectFolderContext": "Odpojit složku",
   "InstructionsSource": "Instrukce",
   "KnowledgeSource": "Znalosti",
-  "ContextSource": "Kontext",
   "SkillsSource": "Dovednosti",
   "ChangeRooms": "Změnit místnosti",
   "DisconnectRooms": "Odpojit místnosti",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Odpověď přerušena kvůli chybě",
   "ContextCompacted": "Dřívější zprávy byly zhuštěny do shrnutí",
   "ShowSummary": "Zobrazit shrnutí",
-  "HideSummary": "Skrýt shrnutí"
+  "HideSummary": "Skrýt shrnutí",
+  "FolderSource": "Složka",
+  "FolderContextHint": "Chat čte soubory této složky a ukládá do ní své výsledky",
+  "ChangeFolder": "Změnit složku"
 }

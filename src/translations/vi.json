@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Cơ sở tri thức",
   "AddKnowledgeContextDescription": "Kết nối phòng tri thức để AI có thể tìm kiếm trong các tệp của phòng và trích dẫn chúng khi trả lời trong cuộc trò chuyện này.",
   "DisconnectKnowledge": "Ngắt kết nối cơ sở tri thức",
-  "FolderContextLabel": "Ngữ cảnh: {{name}}",
-  "DisconnectFolderContext": "Ngắt kết nối ngữ cảnh",
+  "FolderContextLabel": "Thư mục: {{name}}",
+  "DisconnectFolderContext": "Ngắt kết nối thư mục",
   "InstructionsSource": "Hướng dẫn",
   "KnowledgeSource": "Kiến thức",
-  "ContextSource": "Ngữ cảnh",
   "SkillsSource": "Kỹ năng",
   "ChangeRooms": "Thay đổi phòng",
   "DisconnectRooms": "Ngắt kết nối phòng",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Phản hồi bị gián đoạn do lỗi",
   "ContextCompacted": "Các tin nhắn trước đã được rút gọn thành bản tóm tắt",
   "ShowSummary": "Hiện tóm tắt",
-  "HideSummary": "Ẩn tóm tắt"
+  "HideSummary": "Ẩn tóm tắt",
+  "FolderSource": "Thư mục",
+  "FolderContextHint": "Trò chuyện đọc các tệp trong thư mục này và lưu kết quả vào đó",
+  "ChangeFolder": "Đổi thư mục"
 }

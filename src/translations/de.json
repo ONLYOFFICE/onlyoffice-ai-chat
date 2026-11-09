@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Wissensdatenbank",
   "AddKnowledgeContextDescription": "Verbinden Sie einen Wissensraum, damit die KI seine Dateien durchsuchen und in diesem Chat zitieren kann.",
   "DisconnectKnowledge": "Wissensdatenbank trennen",
-  "FolderContextLabel": "Kontext: {{name}}",
-  "DisconnectFolderContext": "Kontext trennen",
+  "FolderContextLabel": "Ordner: {{name}}",
+  "DisconnectFolderContext": "Ordner trennen",
   "InstructionsSource": "Anweisungen",
   "KnowledgeSource": "Wissen",
-  "ContextSource": "Kontext",
   "SkillsSource": "Skills",
   "ChangeRooms": "Räume ändern",
   "DisconnectRooms": "Räume trennen",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Antwort wegen eines Fehlers unterbrochen",
   "ContextCompacted": "Frühere Nachrichten wurden zu einer Zusammenfassung verdichtet",
   "ShowSummary": "Zusammenfassung anzeigen",
-  "HideSummary": "Zusammenfassung ausblenden"
+  "HideSummary": "Zusammenfassung ausblenden",
+  "FolderSource": "Ordner",
+  "FolderContextHint": "Der Chat liest die Dateien dieses Ordners und speichert seine Ergebnisse dort",
+  "ChangeFolder": "Ordner ändern"
 }

@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Baza e njohurive",
   "AddKnowledgeContextDescription": "Lidhni një dhomë njohurish që IA të mund të kërkojë në skedarët e saj dhe t'i citojë ato në përgjigjet e kësaj bisede.",
   "DisconnectKnowledge": "Shkëput bazën e njohurive",
-  "FolderContextLabel": "Konteksti: {{name}}",
-  "DisconnectFolderContext": "Shkëput kontekstin",
+  "FolderContextLabel": "Dosja: {{name}}",
+  "DisconnectFolderContext": "Shkëput dosjen",
   "InstructionsSource": "Udhëzimet",
   "KnowledgeSource": "Njohuritë",
-  "ContextSource": "Konteksti",
   "SkillsSource": "Aftësitë",
   "ChangeRooms": "Ndrysho dhomat",
   "DisconnectRooms": "Shkëput dhomat",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Përgjigjja u ndërpre nga një gabim",
   "ContextCompacted": "Mesazhet e mëparshme u përmblodhën",
   "ShowSummary": "Shfaq përmbledhjen",
-  "HideSummary": "Fshih përmbledhjen"
+  "HideSummary": "Fshih përmbledhjen",
+  "FolderSource": "Dosje",
+  "FolderContextHint": "Biseda lexon skedarët e kësaj dosjeje dhe i ruan rezultatet e saj aty",
+  "ChangeFolder": "Ndrysho dosjen"
 }

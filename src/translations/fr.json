@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Base de connaissances",
   "AddKnowledgeContextDescription": "Connectez une salle de connaissances pour que l'IA puisse rechercher dans ses fichiers et les citer dans ses réponses de cette discussion.",
   "DisconnectKnowledge": "Déconnecter la base de connaissances",
-  "FolderContextLabel": "Contexte : {{name}}",
-  "DisconnectFolderContext": "Déconnecter le contexte",
+  "FolderContextLabel": "Dossier : {{name}}",
+  "DisconnectFolderContext": "Déconnecter le dossier",
   "InstructionsSource": "Instructions",
   "KnowledgeSource": "Connaissances",
-  "ContextSource": "Contexte",
   "SkillsSource": "Compétences",
   "ChangeRooms": "Modifier les salles",
   "DisconnectRooms": "Déconnecter les salles",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Réponse interrompue par une erreur",
   "ContextCompacted": "Les messages précédents ont été condensés en un résumé",
   "ShowSummary": "Afficher le résumé",
-  "HideSummary": "Masquer le résumé"
+  "HideSummary": "Masquer le résumé",
+  "FolderSource": "Dossier",
+  "FolderContextHint": "Le chat lit les fichiers de ce dossier et y enregistre ses résultats",
+  "ChangeFolder": "Changer de dossier"
 }

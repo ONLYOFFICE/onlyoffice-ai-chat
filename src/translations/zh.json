@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "知识库",
   "AddKnowledgeContextDescription": "连接知识房间，让 AI 能搜索其中的文件并在此聊天的回答中引用。",
   "DisconnectKnowledge": "断开知识库连接",
-  "FolderContextLabel": "上下文：{{name}}",
-  "DisconnectFolderContext": "断开上下文",
+  "FolderContextLabel": "文件夹：{{name}}",
+  "DisconnectFolderContext": "断开文件夹",
   "InstructionsSource": "指令",
   "KnowledgeSource": "知识",
-  "ContextSource": "上下文",
   "SkillsSource": "技能",
   "ChangeRooms": "更改房间",
   "DisconnectRooms": "断开房间连接",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "回答因错误而中断",
   "ContextCompacted": "较早的消息已压缩为摘要",
   "ShowSummary": "显示摘要",
-  "HideSummary": "隐藏摘要"
+  "HideSummary": "隐藏摘要",
+  "FolderSource": "文件夹",
+  "FolderContextHint": "聊天会读取此文件夹中的文件并将结果保存到该文件夹",
+  "ChangeFolder": "更改文件夹"
 }

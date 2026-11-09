@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Tietopankki",
   "AddKnowledgeContextDescription": "Yhdistä tietohuone, jotta tekoäly voi hakea sen tiedostoista ja viitata niihin vastatessaan tässä keskustelussa.",
   "DisconnectKnowledge": "Irrota tietopankki",
-  "FolderContextLabel": "Konteksti: {{name}}",
-  "DisconnectFolderContext": "Irrota konteksti",
+  "FolderContextLabel": "Kansio: {{name}}",
+  "DisconnectFolderContext": "Irrota kansio",
   "InstructionsSource": "Ohjeet",
   "KnowledgeSource": "Tietämys",
-  "ContextSource": "Konteksti",
   "SkillsSource": "Taidot",
   "ChangeRooms": "Vaihda huoneet",
   "DisconnectRooms": "Katkaise huoneiden yhteys",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Vastaus keskeytyi virheen vuoksi",
   "ContextCompacted": "Aiemmat viestit on tiivistetty yhteenvedoksi",
   "ShowSummary": "Näytä yhteenveto",
-  "HideSummary": "Piilota yhteenveto"
+  "HideSummary": "Piilota yhteenveto",
+  "FolderSource": "Kansio",
+  "FolderContextHint": "Keskustelu lukee tämän kansion tiedostot ja tallentaa tuloksensa sinne",
+  "ChangeFolder": "Vaihda kansio"
 }

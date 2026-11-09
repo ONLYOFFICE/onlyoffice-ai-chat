@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "База знания",
   "AddKnowledgeContextDescription": "Свържете стая със знания, за да може ИИ да търси в нейните файлове и да ги цитира в отговорите в този чат.",
   "DisconnectKnowledge": "Прекъсване на базата знания",
-  "FolderContextLabel": "Контекст: {{name}}",
-  "DisconnectFolderContext": "Прекъсване на контекста",
+  "FolderContextLabel": "Папка: {{name}}",
+  "DisconnectFolderContext": "Изключване на папката",
   "InstructionsSource": "Инструкции",
   "KnowledgeSource": "Знания",
-  "ContextSource": "Контекст",
   "SkillsSource": "Умения",
   "ChangeRooms": "Промяна на стаите",
   "DisconnectRooms": "Прекъсване на връзката със стаите",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Отговорът е прекъснат поради грешка",
   "ContextCompacted": "По-ранните съобщения са обобщени",
   "ShowSummary": "Покажи обобщението",
-  "HideSummary": "Скрий обобщението"
+  "HideSummary": "Скрий обобщението",
+  "FolderSource": "Папка",
+  "FolderContextHint": "Чатът чете файловете в тази папка и записва резултатите си там",
+  "ChangeFolder": "Смяна на папката"
 }

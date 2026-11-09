@@ -100,6 +100,14 @@ export interface WidgetConfig {
    */
   onPickFolderContext?: () => void;
   /**
+   * Opens the connected context folder in the host, from the folder pill's
+   * menu ("Open folder"). Omitted → the menu offers no way to open it.
+   */
+  onOpenFolderContext?: (
+    cloud: string,
+    folder: { id: string; name: string; path?: string }
+  ) => void;
+  /**
    * Opens the host's room picker for the composer's Instructions (skills)
    * slot. Set → the empty slot opens it instead of the engine's room list,
    * and the connected rooms' menu offers "Change rooms"; the host calls the

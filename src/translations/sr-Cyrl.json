@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "База знања",
   "AddKnowledgeContextDescription": "Повежите собу знања како би ВИ могла да претражује њене датотеке и да их цитира у одговорима у овом ћаскању.",
   "DisconnectKnowledge": "Искључи базу знања",
-  "FolderContextLabel": "Контекст: {{name}}",
-  "DisconnectFolderContext": "Искључи контекст",
+  "FolderContextLabel": "Фасцикла: {{name}}",
+  "DisconnectFolderContext": "Искључи фасциклу",
   "InstructionsSource": "Упутства",
   "KnowledgeSource": "Знање",
-  "ContextSource": "Контекст",
   "SkillsSource": "Вештине",
   "ChangeRooms": "Промени собе",
   "DisconnectRooms": "Одвоји собе",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Одговор је прекинут због грешке",
   "ContextCompacted": "Раније поруке су сажете у резиме",
   "ShowSummary": "Прикажи резиме",
-  "HideSummary": "Сакриј резиме"
+  "HideSummary": "Сакриј резиме",
+  "FolderSource": "Фасцикла",
+  "FolderContextHint": "Ћаскање чита датотеке ове фасцикле и тамо чува своје резултате",
+  "ChangeFolder": "Промени фасциклу"
 }

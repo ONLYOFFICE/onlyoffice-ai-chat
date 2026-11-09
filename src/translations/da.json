@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Vidensbase",
   "AddKnowledgeContextDescription": "Tilslut et vidensrum, så AI kan søge i dets filer og citere dem i svarene i denne chat.",
   "DisconnectKnowledge": "Afbryd vidensbase",
-  "FolderContextLabel": "Kontekst: {{name}}",
-  "DisconnectFolderContext": "Frakobl kontekst",
+  "FolderContextLabel": "Mappe: {{name}}",
+  "DisconnectFolderContext": "Frakobl mappe",
   "InstructionsSource": "Instruktioner",
   "KnowledgeSource": "Viden",
-  "ContextSource": "Kontekst",
   "SkillsSource": "Færdigheder",
   "ChangeRooms": "Skift rum",
   "DisconnectRooms": "Frakobl rum",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Svaret blev afbrudt på grund af en fejl",
   "ContextCompacted": "Tidligere beskeder er komprimeret til et resumé",
   "ShowSummary": "Vis resumé",
-  "HideSummary": "Skjul resumé"
+  "HideSummary": "Skjul resumé",
+  "FolderSource": "Mappe",
+  "FolderContextHint": "Chatten læser filerne i denne mappe og gemmer sine resultater der",
+  "ChangeFolder": "Skift mappe"
 }

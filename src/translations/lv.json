@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Zināšanu bāze",
   "AddKnowledgeContextDescription": "Pievienojiet zināšanu istabu, lai MI varētu meklēt tās failos un atsaukties uz tiem, atbildot šajā tērzēšanā.",
   "DisconnectKnowledge": "Atvienot zināšanu bāzi",
-  "FolderContextLabel": "Konteksts: {{name}}",
-  "DisconnectFolderContext": "Atvienot kontekstu",
+  "FolderContextLabel": "Mape: {{name}}",
+  "DisconnectFolderContext": "Atvienot mapi",
   "InstructionsSource": "Norādījumi",
   "KnowledgeSource": "Zināšanas",
-  "ContextSource": "Konteksts",
   "SkillsSource": "Prasmes",
   "ChangeRooms": "Mainīt istabas",
   "DisconnectRooms": "Atvienot istabas",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Atbilde pārtraukta kļūdas dēļ",
   "ContextCompacted": "Agrākie ziņojumi tika saspiesti kopsavilkumā",
   "ShowSummary": "Rādīt kopsavilkumu",
-  "HideSummary": "Slēpt kopsavilkumu"
+  "HideSummary": "Slēpt kopsavilkumu",
+  "FolderSource": "Mape",
+  "FolderContextHint": "Tērzēšana lasa šīs mapes failus un saglabā tajā savus rezultātus",
+  "ChangeFolder": "Mainīt mapi"
 }

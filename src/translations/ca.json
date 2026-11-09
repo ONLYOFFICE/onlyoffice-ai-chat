@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Base de coneixement",
   "AddKnowledgeContextDescription": "Connecteu una sala de coneixement perquè la IA pugui cercar als seus fitxers i citar-los en respondre en aquest xat.",
   "DisconnectKnowledge": "Desconnectar la base de coneixement",
-  "FolderContextLabel": "Context: {{name}}",
-  "DisconnectFolderContext": "Desconnecta el context",
+  "FolderContextLabel": "Carpeta: {{name}}",
+  "DisconnectFolderContext": "Desconnecta la carpeta",
   "InstructionsSource": "Instruccions",
   "KnowledgeSource": "Coneixement",
-  "ContextSource": "Context",
   "SkillsSource": "Habilitats",
   "ChangeRooms": "Canviar sales",
   "DisconnectRooms": "Desconnectar sales",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Resposta interrompuda per un error",
   "ContextCompacted": "Els missatges anteriors s'han condensat en un resum",
   "ShowSummary": "Mostra el resum",
-  "HideSummary": "Amaga el resum"
+  "HideSummary": "Amaga el resum",
+  "FolderSource": "Carpeta",
+  "FolderContextHint": "El xat llegeix els fitxers d'aquesta carpeta i hi desa els resultats",
+  "ChangeFolder": "Canvia la carpeta"
 }

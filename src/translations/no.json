@@ -162,11 +162,10 @@
   "AddKnowledgeContext": "Kunnskapsbase",
   "AddKnowledgeContextDescription": "Koble til et kunnskapsrom slik at AI kan søke i filene og sitere dem i svarene i denne chatten.",
   "DisconnectKnowledge": "Koble fra kunnskapsbase",
-  "FolderContextLabel": "Kontekst: {{name}}",
-  "DisconnectFolderContext": "Koble fra kontekst",
+  "FolderContextLabel": "Mappe: {{name}}",
+  "DisconnectFolderContext": "Koble fra mappe",
   "InstructionsSource": "Instruksjoner",
   "KnowledgeSource": "Kunnskap",
-  "ContextSource": "Kontekst",
   "SkillsSource": "Ferdigheter",
   "ChangeRooms": "Endre rom",
   "DisconnectRooms": "Koble fra rom",
@@ -184,5 +183,8 @@
   "ChatInterrupted.unknown": "Svaret ble avbrutt på grunn av en feil",
   "ContextCompacted": "Tidligere meldinger er komprimert til et sammendrag",
   "ShowSummary": "Vis sammendrag",
-  "HideSummary": "Skjul sammendrag"
+  "HideSummary": "Skjul sammendrag",
+  "FolderSource": "Mappe",
+  "FolderContextHint": "Chatten leser filene i denne mappen og lagrer resultatene sine der",
+  "ChangeFolder": "Bytt mappe"
 }
