@@ -1,4 +1,4 @@
-import type { Page } from "../../store/create-router-store";
+import type { Page, SettingsTab } from "../../store/create-router-store";
 import type {
   Profile,
   TAttachmentFile,
@@ -86,8 +86,8 @@ export interface AIChatWidgetRef {
   /** Navigate to the chat page. */
   openChat(): void;
 
-  /** Navigate to the settings page. */
-  openSettings(): void;
+  /** Navigate to the settings page, optionally on a specific tab. */
+  openSettings(tab?: SettingsTab): void;
 
   /** Navigate to the thread history page. */
   openHistory(): void;

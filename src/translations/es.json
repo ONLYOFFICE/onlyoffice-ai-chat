@@ -94,6 +94,7 @@
   "WebSearchEngine": "Motor de búsqueda web",
   "SelectEngine": "Seleccionar motor",
   "EnableWebSearch": "Habilite la búsqueda web en la configuración",
+  "SetUpWebSearch": "Configurar la búsqueda web...",
   "CheckInfo": "El Chat de IA puede cometer errores. Compruebe la información importante.",
   "Error": "Error",
   "UnknownError": "Error desconocido",

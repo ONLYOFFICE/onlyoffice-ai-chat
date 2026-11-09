@@ -176,7 +176,7 @@ export interface AIChatWidgetProps {
    * this in wider hosts where the extra horizontal space is available.
    */
   isAddModelCardHorizontal?: boolean;
-  onSettingsClick?: () => void;
+  onSettingsClick?: WidgetConfig["onSettingsClick"];
   isSettingsActive?: boolean;
   isDialogFullscreen?: boolean;
   /**

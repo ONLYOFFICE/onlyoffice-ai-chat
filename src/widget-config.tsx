@@ -9,6 +9,7 @@ import type { Suggestion } from "./ui/pages/chat/suggestions";
 import type { ModelFormValues } from "./ui/components/model-config-cards/sub-components/ModelConfigForm";
 import type { ChatErrorPayload } from "./core/services";
 import type { Profile, Thread } from "./types";
+import type { SettingsTab } from "./ui/store/create-router-store";
 
 export interface WidgetConfig {
   /**
@@ -222,8 +223,12 @@ export interface WidgetConfig {
    * Fully takes over the click on the header settings button. When provided,
    * the default behavior (`router.setCurrentPage("settings" | "chat")`) is
    * NOT invoked — the host is responsible for any navigation, modal, etc.
+   *
+   * Also called by in-chat shortcuts into settings (e.g. "Set up Web
+   * search..." in the composer), with `tab` naming the settings tab to
+   * open. The header button calls it without a tab.
    */
-  onSettingsClick?: () => void;
+  onSettingsClick?: (tab?: SettingsTab) => void;
   /**
    * Forces the header settings button into its active (highlighted) state.
    * Useful when `onSettingsClick` renders an external panel whose open state

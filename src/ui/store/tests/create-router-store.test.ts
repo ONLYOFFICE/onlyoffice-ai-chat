@@ -41,6 +41,31 @@ describe("createRouterStore", () => {
       const store = createRouterStore();
       store.getState().goToSettings();
       expect(store.getState().currentPage).toBe("settings");
+      expect(store.getState().requestedSettingsTab).toBeNull();
+    });
+
+    it("requests the given settings tab", () => {
+      const store = createRouterStore();
+      store.getState().goToSettings("web-search");
+      expect(store.getState().currentPage).toBe("settings");
+      expect(store.getState().requestedSettingsTab).toBe("web-search");
+    });
+
+    it("keeps a pending tab request when called without a tab", () => {
+      const store = createRouterStore();
+      store.getState().requestSettingsTab("web-search");
+      store.getState().goToSettings();
+      expect(store.getState().requestedSettingsTab).toBe("web-search");
+    });
+  });
+
+  describe("requestSettingsTab", () => {
+    it("sets and clears the requested tab", () => {
+      const store = createRouterStore();
+      store.getState().requestSettingsTab("mcp-servers");
+      expect(store.getState().requestedSettingsTab).toBe("mcp-servers");
+      store.getState().requestSettingsTab(null);
+      expect(store.getState().requestedSettingsTab).toBeNull();
     });
   });
 
