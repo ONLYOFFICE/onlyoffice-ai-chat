@@ -18,7 +18,7 @@
   "DefaultModel": "預設模型",
   "OverrideForTasks": "依任務自訂模型",
   "OverrideForTasksDescription": "為特定任務使用不同的模型，而非預設模型",
-  "AIChat": "AI Chat",
+  "AIChat": "AI 聊天",
   "Code": "程式碼",
   "Summarization": "摘要",
   "Translation": "翻譯",
