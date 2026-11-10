@@ -8,6 +8,11 @@ import { Icon } from "../icon";
 export type ComboBoxProps = {
   placeholder?: string;
   value?: string;
+  /**
+   * Short text shown right after the value (e.g. the model's reasoning
+   * depth). The value truncates to make room; the suffix never does.
+   */
+  valueSuffix?: string;
   className?: string;
   isError?: boolean;
   withoutBg?: boolean;
@@ -44,6 +49,7 @@ export type ComboBoxProps = {
 const ComboBox = ({
   placeholder,
   value,
+  valueSuffix,
   className,
   isError,
   withoutBg,
@@ -140,6 +146,20 @@ const ComboBox = ({
           >
             {value || placeholder}
           </span>
+          {value && valueSuffix ? (
+            <span
+              dir="auto"
+              data-testid={`${dataTestId}-value-suffix`}
+              className={cn(
+                "shrink-0 whitespace-nowrap ms-[var(--combo-box-value-suffix-gap,6px)] me-auto",
+                disabled
+                  ? "text-[var(--input-placeholder-color)]"
+                  : "text-[var(--text-secondary)]"
+              )}
+            >
+              {valueSuffix}
+            </span>
+          ) : null}
           <div className="flex items-center justify-center h-[var(--combo-box-height,24px)] w-[var(--combo-box-arrow-container-width,16px)] shrink-0">
             <Icon
               name={resolvedArrowIcon}

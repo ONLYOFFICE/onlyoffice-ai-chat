@@ -83,6 +83,31 @@ describe("ComboBox", () => {
     expect(screen.getByText("Option 1")).toBeInTheDocument();
   });
 
+  it("renders an untruncated suffix right after the value", () => {
+    render(
+      <ComboBox
+        value="Option 1"
+        valueSuffix="Low"
+        items={[{ text: "Option 1", onClick: vi.fn() }]}
+      />
+    );
+    const suffix = screen.getByTestId("combo-box-value-suffix");
+    expect(suffix).toHaveTextContent("Low");
+    expect(suffix).toHaveClass("shrink-0", "whitespace-nowrap");
+    expect(suffix.previousElementSibling).toHaveTextContent("Option 1");
+  });
+
+  it("omits the suffix while showing the placeholder", () => {
+    render(
+      <ComboBox
+        placeholder="Select..."
+        valueSuffix="Low"
+        items={[{ text: "Option 1", onClick: vi.fn() }]}
+      />
+    );
+    expect(screen.queryByTestId("combo-box-value-suffix")).toBeNull();
+  });
+
   it("renders arrow icon", () => {
     render(<ComboBox items={[{ text: "A", onClick: vi.fn() }]} />);
     expect(screen.getByTestId("icon")).toHaveTextContent("arrow");

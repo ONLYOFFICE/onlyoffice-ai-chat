@@ -192,6 +192,9 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
     <ComboBox
       placeholder={t("SelectModel")}
       value={currentProfile?.name ?? ""}
+      // The depth the model runs at sits right after its name; the name
+      // truncates first so the depth stays readable.
+      valueSuffix={effortItem?.trailingText}
       items={items}
       footerItems={footerItems}
       withoutBg
