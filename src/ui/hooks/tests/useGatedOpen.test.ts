@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
+import { StrictMode } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { useGatedOpen } from "../useGatedOpen";
 
@@ -120,6 +121,19 @@ describe("useGatedOpen", () => {
   it("opens on a rejected read too", async () => {
     const ensure = vi.fn(() => Promise.reject(new Error("offline")));
     const { result } = renderHook(() => useGatedOpen(ensure));
+
+    await act(async () => {
+      result.current.onOpenChange(true);
+      await tick();
+    });
+    expect(result.current.open).toBe(true);
+  });
+
+  it("opens under StrictMode, which runs the mount effect twice", async () => {
+    const ensure = vi.fn(() => Promise.resolve());
+    const { result } = renderHook(() => useGatedOpen(ensure), {
+      wrapper: StrictMode,
+    });
 
     await act(async () => {
       result.current.onOpenChange(true);

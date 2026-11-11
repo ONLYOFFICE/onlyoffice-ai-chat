@@ -14,13 +14,15 @@ export function useGatedOpen(ensure: () => Promise<unknown>) {
   // open the menu ahead of the reopen's own `ensure`.
   const pending = useRef<number | null>(null);
   const lastRequest = useRef(0);
-  const mounted = useRef(true);
-  useEffect(
-    () => () => {
+  // Set in the effect body as well as cleared in its cleanup: StrictMode
+  // and Fast Refresh run setup -> cleanup -> setup on the same ref.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
       mounted.current = false;
-    },
-    []
-  );
+    };
+  }, []);
 
   const onOpenChange = useCallback(
     (next: boolean) => {
