@@ -995,11 +995,48 @@ describe("executeAdapterTools", () => {
     expect(events.at(-1)).toEqual({ type: "message-end" });
   });
 
-  it("rejects the whole batch when one dispatch throws", async () => {
+  it("records a thrown dispatch as that call's error and keeps its siblings' results", async () => {
     const adapter: ToolsAdapter = {
       getTools: vi.fn(),
       callTool: vi.fn(async (name: string) => {
         if (name === "fast") throw new Error("boom");
+        return "ok";
+      }),
+    };
+    resumeChatMock.mockReset();
+    resumeChatMock.mockImplementation(async function* () {
+      yield { type: "message-end" };
+    });
+    await collect(
+      executeAdapterTools(
+        makeStorage(),
+        adapter,
+        twoCalls,
+        [{ idx: 0 }, { idx: 2 }],
+        {
+          profile: {} as never,
+          profileId: "p",
+          tools: [],
+        }
+      )
+    );
+    expect(resumeChatMock).toHaveBeenCalledTimes(1);
+    expect(resumeChatMock.mock.calls[0][1]).toMatchObject({
+      idx: 0,
+      result: "ok",
+      moreResults: [{ idx: 2, result: JSON.stringify({ error: "boom" }) }],
+    });
+  });
+
+  it("ends the batch when a dispatch rejects after the round was aborted", async () => {
+    const controller = new AbortController();
+    const adapter: ToolsAdapter = {
+      getTools: vi.fn(),
+      callTool: vi.fn(async (name: string) => {
+        if (name === "fast") {
+          controller.abort();
+          throw new Error("aborted");
+        }
         return "ok";
       }),
     };
@@ -1015,10 +1052,11 @@ describe("executeAdapterTools", () => {
             profile: {} as never,
             profileId: "p",
             tools: [],
+            signal: controller.signal,
           }
         )
       )
-    ).rejects.toThrow("boom");
+    ).rejects.toThrow("aborted");
     expect(resumeChatMock).not.toHaveBeenCalled();
   });
 });
