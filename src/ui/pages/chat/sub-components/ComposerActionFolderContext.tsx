@@ -54,7 +54,7 @@ const ComposerActionFolderContext = () => {
   if (onOpenFolderContext) {
     items.push({
       id: "open-folder-context",
-      text: folder.path ?? folder.name,
+      text: folder.path || folder.name,
       withTruncateTooltip: true,
       "data-testid": "composer-folder-context-open",
       icon: (

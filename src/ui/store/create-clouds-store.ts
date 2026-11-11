@@ -259,10 +259,14 @@ export function createCloudsStore({
     selectedFolderContext: null,
     selectFolderContext: (cloud, folder) => {
       const current = get().selectedFolderContext;
-      if (current?.cloud === cloud && current.room.id === folder.id) {
-        if (current.room.name !== folder.name) {
-          set({ selectedFolderContext: { cloud, room: folder } });
-        }
+      // The same folder picked again keeps its reference unless its name or
+      // path changed (renamed, moved, or a fuller read than the first pick).
+      if (
+        current?.cloud === cloud &&
+        current.room.id === folder.id &&
+        current.room.name === folder.name &&
+        current.room.path === folder.path
+      ) {
         return;
       }
       set({ selectedFolderContext: { cloud, room: folder } });

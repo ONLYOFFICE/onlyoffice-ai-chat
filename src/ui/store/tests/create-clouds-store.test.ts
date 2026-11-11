@@ -741,4 +741,27 @@ describe("createCloudsStore - folder context", () => {
     expect(store.getState().selectedFolderContext).toBeNull();
     expect(store.getState().selectedContextFolders[0]?.room.id).toBe("12");
   });
+
+  it("applies a path-only change to the same folder, and ignores an identical pick", () => {
+    const store = makeStore();
+    store.getState().selectFolderContext("docspace", { id: "77", name: "Q3" });
+    store
+      .getState()
+      .selectFolderContext("docspace", {
+        id: "77",
+        name: "Q3",
+        path: "Sales/Q3",
+      });
+    expect(store.getState().selectedFolderContext?.room.path).toBe("Sales/Q3");
+
+    const before = store.getState().selectedFolderContext;
+    store
+      .getState()
+      .selectFolderContext("docspace", {
+        id: "77",
+        name: "Q3",
+        path: "Sales/Q3",
+      });
+    expect(store.getState().selectedFolderContext).toBe(before);
+  });
 });
