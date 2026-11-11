@@ -93,15 +93,16 @@ export interface WidgetConfig {
    */
   hideKnowledgePicker?: boolean;
   /**
-   * Opens the host's folder picker for the composer's Context slot. Set →
-   * the slot shows as an empty "Context" pill until a folder is connected
+   * Opens the host's folder picker for the composer's Folder slot. Set →
+   * the slot shows as an empty "Folder" pill until a folder is connected
    * (the host calls the clouds store's `selectFolderContext` with the pick).
-   * Omitted → no Context slot; a connected folder still shows its pill.
+   * Omitted → no Folder slot; a connected folder still shows its pill.
    */
   onPickFolderContext?: () => void;
   /**
    * Opens the connected context folder in the host, from the folder pill's
-   * menu ("Open folder"). Omitted → the menu offers no way to open it.
+   * menu (its first row, labelled with the folder's path, or its name when
+   * there is no path). Omitted → the menu offers no way to open it.
    */
   onOpenFolderContext?: (
     cloud: string,
