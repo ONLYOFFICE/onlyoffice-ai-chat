@@ -7,6 +7,7 @@ import {
   patchToolCallResult,
   replaceContentPart,
   resumeChat,
+  EMPTY_TOOL_RESULT,
   type ToolCallPart,
 } from "../tool-call";
 
@@ -279,6 +280,48 @@ describe("tool-call helpers", () => {
       ).toBe("ra");
       expect(readAllowAlways).toHaveBeenCalledWith("scope");
     });
+
+    it.each([
+      ["an empty string", ""],
+      ["undefined", undefined],
+    ])(
+      "records %s as a settled answer, so a parallel resume moves on",
+      async (_label, result) => {
+        processStreamMock.mockImplementation(async function* () {
+          yield { type: "message-end" };
+        });
+        const update = vi.fn().mockResolvedValue(undefined);
+        const ctx = {
+          storage: {
+            messages: { update, readByThread: vi.fn().mockResolvedValue([]) },
+            toolPrefs: { readAllowAlways: vi.fn().mockResolvedValue([]) },
+          },
+          parallelToolCalls: true,
+        } as never;
+        chatMock.mockClear();
+
+        const events = [];
+        for await (const e of resumeChat(ctx, {
+          threadId: "t",
+          messageId: "m",
+          idx: 0,
+          message: message([toolCallPart({ toolCallId: "a" })]),
+          result,
+          profile: { id: "p" } as never,
+          profileId: "p",
+        })) {
+          events.push(e);
+        }
+
+        // The answered call is not surfaced again: the provider round runs.
+        expect(events.some((e) => e.type === "tool-call-pending")).toBe(false);
+        expect(chatMock).toHaveBeenCalledTimes(1);
+        const saved = update.mock.calls[0][1] as ThreadMessageLike;
+        expect(
+          (saved.content as unknown as { result?: unknown }[])[0].result
+        ).toBe(EMPTY_TOOL_RESULT);
+      }
+    );
 
     it("resumes the provider straight away without the flag, as before", async () => {
       processStreamMock.mockImplementation(async function* () {

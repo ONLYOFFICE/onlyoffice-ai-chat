@@ -28,6 +28,18 @@ export function hasSendableContent(message: ThreadMessageLike): boolean {
 }
 
 /**
+ * Whether a tool-call part has been answered. A provider opens a call with
+ * no `result` or with `result: ""` (Mistral), so both mean "pending"; the
+ * engine never persists an empty result (see `normalizeToolResult`), so an
+ * answered call can never read as pending again. Every pending/resolved
+ * check goes through here so the helpers cannot disagree.
+ */
+export function isToolCallSettled(part: unknown): boolean {
+  const result = (part as { result?: unknown } | null)?.result;
+  return result !== undefined && result !== null && result !== "";
+}
+
+/**
  * Drop assistant tool-call parts that never got a result — a turn the
  * user stopped while the tool was executing leaves a `tool-call` with no
  * `result` persisted in storage. Sending it as request history produces
@@ -51,7 +63,7 @@ export function stripUnresolvedToolCalls(
           c &&
           typeof c === "object" &&
           (c as { type?: string }).type === "tool-call" &&
-          (c as { result?: unknown }).result === undefined
+          !isToolCallSettled(c)
         )
     );
     return content.length === m.content.length ? m : { ...m, content };
@@ -76,7 +88,7 @@ export function findPendingToolCalls(message: ThreadMessageLike): number[] {
       c &&
       typeof c === "object" &&
       (c as { type?: string }).type === "tool-call" &&
-      !(c as { result?: unknown }).result
+      !isToolCallSettled(c)
     ) {
       pending.push(idx);
     }
