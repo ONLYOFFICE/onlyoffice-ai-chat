@@ -1,4 +1,7 @@
-import type { ThreadMessageLike } from "@assistant-ui/react";
+import type {
+  ThreadMessageLike,
+  ToolCallMessagePart,
+} from "@assistant-ui/react";
 import type {
   CompletionEvent,
   DeltaMessage,
@@ -45,63 +48,104 @@ export const createStopResponse = (): ThreadMessageLike =>
 // Delta handlers
 // ---------------------------------------------------------------------------
 
+/** One entry of `delta.toolCalls`. */
+type MistralToolCall = NonNullable<DeltaMessage["toolCalls"]>[number];
+
 /**
- * Append a tool-call part from an incoming delta. Mistral sends
- * tool-call arguments as a single payload (not streamed per-token), so
- * each delta is a complete tool call.
+ * Parse tool-call arguments without throwing. Mistral normally sends the
+ * arguments whole, but a truncated or malformed payload used to throw out
+ * of `JSON.parse` and turn the whole round into a provider error.
+ */
+const parseArgs = (argsText: string, fallback: unknown): unknown => {
+  const trimmed = argsText.trim();
+  if (!trimmed) return {};
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return fallback;
+  }
+};
+
+/** Normalise `function.arguments` (string or already-parsed object). */
+const readArgsText = (toolCall: MistralToolCall): string => {
+  const raw = toolCall.function?.arguments;
+  if (raw === undefined || raw === null) return "";
+  return typeof raw === "string" ? raw : JSON.stringify(raw);
+};
+
+/**
+ * Append tool-call parts from an incoming delta.
+ *
+ * Mistral usually ships a turn's tool calls complete, in one delta — and
+ * often in the very chunk that carries `finishReason` — several of them
+ * when the request allowed parallel calls, so every entry becomes its own
+ * part. A fragment that names neither an id nor a function continues the
+ * last call, so a backend that does stream the arguments in pieces is
+ * glued back together instead of producing a nameless second call.
  */
 export const handleToolCall = (
   delta: DeltaMessage,
   responseMessage: ThreadMessageLike
 ): ThreadMessageLike => {
-  if (!delta.toolCalls?.length) return responseMessage;
+  if (!delta?.toolCalls?.length) return responseMessage;
   if (typeof responseMessage.content === "string") return responseMessage;
 
-  // Mistral ships a turn's tool calls complete, in one delta — several of
-  // them when the request allowed parallel calls — so every entry becomes
-  // its own part; reading only the first would silently drop the rest.
-  const toolCallParts: ThreadMessageLike["content"] = delta.toolCalls.map(
-    (toolCall) => {
-      const toolCallId = toolCall.id || "";
-      const argsText = toolCall.function?.arguments || "{}";
-      return {
-        type: "tool-call",
-        toolCallId,
-        toolName: toolCall.function?.name || "",
-        args: typeof argsText === "string" ? JSON.parse(argsText) : argsText,
-        argsText:
-          typeof argsText === "string" ? argsText : JSON.stringify(argsText),
-        result: "",
-        parentId: toolCallId,
-      };
+  const content = [...responseMessage.content];
+
+  for (const toolCall of delta.toolCalls) {
+    if (!toolCall) continue;
+    const argsFragment = readArgsText(toolCall);
+    const isContinuation = !toolCall.id && !toolCall.function?.name;
+
+    if (isContinuation) {
+      let pos = -1;
+      for (let i = content.length - 1; i >= 0; i -= 1) {
+        if (content[i].type === "tool-call") {
+          pos = i;
+          break;
+        }
+      }
+      const target = pos >= 0 ? content[pos] : undefined;
+      if (target && target.type === "tool-call") {
+        // An opening fragment with no arguments was stored as "{}".
+        const base = target.argsText === "{}" ? "" : (target.argsText ?? "");
+        const argsText = base + argsFragment;
+        content[pos] = {
+          ...target,
+          argsText,
+          args: parseArgs(argsText, target.args) as typeof target.args,
+        };
+        continue;
+      }
     }
-  );
 
-  return {
-    ...responseMessage,
-    content: [...responseMessage.content, ...toolCallParts],
-  };
-};
-
-/**
- * Extend or start a `text` part with an incoming text delta. Mistral
- * emits plain incremental strings on `delta.content`.
- */
-export const handleTextContent = (
-  delta: DeltaMessage,
-  responseMessage: ThreadMessageLike
-): ThreadMessageLike => {
-  if (
-    typeof delta?.content !== "string" ||
-    typeof responseMessage.content === "string"
-  ) {
-    return responseMessage;
+    const toolCallId = toolCall.id || "";
+    const part = {
+      type: "tool-call",
+      toolCallId,
+      toolName: toolCall.function?.name || "",
+      args: parseArgs(argsFragment, {}),
+      argsText: argsFragment || "{}",
+      result: "",
+      parentId: toolCallId,
+    } as unknown as ToolCallMessagePart;
+    content.push(part);
   }
 
-  const text = delta.content;
-  const lastPart = responseMessage.content.at(-1);
+  return { ...responseMessage, content };
+};
 
-  if (lastPart && lastPart.type === "text") {
+/** Extend the last part of `type` or push a new one with `text`. */
+const appendPart = (
+  responseMessage: ThreadMessageLike,
+  type: "text" | "reasoning",
+  text: string
+): ThreadMessageLike => {
+  if (!text || typeof responseMessage.content === "string") {
+    return responseMessage;
+  }
+  const lastPart = responseMessage.content.at(-1);
+  if (lastPart && lastPart.type === type) {
     return {
       ...responseMessage,
       content: [
@@ -110,11 +154,47 @@ export const handleTextContent = (
       ],
     };
   }
-
   return {
     ...responseMessage,
-    content: [...responseMessage.content, { type: "text", text }],
+    content: [...responseMessage.content, { type, text }],
   };
+};
+
+/**
+ * Fold the delta's `content` into the response. Plain models emit an
+ * incremental string; Magistral emits an array of chunks — `thinking`
+ * chunks (whose own `thinking` array holds the text) become reasoning
+ * parts, `text` chunks become answer text. Reading only the string form
+ * dropped a Magistral round's thinking, and any answer sent as chunks.
+ */
+export const handleTextContent = (
+  delta: DeltaMessage,
+  responseMessage: ThreadMessageLike
+): ThreadMessageLike => {
+  const raw = delta?.content;
+  if (typeof responseMessage.content === "string" || !raw) {
+    return responseMessage;
+  }
+  if (typeof raw === "string") {
+    return appendPart(responseMessage, "text", raw);
+  }
+  if (!Array.isArray(raw)) return responseMessage;
+
+  let result = responseMessage;
+  for (const chunk of raw) {
+    if (!chunk || typeof chunk !== "object") continue;
+    if (chunk.type === "text" && typeof chunk.text === "string") {
+      result = appendPart(result, "text", chunk.text);
+    } else if (chunk.type === "thinking" && Array.isArray(chunk.thinking)) {
+      for (const inner of chunk.thinking) {
+        const text = (inner as { text?: unknown }).text;
+        if (typeof text === "string") {
+          result = appendPart(result, "reasoning", text);
+        }
+      }
+    }
+  }
+  return result;
 };
 
 /** Pull the first (and typically only) choice from a completion event. */
@@ -153,10 +233,14 @@ export async function* processStream(
     const choice = getChoiceFromEvent(event);
     if (!choice) continue;
 
+    // The finishing chunk carries data too — the whole tool call, or the
+    // last text fragment — so the delta is always folded in before the
+    // `finishReason` check below. Text is applied first so a reply that
+    // says something and then calls a tool keeps that order.
     const delta = choice.delta;
     const prev = responseMessage;
-    responseMessage = handleToolCall(delta, responseMessage);
     responseMessage = handleTextContent(delta, responseMessage);
+    responseMessage = handleToolCall(delta, responseMessage);
 
     if (choice.finishReason) {
       // Mistral puts the counts on the same chunk that carries the finish

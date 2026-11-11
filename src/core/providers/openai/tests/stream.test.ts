@@ -922,3 +922,83 @@ describe("openai/stream/processStream inline reasoning", () => {
     expect(text).toBe("answer <th");
   });
 });
+
+// The chunk carrying `finish_reason` is not always empty — Mistral's
+// OpenAI-compatible endpoint (and `toOpenAIChatCompletionStream`) put the
+// whole tool call there, others the last text fragment.
+describe("openai/stream/processStream — data on the finish chunk", () => {
+  const terminal = async (chunks: ChatCompletionChunk[]) => {
+    const out = await collect(processStream(toStream(chunks)));
+    const last = out[out.length - 1] as unknown as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.isEnd).toBe(true);
+    return last.responseMessage;
+  };
+
+  it("keeps a tool call that arrives in the finish chunk", async () => {
+    const finishWithCall = {
+      ...createFinishChunk(),
+      choices: [
+        {
+          index: 0,
+          delta: {
+            tool_calls: [
+              {
+                index: 0,
+                id: "call_1",
+                type: "function",
+                function: { name: "search", arguments: '{"q":"x"}' },
+              },
+            ],
+          },
+          finish_reason: "tool_calls",
+        },
+      ],
+    } as ChatCompletionChunk;
+
+    const msg = await terminal([finishWithCall]);
+    expect(msg.content).toEqual([
+      expect.objectContaining({
+        type: "tool-call",
+        toolCallId: "call_1",
+        toolName: "search",
+        args: { q: "x" },
+        argsText: '{"q":"x"}',
+      }),
+    ]);
+  });
+
+  it("keeps the last text fragment that arrives in the finish chunk", async () => {
+    const msg = await terminal([
+      createTextDeltaChunk("Hel"),
+      createTextDeltaChunk("lo", "stop"),
+    ]);
+    expect(msg.content).toEqual([{ type: "text", text: "Hello" }]);
+  });
+
+  it("keeps a whole reply sent as a single finish chunk", async () => {
+    const msg = await terminal([createTextDeltaChunk("Hi there", "stop")]);
+    expect(msg.content).toEqual([{ type: "text", text: "Hi there" }]);
+  });
+
+  it("tolerates a finish choice with no delta at all", async () => {
+    const bare = {
+      ...createFinishChunk(),
+      choices: [{ index: 0, finish_reason: "stop" }],
+    } as unknown as ChatCompletionChunk;
+    const msg = await terminal([createTextDeltaChunk("ok"), bare]);
+    expect(msg.content).toEqual([{ type: "text", text: "ok" }]);
+  });
+
+  it("closes reasoning that ends in the finish chunk", async () => {
+    const msg = await terminal([
+      createReasoningChunk("think"),
+      createTextDeltaChunk("answer", "stop"),
+    ]);
+    const content = msg.content as Array<{ type: string; text?: string }>;
+    expect(content.map((p) => p.type)).toEqual(["reasoning", "text"]);
+    expect(content[1].text).toBe("answer");
+  });
+});

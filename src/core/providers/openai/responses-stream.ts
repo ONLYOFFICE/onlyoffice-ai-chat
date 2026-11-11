@@ -82,11 +82,44 @@ const createToolCallPart = (
 ): ToolCallMessagePart =>
   ({
     type: "tool-call",
-    args: {},
+    args: parseArgs(initialArgs, {}),
     argsText: initialArgs,
     toolName: name,
     toolCallId: callId,
   }) as ToolCallMessagePart;
+
+/** Parse accumulated arguments, keeping `fallback` while they are partial. */
+const parseArgs = (argsText: string, fallback: unknown): unknown => {
+  if (!argsText.trim()) return {};
+  try {
+    return JSON.parse(argsText);
+  } catch {
+    return fallback;
+  }
+};
+
+/** The fields of a `function_call` output item this stream reads. */
+type FunctionCallItem = {
+  id?: string;
+  call_id: string;
+  name: string;
+  arguments?: string;
+};
+
+/**
+ * Collect the plain text of a finished `message` output item. Used only
+ * when the stream never sent `output_text.delta` events for it.
+ */
+const readMessageText = (item: unknown): string => {
+  const parts = (item as { content?: unknown }).content;
+  if (!Array.isArray(parts)) return "";
+  let text = "";
+  for (const part of parts) {
+    const p = part as { type?: unknown; text?: unknown };
+    if (p.type === "output_text" && typeof p.text === "string") text += p.text;
+  }
+  return text;
+};
 
 /**
  * Walk a Responses API streaming response and yield snapshot-style
@@ -106,6 +139,34 @@ export async function* processResponsesStream(
   // part that owns this function_call output item. Lets us locate the
   // part when a `function_call_arguments.delta` arrives later.
   const toolCallIndexByItemId = new Map<string, number>();
+  // Whether any answer text streamed as deltas — decides if the text of a
+  // finished `message` item still has to be taken from the closing events.
+  let sawTextDelta = false;
+
+  // Add a tool-call part for a `function_call` item unless one is already
+  // tracked for it (by item id or, failing that, by call id). Shared by
+  // `output_item.added` and the closing events, which are where gateways
+  // that skip `.added` deliver the whole call — losing it there ended the
+  // round as an empty reply instead of a tool call.
+  const addFunctionCall = (item: FunctionCallItem): void => {
+    if (!Array.isArray(responseMessage.content)) return;
+    if (item.id && toolCallIndexByItemId.has(item.id)) return;
+    const known = responseMessage.content.some(
+      (p) => p.type === "tool-call" && p.toolCallId === item.call_id
+    );
+    if (known) return;
+    if (hasUnfinalizedReasoning) {
+      responseMessage = finalizeReasoning(responseMessage);
+      hasUnfinalizedReasoning = false;
+    }
+    if (!Array.isArray(responseMessage.content)) return;
+    const next = [...responseMessage.content];
+    next.push(
+      createToolCallPart(item.call_id, item.name, item.arguments ?? "")
+    );
+    toolCallIndexByItemId.set(item.id ?? "", next.length - 1);
+    responseMessage = { ...responseMessage, content: next };
+  };
 
   for await (const event of stream) {
     // Same as the chat-completions stream: a hang-up mid-reply is a
@@ -118,27 +179,47 @@ export async function* processResponsesStream(
 
     switch (event.type) {
       case "response.output_item.added": {
-        const item = event.item;
-        if (item.type === "function_call") {
-          if (hasUnfinalizedReasoning) {
-            responseMessage = finalizeReasoning(responseMessage);
-            hasUnfinalizedReasoning = false;
-          }
-          if (Array.isArray(responseMessage.content)) {
-            const next = [...responseMessage.content];
-            const part = createToolCallPart(
-              item.call_id,
-              item.name,
-              item.arguments ?? ""
-            );
-            const insertIndex = next.length;
-            next.push(part);
-            toolCallIndexByItemId.set(event.item.id ?? "", insertIndex);
-            responseMessage = { ...responseMessage, content: next };
-          }
+        if (event.item.type === "function_call") {
+          addFunctionCall(event.item);
         } else {
           mutated = false;
         }
+        break;
+      }
+
+      // The finished item repeats the full call. Usually it is already
+      // tracked and complete; when `.added` / the argument events never
+      // came, this is the only place the call shows up.
+      case "response.output_item.done": {
+        const item = event.item;
+        if (item.type !== "function_call") {
+          mutated = false;
+          break;
+        }
+        const before = responseMessage;
+        addFunctionCall(item);
+        const idx = item.id ? toolCallIndexByItemId.get(item.id) : undefined;
+        if (
+          responseMessage === before &&
+          idx !== undefined &&
+          item.arguments &&
+          Array.isArray(responseMessage.content)
+        ) {
+          const existing = responseMessage.content[idx] as ToolCallMessagePart;
+          if (existing.argsText !== item.arguments) {
+            const next = [...responseMessage.content];
+            next[idx] = {
+              ...existing,
+              argsText: item.arguments,
+              args: parseArgs(
+                item.arguments,
+                existing.args
+              ) as typeof existing.args,
+            };
+            responseMessage = { ...responseMessage, content: next };
+          }
+        }
+        mutated = responseMessage !== before;
         break;
       }
 
@@ -190,6 +271,7 @@ export async function* processResponsesStream(
           responseMessage = finalizeReasoning(responseMessage);
           hasUnfinalizedReasoning = false;
         }
+        sawTextDelta = sawTextDelta || !!event.delta;
         responseMessage = appendText(responseMessage, event.delta);
         break;
       }
@@ -209,6 +291,23 @@ export async function* processResponsesStream(
       }
 
       case "response.completed": {
+        // The closing event carries the full output. Fold in what never
+        // arrived as its own events — a function call, or the answer
+        // text of a gateway that sends no `output_text.delta`.
+        for (const item of event.response.output ?? []) {
+          if (item.type === "function_call") {
+            addFunctionCall(item);
+          } else if (item.type === "message" && !sawTextDelta) {
+            const text = readMessageText(item);
+            if (text) {
+              if (hasUnfinalizedReasoning) {
+                responseMessage = finalizeReasoning(responseMessage);
+                hasUnfinalizedReasoning = false;
+              }
+              responseMessage = appendText(responseMessage, text);
+            }
+          }
+        }
         if (hasUnfinalizedReasoning) {
           responseMessage = finalizeReasoning(responseMessage, true);
           hasUnfinalizedReasoning = false;
