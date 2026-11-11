@@ -781,6 +781,73 @@ describe("createProfilesStore", () => {
       expect(deps.api.assignments.getAllAssignments).not.toHaveBeenCalled();
     });
 
+    describe("lookups by id after the lazy start", () => {
+      const start = async () => {
+        const chat = profile("c");
+        const other = profile("o");
+        const deps = makeDeps([chat, other]);
+        deps.api.assignments.getAssignedProfiles = vi.fn().mockResolvedValue(
+          envelope(
+            { Default: chat, Chat: chat },
+            { profilesTotal: 2, chatProfilesTotal: 2 }
+          )
+        );
+        const s = createProfilesStore(deps);
+        await s.getState().init();
+        return { deps, s };
+      };
+
+      it("loadProfileById reads the catalogue for a profile the start did not load", async () => {
+        const { deps, s } = await start();
+        expect(s.getState().getProfileById("o")).toBeNull();
+
+        await expect(s.getState().loadProfileById("o")).resolves.toMatchObject(
+          { id: "o" }
+        );
+        expect(deps.api.profiles.list).toHaveBeenCalledTimes(1);
+        expect(s.getState().profilesLoaded).toBe(true);
+      });
+
+      it("loadProfileById does not read the catalogue for a known profile", async () => {
+        const { deps, s } = await start();
+        await expect(s.getState().loadProfileById("c")).resolves.toMatchObject(
+          { id: "c" }
+        );
+        expect(deps.api.profiles.list).not.toHaveBeenCalled();
+      });
+
+      it("loadProfileById answers null and reports a failed catalogue read", async () => {
+        const { deps, s } = await start();
+        deps.api.profiles.list = vi
+          .fn()
+          .mockRejectedValue(new Error("offline"));
+        await expect(s.getState().loadProfileById("o")).resolves.toBeNull();
+        expect(deps.emit).toHaveBeenCalledWith(
+          "onError",
+          expect.objectContaining({ context: "profiles:list" })
+        );
+      });
+
+      it("reloadCurrentChat finds a newly assigned profile the start did not load", async () => {
+        const { deps, s } = await start();
+        deps.api.assignments.getAllAssignments = vi
+          .fn()
+          .mockResolvedValue({ Chat: "o", Default: "c" });
+        await s.getState().reloadCurrentChat();
+        expect(s.getState().chatProfile?.id).toBe("o");
+        expect(s.getState().defaultProfile?.id).toBe("c");
+      });
+
+      it("reloadModelAssignment finds a newly assigned profile the start did not load", async () => {
+        const { deps, s } = await start();
+        deps.api.assignments.getAllAssignments = vi
+          .fn()
+          .mockResolvedValue({ Default: "c", Summarization: "o" });
+        await s.getState().reloadModelAssignment();
+        expect(s.getState().summarizationProfile?.id).toBe("o");
+      });
+    });
+
     it("reports an empty portal through the totals", async () => {
       const deps = makeDeps();
       deps.api.assignments.getAssignedProfiles = vi
