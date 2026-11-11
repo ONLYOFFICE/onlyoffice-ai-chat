@@ -7,7 +7,13 @@ describe("contextWindowOf", () => {
     expect(contextWindowOf("claude-opus-5-20260301")).toBe(200_000);
     expect(contextWindowOf("anthropic/claude-sonnet-4.5")).toBe(200_000);
     expect(contextWindowOf("gpt-4o-mini")).toBe(128_000);
-    expect(contextWindowOf("openai/gpt-5.2")).toBe(400_000);
+    expect(contextWindowOf("openai/gpt-5.2")).toBe(272_000);
+    expect(contextWindowOf("gpt-5-chat-latest")).toBe(128_000);
+    expect(contextWindowOf("gpt-5.1-chat-latest")).toBe(128_000);
+    expect(contextWindowOf("gemma2:9b")).toBe(8_192);
+    expect(contextWindowOf("google/gemma-3-27b-it")).toBe(32_768);
+    expect(contextWindowOf("meta-llama/llama-4-maverick")).toBe(128_000);
+    expect(contextWindowOf("phi-4")).toBe(16_384);
     expect(contextWindowOf("gpt-4.1-nano")).toBe(1_000_000);
     expect(contextWindowOf("gemini-2.5-flash")).toBe(1_000_000);
     expect(contextWindowOf("deepseek-chat")).toBe(128_000);
