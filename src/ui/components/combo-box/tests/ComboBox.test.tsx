@@ -83,7 +83,7 @@ describe("ComboBox", () => {
     expect(screen.getByText("Option 1")).toBeInTheDocument();
   });
 
-  it("renders an untruncated suffix right after the value", () => {
+  it("renders the suffix right after the value, which shrinks first", () => {
     render(
       <ComboBox
         value="Option 1"
@@ -93,8 +93,22 @@ describe("ComboBox", () => {
     );
     const suffix = screen.getByTestId("combo-box-value-suffix");
     expect(suffix).toHaveTextContent("Low");
-    expect(suffix).toHaveClass("shrink-0", "whitespace-nowrap");
-    expect(suffix.previousElementSibling).toHaveTextContent("Option 1");
+    // Both can truncate, so the trigger never outgrows its container.
+    expect(suffix).toHaveClass("min-w-0", "truncate");
+    expect(suffix).not.toHaveClass("shrink-[9999]");
+    const valueSpan = suffix.previousElementSibling;
+    expect(valueSpan).toHaveTextContent("Option 1");
+    expect(valueSpan).toHaveClass("min-w-0", "truncate", "shrink-[9999]");
+  });
+
+  it("leaves the value's shrink alone without a suffix", () => {
+    render(
+      <ComboBox
+        value="Option 1"
+        items={[{ text: "Option 1", onClick: vi.fn() }]}
+      />
+    );
+    expect(screen.getByText("Option 1")).not.toHaveClass("shrink-[9999]");
   });
 
   it("omits the suffix while showing the placeholder", () => {

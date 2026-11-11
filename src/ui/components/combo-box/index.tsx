@@ -10,7 +10,8 @@ export type ComboBoxProps = {
   value?: string;
   /**
    * Short text shown right after the value (e.g. the model's reasoning
-   * depth). The value truncates to make room; the suffix never does.
+   * depth). The value truncates to make room; the suffix truncates only
+   * once the value has no width left to give.
    */
   valueSuffix?: string;
   className?: string;
@@ -70,6 +71,7 @@ const ComboBox = ({
   // Explicit prop wins (e.g. the model selector passes its own icon), then
   // the host's combobox-wide config, then the bundled default.
   const resolvedArrowIcon = arrowIcon ?? comboBoxArrowIcon ?? "arrow";
+  const hasSuffix = !!value && !!valueSuffix;
 
   const handleOpenChange = (next: boolean) => {
     if (!next) setSearchQuery("");
@@ -139,6 +141,9 @@ const ComboBox = ({
             dir="auto"
             className={cn(
               "min-w-0 truncate",
+              // Flex shrink is weighted, so this lopsided factor makes the
+              // value give up its width before the suffix loses any.
+              hasSuffix && "shrink-[9999]",
               disabled
                 ? "text-[var(--input-placeholder-color)]"
                 : "text-[var(--input-color)]"
@@ -146,12 +151,14 @@ const ComboBox = ({
           >
             {value || placeholder}
           </span>
-          {value && valueSuffix ? (
+          {hasSuffix ? (
             <span
               dir="auto"
               data-testid={`${dataTestId}-value-suffix`}
               className={cn(
-                "shrink-0 whitespace-nowrap ms-[var(--combo-box-value-suffix-gap,6px)] me-auto",
+                // Truncates too, as a last resort: a suffix that refused to
+                // shrink would push the trigger past a narrow container.
+                "min-w-0 truncate ms-[var(--combo-box-value-suffix-gap,6px)] me-auto",
                 disabled
                   ? "text-[var(--input-placeholder-color)]"
                   : "text-[var(--text-secondary)]"

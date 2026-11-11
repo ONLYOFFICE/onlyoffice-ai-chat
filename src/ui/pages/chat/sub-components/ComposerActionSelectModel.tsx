@@ -193,7 +193,7 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
       placeholder={t("SelectModel")}
       value={currentProfile?.name ?? ""}
       // The depth the model runs at sits right after its name; the name
-      // truncates first so the depth stays readable.
+      // truncates first so the depth stays readable as long as it can.
       valueSuffix={effortItem?.trailingText}
       items={items}
       footerItems={footerItems}
