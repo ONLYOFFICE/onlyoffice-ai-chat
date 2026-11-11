@@ -25,7 +25,10 @@ export interface RouterStoreState {
   currentPage: Page;
   /**
    * Tab the settings page should switch to next. Set by
-   * `goToSettings(tab)` and cleared by the settings page once applied.
+   * `goToSettings(tab)` or `requestSettingsTab(tab)` and cleared by the
+   * settings page once applied. Every other navigation resets it, so a
+   * request nobody consumed (e.g. the host opened its own settings panel)
+   * can't redirect a later, unrelated settings open.
    */
   requestedSettingsTab: SettingsTab | null;
   setCurrentPage: (page: Page) => void;
@@ -39,15 +42,13 @@ export function createRouterStore(): UseBoundStore<StoreApi<RouterStoreState>> {
   return create<RouterStoreState>((set) => ({
     currentPage: "chat",
     requestedSettingsTab: null,
-    setCurrentPage: (page) => set({ currentPage: page }),
-    goToChat: () => set({ currentPage: "chat" }),
+    setCurrentPage: (page) =>
+      set({ currentPage: page, requestedSettingsTab: null }),
+    goToChat: () => set({ currentPage: "chat", requestedSettingsTab: null }),
     goToSettings: (tab) =>
-      set(
-        tab
-          ? { currentPage: "settings", requestedSettingsTab: tab }
-          : { currentPage: "settings" }
-      ),
+      set({ currentPage: "settings", requestedSettingsTab: tab ?? null }),
     requestSettingsTab: (tab) => set({ requestedSettingsTab: tab }),
-    goToInitialSetup: () => set({ currentPage: "initial-setup" }),
+    goToInitialSetup: () =>
+      set({ currentPage: "initial-setup", requestedSettingsTab: null }),
   }));
 }

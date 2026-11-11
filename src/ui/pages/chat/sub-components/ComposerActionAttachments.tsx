@@ -428,7 +428,8 @@ const ComposerActionAttachment = () => {
         // A host that owns the settings click gets the tab as an argument
         // (its settings may live in another window), and the request is
         // also left in the router for a `<Settings />` rendered inside the
-        // same stores.
+        // same stores. If nothing consumes it, the next router navigation
+        // drops it.
         if (onSettingsClick) {
           requestSettingsTab("web-search");
           onSettingsClick("web-search");

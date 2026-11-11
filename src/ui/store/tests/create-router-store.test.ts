@@ -51,12 +51,34 @@ describe("createRouterStore", () => {
       expect(store.getState().requestedSettingsTab).toBe("web-search");
     });
 
-    it("keeps a pending tab request when called without a tab", () => {
+    it("drops a stale tab request when called without a tab", () => {
       const store = createRouterStore();
       store.getState().requestSettingsTab("web-search");
       store.getState().goToSettings();
-      expect(store.getState().requestedSettingsTab).toBe("web-search");
+      expect(store.getState().requestedSettingsTab).toBeNull();
     });
+  });
+
+  it.each([
+    [
+      "setCurrentPage",
+      (s: ReturnType<typeof createRouterStore>) =>
+        s.getState().setCurrentPage("settings"),
+    ],
+    [
+      "goToChat",
+      (s: ReturnType<typeof createRouterStore>) => s.getState().goToChat(),
+    ],
+    [
+      "goToInitialSetup",
+      (s: ReturnType<typeof createRouterStore>) =>
+        s.getState().goToInitialSetup(),
+    ],
+  ])("%s drops a stale tab request", (_name, navigate) => {
+    const store = createRouterStore();
+    store.getState().requestSettingsTab("web-search");
+    navigate(store);
+    expect(store.getState().requestedSettingsTab).toBeNull();
   });
 
   describe("requestSettingsTab", () => {
