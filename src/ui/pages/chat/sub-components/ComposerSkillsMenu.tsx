@@ -1,5 +1,6 @@
 import { useComposer } from "@assistant-ui/react";
 import { useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import type { ConnectedRoomSkill } from "../../../../core/storage";
 import { Tooltip, TooltipTrigger } from "../../../components/tooltip";
 import { useComponents } from "../../../providers/ComponentsProvider";
@@ -84,6 +85,12 @@ export function skillCommand(name: string): string {
 type ComposerSkillsMenuProps = {
   /** Called with the whole draft once a skill is picked ("/query" replaced). */
   onPick: (draft: string) => void;
+  /**
+   * The composer's input. The menu reads only the keys typed there, so a
+   * dialog, a menu or a host field keeps its own while the draft still ends
+   * in "/query".
+   */
+  inputRef: RefObject<HTMLTextAreaElement | null>;
 };
 
 /**
@@ -99,9 +106,10 @@ type ComposerSkillsMenuProps = {
  * DocSpace dropdowns (`--chat-skills-menu-font-size` overrides it). Escape
  * hides the list until the query changes or the draft stops being a slash
  * command. The input keeps the focus
- * throughout: the keys are read before the composer sees them.
+ * throughout: the keys typed in it are read before the composer sees them,
+ * and keys typed anywhere else are left alone.
  */
-const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
+const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
   const { t } = useI18n();
   const { TooltipContent } = useComponents();
   const { useCloudsStore } = useStores();
@@ -144,6 +152,7 @@ const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
     // not send the bare "/query", and Escape must not also close a host panel
     // the chat sits in.
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target !== inputRef.current) return;
       const { skills: list, active: index, pick: choose } = keysRef.current;
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -166,7 +175,7 @@ const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [isOpen, query]);
+  }, [isOpen, query, inputRef]);
 
   useEffect(() => {
     listRef.current?.children[active]?.scrollIntoView?.({ block: "nearest" });
