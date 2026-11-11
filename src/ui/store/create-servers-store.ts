@@ -322,11 +322,18 @@ export function createServersStore(deps: {
     );
   };
 
+  // Keyed by the entity it reads for: after `setToolsEntityId` switches
+  // entities mid-read, the next caller starts its own read instead of
+  // awaiting the previous entity's.
+  let ensureServersInFlight: {
+    entityId: string | undefined;
+    promise: Promise<void>;
+  } | null = null;
+
   // A host built before the mode existed answers the route with a 404:
   // keep the default and stop asking for the rest of this store's life.
   // A transient failure is rethrown like any other, so a flaky network
   // never downgrades the host.
-  let ensureServersInFlight: Promise<void> | null = null;
   let ensureModeInFlight: Promise<void> | null = null;
   let modeRouteMissing = false;
   const readMode = async (): Promise<ToolPermissionMode | null> => {
@@ -421,18 +428,29 @@ export function createServersStore(deps: {
 
     ensureServers: () => {
       if (get().serversLoaded) return Promise.resolve();
-      if (ensureServersInFlight) return ensureServersInFlight;
       const forEntity = get().toolsEntityId;
-      ensureServersInFlight = (async () => {
+      if (
+        ensureServersInFlight &&
+        ensureServersInFlight.entityId === forEntity
+      ) {
+        return ensureServersInFlight.promise;
+      }
+      const promise = (async () => {
         try {
           await get().initServers();
           await get().getTools();
           if (get().toolsEntityId === forEntity) set({ serversLoaded: true });
         } finally {
-          ensureServersInFlight = null;
+          if (
+            ensureServersInFlight &&
+            ensureServersInFlight.entityId === forEntity
+          ) {
+            ensureServersInFlight = null;
+          }
         }
       })();
-      return ensureServersInFlight;
+      ensureServersInFlight = { entityId: forEntity, promise };
+      return promise;
     },
 
     initServers: async () => {

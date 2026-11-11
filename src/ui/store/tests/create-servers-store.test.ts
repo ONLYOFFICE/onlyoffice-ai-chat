@@ -760,6 +760,40 @@ describe("createServersStore", () => {
       // The result belongs to the old scope; the new one reads again.
       expect(s.getState().serversLoaded).toBe(false);
     });
+
+    it("starts its own read for an entity switched to mid-read", async () => {
+      const deps = makeDeps();
+      let release!: (v: Record<string, never>) => void;
+      // The first entity's tool read hangs; every later one answers at once.
+      deps.servers.getTools = vi
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise<Record<string, never>>((r) => {
+              release = r;
+            })
+        )
+        .mockResolvedValue({});
+      const s = createServersStore(deps);
+      const first = s.getState().ensureServers();
+      await new Promise((r) => setTimeout(r, 0));
+
+      s.getState().setToolsEntityId("agent-7");
+      const second = s.getState().ensureServers();
+      expect(second).not.toBe(first);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(deps.api.tools.listCustomServers).toHaveBeenLastCalledWith(
+        "agent-7"
+      );
+
+      release({});
+      await Promise.all([first, second]);
+      expect(s.getState().serversLoaded).toBe(true);
+      expect(deps.api.tools.getDisabled).toHaveBeenLastCalledWith(
+        "agent-7",
+        undefined
+      );
+    });
   });
 
   describe("ensureToolPermissionMode", () => {
