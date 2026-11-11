@@ -3,6 +3,10 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 /**
  * Token usage of one provider round, in assistant-ui's own spelling
  * (`ThreadStep.usage`).
+ *
+ * `promptTokens` is the size of the whole prompt, cached tokens included:
+ * compaction reads it as the size the next request starts from, so a
+ * provider whose transport reports the cached prefix separately must add it.
  */
 export type StepUsage = {
   promptTokens: number;
