@@ -532,6 +532,8 @@ export class AIEngine {
       toolProgress: this.isToolProgressEnabled(),
       parallelToolCalls: this.isParallelToolCallsEnabled(),
       pagination: this.deps.pagination,
+      persistIntervalMs: this.deps.persistIntervalMs,
+      defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
     });
 
     if (titlePromise) {
@@ -924,6 +926,8 @@ export class AIEngine {
       toolProgress: this.isToolProgressEnabled(),
       parallelToolCalls: this.isParallelToolCallsEnabled(),
       pagination: this.deps.pagination,
+      persistIntervalMs: this.deps.persistIntervalMs,
+      defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
     });
   }
 
@@ -1248,6 +1252,7 @@ export class AIEngine {
               storage: this.deps.storage,
               pagination: runCtx.pagination,
               persistIntervalMs: runCtx.persistIntervalMs,
+              defaultToolPermissionMode: runCtx.defaultToolPermissionMode,
               parallelToolCalls: runCtx.parallelToolCalls,
             },
             {
