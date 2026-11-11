@@ -190,8 +190,16 @@ export function createServersStore(deps: {
   // different instance) would run `startCustomServers` over an empty map and
   // never spawn anything. Re-reading from storage covers the cross-instance
   // and cold-start cases uniformly.
-  const loadAndStartCustomServers = async (): Promise<string[]> => {
+  //
+  // The last read started wins: one overtaken by a later read (the tools
+  // entity switched, or the config was saved meanwhile) applies nothing and
+  // answers `null`, so a slow answer for another entity can neither start
+  // its servers nor replace the pending cards.
+  let serversReadSeq = 0;
+  const loadAndStartCustomServers = async (): Promise<string[] | null> => {
+    const seq = ++serversReadSeq;
     const mcpServers = (await api.tools.listCustomServers(toolsEntity())) ?? {};
+    if (seq !== serversReadSeq) return null;
     ctx.servers.setCustomServers({ mcpServers });
     ctx.servers.startCustomServers();
     // Startable entries only: whitelist markers for system servers come
@@ -324,11 +332,15 @@ export function createServersStore(deps: {
 
   // Keyed by the entity it reads for: after `setToolsEntityId` switches
   // entities mid-read, the next caller starts its own read instead of
-  // awaiting the previous entity's.
+  // awaiting the previous entity's. Only the latest call marks the servers
+  // loaded — after A→B→A the first A read settles while the second, whose
+  // answer is the one kept, may still be running.
   let ensureServersInFlight: {
     entityId: string | undefined;
+    call: number;
     promise: Promise<void>;
   } | null = null;
+  let lastEnsureServersCall = 0;
 
   // A host built before the mode existed answers the route with a 404:
   // keep the default and stop asking for the rest of this store's life.
@@ -435,21 +447,24 @@ export function createServersStore(deps: {
       ) {
         return ensureServersInFlight.promise;
       }
+      const call = ++lastEnsureServersCall;
       const promise = (async () => {
         try {
           await get().initServers();
           await get().getTools();
-          if (get().toolsEntityId === forEntity) set({ serversLoaded: true });
-        } finally {
           if (
-            ensureServersInFlight &&
-            ensureServersInFlight.entityId === forEntity
+            call === lastEnsureServersCall &&
+            get().toolsEntityId === forEntity
           ) {
+            set({ serversLoaded: true });
+          }
+        } finally {
+          if (ensureServersInFlight?.call === call) {
             ensureServersInFlight = null;
           }
         }
       })();
-      ensureServersInFlight = { entityId: forEntity, promise };
+      ensureServersInFlight = { entityId: forEntity, call, promise };
       return promise;
     },
 
@@ -461,7 +476,7 @@ export function createServersStore(deps: {
           loadAndStartCustomServers(),
           loadMode(),
         ]);
-        set({ registeredServers });
+        if (registeredServers) set({ registeredServers });
       } catch (error) {
         reportStoreError(callbacksManager, "servers:init", error);
       }
@@ -500,7 +515,7 @@ export function createServersStore(deps: {
         loadAndStartCustomServers(),
         loadMode(),
       ]);
-      set({ registeredServers });
+      if (registeredServers) set({ registeredServers });
       const result = await buildToolsList();
       set(result);
     },
@@ -606,7 +621,8 @@ export function createServersStore(deps: {
       // backend normalizes it (drops invalid entries, redacts system
       // markers), and the pending cards must reflect what was stored.
       try {
-        set({ registeredServers: await loadAndStartCustomServers() });
+        const registeredServers = await loadAndStartCustomServers();
+        if (registeredServers) set({ registeredServers });
       } catch {
         // keep the previous list — the config itself was saved
       }
