@@ -40,8 +40,10 @@ vi.mock("../../../store/context", () => ({
 }));
 
 import {
+  applySkillPick,
   ComposerSkillsMenu,
   filterChatSkills,
+  getCalledSkillNames,
   getSlashQuery,
   skillCommand,
 } from "../sub-components/ComposerSkillsMenu";
@@ -66,8 +68,40 @@ describe("getSlashQuery", () => {
     expect(getSlashQuery("/")).toBe("");
     expect(getSlashQuery("/rep")).toBe("rep");
     expect(getSlashQuery("/rep ")).toBeNull();
-    expect(getSlashQuery("hello /")).toBeNull();
     expect(getSlashQuery("")).toBeNull();
+  });
+
+  it("opens on the word being typed after other text, for a second skill", () => {
+    expect(getSlashQuery("/gollum /")).toBe("");
+    expect(getSlashQuery("/gollum /rep")).toBe("rep");
+    expect(getSlashQuery("hello\n/rep")).toBe("rep");
+    expect(getSlashQuery("/gollum /rep ")).toBeNull();
+  });
+
+  it("does not open on a slash glued to a word", () => {
+    expect(getSlashQuery("and/or")).toBeNull();
+    expect(getSlashQuery("see a/b")).toBeNull();
+  });
+});
+
+describe("getCalledSkillNames", () => {
+  it("collects the skills the draft calls, not the one being typed", () => {
+    expect(getCalledSkillNames("/gollum /sales-report do it /rep")).toEqual(
+      new Set(["gollum", "sales-report"])
+    );
+    expect(getCalledSkillNames("and/or /")).toEqual(new Set());
+  });
+});
+
+describe("applySkillPick", () => {
+  it("replaces only the query being typed and keeps the rest of the draft", () => {
+    expect(applySkillPick("/", "gollum")).toBe("/gollum ");
+    expect(applySkillPick("/gollum /re", "sales-report")).toBe(
+      "/gollum /sales-report "
+    );
+    expect(applySkillPick("Summarise this /", "gollum")).toBe(
+      "Summarise this /gollum "
+    );
   });
 });
 
@@ -95,7 +129,7 @@ describe("ComposerSkillsMenu", () => {
     mockPick.mockClear();
   });
 
-  it("renders nothing unless the draft starts with a slash", () => {
+  it("renders nothing unless the word being typed starts with a slash", () => {
     mockText = "hello";
     const { container } = render(<ComposerSkillsMenu onPick={mockPick} />);
     expect(container).toBeEmptyDOMElement();
@@ -228,5 +262,16 @@ describe("ComposerSkillsMenu", () => {
     mockText = "/";
     rerender(<ComposerSkillsMenu onPick={mockPick} />);
     expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
+  });
+
+  it("offers a second skill after the first, without the one already called", () => {
+    mockText = "/gollum /";
+    render(<ComposerSkillsMenu onPick={mockPick} />);
+    const names = screen
+      .getAllByTestId("composer-skills-menu-item-name")
+      .map((item) => item.textContent);
+    expect(names).toEqual(["sales-report"]);
+    fireEvent.click(screen.getByTestId("composer-skills-menu-item"));
+    expect(mockPick).toHaveBeenCalledWith("/gollum /sales-report ");
   });
 });

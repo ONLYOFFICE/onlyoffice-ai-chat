@@ -165,8 +165,9 @@ const Composer = () => {
     >
       <ComposerSkillsMenu
         onPick={(draft) => {
-          // Replaces the "/query" the menu was opened with; the caret goes
-          // after the space, where the request is typed.
+          // The draft with the "/query" the menu was opened with replaced;
+          // the caret goes after the space, where the request - or the next
+          // "/" - is typed.
           composerRuntime.setText(draft);
           history.reset();
           requestAnimationFrame(() => {

@@ -13,10 +13,14 @@ import { useStores } from "../../../store/context";
 // off the name's baseline.
 const TERTIARY_TEXT = { color: "var(--text-tertiary)" } as const;
 
-// A draft that is a slash and one word: "/" opens the list, "/rep" filters
-// it, and the first space (the user writing an ordinary message that
-// happens to start with a slash) closes it.
-const SLASH_QUERY = /^\/(\S*)$/;
+// The word being typed at the end of the draft, when it is a slash
+// command: "/" opens the list, "/rep" filters it, and the next space closes
+// it. It may follow anything, after a space - "/gollum /rep" asks for a
+// second skill - but not glue onto a word, so "and/or" opens nothing.
+const SLASH_QUERY = /(?:^|\s)\/(\S*)$/;
+const SLASH_WORD = /(^|\s)\/\S*$/;
+// A skill already called in the draft: "/name" as a word of its own.
+const CALLED_SKILL = /(?:^|\s)\/(\S+)(?=\s)/g;
 
 /**
  * The query a draft asks the skills list for, or `null` when the draft does
@@ -25,6 +29,26 @@ const SLASH_QUERY = /^\/(\S*)$/;
 export function getSlashQuery(text: string): string | null {
   const match = SLASH_QUERY.exec(text);
   return match ? match[1] : null;
+}
+
+/**
+ * The names of the skills the draft already calls - every "/name" followed
+ * by a space, so not the one still being typed.
+ */
+export function getCalledSkillNames(text: string): Set<string> {
+  return new Set(Array.from(text.matchAll(CALLED_SKILL), (match) => match[1]));
+}
+
+/**
+ * The draft once a skill is picked: the "/query" being typed at its end
+ * becomes the skill's command, and whatever came before it - the request so
+ * far, other skills - stays.
+ */
+export function applySkillPick(text: string, name: string): string {
+  return text.replace(
+    SLASH_WORD,
+    (_word, lead: string) => lead + skillCommand(name)
+  );
 }
 
 /**
@@ -58,17 +82,19 @@ export function skillCommand(name: string): string {
 }
 
 type ComposerSkillsMenuProps = {
-  /** Called with the draft that replaces "/query" once a skill is picked. */
+  /** Called with the whole draft once a skill is picked ("/query" replaced). */
   onPick: (draft: string) => void;
 };
 
 /**
- * The skills of the current chat, listed above the composer while the draft
- * is "/" or "/query". It is a dropdown with one line per skill: the name,
- * then the description cut to what fits; hovering the line shows the whole
- * description. A click, or Enter / Tab on the row the arrows moved to, picks
- * the skill: the draft becomes "/name " and the trailing space closes the
- * list. Every text in it is 13px, fixed rather than scaled with the widget's
+ * The skills of the current chat, listed above the composer while the word
+ * being typed at the end of the draft is "/" or "/query" - at its start or
+ * after other text, so one message can call several skills. It is a
+ * dropdown with one line per skill: the name, then the description cut to
+ * what fits; hovering the line shows the whole description. The skills the
+ * draft already calls are left out. A click, or Enter / Tab on the row the
+ * arrows moved to, picks the skill: the "/query" becomes "/name " and the
+ * trailing space closes the list. Every text in it is 13px, fixed rather than scaled with the widget's
  * font base, so the host's base size does not set the menu apart from the
  * DocSpace dropdowns (`--chat-skills-menu-font-size` overrides it). Escape
  * hides the list until the query changes or the draft stops being a slash
@@ -81,15 +107,20 @@ const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
   const { useCloudsStore } = useStores();
   const roomSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
-  const query = useComposer((s) => getSlashQuery(s.text));
+  const text = useComposer((s) => s.text);
+  const query = getSlashQuery(text);
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
 
   const isOpen = query !== null && query !== dismissedQuery;
-  const skills = isOpen
-    ? filterChatSkills(roomSkills, disabledSkillIds, query)
-    : [];
+  const called = isOpen ? getCalledSkillNames(text) : null;
+  const skills =
+    isOpen && called
+      ? filterChatSkills(roomSkills, disabledSkillIds, query).filter(
+          (skill) => !called.has(skill.name)
+        )
+      : [];
   const active = Math.min(activeIndex, Math.max(skills.length - 1, 0));
 
   // A new query starts from the first match; leaving the slash command
@@ -99,7 +130,8 @@ const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
     if (query === null) setDismissedQuery(null);
   }, [query]);
 
-  const pick = (skill: ConnectedRoomSkill) => onPick(skillCommand(skill.name));
+  const pick = (skill: ConnectedRoomSkill) =>
+    onPick(applySkillPick(text, skill.name));
 
   // The latest list and handler for the key listener, which is attached once
   // per open menu rather than on every render.
