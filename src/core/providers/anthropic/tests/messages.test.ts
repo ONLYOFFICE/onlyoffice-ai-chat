@@ -150,18 +150,21 @@ describe("anthropic/messages/convertMessages", () => {
         argsText: "{}",
         ...(result ? { result } : {}),
       });
-      const out = convertMessages([
-        {
-          role: "assistant",
-          content: [
-            { type: "text", text: "looking" },
-            call("a", "ra"),
-            call("b", "rb"),
-            { type: "text", text: "both done" },
-            call("c", "rc"),
-          ],
-        } as ThreadMessageLike,
-      ]);
+      const out = convertMessages(
+        [
+          {
+            role: "assistant",
+            content: [
+              { type: "text", text: "looking" },
+              call("a", "ra"),
+              call("b", "rb"),
+              { type: "text", text: "both done" },
+              call("c", "rc"),
+            ],
+          } as ThreadMessageLike,
+        ],
+        { parallelToolCalls: true }
+      );
       expect(out.map((m) => m.role)).toEqual([
         "assistant",
         "user",
@@ -180,6 +183,39 @@ describe("anthropic/messages/convertMessages", () => {
       expect(blocks(out[1])).toEqual(["a", "b"]);
       expect(blocks(out[2])).toEqual(["text", "c"]);
       expect(blocks(out[3])).toEqual(["c"]);
+    });
+
+    it("replays back-to-back sequential tool rounds as one turn each", () => {
+      const call = (id: string) => ({
+        type: "tool-call",
+        toolCallId: id,
+        toolName: "search",
+        args: { q: id },
+        argsText: "{}",
+        result: `r${id}`,
+      });
+      const out = convertMessages([
+        {
+          role: "assistant",
+          content: [call("a"), call("b"), { type: "text", text: "done" }],
+        } as ThreadMessageLike,
+      ]);
+      const blocks = (m: (typeof out)[number]) =>
+        (
+          m.content as Array<{
+            type: string;
+            id?: string;
+            tool_use_id?: string;
+          }>
+        ).map((b) => b.id ?? b.tool_use_id ?? b.type);
+      expect(out.map(blocks)).toEqual([["a"], ["a"], ["b"], ["b"], ["text"]]);
+      expect(out.map((m) => m.role)).toEqual([
+        "assistant",
+        "user",
+        "assistant",
+        "user",
+        "assistant",
+      ]);
     });
 
     it("splits assistant+tool_use+tool_result across two wire messages", () => {
