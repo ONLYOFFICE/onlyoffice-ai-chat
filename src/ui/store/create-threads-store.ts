@@ -476,10 +476,11 @@ export function createThreadsStore(deps: {
       const previousThreadId = get().threadId;
       const thread = get().threads.find((t) => t.threadId === id);
       applyThreadContextFromThread(thread);
-      // With a partially loaded list (pagination) the target thread may
-      // not be in memory yet — recover its profile binding from storage
-      // so the session model still switches to the thread's own model.
-      if (!thread && paginated()) {
+      // The list is read lazily (and in pages with pagination), so the
+      // target thread may not be in memory yet (e.g. a host's
+      // `switchThread`) — recover its profile binding from storage so the
+      // session model still switches to the thread's own model.
+      if (!thread) {
         void api.threads
           .getById(id)
           .then((stored) => {

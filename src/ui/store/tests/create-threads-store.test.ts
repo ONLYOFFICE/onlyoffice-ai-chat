@@ -677,6 +677,22 @@ describe("createThreadsStore pagination", () => {
     expect(profilesState.setSessionChatProfile).toHaveBeenCalled();
   });
 
+  it("onSwitchToThread recovers the profile binding when the list was never read", async () => {
+    const deps = makeDeps([]);
+    const store = createThreadsStore({ ...deps, getPagination: () => false });
+    deps.api.threads.getById = vi.fn().mockResolvedValue({
+      threadId: "t7",
+      title: "Not listed",
+      profileId: "p9",
+    }) as never;
+    store.getState().onSwitchToThread("t7");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(deps.api.threads.getById).toHaveBeenCalledWith("t7");
+    const profilesState = deps.profilesGetState.mock.results.at(-1)
+      ?.value as ReturnType<typeof deps.profilesGetState>;
+    expect(profilesState.getProfileById).toHaveBeenLastCalledWith("p9");
+  });
+
   it("onDownloadThread drains messages in pages when the flag is on", async () => {
     const { deps, store } = buildPaged(dataset(1));
     const history = Array.from({ length: 150 }, (_, i) => ({
