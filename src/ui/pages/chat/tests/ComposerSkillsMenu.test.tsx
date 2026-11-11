@@ -224,6 +224,38 @@ describe("ComposerSkillsMenu", () => {
     expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
   });
 
+  it("points the input at the list and at the highlighted row", () => {
+    mockText = "/";
+    const { rerender, unmount } = render(<Menu />);
+    const listbox = screen.getByRole("listbox");
+    const options = screen.getAllByRole("option");
+    expect(listbox.id).not.toBe("");
+    expect(new Set(options.map((o) => o.id)).size).toBe(options.length);
+    expect(input).toHaveAttribute("aria-autocomplete", "list");
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    expect(input).toHaveAttribute("aria-controls", listbox.id);
+    expect(input).toHaveAttribute("aria-activedescendant", options[0].id);
+
+    act(() => {
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+    });
+    expect(input).toHaveAttribute("aria-activedescendant", options[1].id);
+
+    // Nothing to point at with no match, and nothing once the list closes.
+    mockText = "/zzz";
+    rerender(<Menu />);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+    expect(input).not.toHaveAttribute("aria-controls");
+    mockText = "hello";
+    rerender(<Menu />);
+    expect(input).toHaveAttribute("aria-expanded", "false");
+
+    unmount();
+    expect(input).not.toHaveAttribute("aria-expanded");
+    expect(input).not.toHaveAttribute("aria-autocomplete");
+  });
+
   it("leaves Enter to the composer when nothing matches", () => {
     mockText = "/zzz";
     render(<Menu />);

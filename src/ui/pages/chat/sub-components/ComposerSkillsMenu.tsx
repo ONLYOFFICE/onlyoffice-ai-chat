@@ -1,5 +1,5 @@
 import { useComposer } from "@assistant-ui/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { ConnectedRoomSkill } from "../../../../core/storage";
 import { Tooltip, TooltipTrigger } from "../../../components/tooltip";
@@ -107,7 +107,9 @@ type ComposerSkillsMenuProps = {
  * hides the list until the query changes or the draft stops being a slash
  * command. The input keeps the focus
  * throughout: the keys typed in it are read before the composer sees them,
- * and keys typed anywhere else are left alone.
+ * and keys typed anywhere else are left alone. The input points at the list
+ * and its highlighted row (`aria-controls`, `aria-activedescendant`), so a
+ * screen reader follows the arrows without the focus leaving it.
  */
 const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
   const { t } = useI18n();
@@ -120,6 +122,8 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
+  const listboxId = useId();
+  const optionId = (index: number) => `${listboxId}-option-${index}`;
 
   const isOpen = query !== null && query !== dismissedQuery;
   const called = isOpen ? getCalledSkillNames(text) : null;
@@ -181,6 +185,40 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
     listRef.current?.children[active]?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
 
+  // The input is rendered by the composer; the menu owns the attributes that
+  // tie it to the list. They follow the list (open, the highlighted row) and
+  // go away with the menu.
+  const hasOptions = skills.length > 0;
+  const activeOptionId = hasOptions ? optionId(active) : null;
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-haspopup", "listbox");
+    input.setAttribute("aria-expanded", String(isOpen));
+    if (isOpen && activeOptionId) {
+      input.setAttribute("aria-controls", listboxId);
+      input.setAttribute("aria-activedescendant", activeOptionId);
+    } else {
+      input.removeAttribute("aria-controls");
+      input.removeAttribute("aria-activedescendant");
+    }
+  }, [inputRef, isOpen, listboxId, activeOptionId]);
+  useEffect(() => {
+    const input = inputRef.current;
+    return () => {
+      for (const name of [
+        "aria-autocomplete",
+        "aria-haspopup",
+        "aria-expanded",
+        "aria-controls",
+        "aria-activedescendant",
+      ]) {
+        input?.removeAttribute(name);
+      }
+    };
+  }, [inputRef]);
+
   if (!isOpen) return null;
 
   const hasAny = filterChatSkills(roomSkills, disabledSkillIds, "").length > 0;
@@ -208,6 +246,7 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
       ) : (
         <ul
           ref={listRef}
+          id={listboxId}
           role="listbox"
           aria-label={t("ConnectedSkills")}
           className="min-h-0 overflow-y-auto"
@@ -216,6 +255,7 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
             <Tooltip key={`${skill.cloud}:${skill.roomId}:${skill.id}`}>
               <TooltipTrigger asChild>
                 <li
+                  id={optionId(index)}
                   role="option"
                   aria-selected={index === active}
                   data-testid="composer-skills-menu-item"
