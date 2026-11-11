@@ -17,15 +17,19 @@ const ROWS: ReadonlyArray<readonly [RegExp, number]> = [
   // Anthropic — every Claude since 3 has a 200k window; the 1M tier is a
   // per-request beta, not the default.
   [/claude-/i, 200_000],
-  // OpenAI
-  [/gpt-5|gpt-6/i, 400_000],
+  // OpenAI — GPT-5's 400k is input and output together; the input cap is
+  // 272k. The ChatGPT snapshot (`gpt-5-chat-latest`) has a 128k window.
+  [/gpt-5(?:\.\d+)?-chat/i, 128_000],
+  [/gpt-5/i, 272_000],
   [/gpt-4\.1/i, 1_000_000],
   [/gpt-4o|chatgpt-4o|gpt-4-turbo|o[1-9](?:-|$)/i, 128_000],
   [/gpt-4(?![\d.])/i, 8_192],
   [/gpt-3\.5/i, 16_385],
   // Google
   [/gemini-(?:1\.5|2|2\.5|3)/i, 1_000_000],
-  [/gemma/i, 128_000],
+  // Gemma 3 ships with 32k (1B) and 128k (larger sizes); earlier Gemmas 8k.
+  [/gemma-?3/i, 32_768],
+  [/gemma/i, 8_192],
   // xAI
   [/grok-4/i, 256_000],
   [/grok-3/i, 131_072],
@@ -43,13 +47,16 @@ const ROWS: ReadonlyArray<readonly [RegExp, number]> = [
   [/glm-4/i, 128_000],
   // Meta, Qwen, Moonshot and the other open models usually served by
   // OpenRouter, Together, Groq, Ollama and LM Studio.
-  [/llama-?4/i, 1_000_000],
+  // Llama 4 is served at about 128k by the hosted providers, whatever the
+  // nominal window.
+  [/llama-?4/i, 128_000],
   [/llama-?3\.[123]/i, 128_000],
   [/llama-?3(?![\d.])/i, 8_192],
   [/qwen3|qwen-3|qwen2\.5|qwen-2\.5|qwq/i, 128_000],
   [/kimi-k2|moonshot/i, 128_000],
-  [/minimax/i, 1_000_000],
-  [/phi-4|phi-3/i, 128_000],
+  [/minimax/i, 196_608],
+  [/phi-4/i, 16_384],
+  [/phi-3/i, 4_096],
   [/command-r|command-a/i, 128_000],
 ];
 

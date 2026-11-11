@@ -255,7 +255,8 @@ describe("AIEngine compaction", () => {
         coversUntil: "m4",
         coveredCount: 4,
         contextWindow: 100,
-        estimatedTokens: 90,
+        // 90 for the history, 1 for the new question counted on top.
+        estimatedTokens: 91,
       },
     });
 

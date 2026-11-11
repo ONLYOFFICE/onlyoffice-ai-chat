@@ -666,6 +666,10 @@ const ComposerActionPrompts = () => {
         open={isOpen}
         onOpenChange={setIsOpen}
         contentClassName="w-[225px]"
+        // Folders open as hover flyouts, as in any native menu; where the
+        // pane is too narrow for a side flyout it opens above the row and
+        // stays inside the pane (same as the model selector).
+        navigation="flyout"
         data-testid="prompts-menu"
       />
       {editingPrompt ? (

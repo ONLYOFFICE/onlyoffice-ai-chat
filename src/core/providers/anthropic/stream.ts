@@ -266,13 +266,44 @@ type AnthropicStream = AsyncIterable<Anthropic.Messages.RawMessageStreamEvent>;
  * @param stream - Async iterable of raw Anthropic stream events.
  * @yields Intermediate snapshots and, last, the terminal `isEnd` result.
  */
+/** Usage counters as Anthropic reports them on `message_start` / `message_delta`. */
+type AnthropicUsageFrame = {
+  input_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
+  cache_read_input_tokens?: number | null;
+};
+
+/**
+ * The full prompt size of a usage frame. With prompt caching, `input_tokens`
+ * counts only the tokens after the last cache breakpoint; the cached prefix
+ * is reported in the two cache fields. `StepUsage.promptTokens` is the whole
+ * prompt (as every other provider reports it), so the three are summed.
+ * Returns `null` when the frame carries no prompt count at all.
+ */
+const promptTokensOf = (
+  usage: AnthropicUsageFrame | null | undefined
+): number | null => {
+  if (!usage) return null;
+  const parts = [
+    usage.input_tokens,
+    usage.cache_creation_input_tokens,
+    usage.cache_read_input_tokens,
+  ];
+  if (parts.every((n) => typeof n !== "number")) return null;
+  return parts.reduce<number>(
+    (sum, n) => sum + (typeof n === "number" ? n : 0),
+    0
+  );
+};
+
 export async function* processStream(
   stream: AnthropicStream
 ): AsyncGenerator<SendMessageResult> {
   let responseMessage: ThreadMessageLike = createEmptyResponse();
   // Anthropic splits the counts across two frames: `message_start` carries
   // the prompt side, `message_delta` the (cumulative) output side. Both are
-  // held here and stamped on the terminal snapshot.
+  // held here and stamped on the terminal snapshot. The prompt side includes
+  // the cached prefix (see `promptTokensOf`).
   let promptTokens: number | null = null;
   let completionTokens: number | null = null;
 
@@ -281,10 +312,10 @@ export async function* processStream(
     switch (event.type) {
       case "message_start":
         responseMessage = handleMessageStart(event);
-        promptTokens = event.message.usage?.input_tokens ?? null;
+        promptTokens = promptTokensOf(event.message.usage);
         break;
       case "message_delta":
-        promptTokens = event.usage?.input_tokens ?? promptTokens;
+        promptTokens = promptTokensOf(event.usage) ?? promptTokens;
         completionTokens = event.usage?.output_tokens ?? completionTokens;
         break;
       case "content_block_start":

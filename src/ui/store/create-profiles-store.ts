@@ -80,7 +80,15 @@ export interface ProfilesStoreState {
   ) => Promise<boolean | TErrorData | undefined>;
   editProfile: (profile: Profile) => Promise<boolean | TErrorData | undefined>;
   deleteProfile: (id: string) => Promise<void>;
+  /** A profile among the ones known so far (see `profiles`), else `null`. */
   getProfileById: (id: string) => Profile | null;
+  /**
+   * {@link getProfileById}, loading the catalogue first when the id is not
+   * among the profiles known so far: the start knows only the assigned
+   * ones, while a thread or a host may name any. `null` when the catalogue
+   * has no such profile or could not be read.
+   */
+  loadProfileById: (id: string) => Promise<Profile | null>;
   getProfileByName: (name: string, ignoreCase?: boolean) => Profile | null;
   setDefaultProfile: (profile: Profile) => Promise<void>;
   setChatProfile: (profile: Profile | null) => Promise<void>;
@@ -332,6 +340,23 @@ export function createProfilesStore(deps: {
     } as Partial<ProfilesStoreState>);
   };
 
+  /**
+   * Loads the catalogue when one of `ids` is not among the profiles known
+   * so far, so a lookup by id does not miss a profile the lazy start never
+   * read. A failed read is reported and leaves the list as it is.
+   */
+  const ensureKnown = async (ids: Array<string | undefined>) => {
+    const state = store.getState();
+    if (state.profilesLoaded) return;
+    const known = new Set(state.profiles.map((p) => p.id));
+    if (ids.every((id) => !id || known.has(id))) return;
+    try {
+      await state.ensureProfiles();
+    } catch (error) {
+      reportStoreError(ctx.callbacksManager, "profiles:list", error);
+    }
+  };
+
   const store = create<ProfilesStoreState>()((setState, get) => {
     set = setState;
 
@@ -473,11 +498,11 @@ export function createProfilesStore(deps: {
       },
 
       reloadCurrentChat: async () => {
-        const profiles = get().profiles;
         const assignments = await api.assignments.getAllAssignments(entity());
-        const byId = new Map(profiles.map((p) => [p.id, p]));
         const chatId = assignments[ActionType.Chat];
         const defaultId = assignments[ActionType.Default];
+        await ensureKnown([chatId, defaultId]);
+        const byId = new Map(get().profiles.map((p) => [p.id, p]));
         set({
           chatProfile: chatId ? (byId.get(chatId) ?? null) : null,
           defaultProfile: defaultId ? (byId.get(defaultId) ?? null) : null,
@@ -485,8 +510,14 @@ export function createProfilesStore(deps: {
       },
 
       reloadModelAssignment: async () => {
-        const assignmentsState = await loadAssignmentsState(get().profiles);
-        set(assignmentsState as Partial<ProfilesStoreState>);
+        const assignments = await api.assignments.getAllAssignments(entity());
+        await ensureKnown(Object.values(assignments));
+        set(
+          buildAssignmentsState(
+            get().profiles,
+            assignments
+          ) as Partial<ProfilesStoreState>
+        );
       },
 
       addProfile: async (data) => {
@@ -623,6 +654,11 @@ export function createProfilesStore(deps: {
       },
 
       getProfileById: (id) => get().profiles.find((p) => p.id === id) ?? null,
+
+      loadProfileById: async (id) => {
+        await ensureKnown([id]);
+        return get().getProfileById(id);
+      },
 
       getProfileByName: (name, ignoreCase) =>
         get().profiles.find((p) =>

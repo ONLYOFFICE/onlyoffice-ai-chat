@@ -63,7 +63,9 @@ export function isCompactionMessage(message: ThreadMessageLike): boolean {
  * the round that triggered it may sit between the covered stretch and the
  * summary — so the cut is made on {@link CompactionMeta.coversUntil}, not
  * on the summary's own position. When that id is gone (the message was
- * deleted since), the stretch before the summary is treated as covered.
+ * deleted since, or the head had no ids), the stretch before the summary is
+ * treated as covered — except a user message right before the summary,
+ * which is the question of the round that made it, not a covered turn.
  *
  * @param messages - The whole thread in storage order.
  * @returns The request history, in the order the provider should read it.
@@ -85,6 +87,10 @@ export function splitAtCompaction(
   let coveredUntil = messages.findIndex((m) => m.id === meta.coversUntil);
   if (coveredUntil < 0 || coveredUntil > summaryIdx) {
     coveredUntil = summaryIdx - 1;
+    const before = messages[coveredUntil];
+    if (before && before.role === "user" && !isCompactionMessage(before)) {
+      coveredUntil -= 1;
+    }
   }
 
   const rest: ThreadMessageLike[] = [];
@@ -104,7 +110,11 @@ export function splitAtCompaction(
  */
 const CHARS_PER_TOKEN = 4;
 
-/** What one inline image or file is counted as, in tokens. */
+/**
+ * What one image, or a file whose content is not inline (a ref, a path), is
+ * counted as, in tokens. A file whose content is inline is counted by its
+ * length instead: an extracted document can be far larger than this.
+ */
 const ATTACHMENT_TOKENS = 1_000;
 
 /** Rough token count of one message, from the length of what it carries. */
@@ -124,6 +134,7 @@ function estimateMessageTokens(message: ThreadMessageLike): number {
       args?: unknown;
       result?: unknown;
       argsText?: string;
+      data?: unknown;
     };
     switch (part.type) {
       case "text":
@@ -134,8 +145,14 @@ function estimateMessageTokens(message: ThreadMessageLike): number {
         chars += part.argsText?.length ?? safeLength(part.args);
         chars += safeLength(part.result);
         break;
-      case "image":
       case "file":
+        if (typeof part.data === "string" && part.data.length > 0) {
+          chars += part.data.length;
+        } else {
+          attachments += 1;
+        }
+        break;
+      case "image":
         attachments += 1;
         break;
       default:
@@ -182,26 +199,11 @@ function timeOf(message: ThreadMessageLike): number | undefined {
   return compactionMetaOf(message)?.compactedAt;
 }
 
-/**
- * The provider-reported size of the last round, read off the newest
- * assistant message's last `metadata.steps[]` entry: its prompt plus its
- * completion is what the next request starts from. `undefined` when the
- * newest assistant message carries no usage (a provider that reports
- * none), and when it was answered before the summary in front of it was
- * made — that figure measured the history the summary has since replaced,
- * and trusting it would compact the thread again on every round.
- *
- * @param messages - The request history.
- * @returns The index of that assistant message and its tokens, or `undefined`.
- */
-export function lastReportedUsage(
-  messages: ThreadMessageLike[]
-): { index: number; tokens: number } | undefined {
-  let index = messages.length - 1;
-  while (index >= 0 && messages[index].role !== "assistant") index--;
-  if (index < 0) return undefined;
-
-  const steps = messages[index].metadata?.steps;
+/** The usage of an assistant message's last provider round, if it carries one. */
+function usageOf(
+  message: ThreadMessageLike
+): { promptTokens: number; completionTokens: number } | undefined {
+  const steps = message.metadata?.steps;
   const usage = steps?.[steps.length - 1]?.usage;
   if (
     !usage ||
@@ -210,6 +212,38 @@ export function lastReportedUsage(
   ) {
     return undefined;
   }
+  return usage as { promptTokens: number; completionTokens: number };
+}
+
+/**
+ * The provider-reported size of the last round on record, read off the
+ * newest assistant message that carries usage (its last `metadata.steps[]`
+ * entry): its prompt plus its completion is what the request after it
+ * started from. A newer reply without usage — one the user stopped, one
+ * that ended in a provider error — is skipped and estimated with the rest
+ * of what came after, rather than throwing the figure away and measuring
+ * the whole history without its system prompt and tools.
+ *
+ * `undefined` when no assistant message carries usage (a provider that
+ * reports none), and when the one found was answered before the summary in
+ * front of it was made — that figure measured the history the summary has
+ * since replaced, and trusting it would compact the thread again on every
+ * round.
+ *
+ * @param messages - The request history.
+ * @returns The index of that assistant message and its tokens, or `undefined`.
+ */
+export function lastReportedUsage(
+  messages: ThreadMessageLike[]
+): { index: number; tokens: number } | undefined {
+  let index = messages.length - 1;
+  let usage: { promptTokens: number; completionTokens: number } | undefined;
+  for (; index >= 0; index--) {
+    if (messages[index].role !== "assistant") continue;
+    usage = usageOf(messages[index]);
+    if (usage) break;
+  }
+  if (index < 0 || !usage) return undefined;
 
   const summary = messages.find(isCompactionMessage);
   if (summary) {
@@ -286,40 +320,53 @@ export function shouldCompact(
  * to keep verbatim. At least `keepRecent` messages are kept, extended back
  * to the nearest user message where there is one, so the kept stretch
  * starts on a user turn — a tool-call round and its results stay together
- * with the question that started them. A history too short to leave anything worth summarising
- * answers an empty `head`.
+ * with the question that started them. A history too short to leave
+ * anything worth summarising answers an empty `head`.
+ *
+ * `maxTailTokens` bounds what is kept: the walk back to a user turn is
+ * dropped when it would keep more than that (a long agent loop after one
+ * question), and when even `keepRecent` messages are over it the cut moves
+ * forward, down to keeping nothing — otherwise the compaction would fold a
+ * small head and send the oversized tail as before. Every message boundary
+ * is a safe cut: tool results live inside the assistant message.
  *
  * An existing summary at the front of the history is part of `head`, so a
  * second compaction folds the first summary into the new one.
  *
  * @param messages - The request history.
  * @param keepRecent - The minimum number of newest messages to keep.
+ * @param maxTailTokens - Upper bound for the kept stretch, in estimated
+ *   tokens; unbounded when omitted.
  * @returns `head` to summarise and `tail` to keep, in order.
  */
 export function pickCompactable(
   messages: ThreadMessageLike[],
-  keepRecent: number
+  keepRecent: number,
+  maxTailTokens = Number.POSITIVE_INFINITY
 ): { head: ThreadMessageLike[]; tail: ThreadMessageLike[] } {
   const keep = Math.max(0, Math.floor(keepRecent));
   const raw = Math.max(0, messages.length - keep);
+  const tailTokens = (from: number) => estimateTokens(messages.slice(from));
+  const foldsNothing = (at: number) =>
+    messages.slice(0, at).every(isCompactionMessage);
+
   // A cut at the very end keeps nothing, which is a valid answer: the
   // summary is then followed directly by the round's new user message.
   let cut = raw;
   while (cut > 0 && cut < messages.length && messages[cut].role !== "user") {
     cut--;
   }
-  // No user turn to start the kept stretch on — an agent loop is one user
-  // message followed by assistant rounds carrying their own tool results —
-  // so the cut stays on the message boundary itself; every boundary is a
-  // safe one, the results live inside the assistant message.
-  if (cut === 0) cut = raw;
+  // Stay on the message boundary itself when there is no user turn to start
+  // the kept stretch on — an agent loop is one user message followed by
+  // assistant rounds — when the user turn found leaves nothing new to fold
+  // (only a summary before it), or when it keeps too much.
+  if (foldsNothing(cut) || tailTokens(cut) > maxTailTokens) cut = raw;
+  while (cut < messages.length && tailTokens(cut) > maxTailTokens) cut++;
+
   // Nothing before the cut, or only a summary: there is nothing new to
   // fold in, so compacting again would only cost a request.
-  const head = messages.slice(0, cut);
-  if (head.length === 0 || head.every(isCompactionMessage)) {
-    return { head: [], tail: messages };
-  }
-  return { head, tail: messages.slice(cut) };
+  if (foldsNothing(cut)) return { head: [], tail: messages };
+  return { head: messages.slice(0, cut), tail: messages.slice(cut) };
 }
 
 /**

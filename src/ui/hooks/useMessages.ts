@@ -1177,9 +1177,11 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       attachments: { files, images },
     });
 
-    const threadExists = useThreadsStore
-      .getState()
-      .threads.some((t) => t.threadId === threadId);
+    // The active thread id is "" for a new chat and set only once a thread
+    // exists (created by a round, or opened from the history or through
+    // `switchThread`). The history list is read lazily, so presence in
+    // `threads` would turn a follow-up into a fork of a new thread.
+    const threadExists = threadId !== "";
     const inputThreadId = threadExists ? threadId : undefined;
     if (threadExists) {
       await insertNewMessageToThread({ profileId: currentProfile.id });

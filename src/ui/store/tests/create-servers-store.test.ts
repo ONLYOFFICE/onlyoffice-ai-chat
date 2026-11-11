@@ -796,6 +796,42 @@ describe("createServersStore", () => {
     });
   });
 
+  describe("ensureServers — failed reads", () => {
+    it("leaves the servers unloaded after a failed servers read and retries it", async () => {
+      const deps = makeDeps({ grouped: { mcp: [{ name: "a" }] } });
+      vi.mocked(deps.api.tools.listCustomServers).mockRejectedValueOnce(
+        new Error("offline")
+      );
+      const s = createServersStore(deps);
+
+      await s.getState().ensureServers();
+      expect(s.getState().serversLoaded).toBe(false);
+      expect(deps.callbacksManager.emit).toHaveBeenCalled();
+
+      await s.getState().ensureServers();
+      expect(deps.api.tools.listCustomServers).toHaveBeenCalledTimes(2);
+      expect(deps.servers.startCustomServers).toHaveBeenCalledTimes(1);
+      expect(s.getState().serversLoaded).toBe(true);
+    });
+
+    it("leaves the servers unloaded after a failed tools read and retries it", async () => {
+      const deps = makeDeps({ grouped: { mcp: [{ name: "a" }] } });
+      vi.mocked(deps.api.tools.getDisabled).mockRejectedValueOnce(
+        new Error("offline")
+      );
+      const s = createServersStore(deps);
+
+      await s.getState().ensureServers();
+      expect(s.getState().serversLoaded).toBe(false);
+      expect(s.getState().tools).toEqual([]);
+
+      await s.getState().ensureServers();
+      expect(deps.api.tools.getDisabled).toHaveBeenCalledTimes(2);
+      expect(s.getState().serversLoaded).toBe(true);
+      expect(s.getState().tools.map((t) => t.name)).toEqual(["a"]);
+    });
+  });
+
   describe("ensureServers — entity switched A→B→A mid-read", () => {
     // Every servers read hangs until released by hand, in call order.
     const setup = () => {

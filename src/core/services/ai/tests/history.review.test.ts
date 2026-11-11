@@ -35,7 +35,7 @@ class StubProvider extends AbstractBaseProvider {
   async sendMessageSync(
     args: Parameters<AbstractBaseProvider["sendMessageSync"]>[0]
   ): Promise<string> {
-    return syncMock(args);
+    return syncMock(args, this.creds);
   }
   static getName(): string {
     return "Stub";
@@ -355,6 +355,39 @@ describe("review: compactThread", () => {
       options: options({ enabled: true, keepRecent: 2, profileId: "cheap" }),
     });
     expect(syncMock.mock.calls[0][0].model).toBe("cheap-model");
+  });
+
+  it("sends the summary over the summary profile's transport and fits it to its window", async () => {
+    const summaryProfile: Profile = {
+      ...profile,
+      id: "ext",
+      modelId: "cheap-model",
+      contextWindow: 50,
+    };
+    const { storage } = makeStorage({ ext: summaryProfile });
+    const threadFetch = vi.fn() as unknown as typeof fetch;
+    const summaryFetch = vi.fn() as unknown as typeof fetch;
+    const pickFetch = vi.fn((p: { modelId: string }) =>
+      p.modelId === "cheap-model" ? summaryFetch : threadFetch
+    );
+    syncMock.mockResolvedValueOnce("recap");
+    await compactThread({
+      storage,
+      threadId: "t",
+      actionArgs: { profile, fetch: threadFetch },
+      messages: [user("u1", "z".repeat(2_000)), ...thread().slice(1)],
+      pickFetch,
+      options: options({ enabled: true, keepRecent: 2, profileId: "ext" }),
+    });
+    expect(pickFetch).toHaveBeenCalledWith(summaryProfile);
+    const [args, creds] = syncMock.mock.calls[0];
+    expect((creds as { fetch?: unknown }).fetch).toBe(summaryFetch);
+    // 70% of the summary model's 50-token window, at four characters a token.
+    const chars = (args.messages as ThreadMessageLike[]).reduce(
+      (n, m) => n + (typeof m.content === "string" ? m.content.length : 0),
+      0
+    );
+    expect(chars).toBeLessThanOrEqual(140);
   });
 
   it("measures against the chat profile's window, not the summary profile's", async () => {

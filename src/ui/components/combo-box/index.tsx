@@ -34,6 +34,8 @@ export type ComboBoxProps = {
    * `comboBoxArrowIcon` widget config and then to the bundled `"arrow"`.
    */
   arrowIcon?: string;
+  /** See `DropdownMenuProps.navigation`. */
+  navigation?: "flyout" | "drilldown";
   /**
    * Test hook for the trigger; the panel gets `<id>-menu` and the search field
    * `<id>-search-input`. Defaults to `"combo-box"`.
@@ -60,6 +62,7 @@ const ComboBox = ({
   contentClassName,
   maxWidth,
   arrowIcon,
+  navigation,
   "data-testid": dataTestId = "combo-box",
   open,
   onOpenChange,
@@ -171,6 +174,7 @@ const ComboBox = ({
       items={visibleItems}
       footerItems={footerItems}
       variant="combobox"
+      navigation={navigation}
       // Radix menus are modal by default, which parks `pointer-events: none`
       // on the body while the panel is open. Comboboxes sit side by side (the
       // model assignment rows, the model config form), and there a click on

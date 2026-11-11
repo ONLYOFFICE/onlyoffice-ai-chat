@@ -34,7 +34,11 @@ function makeStores() {
     getProfileById: vi.fn((id: string) =>
       id === "p1" ? { id: "p1", name: "P" } : null
     ),
-    setChatProfile: vi.fn(),
+    // The catalogue knows one more profile than the assigned ones.
+    loadProfileById: vi.fn(async (id: string) =>
+      id === "p1" || id === "p2" ? { id, name: id.toUpperCase() } : null
+    ),
+    setChatProfile: vi.fn().mockResolvedValue(undefined),
     reloadProfiles: vi.fn().mockResolvedValue(undefined),
     reloadCurrentChat: vi.fn(),
     reloadModelAssignment: vi.fn(),
@@ -221,13 +225,22 @@ describe("createWidgetRef", () => {
     expect(ref.getCurrentPage()).toBe("chat");
   });
 
-  it("getProfiles / setChatProfile / getCurrentProfile work", () => {
+  it("getProfiles / setChatProfile / getCurrentProfile work", async () => {
     const { ref, states } = build();
     expect(ref.getProfiles()).toEqual(states.profilesState.profiles);
     ref.setChatProfile("p1");
+    await flush();
     expect(states.profilesState.setChatProfile).toHaveBeenCalled();
     ref.setChatProfile("missing");
+    await flush();
     expect(states.profilesState.setChatProfile).toHaveBeenCalledTimes(1);
+    // A profile the chat has not loaded yet is looked up in the catalogue.
+    ref.setChatProfile("p2");
+    await flush();
+    expect(states.profilesState.setChatProfile).toHaveBeenLastCalledWith({
+      id: "p2",
+      name: "P2",
+    });
     expect(ref.getCurrentProfile()).toEqual({ id: "p1", name: "P" });
   });
 

@@ -20,6 +20,7 @@ import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
 import type { Profile } from "../../types";
 import {
   hasSendableContent,
+  isToolCallSettled,
   processStream,
   resolvePendingToolCalls,
   stripUnresolvedToolCalls,
@@ -144,7 +145,7 @@ export async function loadPendingToolCall(
       `Message "${input.messageId}" has no tool call at index ${input.idx}`
     );
   }
-  if (part.result) {
+  if (isToolCallSettled(part)) {
     throw new ToolCallNotPendingError(
       `Tool call "${part.toolName}" in message "${input.messageId}" is already resolved`
     );
@@ -361,6 +362,9 @@ async function persistMcpImages(
   }
 }
 
+/** What a tool that answered with nothing is recorded as. */
+export const EMPTY_TOOL_RESULT = "(empty result)";
+
 /**
  * Coerce a tool result to the string form the provider requires: a tool
  * result becomes the `content` of an OpenAI `tool` message, which must be a
@@ -369,11 +373,16 @@ async function persistMcpImages(
  * raw object that the provider gateway rejects with a deserialization error
  * (Bug 82862). Strings pass through unchanged; everything else is
  * JSON-serialized.
+ *
+ * An empty answer (`""`, `undefined`) becomes {@link EMPTY_TOOL_RESULT}: an
+ * empty result reads as "pending" (see `isToolCallSettled`), and a parallel
+ * resume would surface and run the same call again without end.
  */
-function normalizeToolResult(result: unknown): unknown {
-  if (typeof result === "string") return result;
+function normalizeToolResult(result: unknown): string {
+  if (typeof result === "string") return result || EMPTY_TOOL_RESULT;
   try {
-    return JSON.stringify(result);
+    // `JSON.stringify` returns `undefined` for `undefined` and functions.
+    return JSON.stringify(result) ?? EMPTY_TOOL_RESULT;
   } catch {
     return String(result);
   }

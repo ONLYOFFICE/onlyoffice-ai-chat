@@ -214,6 +214,49 @@ describe("AIEngine parallelToolCalls", () => {
     expect(writes).not.toContainEqual(["lookup_a-result", undefined]);
   });
 
+  it("asks before a read-only system tool when the host's default mode is ask", async () => {
+    const turn: ThreadMessageLike = {
+      role: "assistant",
+      content: [call("a", "sys_tool"), call("b", "lookup_b")],
+    } as ThreadMessageLike;
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([{ isEnd: true, responseMessage: turn }])
+    );
+    const callTool = vi.fn(async (name: string) => `${name}-result`);
+    const adapter: ToolsAdapter = {
+      getTools: vi.fn(async () => ({
+        sys: [
+          {
+            name: "sys_tool",
+            description: "",
+            inputSchema: {},
+            annotations: { readOnlyHint: true },
+          },
+        ],
+        svc: [{ name: "lookup_b", description: "", inputSchema: {} }],
+      })),
+      callTool,
+    };
+    const store = makeStorage();
+    const engine = new AIEngine({
+      storage: store.storage,
+      toolsAdapter: adapter,
+      parallelToolCalls: () => true,
+      systemServerTypes: ["sys"],
+      defaultToolPermissionMode: "ask",
+    });
+
+    const events: ChatEvent[] = [];
+    for await (const e of engine.sendWithStream({ userMessage })) {
+      events.push(e);
+    }
+
+    expect(callTool.mock.calls.map((c) => c[0])).not.toContain("sys_tool");
+    const pending = events.find((e) => e.type === "tool-call-pending");
+    expect(pending).toMatchObject({ idx: 0, autoAllow: false });
+    expect(events.map((e) => e.type)).not.toContain("message-end");
+  });
+
   it("settles adapter and unavailable calls, then surfaces the host tool and resumes after approval", async () => {
     const turn: ThreadMessageLike = {
       role: "assistant",

@@ -173,10 +173,24 @@ export function createThreadsStore(deps: {
   };
 
   const applyThreadContextFromThread = (thread?: Thread) => {
-    const { getProfileById, setSessionChatProfile } =
+    const { getProfileById, loadProfileById, setSessionChatProfile } =
       useProfilesStore.getState();
-    const profile = thread?.profileId ? getProfileById(thread.profileId) : null;
+    const profileId = thread?.profileId;
+    const profile = profileId ? getProfileById(profileId) : null;
     setSessionChatProfile(profile);
+    if (!thread || !profileId || profile) return;
+    // The chat starts on the assigned profiles alone: a thread run on
+    // another one finds its profile in the catalogue. It is applied only if
+    // the thread is still open and no model was picked in the meantime.
+    void loadProfileById(profileId).then((loaded) => {
+      if (
+        loaded &&
+        store.getState().threadId === thread.threadId &&
+        useProfilesStore.getState().sessionChatProfile === null
+      ) {
+        setSessionChatProfile(loaded);
+      }
+    });
   };
 
   /**
@@ -223,7 +237,7 @@ export function createThreadsStore(deps: {
   const matchesQuery = (thread: Thread, query: string): boolean =>
     (thread.title ?? "").toLowerCase().includes(query.toLowerCase());
 
-  return create<ThreadsStoreState>((set, get) => ({
+  const store = create<ThreadsStoreState>((set, get) => ({
     threadId: "",
     threads: [],
     threadsLoaded: false,
@@ -476,10 +490,11 @@ export function createThreadsStore(deps: {
       const previousThreadId = get().threadId;
       const thread = get().threads.find((t) => t.threadId === id);
       applyThreadContextFromThread(thread);
-      // With a partially loaded list (pagination) the target thread may
-      // not be in memory yet — recover its profile binding from storage
-      // so the session model still switches to the thread's own model.
-      if (!thread && paginated()) {
+      // The list is read lazily (and in pages with pagination), so the
+      // target thread may not be in memory yet (e.g. a host's
+      // `switchThread`) — recover its profile binding from storage so the
+      // session model still switches to the thread's own model.
+      if (!thread) {
         void api.threads
           .getById(id)
           .then((stored) => {
@@ -579,4 +594,5 @@ export function createThreadsStore(deps: {
       });
     },
   }));
+  return store;
 }

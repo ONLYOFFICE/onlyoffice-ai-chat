@@ -108,7 +108,9 @@ class AnthropicProvider extends AbstractBaseProvider {
         (thinking) =>
           this.client.messages.create(
             {
-              messages: withMessagesCacheControl(convertMessages(messages)),
+              messages: withMessagesCacheControl(
+                convertMessages(messages, { parallelToolCalls })
+              ),
               model,
               system: withSystemCacheControl(systemPrompt),
               tools: convertedTools.length > 0 ? convertedTools : undefined,

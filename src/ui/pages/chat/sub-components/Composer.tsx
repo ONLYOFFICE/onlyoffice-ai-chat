@@ -56,6 +56,7 @@ const Composer = () => {
   const composerRuntime = useComposerRuntime();
   const composerBridge = useComposerBridge();
   const rootRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const history = usePromptHistory();
   const { onPaste } = useChatPasteAttachments();
 
@@ -164,9 +165,11 @@ const Composer = () => {
       className="relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-[var(--chat-composer-wrapper-gap,8px)] px-[var(--chat-composer-wrapper-padding-x,12px)] pb-[var(--chat-composer-wrapper-padding-bottom,4px)]"
     >
       <ComposerSkillsMenu
+        inputRef={inputRef}
         onPick={(draft) => {
-          // Replaces the "/query" the menu was opened with; the caret goes
-          // after the space, where the request is typed.
+          // The draft with the "/query" the menu was opened with replaced;
+          // the caret goes after the space, where the request - or the next
+          // "/" - is typed.
           composerRuntime.setText(draft);
           history.reset();
           requestAnimationFrame(() => {
@@ -252,6 +255,7 @@ const Composer = () => {
         ) : null}
 
         <ComposerPrimitive.Input
+          ref={inputRef}
           placeholder={composerPlaceholder ?? t("AskAnything")}
           className="composer-input max-h-[var(--chat-input-max-height,50vh)] min-h-[var(--chat-input-min-height,20px)] w-full resize-none outline-none select-text px-[4px]"
           rows={1}

@@ -269,6 +269,39 @@ describe("anthropic/stream/processStream", () => {
     expect(out).toHaveLength(3);
   });
 
+  it("counts the cached prefix into the prompt tokens", async () => {
+    const out = await drain(
+      processStream(
+        iter([
+          makeEvent({
+            type: "message_start",
+            message: {
+              role: "assistant",
+              usage: {
+                input_tokens: 5,
+                cache_creation_input_tokens: 1000,
+                cache_read_input_tokens: 150000,
+              },
+            },
+          }),
+          makeEvent({
+            type: "message_delta",
+            delta: { stop_reason: "end_turn" },
+            usage: { output_tokens: 7 },
+          }),
+          makeEvent({ type: "message_stop" }),
+        ])
+      )
+    );
+    const last = out[out.length - 1] as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.responseMessage.metadata?.steps).toEqual([
+      { usage: { promptTokens: 151005, completionTokens: 7 } },
+    ]);
+  });
+
   it("records usage on a stream that closed without message_stop", async () => {
     const out = await drain(
       processStream(

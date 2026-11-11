@@ -347,6 +347,9 @@ export class AIEngine {
     const isNewThread = !threadId;
 
     let storedUserMessage: ThreadMessageLike | null = null;
+    // The user message as the request carries it: attachments inline. An
+    // existing thread hydrates it early, for compaction to measure.
+    let requestUserMessage: ThreadMessageLike = userMessage;
 
     if (!isNewThread) {
       priorMessages = stripUnresolvedToolCalls(
@@ -369,10 +372,17 @@ export class AIEngine {
         messageId,
       };
 
-      // Measured on the history the round would send, before the new user
-      // message: the question of the round is never folded into a summary.
-      // The summary lands after the stored user message, which is why the
-      // request is cut on `coversUntil` rather than on its position.
+      // Measured on the history the round would send, with the new user
+      // message counted but held out: the question of the round is never
+      // folded into a summary. Its attachments are read here, so a large
+      // document counts at its real size; the hydrated copy goes on to the
+      // request below. The summary lands after the stored user message,
+      // which is why the request is cut on `coversUntil` rather than on its
+      // position.
+      [requestUserMessage] = await resolveAttachmentRefs(
+        [userMessage],
+        this.deps.storage.attachments
+      );
       const compacted = await compactThread({
         storage: this.deps.storage,
         threadId,
@@ -384,6 +394,8 @@ export class AIEngine {
           fetch: this.pickFetch(profile),
         },
         messages: priorMessages,
+        pending: [requestUserMessage],
+        pickFetch: (p) => this.pickFetch(p),
         options: resolveCompactionOptions(this.deps.compaction),
       });
       if (compacted.event) yield compacted.event;
@@ -464,7 +476,7 @@ export class AIEngine {
     // thread — on the first message — so without this it would ship the
     // ref JSON instead of the image.
     const resolvedMessages = await resolveAttachmentRefs(
-      [...priorMessages, userMessage],
+      [...priorMessages, requestUserMessage],
       this.deps.storage.attachments
     );
 
@@ -532,6 +544,8 @@ export class AIEngine {
       toolProgress: this.isToolProgressEnabled(),
       parallelToolCalls: this.isParallelToolCallsEnabled(),
       pagination: this.deps.pagination,
+      persistIntervalMs: this.deps.persistIntervalMs,
+      defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
     });
 
     if (titlePromise) {
@@ -854,6 +868,8 @@ export class AIEngine {
         fetch: this.pickFetch(profile),
       },
       messages: rerolled ? priorMessages.slice(0, -1) : priorMessages,
+      pending: rerolled ? [rerolled] : undefined,
+      pickFetch: (p) => this.pickFetch(p),
       options: resolveCompactionOptions(this.deps.compaction),
     });
     if (compacted.event) yield compacted.event;
@@ -924,6 +940,8 @@ export class AIEngine {
       toolProgress: this.isToolProgressEnabled(),
       parallelToolCalls: this.isParallelToolCallsEnabled(),
       pagination: this.deps.pagination,
+      persistIntervalMs: this.deps.persistIntervalMs,
+      defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
     });
   }
 
@@ -1248,6 +1266,7 @@ export class AIEngine {
               storage: this.deps.storage,
               pagination: runCtx.pagination,
               persistIntervalMs: runCtx.persistIntervalMs,
+              defaultToolPermissionMode: runCtx.defaultToolPermissionMode,
               parallelToolCalls: runCtx.parallelToolCalls,
             },
             {

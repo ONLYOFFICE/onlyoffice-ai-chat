@@ -183,6 +183,22 @@ class OpenAIProvider extends AbstractBaseProvider {
     return { prompt_cache_key: this.creds.sessionId };
   }
 
+  /**
+   * Whether a streaming chat-completions request asks for the trailing usage
+   * chunk (`stream_options: { include_usage: true }`). Without it the token
+   * counts never reach a streaming reply, and compaction falls back to its
+   * own estimate.
+   *
+   * On for OpenAI's own host only, for the same reason as
+   * {@link cacheKeyFields}: `stream_options` is OpenAI's field, and an
+   * edited base URL (an older Azure api-version, a corporate proxy) or a
+   * local server may reject the request over it. A subclass whose backend
+   * accepts it overrides this.
+   */
+  protected requestsStreamUsage(): boolean {
+    return isOpenAIHost(this.creds.baseUrl);
+  }
+
   async *sendMessage(args: SendMessageArgs): AsyncGenerator<SendMessageResult> {
     if (args.useResponsesApi) {
       yield* this.sendMessageResponses(args);
@@ -359,9 +375,11 @@ class OpenAIProvider extends AbstractBaseProvider {
           ? { parallel_tool_calls: params.parallelToolCalls === true }
           : {}),
         stream: true,
-        // Without this the usage counts never reach a streaming reply; the
-        // backend appends them as one trailing chunk after `finish_reason`.
-        stream_options: { include_usage: true },
+        // The backend appends the usage counts as one trailing chunk after
+        // `finish_reason`; see `requestsStreamUsage`.
+        ...(this.requestsStreamUsage()
+          ? { stream_options: { include_usage: true } }
+          : {}),
         ...this.reasoningRequestFields(params.model, params.reasoningLevel),
         ...this.cacheKeyFields(),
         ...this.extraBody(params.model),

@@ -1,11 +1,11 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import { transformHistoryToText } from "../chat/fallback-tools";
 import { providerFor } from "../provider";
-import { resolveSystemPrompt } from "../system-prompt";
 import type { ActionArgs } from "../types";
 import {
   buildCompactionMessage,
   estimateNextRequestTokens,
+  estimateTokens,
   pickCompactable,
   shouldCompact,
 } from "./history";
@@ -38,7 +38,68 @@ export type CompactionParams = {
   threshold: number;
   /** The newest messages kept verbatim behind the summary. */
   keepRecent: number;
+  /**
+   * The messages the round adds after the history — its new user message,
+   * with its attachments inline. They are counted in the request size but
+   * never folded into the summary.
+   */
+  pending?: ThreadMessageLike[];
+  /**
+   * The context window of the model that writes the summary, when that is
+   * not the chat model (`CompactionOptions.profileId`). The stretch sent to
+   * it is cut down to fit; defaults to `contextWindow`.
+   */
+  summaryContextWindow?: number;
 };
+
+/** Share of the threshold the kept stretch may take, so the fold is worth it. */
+const TAIL_SHARE = 0.5;
+
+/** Share of the summary model's window the stretch sent to it may fill. */
+const SUMMARY_INPUT_SHARE = 0.7;
+
+/** Characters per token, as the estimator in `./history` assumes. */
+const CHARS_PER_TOKEN = 4;
+
+/** Appended where a message was cut to fit the summary request. */
+const TRUNCATION_MARK = "\n…[truncated]";
+
+/**
+ * Cut the longest messages of a text-only projection down to one common
+ * length so the whole fits `budgetChars`. Short messages stay whole; the
+ * long ones (tool results, pasted documents) keep their beginning.
+ */
+function fitToBudget(
+  messages: ThreadMessageLike[],
+  budgetChars: number
+): ThreadMessageLike[] {
+  const lengths = messages.map((m) =>
+    typeof m.content === "string" ? m.content.length : 0
+  );
+  const total = lengths.reduce((a, b) => a + b, 0);
+  if (total <= budgetChars) return messages;
+
+  // Find the common cap: the largest length every message can be cut to
+  // with the sum still under budget.
+  const sorted = [...lengths].sort((a, b) => a - b);
+  let remaining = budgetChars;
+  let cap = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    const share = Math.floor(remaining / (sorted.length - i));
+    if (sorted[i] > share) {
+      cap = share;
+      break;
+    }
+    remaining -= sorted[i];
+    cap = sorted[i];
+  }
+  const keep = Math.max(0, cap - TRUNCATION_MARK.length);
+  return messages.map((m, i) =>
+    lengths[i] > cap && typeof m.content === "string"
+      ? { ...m, content: m.content.slice(0, keep) + TRUNCATION_MARK }
+      : m
+  );
+}
 
 /**
  * What {@link compactHistory} returns when it compacted: the summary
@@ -90,7 +151,13 @@ function projectForSummary(messages: ThreadMessageLike[]): ThreadMessageLike[] {
  *
  * `args.messages` is the history the next round would send — already cut
  * at any earlier summary (see `splitAtCompaction`) and without the round's
- * new user message, which is never folded into a summary.
+ * new user message, which is never folded into a summary; pass that one as
+ * `params.pending` so it is still counted.
+ *
+ * The summary is a background recap, so it is requested without reasoning
+ * and with the compaction instructions only: the chat round's reasoning
+ * level and prompt override (`args.isReasoning`, `args.reasoningLevel`,
+ * `args.prompt`) do not apply to it.
  *
  * @param args - The action arguments; `messages` is the history to measure.
  * @param params - The window and the thresholds.
@@ -101,24 +168,35 @@ export async function compactHistory(
   args: ActionArgs,
   params: CompactionParams
 ): Promise<CompactionResult | null> {
-  const estimatedTokens = estimateNextRequestTokens(args.messages);
+  const estimatedTokens =
+    estimateNextRequestTokens(args.messages) +
+    estimateTokens(params.pending ?? []);
   if (!shouldCompact(estimatedTokens, params.contextWindow, params.threshold)) {
     return null;
   }
-  const { head, tail } = pickCompactable(args.messages, params.keepRecent);
+  const { head, tail } = pickCompactable(
+    args.messages,
+    params.keepRecent,
+    params.contextWindow * params.threshold * TAIL_SHARE
+  );
   if (head.length === 0) return null;
 
+  const summaryWindow = Math.min(
+    params.summaryContextWindow ?? params.contextWindow,
+    params.contextWindow
+  );
   const provider = await providerFor(args);
   const text = await provider.sendMessageSync({
     messages: [
-      ...projectForSummary(head),
+      ...fitToBudget(
+        projectForSummary(head),
+        summaryWindow * SUMMARY_INPUT_SHARE * CHARS_PER_TOKEN
+      ),
       { role: "user", content: [{ type: "text", text: summaryRequest }] },
     ],
     model: args.profile.modelId,
-    systemPrompt: resolveSystemPrompt(systemPrompt, args.prompt),
+    systemPrompt,
     useResponsesApi: args.profile.useResponsesApi === true,
-    withReasoning: args.isReasoning,
-    reasoningLevel: args.reasoningLevel,
     signal: args.signal,
   });
   const summaryText = text.trim();

@@ -509,29 +509,9 @@ export async function* processStream(
     for (const chunk of streamEvent.choices) {
       if (isStreamComplete) break;
 
-      const delta = chunk.delta as DeltaWithReasoning;
-
-      if (chunk.finish_reason) {
-        // Release any tail the splitter withheld as a possible partial
-        // marker before the message is finalized.
-        const tail = splitter?.flush();
-        if (tail?.reasoning) {
-          hasUnfinalizedReasoning = true;
-          responseMessage = handleReasoning(responseMessage, tail.reasoning);
-        }
-        if (tail?.text) {
-          if (hasUnfinalizedReasoning) {
-            responseMessage = finalizeReasoning(responseMessage);
-            hasUnfinalizedReasoning = false;
-          }
-          responseMessage = appendText(responseMessage, tail.text);
-        }
-        if (hasUnfinalizedReasoning) {
-          responseMessage = finalizeReasoning(responseMessage, true);
-        }
-        isStreamComplete = true;
-        break;
-      }
+      // `delta` is optional on the wire: some backends send a bare
+      // `{ finish_reason }` choice with no delta at all.
+      const delta = (chunk.delta ?? {}) as DeltaWithReasoning;
 
       const reasoningDelta = readReasoningDelta(delta);
       if (reasoningDelta) {
@@ -577,7 +557,41 @@ export async function* processStream(
           responseMessage = finalizeReasoning(responseMessage);
           hasUnfinalizedReasoning = false;
         }
-        responseMessage = handleToolCall(responseMessage, chunk, toolCallSlots);
+        responseMessage = handleToolCall(
+          responseMessage,
+          { ...chunk, delta },
+          toolCallSlots
+        );
+      }
+
+      // The finishing chunk is not necessarily empty: Mistral's
+      // OpenAI-compatible endpoint (and this library's own
+      // `toOpenAIChatCompletionStream`) ship the whole tool call in the
+      // chunk that carries `finish_reason: "tool_calls"`, and some backends
+      // put the last text fragment there too. Its delta is folded in above
+      // before the message is finalized — skipping it lost the tool call
+      // and the round ended as an empty reply.
+      if (chunk.finish_reason) {
+        // Release any tail the splitter withheld as a possible partial
+        // marker before the message is finalized.
+        const tail = splitter?.flush();
+        if (tail?.reasoning) {
+          hasUnfinalizedReasoning = true;
+          responseMessage = handleReasoning(responseMessage, tail.reasoning);
+        }
+        if (tail?.text) {
+          if (hasUnfinalizedReasoning) {
+            responseMessage = finalizeReasoning(responseMessage);
+            hasUnfinalizedReasoning = false;
+          }
+          responseMessage = appendText(responseMessage, tail.text);
+        }
+        if (hasUnfinalizedReasoning) {
+          responseMessage = finalizeReasoning(responseMessage, true);
+          hasUnfinalizedReasoning = false;
+        }
+        isStreamComplete = true;
+        break;
       }
     }
 

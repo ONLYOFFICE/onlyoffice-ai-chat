@@ -120,7 +120,9 @@ describe("review: splitAtCompaction", () => {
     expect(ids(splitAtCompaction(thread))).toEqual(["s2", "u2", "a2"]);
   });
 
-  it("treats the stretch before the summary as covered when coversUntil is deleted", () => {
+  it("keeps the round's question when coversUntil is deleted", () => {
+    // The engine stores the summary after the user message of the round
+    // that made it, so that message is the question a2 answers.
     const thread = [
       user("u1"),
       assistant("a1"),
@@ -128,7 +130,7 @@ describe("review: splitAtCompaction", () => {
       summary("s", "gone"),
       assistant("a2"),
     ];
-    expect(ids(splitAtCompaction(thread))).toEqual(["s", "a2"]);
+    expect(ids(splitAtCompaction(thread))).toEqual(["s", "u2", "a2"]);
   });
 
   it("treats an empty coversUntil (head without ids) as before-the-summary", () => {
@@ -207,6 +209,36 @@ describe("review: pickCompactable", () => {
     expect(ids(r.tail)).toEqual(["r7"]);
   });
 
+  it("does not walk back to a user turn that would keep more than the tail budget", () => {
+    // One question, then a long agent loop: walking back to u2 would fold
+    // only the summary and send the loop as before.
+    const loop = (id: string) => assistant(id, "x".repeat(4_000));
+    const msgs = [
+      summary("s", "gone"),
+      user("u2"),
+      loop("a2"),
+      loop("a3"),
+      loop("a4"),
+      loop("a5"),
+      loop("a6"),
+    ];
+    const { head, tail } = pickCompactable(msgs, 4, 5_000);
+    expect(ids(head)).toEqual(["s", "u2", "a2"]);
+    expect(ids(tail)).toEqual(["a3", "a4", "a5", "a6"]);
+  });
+
+  it("moves the cut forward when even keepRecent messages are over the budget", () => {
+    const msgs = [
+      user("u1"),
+      assistant("a1", "x".repeat(40_000)),
+      user("u2"),
+      assistant("a2", "x".repeat(40_000)),
+    ];
+    const { head, tail } = pickCompactable(msgs, 2, 5_000);
+    expect(ids(head)).toEqual(["u1", "a1", "u2", "a2"]);
+    expect(tail).toEqual([]);
+  });
+
   it("never separates a tool call from its result", () => {
     const toolTurn: ThreadMessageLike = {
       id: "a2",
@@ -246,19 +278,33 @@ describe("review: pickCompactable", () => {
   });
 });
 
+describe("review: estimateTokens", () => {
+  it("counts a file whose content is inline by its length", () => {
+    const withFile = {
+      id: "u",
+      role: "user",
+      content: [
+        { type: "file", mimeType: "text/plain", data: "x".repeat(40_000) },
+      ],
+    } as unknown as ThreadMessageLike;
+    expect(estimateTokens([withFile])).toBe(10_000);
+  });
+});
+
 describe("review: estimateNextRequestTokens", () => {
   const usage = { promptTokens: 900, completionTokens: 100 };
 
-  it("ignores usage on an older assistant message", () => {
+  it("keeps an older assistant message's usage when the newest has none", () => {
     const msgs = [
       user("u1"),
       assistant("a1", "a", usage),
       user("u2"),
       assistant("a2", "b".repeat(40)),
     ];
-    expect(lastReportedUsage(msgs)).toBeUndefined();
-    expect(estimateNextRequestTokens(msgs)).toBe(estimateTokens(msgs));
-    expect(estimateNextRequestTokens(msgs)).toBeLessThan(1000);
+    expect(lastReportedUsage(msgs)?.index).toBe(1);
+    expect(estimateNextRequestTokens(msgs)).toBe(
+      lastReportedUsage(msgs)!.tokens + estimateTokens(msgs.slice(2))
+    );
   });
 
   it("ignores the newest usage when it predates the summary (createdAt <= compactedAt)", () => {
@@ -435,6 +481,58 @@ describe("review: compactHistory", () => {
       coveredCount: 4,
       contextWindow: 100,
     });
+  });
+
+  it("counts the pending user message, so a large attachment triggers compaction", async () => {
+    syncMock.mockResolvedValueOnce("recap");
+    const small = [user("u1"), assistant("a1"), user("u2"), assistant("a2")];
+    const pending = [user("u3", "x".repeat(400))];
+    expect(await compactHistory(baseArgs(small), params)).toBeNull();
+    const r = await compactHistory(baseArgs(small), { ...params, pending });
+    expect(r).not.toBeNull();
+    expect(r!.estimatedTokens).toBeGreaterThanOrEqual(100);
+  });
+
+  it("asks for the recap without reasoning and ignores the round's prompt override", async () => {
+    syncMock.mockResolvedValueOnce("recap");
+    await compactHistory(
+      {
+        ...baseArgs(bigThread()),
+        isReasoning: true,
+        reasoningLevel: "max",
+        prompt: { mode: "replace", text: "be a pirate" },
+      } as ActionArgs,
+      params
+    );
+    const call = syncMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(call.withReasoning).toBeUndefined();
+    expect(call.reasoningLevel).toBeUndefined();
+    expect(call.systemPrompt).toBe(COMPACTION_SYSTEM_PROMPT);
+  });
+
+  it("cuts the folded stretch down to the summary model's window", async () => {
+    syncMock.mockResolvedValueOnce("recap");
+    const huge = [
+      user("u1", "short question"),
+      assistant("a1", "y".repeat(400_000)),
+      user("u2"),
+      assistant("a2", "a", { promptTokens: 200_000, completionTokens: 5 }),
+    ];
+    await compactHistory(baseArgs(huge), {
+      contextWindow: 1_000_000,
+      threshold: 0.1,
+      keepRecent: 2,
+      summaryContextWindow: 10_000,
+    });
+    const sent = syncMock.mock.calls[0][0].messages as ThreadMessageLike[];
+    const chars = sent.reduce(
+      (n, m) => n + (typeof m.content === "string" ? m.content.length : 0),
+      0
+    );
+    // 70% of a 10k-token window, at four characters a token.
+    expect(chars).toBeLessThanOrEqual(28_000);
+    expect(sent[0].content).toBe("short question");
+    expect(String(sent[1].content)).toMatch(/…\[truncated\]$/);
   });
 
   it("replaces images and files in the folded stretch with placeholders", async () => {

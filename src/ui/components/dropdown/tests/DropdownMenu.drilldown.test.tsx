@@ -380,5 +380,27 @@ describe("DropdownMenu drill-down", () => {
       );
       expect(screen.getByText("Leaf")).toBeInTheDocument();
     });
+
+    it("lets a row force flyout while the rest of the menu drills", () => {
+      const flyoutFooter = footer.map((row) =>
+        row.isSeparator ? row : { ...row, navigation: "flyout" as const }
+      );
+      renderMenu({ footerItems: flyoutFooter });
+      const navOf = (text: string) =>
+        screen
+          .getByText(text)
+          .closest("[data-testid='row']")
+          ?.getAttribute("data-nav");
+      expect(navOf("Effort")).toBe("flyout");
+      expect(navOf("Folder")).toBe("drilldown");
+
+      // The flyout row gets no drill handler, so clicking it stays at root.
+      fireEvent.click(screen.getByTestId("drill-Effort"));
+      expect(screen.queryByText("Low")).not.toBeInTheDocument();
+      expect(screen.getByText("Leaf")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId("drill-Folder"));
+      expect(screen.getByText("ChildLeaf")).toBeInTheDocument();
+    });
   });
 });

@@ -33,6 +33,11 @@ import {
  * `/models/user` route aren't exposed through the SDK).
  */
 class OpenRouterProvider extends OpenAIProvider {
+  /** The backend accepts `stream_options`; see {@link OpenAIProvider.requestsStreamUsage}. */
+  protected override requestsStreamUsage(): boolean {
+    return true;
+  }
+
   static override getName(): string {
     return openrouterInfo.name;
   }

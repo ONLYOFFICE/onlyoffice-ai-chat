@@ -244,3 +244,94 @@ describe("mistral/stream/processStream", () => {
     expect(last.isEnd).toBe(true);
   });
 });
+
+describe("mistral/stream — finish chunk, thinking chunks, malformed args", () => {
+  const terminal = async (events: CompletionEvent[]) => {
+    const out = await drain(processStream(iter(events)));
+    const last = out[out.length - 1] as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.isEnd).toBe(true);
+    return last.responseMessage;
+  };
+
+  it("keeps text and a tool call that arrive in the finish chunk", async () => {
+    const msg = await terminal([
+      makeEvent({ content: "Let me check. " }),
+      makeEvent(
+        {
+          content: "",
+          toolCalls: [
+            {
+              id: "c1",
+              function: { name: "search", arguments: '{"q":"x"}' },
+            },
+          ],
+        },
+        "tool_calls"
+      ),
+    ]);
+    expect(msg.content).toEqual([
+      { type: "text", text: "Let me check. " },
+      expect.objectContaining({
+        type: "tool-call",
+        toolCallId: "c1",
+        toolName: "search",
+        args: { q: "x" },
+      }),
+    ]);
+  });
+
+  it("routes Magistral thinking chunks to reasoning and text chunks to text", async () => {
+    const msg = await terminal([
+      makeEvent({
+        content: [
+          { type: "thinking", thinking: [{ type: "text", text: "hmm " }] },
+        ],
+      }),
+      makeEvent({
+        content: [
+          { type: "thinking", thinking: [{ type: "text", text: "ok" }] },
+        ],
+      }),
+      makeEvent({ content: [{ type: "text", text: "Answer" }] }, "stop"),
+    ]);
+    expect(msg.content).toEqual([
+      { type: "reasoning", text: "hmm ok" },
+      { type: "text", text: "Answer" },
+    ]);
+  });
+
+  it("does not throw on malformed tool-call arguments", () => {
+    const out = handleToolCall(
+      {
+        toolCalls: [{ id: "c1", function: { name: "f", arguments: "{bad" } }],
+      } as never,
+      emptyMsg()
+    );
+    expect(out.content).toEqual([
+      expect.objectContaining({ toolName: "f", args: {}, argsText: "{bad" }),
+    ]);
+  });
+
+  it("glues argument fragments that carry no id or name onto the call", () => {
+    let msg = handleToolCall(
+      {
+        toolCalls: [{ id: "c1", function: { name: "f", arguments: '{"a":' } }],
+      } as never,
+      emptyMsg()
+    );
+    msg = handleToolCall(
+      { toolCalls: [{ function: { name: "", arguments: "1}" } }] } as never,
+      msg
+    );
+    expect(msg.content).toEqual([
+      expect.objectContaining({
+        toolCallId: "c1",
+        args: { a: 1 },
+        argsText: '{"a":1}',
+      }),
+    ]);
+  });
+});

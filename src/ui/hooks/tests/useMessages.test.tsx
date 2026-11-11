@@ -1274,6 +1274,27 @@ describe("useMessages stream branches", () => {
     );
   });
 
+  it("sends into the active thread even when the history list was never read", async () => {
+    // e.g. the host called `switchThread(id)`: the thread's messages are
+    // loaded, but `threads` stays empty until the History page asks for it.
+    stores.profilesState.chatProfile = profile;
+    stores.threadsState.threadId = "tExist";
+    stores.threadsState.threads = [];
+    apiAi.sendWithStream.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "follow-up" }],
+      } as never);
+    });
+    expect(stores.threadsState.insertNewMessageToThread).toHaveBeenCalledWith({
+      profileId: "p1",
+    });
+    expect(apiAi.sendWithStream).toHaveBeenCalledWith(
+      expect.objectContaining({ threadId: "tExist" })
+    );
+  });
+
   it("skips chunk when middleware runOnStreamChunk returns skip", async () => {
     stores.profilesState.chatProfile = profile;
     middlewareRunner.isEmpty = false;

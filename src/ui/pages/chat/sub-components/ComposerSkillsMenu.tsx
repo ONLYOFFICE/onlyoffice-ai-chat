@@ -1,5 +1,6 @@
 import { useComposer } from "@assistant-ui/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { RefObject } from "react";
 import type { ConnectedRoomSkill } from "../../../../core/storage";
 import { Tooltip, TooltipTrigger } from "../../../components/tooltip";
 import { useComponents } from "../../../providers/ComponentsProvider";
@@ -13,10 +14,14 @@ import { useStores } from "../../../store/context";
 // off the name's baseline.
 const TERTIARY_TEXT = { color: "var(--text-tertiary)" } as const;
 
-// A draft that is a slash and one word: "/" opens the list, "/rep" filters
-// it, and the first space (the user writing an ordinary message that
-// happens to start with a slash) closes it.
-const SLASH_QUERY = /^\/(\S*)$/;
+// The word being typed at the end of the draft, when it is a slash
+// command: "/" opens the list, "/rep" filters it, and the next space closes
+// it. It may follow anything, after a space - "/gollum /rep" asks for a
+// second skill - but not glue onto a word, so "and/or" opens nothing.
+const SLASH_QUERY = /(?:^|\s)\/(\S*)$/;
+const SLASH_WORD = /(^|\s)\/\S*$/;
+// A skill already called in the draft: "/name" as a word of its own.
+const CALLED_SKILL = /(?:^|\s)\/(\S+)(?=\s)/g;
 
 /**
  * The query a draft asks the skills list for, or `null` when the draft does
@@ -25,6 +30,26 @@ const SLASH_QUERY = /^\/(\S*)$/;
 export function getSlashQuery(text: string): string | null {
   const match = SLASH_QUERY.exec(text);
   return match ? match[1] : null;
+}
+
+/**
+ * The names of the skills the draft already calls - every "/name" followed
+ * by a space, so not the one still being typed.
+ */
+export function getCalledSkillNames(text: string): Set<string> {
+  return new Set(Array.from(text.matchAll(CALLED_SKILL), (match) => match[1]));
+}
+
+/**
+ * The draft once a skill is picked: the "/query" being typed at its end
+ * becomes the skill's command, and whatever came before it - the request so
+ * far, other skills - stays.
+ */
+export function applySkillPick(text: string, name: string): string {
+  return text.replace(
+    SLASH_WORD,
+    (_word, lead: string) => lead + skillCommand(name)
+  );
 }
 
 /**
@@ -58,38 +83,56 @@ export function skillCommand(name: string): string {
 }
 
 type ComposerSkillsMenuProps = {
-  /** Called with the draft that replaces "/query" once a skill is picked. */
+  /** Called with the whole draft once a skill is picked ("/query" replaced). */
   onPick: (draft: string) => void;
+  /**
+   * The composer's input. The menu reads only the keys typed there, so a
+   * dialog, a menu or a host field keeps its own while the draft still ends
+   * in "/query".
+   */
+  inputRef: RefObject<HTMLTextAreaElement | null>;
 };
 
 /**
- * The skills of the current chat, listed above the composer while the draft
- * is "/" or "/query". It is a dropdown with one line per skill: the name,
- * then the description cut to what fits; hovering the line shows the whole
- * description. A click, or Enter / Tab on the row the arrows moved to, picks
- * the skill: the draft becomes "/name " and the trailing space closes the
- * list. Every text in it is 13px, fixed rather than scaled with the widget's
+ * The skills of the current chat, listed above the composer while the word
+ * being typed at the end of the draft is "/" or "/query" - at its start or
+ * after other text, so one message can call several skills. It is a
+ * dropdown with one line per skill: the name, then the description cut to
+ * what fits; hovering the line shows the whole description. The skills the
+ * draft already calls are left out. A click, or Enter / Tab on the row the
+ * arrows moved to, picks the skill: the "/query" becomes "/name " and the
+ * trailing space closes the list. Every text in it is 13px, fixed rather than scaled with the widget's
  * font base, so the host's base size does not set the menu apart from the
  * DocSpace dropdowns (`--chat-skills-menu-font-size` overrides it). Escape
  * hides the list until the query changes or the draft stops being a slash
  * command. The input keeps the focus
- * throughout: the keys are read before the composer sees them.
+ * throughout: the keys typed in it are read before the composer sees them,
+ * and keys typed anywhere else are left alone. The input points at the list
+ * and its highlighted row (`aria-controls`, `aria-activedescendant`), so a
+ * screen reader follows the arrows without the focus leaving it.
  */
-const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
+const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
   const { t } = useI18n();
   const { TooltipContent } = useComponents();
   const { useCloudsStore } = useStores();
   const roomSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
-  const query = useComposer((s) => getSlashQuery(s.text));
+  const text = useComposer((s) => s.text);
+  const query = getSlashQuery(text);
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
+  const listboxId = useId();
+  const optionId = (index: number) => `${listboxId}-option-${index}`;
 
   const isOpen = query !== null && query !== dismissedQuery;
-  const skills = isOpen
-    ? filterChatSkills(roomSkills, disabledSkillIds, query)
-    : [];
+  const called = isOpen ? getCalledSkillNames(text) : null;
+  const skills =
+    isOpen && called
+      ? filterChatSkills(roomSkills, disabledSkillIds, query).filter(
+          (skill) => !called.has(skill.name)
+        )
+      : [];
   const active = Math.min(activeIndex, Math.max(skills.length - 1, 0));
 
   // A new query starts from the first match; leaving the slash command
@@ -99,7 +142,8 @@ const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
     if (query === null) setDismissedQuery(null);
   }, [query]);
 
-  const pick = (skill: ConnectedRoomSkill) => onPick(skillCommand(skill.name));
+  const pick = (skill: ConnectedRoomSkill) =>
+    onPick(applySkillPick(text, skill.name));
 
   // The latest list and handler for the key listener, which is attached once
   // per open menu rather than on every render.
@@ -112,6 +156,7 @@ const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
     // not send the bare "/query", and Escape must not also close a host panel
     // the chat sits in.
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target !== inputRef.current) return;
       const { skills: list, active: index, pick: choose } = keysRef.current;
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -134,11 +179,45 @@ const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [isOpen, query]);
+  }, [isOpen, query, inputRef]);
 
   useEffect(() => {
     listRef.current?.children[active]?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
+
+  // The input is rendered by the composer; the menu owns the attributes that
+  // tie it to the list. They follow the list (open, the highlighted row) and
+  // go away with the menu.
+  const hasOptions = skills.length > 0;
+  const activeOptionId = hasOptions ? optionId(active) : null;
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-haspopup", "listbox");
+    input.setAttribute("aria-expanded", String(isOpen));
+    if (isOpen && activeOptionId) {
+      input.setAttribute("aria-controls", listboxId);
+      input.setAttribute("aria-activedescendant", activeOptionId);
+    } else {
+      input.removeAttribute("aria-controls");
+      input.removeAttribute("aria-activedescendant");
+    }
+  }, [inputRef, isOpen, listboxId, activeOptionId]);
+  useEffect(() => {
+    const input = inputRef.current;
+    return () => {
+      for (const name of [
+        "aria-autocomplete",
+        "aria-haspopup",
+        "aria-expanded",
+        "aria-controls",
+        "aria-activedescendant",
+      ]) {
+        input?.removeAttribute(name);
+      }
+    };
+  }, [inputRef]);
 
   if (!isOpen) return null;
 
@@ -167,6 +246,7 @@ const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
       ) : (
         <ul
           ref={listRef}
+          id={listboxId}
           role="listbox"
           aria-label={t("ConnectedSkills")}
           className="min-h-0 overflow-y-auto"
@@ -175,6 +255,7 @@ const ComposerSkillsMenu = ({ onPick }: ComposerSkillsMenuProps) => {
             <Tooltip key={`${skill.cloud}:${skill.roomId}:${skill.id}`}>
               <TooltipTrigger asChild>
                 <li
+                  id={optionId(index)}
                   role="option"
                   aria-selected={index === active}
                   data-testid="composer-skills-menu-item"

@@ -1,3 +1,4 @@
+import logger from "../../../shared/logger";
 import type { TMCPItem } from "../../../shared/mcp-item";
 import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { SourceMeta } from "../../../shared/source-meta";
@@ -370,8 +371,11 @@ export type AdapterBatchItem = {
  * counterpart of {@link executeAdapterTool}. The calls are dispatched
  * together and awaited together; with `toolProgress` on, every
  * notification any of them reports redraws the message with the progress
- * of all of them so far. A rejected dispatch rejects the whole batch,
- * as a single failing call does today.
+ * of all of them so far. A dispatch that rejects is recorded as an
+ * `{ error }` result of that call alone: its siblings may already have
+ * changed something, so their results are kept and the model sees which
+ * call failed. Only a rejection after the round was aborted ends the
+ * batch.
  *
  * @param storage - Storage adapter for persistence.
  * @param adapter - The configured tools adapter, if any.
@@ -394,6 +398,21 @@ export async function* executeAdapterTools(
   if (calls.length === 0) return;
 
   const dispatchOne = (
+    call: (typeof calls)[number],
+    onprogress?: ProgressCallback
+  ): Promise<unknown> =>
+    runOne(call, onprogress).catch((error: unknown) => {
+      if (ctx.signal?.aborted) throw error;
+      logger.error(
+        `[tools] "${call.toolName}" failed in a parallel batch`,
+        error
+      );
+      return JSON.stringify({
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
+
+  const runOne = (
     call: (typeof calls)[number],
     onprogress?: ProgressCallback
   ): Promise<unknown> =>
