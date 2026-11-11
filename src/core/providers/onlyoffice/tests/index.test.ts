@@ -114,6 +114,26 @@ describe("OnlyOfficeProvider", () => {
     });
   });
 
+  it("asks its gateway for the trailing usage chunk on any base URL", async () => {
+    async function* completed() {
+      yield { choices: [{ delta: {}, finish_reason: "stop", index: 0 }] };
+    }
+    chatCreateMock.mockResolvedValueOnce(completed());
+    const p = new OnlyOfficeProvider({
+      baseUrl: "https://internal",
+      apiKey: "k",
+    });
+    for await (const _ of p.sendMessage({
+      messages: [],
+      model: "m",
+      systemPrompt: "s",
+    }))
+      void _;
+    expect(chatCreateMock.mock.calls[0]?.[0]?.stream_options).toEqual({
+      include_usage: true,
+    });
+  });
+
   it("returns canonical name/baseUrl", () => {
     expect(OnlyOfficeProvider.getName()).toBe(onlyOfficeInfo.name);
     expect(OnlyOfficeProvider.getBaseUrl()).toBe(onlyOfficeInfo.baseUrl);

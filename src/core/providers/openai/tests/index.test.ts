@@ -229,7 +229,23 @@ describe("OpenAIProvider", () => {
       expect(chatCreateMock.mock.calls[0]?.[0]?.parallel_tool_calls).toBe(true);
     });
 
-    it("asks for the trailing usage chunk on every streaming request", async () => {
+    it("asks OpenAI's own host for the trailing usage chunk", async () => {
+      chatCreateMock.mockResolvedValueOnce(
+        createMockStream([createFinishChunk()])
+      );
+      const p = new OpenAIProvider({
+        baseUrl: "https://api.openai.com/v1",
+        apiKey: "sk",
+      });
+      await drain(
+        p.sendMessage({ messages: [], model: "gpt-4o", systemPrompt: "" })
+      );
+      expect(chatCreateMock.mock.calls[0]?.[0]?.stream_options).toEqual({
+        include_usage: true,
+      });
+    });
+
+    it("leaves stream_options out for another OpenAI-compatible host", async () => {
       chatCreateMock.mockResolvedValueOnce(
         createMockStream([createFinishChunk()])
       );
@@ -237,9 +253,9 @@ describe("OpenAIProvider", () => {
       await drain(
         p.sendMessage({ messages: [], model: "gpt-4o", systemPrompt: "" })
       );
-      expect(chatCreateMock.mock.calls[0]?.[0]?.stream_options).toEqual({
-        include_usage: true,
-      });
+      expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+        "stream_options"
+      );
     });
 
     it("omits parallel_tool_calls when no tools are provided", async () => {

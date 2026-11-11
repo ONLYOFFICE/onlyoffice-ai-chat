@@ -58,6 +58,11 @@ const sessionHeaderCreds = (
  * heuristics; the caller sees everything the endpoint exposes.
  */
 class OnlyOfficeProvider extends OpenAIProvider {
+  /** The backend accepts `stream_options`; see {@link OpenAIProvider.requestsStreamUsage}. */
+  protected override requestsStreamUsage(): boolean {
+    return true;
+  }
+
   /**
    * Mid-conversation `system` messages are downgraded to `user`, matching
    * the generic OpenAI-compatible provider's safer wire format.
