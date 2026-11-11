@@ -85,6 +85,38 @@ describe("useGatedOpen", () => {
     expect(result.current.open).toBe(false);
   });
 
+  it("after a close and reopen, waits for the reopen's own read", async () => {
+    const first = deferred();
+    const second = deferred();
+    const ensure = vi
+      .fn<() => Promise<void>>()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const { result } = renderHook(() => useGatedOpen(ensure));
+
+    await act(async () => {
+      result.current.onOpenChange(true);
+      await tick();
+      result.current.onOpenChange(false);
+      result.current.onOpenChange(true);
+      await tick();
+    });
+    expect(ensure).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      first.resolve();
+      await tick();
+    });
+    // The read started before the close does not open the menu.
+    expect(result.current.open).toBe(false);
+
+    await act(async () => {
+      second.resolve();
+      await tick();
+    });
+    expect(result.current.open).toBe(true);
+  });
+
   it("opens on a rejected read too", async () => {
     const ensure = vi.fn(() => Promise.reject(new Error("offline")));
     const { result } = renderHook(() => useGatedOpen(ensure));

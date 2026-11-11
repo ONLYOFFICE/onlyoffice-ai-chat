@@ -9,7 +9,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
  */
 export function useGatedOpen(ensure: () => Promise<unknown>) {
   const [open, setOpen] = useState(false);
-  const pending = useRef(false);
+  // The open request still waiting on `ensure`, by id: a close forgets it,
+  // so a late answer to a request made before a close-and-reopen cannot
+  // open the menu ahead of the reopen's own `ensure`.
+  const pending = useRef<number | null>(null);
+  const lastRequest = useRef(0);
   const mounted = useRef(true);
   useEffect(
     () => () => {
@@ -21,18 +25,19 @@ export function useGatedOpen(ensure: () => Promise<unknown>) {
   const onOpenChange = useCallback(
     (next: boolean) => {
       if (!next) {
-        pending.current = false;
+        pending.current = null;
         setOpen(false);
         return;
       }
-      if (pending.current) return;
-      pending.current = true;
+      if (pending.current !== null) return;
+      const request = ++lastRequest.current;
+      pending.current = request;
       void Promise.resolve()
         .then(ensure)
         .catch(() => undefined)
         .then(() => {
-          if (!mounted.current || !pending.current) return;
-          pending.current = false;
+          if (!mounted.current || pending.current !== request) return;
+          pending.current = null;
           setOpen(true);
         });
     },
