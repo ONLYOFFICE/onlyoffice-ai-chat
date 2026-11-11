@@ -186,5 +186,9 @@
   "HideSummary": "Skrýt shrnutí",
   "FolderSource": "Složka",
   "FolderContextHint": "Chat čte soubory této složky a ukládá do ní své výsledky",
-  "ChangeFolder": "Změnit složku"
+  "ChangeFolder": "Změnit složku",
+  "Prompts": "Výzvy",
+  "SkillSets": "Sady dovedností",
+  "KnowledgeBases": "Znalostní báze",
+  "DataSources": "Zdroje dat"
 }

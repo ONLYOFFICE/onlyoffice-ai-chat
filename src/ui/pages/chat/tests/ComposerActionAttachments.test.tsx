@@ -31,6 +31,31 @@ const mockOnRecentFilesChange = vi.fn();
 const mockLoggerError = vi.fn();
 
 let mockServers: Record<string, { name: string; enabled: boolean }[]> = {};
+const mockEnsureServers = vi.fn(() => Promise.resolve());
+const mockEnsurePrompts = vi.fn(() => Promise.resolve());
+type MockRow = { id?: string; text: string; isSeparator?: boolean };
+let mockPromptsItem: MockRow | null = null;
+let mockSourceMenus: {
+  skills: MockRow | null;
+  knowledge: MockRow | null;
+  dataSources: MockRow | null;
+} = { skills: null, knowledge: null, dataSources: null };
+let mockMenuClose: (() => void) | undefined;
+
+// The Prompts row and the source rows have tests of their own; here they
+// are stand-ins, so the menu's grouping and closing can be checked.
+vi.mock("../sub-components/ComposerActionPrompts", () => ({
+  usePromptsMenu: (closeMenu: () => void) => {
+    mockMenuClose = closeMenu;
+    return {
+      item: mockPromptsItem,
+      dialogs: <div data-testid="prompts-dialogs" />,
+    };
+  },
+}));
+vi.mock("../sub-components/ComposerSourceMenus", () => ({
+  useSourceMenus: () => mockSourceMenus,
+}));
 let mockWebSearchEnabled = false;
 let mockGetWebSearchEnabled = () => false;
 let mockExtendedThinking = false;
@@ -67,11 +92,16 @@ vi.mock("../../../store/context", () => ({
     useServersStore: (selector?: (s: unknown) => unknown) => {
       const state = {
         servers: mockServers,
+        ensureServers: mockEnsureServers,
         changeToolStatus: mockChangeToolStatus,
         webSearchEnabled: mockWebSearchEnabled,
         getWebSearchEnabled: mockGetWebSearchEnabled,
         disabledTools: {} as Record<string, string[]>,
       };
+      return typeof selector === "function" ? selector(state) : state;
+    },
+    usePromptsStore: (selector?: (s: unknown) => unknown) => {
+      const state = { ensurePrompts: mockEnsurePrompts };
       return typeof selector === "function" ? selector(state) : state;
     },
     useProfilesStore: (selector?: (s: unknown) => unknown) => {
@@ -122,16 +152,22 @@ vi.mock("../../../components/dropdown", () => ({
   DropdownMenu: ({
     trigger,
     items,
+    open,
     onOpenChange,
   }: {
     trigger: React.ReactNode;
     items: unknown[];
+    open?: boolean;
     onOpenChange?: (open: boolean) => void;
   }) => {
     mockDropdownItems = items;
     mockOnOpenChange = onOpenChange;
     return (
-      <div data-testid="dropdown-menu" data-item-count={items.length}>
+      <div
+        data-testid="dropdown-menu"
+        data-item-count={items.length}
+        data-open={String(open)}
+      >
         {trigger}
       </div>
     );
@@ -229,6 +265,85 @@ describe("ComposerActionAttachment", () => {
     mockComposerActions = undefined;
     mockAddLocalImageEnabled = false;
     mockAttachFilesByPath = false;
+    mockPromptsItem = null;
+    mockSourceMenus = { skills: null, knowledge: null, dataSources: null };
+    mockMenuClose = undefined;
+    mockEnsureServers.mockImplementation(() => Promise.resolve());
+    mockEnsurePrompts.mockImplementation(() => Promise.resolve());
+  });
+
+  describe("menu groups", () => {
+    const texts = () =>
+      (mockDropdownItems as MockRow[]).map((row) =>
+        row.isSeparator ? "|" : row.text
+      );
+
+    it("puts the files first, then prompts, skills and knowledge, then data sources, then web search", () => {
+      mockComposerActions = [
+        { id: "storage", text: "Add files from storage", onClick: vi.fn() },
+      ];
+      mockPromptsItem = { id: "prompts", text: "Prompts" };
+      mockSourceMenus = {
+        skills: { id: "skills", text: "SkillSets" },
+        knowledge: { id: "knowledge", text: "KnowledgeBases" },
+        dataSources: { id: "data-sources", text: "DataSources" },
+      };
+      render(<ComposerActionAttachment />);
+      expect(texts()).toEqual([
+        "Add files from storage",
+        "|",
+        "Prompts",
+        "SkillSets",
+        "KnowledgeBases",
+        "|",
+        "DataSources",
+        "|",
+        "WebSearch",
+      ]);
+    });
+
+    it("leaves out an empty group and its separator", () => {
+      mockSourceMenus = {
+        skills: { id: "skills", text: "SkillSets" },
+        knowledge: null,
+        dataSources: null,
+      };
+      render(<ComposerActionAttachment />);
+      expect(texts()).toEqual(["SkillSets", "|", "WebSearch"]);
+    });
+
+    it("renders the prompt dialogs next to the menu", () => {
+      render(<ComposerActionAttachment />);
+      expect(screen.getByTestId("prompts-dialogs")).toBeInTheDocument();
+    });
+
+    it("opens once both the servers and the prompts are read", async () => {
+      let release!: () => void;
+      mockEnsurePrompts.mockImplementation(
+        () =>
+          new Promise<void>((r) => {
+            release = r;
+          })
+      );
+      render(<ComposerActionAttachment />);
+      const menu = () =>
+        screen.getByTestId("dropdown-menu").getAttribute("data-open");
+      await act(async () => {
+        mockOnOpenChange?.(true);
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(mockEnsureServers).toHaveBeenCalledTimes(1);
+      expect(mockEnsurePrompts).toHaveBeenCalledTimes(1);
+      expect(menu()).toBe("false");
+      await act(async () => {
+        release();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(menu()).toBe("true");
+      // A pick inside a flyout closes the whole menu through this.
+      act(() => mockMenuClose?.());
+      expect(menu()).toBe("false");
+    });
   });
 
   it("renders the dropdown trigger", () => {

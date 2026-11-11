@@ -186,5 +186,9 @@
   "HideSummary": "Slēpt kopsavilkumu",
   "FolderSource": "Mape",
   "FolderContextHint": "Tērzēšana lasa šīs mapes failus un saglabā tajā savus rezultātus",
-  "ChangeFolder": "Mainīt mapi"
+  "ChangeFolder": "Mainīt mapi",
+  "Prompts": "Uzvednes",
+  "SkillSets": "Prasmju kopas",
+  "KnowledgeBases": "Zināšanu bāzes",
+  "DataSources": "Datu avoti"
 }

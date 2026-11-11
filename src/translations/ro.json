@@ -186,5 +186,9 @@
   "HideSummary": "Ascunde rezumatul",
   "FolderSource": "Folder",
   "FolderContextHint": "Chatul citește fișierele din acest folder și își salvează rezultatele acolo",
-  "ChangeFolder": "Schimbă folderul"
+  "ChangeFolder": "Schimbă folderul",
+  "Prompts": "Prompturi",
+  "SkillSets": "Seturi de abilități",
+  "KnowledgeBases": "Baze de cunoștințe",
+  "DataSources": "Surse de date"
 }

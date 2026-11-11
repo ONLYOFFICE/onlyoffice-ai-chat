@@ -186,5 +186,9 @@
   "HideSummary": "隱藏摘要",
   "FolderSource": "資料夾",
   "FolderContextHint": "聊天會讀取此資料夾的檔案並將結果儲存在此",
-  "ChangeFolder": "變更資料夾"
+  "ChangeFolder": "變更資料夾",
+  "Prompts": "提示詞",
+  "SkillSets": "技能集",
+  "KnowledgeBases": "知識庫",
+  "DataSources": "資料來源"
 }

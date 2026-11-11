@@ -186,5 +186,9 @@
   "HideSummary": "Masquer le résumé",
   "FolderSource": "Dossier",
   "FolderContextHint": "Le chat lit les fichiers de ce dossier et y enregistre ses résultats",
-  "ChangeFolder": "Changer de dossier"
+  "ChangeFolder": "Changer de dossier",
+  "Prompts": "Prompts",
+  "SkillSets": "Ensembles de compétences",
+  "KnowledgeBases": "Bases de connaissances",
+  "DataSources": "Sources de données"
 }

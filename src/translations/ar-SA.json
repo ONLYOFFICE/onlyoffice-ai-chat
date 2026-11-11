@@ -186,5 +186,9 @@
   "HideSummary": "إخفاء الملخص",
   "FolderSource": "المجلد",
   "FolderContextHint": "تقرأ الدردشة ملفات هذا المجلد وتحفظ نتائجها فيه",
-  "ChangeFolder": "تغيير المجلد"
+  "ChangeFolder": "تغيير المجلد",
+  "Prompts": "الموجّهات",
+  "SkillSets": "مجموعات المهارات",
+  "KnowledgeBases": "قواعد المعرفة",
+  "DataSources": "مصادر البيانات"
 }

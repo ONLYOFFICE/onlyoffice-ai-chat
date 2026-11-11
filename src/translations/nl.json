@@ -186,5 +186,9 @@
   "HideSummary": "Samenvatting verbergen",
   "FolderSource": "Map",
   "FolderContextHint": "De chat leest de bestanden in deze map en slaat zijn resultaten daar op",
-  "ChangeFolder": "Map wijzigen"
+  "ChangeFolder": "Map wijzigen",
+  "Prompts": "Prompts",
+  "SkillSets": "Vaardighedensets",
+  "KnowledgeBases": "Kennisbanken",
+  "DataSources": "Gegevensbronnen"
 }

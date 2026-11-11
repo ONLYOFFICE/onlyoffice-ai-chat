@@ -186,5 +186,9 @@
   "HideSummary": "Összefoglaló elrejtése",
   "FolderSource": "Mappa",
   "FolderContextHint": "A csevegés olvassa a mappa fájljait, és oda menti az eredményeit",
-  "ChangeFolder": "Mappa módosítása"
+  "ChangeFolder": "Mappa módosítása",
+  "Prompts": "Promptok",
+  "SkillSets": "Készségcsomagok",
+  "KnowledgeBases": "Tudásbázisok",
+  "DataSources": "Adatforrások"
 }

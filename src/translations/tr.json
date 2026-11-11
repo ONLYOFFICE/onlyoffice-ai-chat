@@ -186,5 +186,9 @@
   "HideSummary": "Özeti gizle",
   "FolderSource": "Klasör",
   "FolderContextHint": "Sohbet bu klasördeki dosyaları okur ve sonuçlarını oraya kaydeder",
-  "ChangeFolder": "Klasörü değiştir"
+  "ChangeFolder": "Klasörü değiştir",
+  "Prompts": "İstemler",
+  "SkillSets": "Beceri setleri",
+  "KnowledgeBases": "Bilgi tabanları",
+  "DataSources": "Veri kaynakları"
 }

@@ -1,0 +1,460 @@
+import React from "react";
+import { useI18n } from "../../../providers/LocalesProvider";
+import type { DropDownItemProps } from "../../../components/dropdown-item/DropDownItem.types";
+import { useStores } from "../../../store/context";
+import { useWidgetConfig } from "../../../../widget-config";
+import type { ContextFolder, ContextRoom } from "../../../../core/storage";
+import type { ComposerMenuItem } from "../composer-menu-items";
+import logger from "../../../../shared/logger";
+
+/** How deep a host list may go below its section row. */
+const MAX_DEPTH = 2;
+
+type Section = "skills" | "knowledge" | "data-sources";
+
+type RoomRef = { cloud: string; room: ContextRoom };
+
+const separator = (): DropDownItemProps => ({
+  text: "",
+  isSeparator: true,
+  onClick: () => undefined,
+});
+
+/** Drops a separator at either end of a level and collapses repeated ones. */
+const tidy = (rows: DropDownItemProps[]): DropDownItemProps[] =>
+  rows.filter(
+    (row, i) =>
+      !row.isSeparator ||
+      (i > 0 && i < rows.length - 1 && !rows[i - 1].isSeparator)
+  );
+
+const run = (onClick: (() => void | Promise<void>) | undefined) => {
+  if (!onClick) return;
+  void Promise.resolve()
+    .then(onClick)
+    .catch((err: unknown) => {
+      logger.error("[ComposerSourceMenus] host menu item failed", err);
+    });
+};
+
+/**
+ * A host list ({@link ComposerMenuItem}) as dropdown rows. `depth` is the
+ * level the rows sit on below the section row; the rows of the last level
+ * are leaves whatever `items` they carry.
+ */
+const toRows = (
+  list: ComposerMenuItem[],
+  section: Section,
+  depth: number,
+  closeMenu: () => void
+): DropDownItemProps[] => {
+  const rows = list.map((item): DropDownItemProps => {
+    if (item.isSeparator) return separator();
+    const children =
+      depth < MAX_DEPTH && item.items?.length
+        ? toRows(item.items, section, depth + 1, closeMenu)
+        : [];
+    const opensLevel = children.length > 0;
+    return {
+      id: `${section}:${item.id}`,
+      text: item.text,
+      icon: item.icon,
+      checked: item.checked,
+      withTruncateTooltip: true,
+      "data-testid": `attachment-menu-${section}-item`,
+      onClick: opensLevel
+        ? () => undefined
+        : () => {
+            closeMenu();
+            run(item.onClick);
+          },
+      subMenu: opensLevel ? children : undefined,
+    };
+  });
+  return tidy(rows);
+};
+
+const sameRoom = (a: RoomRef, cloud: string, roomId: string) =>
+  a.cloud === cloud && a.room.id === roomId;
+
+/**
+ * The "+" menu's Skill sets, Knowledge bases and Data sources rows. Each one
+ * lists what the host passes in `composerSkills` / `composerKnowledge` /
+ * `composerDataSources`; while a list is unset the widget builds it from the
+ * clouds store, as the composer's source pills used to. A row is `null` when
+ * it has nothing to offer, and all three are while `hideComposerContext` is
+ * on.
+ *
+ * `closeMenu` closes the whole "+" menu: a flyout submenu is a Radix root of
+ * its own, and a pick inside one dismisses only that root.
+ */
+const useSourceMenus = (closeMenu: () => void) => {
+  const { t } = useI18n();
+  const {
+    hideComposerContext,
+    composerSkills,
+    composerKnowledge,
+    composerDataSources,
+    hideContextClouds,
+    hideContextRoomDisconnect,
+    hideKnowledgePicker,
+    onPickContextRooms,
+    onOpenContextRoom,
+    onPickKnowledgeRooms,
+    onOpenKnowledgeRoom,
+    onPickFolderContext,
+    onOpenFolderContext,
+  } = useWidgetConfig();
+  const { useCloudsStore } = useStores();
+
+  const contextFolders = useCloudsStore((s) => s.contextFolders);
+  const fetchContextFolders = useCloudsStore((s) => s.fetchContextFolders);
+  const selectedContextFolders = useCloudsStore(
+    (s) => s.selectedContextFolders
+  );
+  const selectContextFolder = useCloudsStore((s) => s.selectContextFolder);
+  const deselectContextFolder = useCloudsStore((s) => s.deselectContextFolder);
+  const clearContextFolder = useCloudsStore((s) => s.clearContextFolder);
+
+  const knowledgeFolders = useCloudsStore((s) => s.knowledgeFolders);
+  const fetchKnowledgeFolders = useCloudsStore((s) => s.fetchKnowledgeFolders);
+  const selectedKnowledgeFolders = useCloudsStore(
+    (s) => s.selectedKnowledgeFolders
+  );
+  const selectKnowledgeFolder = useCloudsStore((s) => s.selectKnowledgeFolder);
+  const deselectKnowledgeFolder = useCloudsStore(
+    (s) => s.deselectKnowledgeFolder
+  );
+  const clearKnowledgeFolder = useCloudsStore((s) => s.clearKnowledgeFolder);
+
+  const selectedFolderContext = useCloudsStore((s) => s.selectedFolderContext);
+  const clearFolderContext = useCloudsStore((s) => s.clearFolderContext);
+
+  // The built-in lists read the engine's rooms on mount, so a row is already
+  // there (or already absent) the first time the menu opens. A host with its
+  // own list or picker needs no read.
+  const skillsFromEngine =
+    !hideComposerContext && !composerSkills && !onPickContextRooms;
+  const knowledgeFromEngine =
+    !hideComposerContext &&
+    !composerKnowledge &&
+    !onPickKnowledgeRooms &&
+    !hideKnowledgePicker;
+  React.useEffect(() => {
+    if (skillsFromEngine) void fetchContextFolders();
+  }, [skillsFromEngine, fetchContextFolders]);
+  React.useEffect(() => {
+    if (knowledgeFromEngine) void fetchKnowledgeFolders();
+  }, [knowledgeFromEngine, fetchKnowledgeFolders]);
+
+  if (hideComposerContext) {
+    return { skills: null, knowledge: null, dataSources: null };
+  }
+
+  const sectionRow = (
+    section: Section,
+    text: string,
+    icon: string,
+    rows: DropDownItemProps[]
+  ): DropDownItemProps | null =>
+    rows.length === 0
+      ? null
+      : {
+          id: section,
+          text,
+          icon,
+          "data-testid": `attachment-menu-${section}`,
+          onClick: () => undefined,
+          subMenu: rows,
+        };
+
+  // A row that opens the host's picker straight away: the section while
+  // nothing is connected yet.
+  const pickerRow = (
+    section: Section,
+    text: string,
+    icon: string,
+    onPick: () => void
+  ): DropDownItemProps => ({
+    id: section,
+    text,
+    icon,
+    "data-testid": `attachment-menu-${section}`,
+    onClick: () => {
+      closeMenu();
+      onPick();
+    },
+  });
+
+  const action = (
+    id: string,
+    text: string,
+    onClick: () => void
+  ): DropDownItemProps => ({
+    id,
+    text,
+    "data-testid": `attachment-menu-${id}`,
+    onClick: () => {
+      closeMenu();
+      onClick();
+    },
+  });
+
+  // A host with its own picker: the connected rooms (a click opens one in
+  // the host), then the picker and the way out.
+  const connectedRows = (
+    section: Section,
+    selected: RoomRef[],
+    onOpen: ((cloud: string, room: ContextRoom) => void) | undefined,
+    footer: DropDownItemProps[]
+  ): DropDownItemProps[] =>
+    tidy([
+      ...selected.map(
+        ({ cloud, room }): DropDownItemProps => ({
+          id: `${section}:${cloud}:${room.id}`,
+          text: room.name,
+          checked: true,
+          withTruncateTooltip: true,
+          "data-testid": `attachment-menu-${section}-item`,
+          onClick: () => {
+            closeMenu();
+            onOpen?.(cloud, room);
+          },
+        })
+      ),
+      separator(),
+      ...footer,
+    ]);
+
+  // The engine's rooms: ticked while connected, switched by a click. A
+  // connected room the list no longer offers stays listed, so it can still
+  // be switched off.
+  const engineRows = (
+    section: Section,
+    folders: ContextFolder[],
+    selected: RoomRef[],
+    flat: boolean,
+    toggle: (cloud: string, room: ContextRoom, connected: boolean) => void
+  ): DropDownItemProps[] => {
+    const roomRow = (cloud: string, room: ContextRoom): DropDownItemProps => {
+      const connected = selected.some((item) => sameRoom(item, cloud, room.id));
+      return {
+        id: `${section}:${cloud}:${room.id}`,
+        text: room.name,
+        checked: connected,
+        withTruncateTooltip: true,
+        "data-testid": `attachment-menu-${section}-item`,
+        onClick: () => {
+          closeMenu();
+          toggle(cloud, room, connected);
+        },
+      };
+    };
+    const listed = (item: RoomRef) =>
+      folders.some(
+        (folder) =>
+          folder.cloud === item.cloud &&
+          folder.rooms.some((room) => room.id === item.room.id)
+      );
+    const orphans = selected
+      .filter((item) => !listed(item))
+      .map((item) => roomRow(item.cloud, item.room));
+    const listedRows = flat
+      ? folders.flatMap((folder) =>
+          folder.rooms.map((room) => roomRow(folder.cloud, room))
+        )
+      : folders.map(
+          (folder): DropDownItemProps => ({
+            id: `${section}-cloud:${folder.cloud}`,
+            text: folder.cloud,
+            icon: "onlyoffice",
+            withTruncateTooltip: true,
+            "data-testid": `attachment-menu-${section}-cloud`,
+            onClick: () => undefined,
+            subMenu: folder.rooms.map((room) => roomRow(folder.cloud, room)),
+          })
+        );
+    return [...orphans, ...listedRows];
+  };
+
+  const skillsText = t("SkillSets");
+  const skillsIcon = "source-skills";
+  let skills: DropDownItemProps | null;
+  if (composerSkills) {
+    skills = sectionRow(
+      "skills",
+      skillsText,
+      skillsIcon,
+      toRows(composerSkills, "skills", 1, closeMenu)
+    );
+  } else if (onPickContextRooms) {
+    const single =
+      selectedContextFolders.length === 1 ? selectedContextFolders[0] : null;
+    const footer = [
+      action("skills-change", t("ChangeRooms"), onPickContextRooms),
+    ];
+    if (!hideContextRoomDisconnect) {
+      footer.push(
+        action(
+          "skills-disconnect",
+          single ? t("DisconnectRoom") : t("DisconnectRooms"),
+          () => {
+            if (single) deselectContextFolder(single.cloud, single.room.id);
+            else clearContextFolder();
+          }
+        )
+      );
+    }
+    skills =
+      selectedContextFolders.length === 0
+        ? pickerRow("skills", skillsText, skillsIcon, onPickContextRooms)
+        : sectionRow(
+            "skills",
+            skillsText,
+            skillsIcon,
+            connectedRows(
+              "skills",
+              selectedContextFolders,
+              onOpenContextRoom,
+              footer
+            )
+          );
+  } else {
+    skills = sectionRow(
+      "skills",
+      skillsText,
+      skillsIcon,
+      engineRows(
+        "skills",
+        contextFolders,
+        selectedContextFolders,
+        !!hideContextClouds,
+        (cloud, room, connected) => {
+          if (!connected) selectContextFolder(cloud, room);
+          else if (!hideContextRoomDisconnect)
+            deselectContextFolder(cloud, room.id);
+        }
+      )
+    );
+  }
+
+  const knowledgeText = t("KnowledgeBases");
+  const knowledgeIcon = "source-knowledge";
+  let knowledge: DropDownItemProps | null;
+  if (composerKnowledge) {
+    knowledge = sectionRow(
+      "knowledge",
+      knowledgeText,
+      knowledgeIcon,
+      toRows(composerKnowledge, "knowledge", 1, closeMenu)
+    );
+  } else if (onPickKnowledgeRooms) {
+    const single =
+      selectedKnowledgeFolders.length === 1
+        ? selectedKnowledgeFolders[0]
+        : null;
+    // With the picker switched off a base connected earlier can still be
+    // disconnected, but not swapped for another.
+    const footer = hideKnowledgePicker
+      ? []
+      : [action("knowledge-change", t("ChangeRooms"), onPickKnowledgeRooms)];
+    footer.push(
+      action(
+        "knowledge-disconnect",
+        single ? t("DisconnectKnowledge") : t("DisconnectKnowledgeBases"),
+        () => {
+          if (single) deselectKnowledgeFolder(single.cloud, single.room.id);
+          else clearKnowledgeFolder();
+        }
+      )
+    );
+    if (selectedKnowledgeFolders.length > 0) {
+      knowledge = sectionRow(
+        "knowledge",
+        knowledgeText,
+        knowledgeIcon,
+        connectedRows(
+          "knowledge",
+          selectedKnowledgeFolders,
+          onOpenKnowledgeRoom,
+          footer
+        )
+      );
+    } else {
+      knowledge = hideKnowledgePicker
+        ? null
+        : pickerRow(
+            "knowledge",
+            knowledgeText,
+            knowledgeIcon,
+            onPickKnowledgeRooms
+          );
+    }
+  } else {
+    knowledge = sectionRow(
+      "knowledge",
+      knowledgeText,
+      knowledgeIcon,
+      engineRows(
+        "knowledge",
+        hideKnowledgePicker ? [] : knowledgeFolders,
+        selectedKnowledgeFolders,
+        true,
+        (cloud, room, connected) => {
+          if (connected) deselectKnowledgeFolder(cloud, room.id);
+          else selectKnowledgeFolder(cloud, room);
+        }
+      )
+    );
+  }
+
+  const dataSourcesText = t("DataSources");
+  const dataSourcesIcon = "source-context";
+  let dataSources: DropDownItemProps | null;
+  if (composerDataSources) {
+    dataSources = sectionRow(
+      "data-sources",
+      dataSourcesText,
+      dataSourcesIcon,
+      toRows(composerDataSources, "data-sources", 1, closeMenu)
+    );
+  } else if (selectedFolderContext) {
+    const footer: DropDownItemProps[] = [];
+    if (onPickFolderContext) {
+      footer.push(
+        action("data-sources-change", t("ChangeFolder"), onPickFolderContext)
+      );
+    }
+    footer.push(
+      action(
+        "data-sources-disconnect",
+        t("DisconnectFolderContext"),
+        clearFolderContext
+      )
+    );
+    dataSources = sectionRow(
+      "data-sources",
+      dataSourcesText,
+      dataSourcesIcon,
+      connectedRows(
+        "data-sources",
+        [selectedFolderContext],
+        onOpenFolderContext,
+        footer
+      )
+    );
+  } else {
+    dataSources = onPickFolderContext
+      ? pickerRow(
+          "data-sources",
+          dataSourcesText,
+          dataSourcesIcon,
+          onPickFolderContext
+        )
+      : null;
+  }
+
+  return { skills, knowledge, dataSources };
+};
+
+export { useSourceMenus, MAX_DEPTH };

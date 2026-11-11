@@ -186,5 +186,9 @@
   "HideSummary": "Ẩn tóm tắt",
   "FolderSource": "Thư mục",
   "FolderContextHint": "Trò chuyện đọc các tệp trong thư mục này và lưu kết quả vào đó",
-  "ChangeFolder": "Đổi thư mục"
+  "ChangeFolder": "Đổi thư mục",
+  "Prompts": "Prompt",
+  "SkillSets": "Bộ kỹ năng",
+  "KnowledgeBases": "Cơ sở tri thức",
+  "DataSources": "Nguồn dữ liệu"
 }

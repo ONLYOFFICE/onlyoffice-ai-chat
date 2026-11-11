@@ -186,5 +186,9 @@
   "HideSummary": "Скрий обобщението",
   "FolderSource": "Папка",
   "FolderContextHint": "Чатът чете файловете в тази папка и записва резултатите си там",
-  "ChangeFolder": "Смяна на папката"
+  "ChangeFolder": "Смяна на папката",
+  "Prompts": "Подкани",
+  "SkillSets": "Набори умения",
+  "KnowledgeBases": "Бази знания",
+  "DataSources": "Източници на данни"
 }

@@ -186,5 +186,9 @@
   "HideSummary": "Ocultar resumo",
   "FolderSource": "Pasta",
   "FolderContextHint": "O chat lê os ficheiros desta pasta e guarda nela os seus resultados",
-  "ChangeFolder": "Alterar pasta"
+  "ChangeFolder": "Alterar pasta",
+  "Prompts": "Prompts",
+  "SkillSets": "Conjuntos de competências",
+  "KnowledgeBases": "Bases de conhecimento",
+  "DataSources": "Fontes de dados"
 }

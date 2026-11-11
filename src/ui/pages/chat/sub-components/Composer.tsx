@@ -10,11 +10,6 @@ import { useComposerBridge } from "../../../providers/ImperativeProvider";
 import { useWidgetConfig } from "../../../../widget-config";
 import { useChatPasteAttachments } from "../useChatPasteAttachments";
 import { ComposerAction } from "./ComposerAction";
-import { ComposerActionRoom } from "./ComposerActionRoom";
-import { ComposerActionKnowledge } from "./ComposerActionKnowledge";
-import { ComposerActionFolderContext } from "./ComposerActionFolderContext";
-import { ComposerActionSettings } from "./ComposerActionSettings";
-import { ComposerActionKnowledgeSettings } from "./ComposerActionKnowledgeSettings";
 import { ComposerSkillsMenu } from "./ComposerSkillsMenu";
 
 // Coarse-pointer devices (phones, tablets) must not autofocus the input:
@@ -45,12 +40,8 @@ const Composer = () => {
   const currentProfile = useProfilesStore(selectCurrentChatProfile);
   const isStreamRunning = useMessageStore((s) => s.isStreamRunning);
   const { t } = useI18n();
-  const {
-    composerPlaceholder,
-    composerDisabled,
-    hideComposerContext,
-    composerNotice,
-  } = useWidgetConfig();
+  const { composerPlaceholder, composerDisabled, composerNotice } =
+    useWidgetConfig();
   // Typing stays open under a blocking notice; only sending is held back.
   const isSendBlocked = !!composerNotice?.blocksSending;
   const composerRuntime = useComposerRuntime();
@@ -210,22 +201,6 @@ const Composer = () => {
             : "cursor-text"
         }`}
       >
-        {hideComposerContext ? null : (
-          // The sources row: one slot per role — skills, knowledge, context
-          // — each a tinted pill once connected and a dashed placeholder
-          // that opens its picker while empty. A slot with nothing to offer
-          // renders nothing, and an empty row takes no space.
-          <div
-            data-testid="composer-sources"
-            className="flex flex-row flex-wrap gap-[6px] min-w-0 empty:hidden"
-          >
-            <ComposerActionRoom />
-            <ComposerActionSettings />
-            <ComposerActionKnowledge />
-            <ComposerActionKnowledgeSettings />
-            <ComposerActionFolderContext />
-          </div>
-        )}
         {attachmentFiles.length ||
         attachmentImages.length ||
         pendingAttachments.length ? (

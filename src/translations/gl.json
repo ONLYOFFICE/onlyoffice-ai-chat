@@ -186,5 +186,9 @@
   "HideSummary": "Ocultar resumo",
   "FolderSource": "Cartafol",
   "FolderContextHint": "O chat le os ficheiros deste cartafol e garda nel os seus resultados",
-  "ChangeFolder": "Cambiar cartafol"
+  "ChangeFolder": "Cambiar cartafol",
+  "Prompts": "Indicacións",
+  "SkillSets": "Conxuntos de habilidades",
+  "KnowledgeBases": "Bases de coñecemento",
+  "DataSources": "Fontes de datos"
 }

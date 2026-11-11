@@ -186,5 +186,9 @@
   "HideSummary": "隐藏摘要",
   "FolderSource": "文件夹",
   "FolderContextHint": "聊天会读取此文件夹中的文件并将结果保存到该文件夹",
-  "ChangeFolder": "更改文件夹"
+  "ChangeFolder": "更改文件夹",
+  "Prompts": "提示词",
+  "SkillSets": "技能集",
+  "KnowledgeBases": "知识库",
+  "DataSources": "数据源"
 }

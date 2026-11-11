@@ -186,5 +186,9 @@
   "HideSummary": "خلاصہ چھپائیں",
   "FolderSource": "فولڈر",
   "FolderContextHint": "چیٹ اس فولڈر کی فائلیں پڑھتی ہے اور اپنے نتائج وہیں محفوظ کرتی ہے",
-  "ChangeFolder": "فولڈر تبدیل کریں"
+  "ChangeFolder": "فولڈر تبدیل کریں",
+  "Prompts": "Prompts",
+  "SkillSets": "مہارتوں کے سیٹ",
+  "KnowledgeBases": "نالج بیسز",
+  "DataSources": "ڈیٹا کے ذرائع"
 }

@@ -186,5 +186,9 @@
   "HideSummary": "요약 숨기기",
   "FolderSource": "폴더",
   "FolderContextHint": "채팅이 이 폴더의 파일을 읽고 결과를 여기에 저장합니다",
-  "ChangeFolder": "폴더 변경"
+  "ChangeFolder": "폴더 변경",
+  "Prompts": "프롬프트",
+  "SkillSets": "스킬 세트",
+  "KnowledgeBases": "지식 베이스",
+  "DataSources": "데이터 소스"
 }

@@ -186,5 +186,9 @@
   "HideSummary": "要約を非表示",
   "FolderSource": "フォルダー",
   "FolderContextHint": "チャットはこのフォルダーのファイルを読み取り、結果をそこに保存します",
-  "ChangeFolder": "フォルダーを変更"
+  "ChangeFolder": "フォルダーを変更",
+  "Prompts": "プロンプト",
+  "SkillSets": "スキルセット",
+  "KnowledgeBases": "ナレッジベース",
+  "DataSources": "データソース"
 }

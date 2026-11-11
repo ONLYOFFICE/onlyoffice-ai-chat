@@ -186,5 +186,9 @@
   "HideSummary": "הסתר סיכום",
   "FolderSource": "תיקייה",
   "FolderContextHint": "הצ'אט קורא את הקבצים בתיקייה זו ושומר בה את התוצאות",
-  "ChangeFolder": "שינוי תיקייה"
+  "ChangeFolder": "שינוי תיקייה",
+  "Prompts": "פרומפטים",
+  "SkillSets": "ערכות מיומנויות",
+  "KnowledgeBases": "מאגרי ידע",
+  "DataSources": "מקורות נתונים"
 }

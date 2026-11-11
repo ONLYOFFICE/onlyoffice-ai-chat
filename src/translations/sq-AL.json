@@ -186,5 +186,9 @@
   "HideSummary": "Fshih përmbledhjen",
   "FolderSource": "Dosje",
   "FolderContextHint": "Biseda lexon skedarët e kësaj dosjeje dhe i ruan rezultatet e saj aty",
-  "ChangeFolder": "Ndrysho dosjen"
+  "ChangeFolder": "Ndrysho dosjen",
+  "Prompts": "Prompt-et",
+  "SkillSets": "Grupet e aftësive",
+  "KnowledgeBases": "Bazat e njohurive",
+  "DataSources": "Burimet e të dhënave"
 }

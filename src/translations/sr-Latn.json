@@ -186,5 +186,9 @@
   "HideSummary": "Sakrij rezime",
   "FolderSource": "Fascikla",
   "FolderContextHint": "Ćaskanje čita datoteke ove fascikle i tamo čuva svoje rezultate",
-  "ChangeFolder": "Promeni fasciklu"
+  "ChangeFolder": "Promeni fasciklu",
+  "Prompts": "Promptovi",
+  "SkillSets": "Skupovi veština",
+  "KnowledgeBases": "Baze znanja",
+  "DataSources": "Izvori podataka"
 }

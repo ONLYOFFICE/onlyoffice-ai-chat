@@ -186,5 +186,9 @@
   "HideSummary": "Skjul resumé",
   "FolderSource": "Mappe",
   "FolderContextHint": "Chatten læser filerne i denne mappe og gemmer sine resultater der",
-  "ChangeFolder": "Skift mappe"
+  "ChangeFolder": "Skift mappe",
+  "Prompts": "Prompts",
+  "SkillSets": "Færdighedssæt",
+  "KnowledgeBases": "Vidensbaser",
+  "DataSources": "Datakilder"
 }

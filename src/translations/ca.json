@@ -186,5 +186,9 @@
   "HideSummary": "Amaga el resum",
   "FolderSource": "Carpeta",
   "FolderContextHint": "El xat llegeix els fitxers d'aquesta carpeta i hi desa els resultats",
-  "ChangeFolder": "Canvia la carpeta"
+  "ChangeFolder": "Canvia la carpeta",
+  "Prompts": "Missatges",
+  "SkillSets": "Conjunts d'habilitats",
+  "KnowledgeBases": "Bases de coneixement",
+  "DataSources": "Fonts de dades"
 }

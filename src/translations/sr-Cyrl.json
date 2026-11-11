@@ -186,5 +186,9 @@
   "HideSummary": "Сакриј резиме",
   "FolderSource": "Фасцикла",
   "FolderContextHint": "Ћаскање чита датотеке ове фасцикле и тамо чува своје резултате",
-  "ChangeFolder": "Промени фасциклу"
+  "ChangeFolder": "Промени фасциклу",
+  "Prompts": "Упити",
+  "SkillSets": "Скупови вештина",
+  "KnowledgeBases": "Базе знања",
+  "DataSources": "Извори података"
 }

@@ -186,5 +186,9 @@
   "HideSummary": "Dölj sammanfattning",
   "FolderSource": "Mapp",
   "FolderContextHint": "Chatten läser filerna i den här mappen och sparar sina resultat där",
-  "ChangeFolder": "Byt mapp"
+  "ChangeFolder": "Byt mapp",
+  "Prompts": "Promptar",
+  "SkillSets": "Färdighetsuppsättningar",
+  "KnowledgeBases": "Kunskapsbaser",
+  "DataSources": "Datakällor"
 }

@@ -186,5 +186,9 @@
   "HideSummary": "Ukryj podsumowanie",
   "FolderSource": "Folder",
   "FolderContextHint": "Czat czyta pliki z tego folderu i zapisuje w nim swoje wyniki",
-  "ChangeFolder": "Zmień folder"
+  "ChangeFolder": "Zmień folder",
+  "Prompts": "Monity",
+  "SkillSets": "Zestawy umiejętności",
+  "KnowledgeBases": "Bazy wiedzy",
+  "DataSources": "Źródła danych"
 }

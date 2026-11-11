@@ -186,5 +186,9 @@
   "HideSummary": "Piilota yhteenveto",
   "FolderSource": "Kansio",
   "FolderContextHint": "Keskustelu lukee tämän kansion tiedostot ja tallentaa tuloksensa sinne",
-  "ChangeFolder": "Vaihda kansio"
+  "ChangeFolder": "Vaihda kansio",
+  "Prompts": "Kehotteet",
+  "SkillSets": "Taitokokoelmat",
+  "KnowledgeBases": "Tietopankit",
+  "DataSources": "Tietolähteet"
 }

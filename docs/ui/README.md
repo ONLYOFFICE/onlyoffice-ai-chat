@@ -67,13 +67,26 @@ toggles (`hideProfilePicker`, `hideSettingsButton`,
   under every assistant message, appended after the built-in Copy and
   Save. Each action's `onClick` receives `{ text, markdown, message }`
   of the assistant reply. Hidden during streaming and on error states.
-- **`composerActions: ComposerAction[]`** — extra items appended to
-  the composer's `+` (attachments) dropdown, rendered above the
-  built-in Web Search / Extended Thinking block. Items are
-  onClick-only (`{ id, text, icon?, onClick }`); toggles and submenus
-  are not supported. The dropdown's leading separator is suppressed
-  automatically when nothing renders above it (no `platform.file` and
-  no `composerActions`).
+- **`composerActions: ComposerAction[]`** — extra items in the first
+  group of the composer's `+` menu, after the built-in file entries.
+  Items are onClick-only (`{ id, text, icon?, onClick }`); toggles and
+  submenus are not supported.
+- **`composerSkills` / `composerKnowledge` / `composerDataSources:
+  ComposerMenuItem[]`** — the rows of the `+` menu's Skill sets,
+  Knowledge bases and Data sources submenus, built by the host. A row
+  with `items` opens a second level (its rows are leaves: two levels at
+  most); `checked` draws a check mark; a click on a leaf closes the menu
+  and runs `onClick`. `[]` drops the row; unset → the widget builds the
+  list from the clouds store (see
+  [context-engine.md](../core/services/context-engine.md)).
+
+The `+` menu holds everything the composer offers besides the text, in
+groups split by separators: the files (built-in entries and
+`composerActions`); Prompts, Skill sets and Knowledge bases; Data
+sources; Web search. A group with nothing to show is left out with its
+separator, and `hideComposerContext` drops Skill sets, Knowledge bases and
+Data sources. Nothing else sits in the composer box: no source pills, no
+separate prompts button.
 
 ```tsx
 <AIChatWidget

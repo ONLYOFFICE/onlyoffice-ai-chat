@@ -186,5 +186,9 @@
   "HideSummary": "Skryť súhrn",
   "FolderSource": "Priečinok",
   "FolderContextHint": "Chat číta súbory tohto priečinka a ukladá doň svoje výsledky",
-  "ChangeFolder": "Zmeniť priečinok"
+  "ChangeFolder": "Zmeniť priečinok",
+  "Prompts": "Výzvy",
+  "SkillSets": "Sady zručností",
+  "KnowledgeBases": "Znalostné databázy",
+  "DataSources": "Zdroje údajov"
 }

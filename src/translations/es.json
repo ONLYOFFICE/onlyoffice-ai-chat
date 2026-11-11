@@ -186,5 +186,9 @@
   "HideSummary": "Ocultar resumen",
   "FolderSource": "Carpeta",
   "FolderContextHint": "El chat lee los archivos de esta carpeta y guarda sus resultados en ella",
-  "ChangeFolder": "Cambiar carpeta"
+  "ChangeFolder": "Cambiar carpeta",
+  "Prompts": "Prompts",
+  "SkillSets": "Conjuntos de habilidades",
+  "KnowledgeBases": "Bases de conocimiento",
+  "DataSources": "Fuentes de datos"
 }

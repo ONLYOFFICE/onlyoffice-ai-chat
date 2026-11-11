@@ -241,10 +241,41 @@ vi.mock("../../../../shared/utils", () => ({
   cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
 }));
 
-import { ComposerActionPrompts } from "../sub-components/ComposerActionPrompts";
+import { useCallback } from "react";
+import { usePromptsMenu } from "../sub-components/ComposerActionPrompts";
+import { DropdownMenu } from "../../../components/dropdown";
+import { useGatedOpen } from "../../../hooks/useGatedOpen";
 import { WidgetConfigProvider } from "../../../../widget-config";
 
-describe("ComposerActionPrompts", () => {
+// The Prompts row lives in the composer's "+" menu; this stand-in renders
+// its submenu as a menu of its own, gated and closed the way the "+" menu
+// does it, so the rows and the dialogs can be driven directly.
+let mockPromptsRow: {
+  text: string;
+  icon?: unknown;
+  "data-testid"?: string;
+} | null = null;
+const ComposerActionPrompts = () => {
+  const { open, onOpenChange } = useGatedOpen(mockEnsurePrompts);
+  const closeMenu = useCallback(() => onOpenChange(false), [onOpenChange]);
+  const { item, dialogs } = usePromptsMenu(closeMenu);
+  mockPromptsRow = item;
+  return (
+    <>
+      {item ? (
+        <DropdownMenu
+          trigger={<button data-testid="prompts-button" />}
+          items={item.subMenu ?? []}
+          open={open}
+          onOpenChange={onOpenChange}
+        />
+      ) : null}
+      {dialogs}
+    </>
+  );
+};
+
+describe("usePromptsMenu", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockPrompts = [];
@@ -252,6 +283,7 @@ describe("ComposerActionPrompts", () => {
     mockDraft = "";
     mockDropdownItems = [];
     mockOnOpenChange = undefined;
+    mockPromptsRow = null;
     mockPromptsLoaded = true;
     mockEnsurePrompts.mockImplementation(() => Promise.resolve());
   });
@@ -272,34 +304,6 @@ describe("ComposerActionPrompts", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  it("keeps the trigger while the prompts have not been read yet", () => {
-    mockPromptsLoaded = false;
-    render(<ComposerActionPrompts />);
-    expect(screen.getByTestId("dropdown-menu")).toBeInTheDocument();
-    expect(mockEnsurePrompts).not.toHaveBeenCalled();
-  });
-
-  it("opens only once ensurePrompts has resolved", async () => {
-    mockPrompts = [{ id: "1", name: "P", text: "T", folderId: null }];
-    let release!: () => void;
-    mockEnsurePrompts.mockImplementation(
-      () =>
-        new Promise<void>((r) => {
-          release = r;
-        })
-    );
-    render(<ComposerActionPrompts />);
-    // The read starts on the click; the menu stays shut while it is pending.
-    await openMenu();
-    expect(mockEnsurePrompts).toHaveBeenCalledTimes(1);
-    expect(isMenuOpen()).toBe(false);
-    await act(async () => {
-      release();
-      await new Promise((r) => setTimeout(r, 0));
-    });
-    expect(isMenuOpen()).toBe(true);
-  });
-
   it("renders dropdown when prompts exist", () => {
     mockPrompts = [
       { id: "1", name: "My Prompt", text: "Hello", folderId: null },
@@ -314,11 +318,18 @@ describe("ComposerActionPrompts", () => {
     expect(screen.getByTestId("dropdown-menu")).toBeInTheDocument();
   });
 
-  it("renders trigger with SavedPrompts tooltip", () => {
+  it("labels the row Prompts, with the prompt glyph", () => {
     mockPrompts = [{ id: "1", name: "Prompt", text: "text", folderId: null }];
     render(<ComposerActionPrompts />);
-    const tooltip = screen.getByTestId("tooltip-btn");
-    expect(tooltip.getAttribute("data-tooltip")).toBe("SavedPrompts");
+    expect(mockPromptsRow?.text).toBe("Prompts");
+    expect(mockPromptsRow?.icon).toBe("btn-prompt");
+    expect(mockPromptsRow?.["data-testid"]).toBe("attachment-menu-prompts");
+  });
+
+  it("has no row while there is nothing to list", () => {
+    mockPromptsLoaded = false;
+    render(<ComposerActionPrompts />);
+    expect(mockPromptsRow).toBeNull();
   });
 
   it("renders items for each root prompt", () => {
@@ -886,7 +897,9 @@ describe("ComposerActionPrompts", () => {
 
   describe("DeletePromptDialog", () => {
     function openDeleteDialog() {
-      mockPrompts = [{ id: "p1", name: "My Prompt", text: "t", folderId: null }];
+      mockPrompts = [
+        { id: "p1", name: "My Prompt", text: "t", folderId: null },
+      ];
       render(<ComposerActionPrompts />);
       const items = mockDropdownItems as {
         text: string;
@@ -942,7 +955,9 @@ describe("ComposerActionPrompts", () => {
     const renderWithHandler = (
       onDeletePrompt: (name: string, id: string) => boolean | Promise<boolean>
     ) => {
-      mockPrompts = [{ id: "p1", name: "My Prompt", text: "t", folderId: null }];
+      mockPrompts = [
+        { id: "p1", name: "My Prompt", text: "t", folderId: null },
+      ];
       render(
         <WidgetConfigProvider config={{ onDeletePrompt }}>
           <ComposerActionPrompts />

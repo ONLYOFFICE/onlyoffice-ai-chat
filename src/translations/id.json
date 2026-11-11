@@ -186,5 +186,9 @@
   "HideSummary": "Sembunyikan ringkasan",
   "FolderSource": "Folder",
   "FolderContextHint": "Obrolan membaca berkas di folder ini dan menyimpan hasilnya di sana",
-  "ChangeFolder": "Ubah folder"
+  "ChangeFolder": "Ubah folder",
+  "Prompts": "Prompt",
+  "SkillSets": "Set keterampilan",
+  "KnowledgeBases": "Basis pengetahuan",
+  "DataSources": "Sumber data"
 }

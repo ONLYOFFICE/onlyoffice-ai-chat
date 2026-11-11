@@ -186,5 +186,9 @@
   "HideSummary": "Sakrij sažetak",
   "FolderSource": "Mapa",
   "FolderContextHint": "Chat čita datoteke ove mape i u nju sprema svoje rezultate",
-  "ChangeFolder": "Promijeni mapu"
+  "ChangeFolder": "Promijeni mapu",
+  "Prompts": "Upiti",
+  "SkillSets": "Skupovi vještina",
+  "KnowledgeBases": "Baze znanja",
+  "DataSources": "Izvori podataka"
 }

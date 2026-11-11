@@ -186,5 +186,9 @@
   "HideSummary": "Nascondi riepilogo",
   "FolderSource": "Cartella",
   "FolderContextHint": "La chat legge i file di questa cartella e vi salva i suoi risultati",
-  "ChangeFolder": "Cambia cartella"
+  "ChangeFolder": "Cambia cartella",
+  "Prompts": "Prompt",
+  "SkillSets": "Set di competenze",
+  "KnowledgeBases": "Basi di conoscenza",
+  "DataSources": "Origini dati"
 }

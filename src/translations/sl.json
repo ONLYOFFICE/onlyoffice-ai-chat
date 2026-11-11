@@ -186,5 +186,9 @@
   "HideSummary": "Skrij povzetek",
   "FolderSource": "Mapa",
   "FolderContextHint": "Klepet bere datoteke te mape in vanjo shranjuje svoje rezultate",
-  "ChangeFolder": "Spremeni mapo"
+  "ChangeFolder": "Spremeni mapo",
+  "Prompts": "Pozivi",
+  "SkillSets": "Nabori veščin",
+  "KnowledgeBases": "Baze znanja",
+  "DataSources": "Viri podatkov"
 }

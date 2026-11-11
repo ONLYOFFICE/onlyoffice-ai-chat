@@ -186,5 +186,9 @@
   "HideSummary": "Hide summary",
   "FolderSource": "Folder",
   "FolderContextHint": "The chat reads the files of this folder and saves its results there",
-  "ChangeFolder": "Change folder"
+  "ChangeFolder": "Change folder",
+  "Prompts": "Prompts",
+  "SkillSets": "Skill sets",
+  "KnowledgeBases": "Knowledge bases",
+  "DataSources": "Data sources"
 }

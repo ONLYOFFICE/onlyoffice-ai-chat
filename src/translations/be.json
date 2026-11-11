@@ -186,5 +186,9 @@
   "HideSummary": "Схаваць змест",
   "FolderSource": "Папка",
   "FolderContextHint": "Чат чытае файлы гэтай папкі і захоўвае ў ёй свае вынікі",
-  "ChangeFolder": "Змяніць папку"
+  "ChangeFolder": "Змяніць папку",
+  "Prompts": "Запыты",
+  "SkillSets": "Наборы навыкаў",
+  "KnowledgeBases": "Базы ведаў",
+  "DataSources": "Крыніцы даных"
 }

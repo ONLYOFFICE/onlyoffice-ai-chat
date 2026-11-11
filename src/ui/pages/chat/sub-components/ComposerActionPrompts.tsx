@@ -1,12 +1,12 @@
 import { useComposerRuntime } from "@assistant-ui/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import type { DropDownItemProps } from "../../../components/dropdown-item/DropDownItem.types";
 import { Dialog } from "../../../components/dialog";
 import { cn } from "../../../../shared/utils";
 import { useStores } from "../../../store/context";
-import { useGatedOpen } from "../../../hooks/useGatedOpen";
 import { useWidgetConfig } from "../../../../widget-config";
 import logger from "../../../../shared/logger";
 
@@ -280,8 +280,20 @@ const DeletePromptDialog = ({ promptId, onClose }: DeletePromptDialogProps) => {
   );
 };
 
-const ComposerActionPrompts = () => {
-  const { DropdownMenu, IconButton, TooltipIconButton } = useComponents();
+/**
+ * The "+" menu's Prompts row: the saved prompts at its first level, then the
+ * prompt folders and the host's built-in prompts as submenus. A prompt row
+ * appends its text to the draft; its "…" opens Edit / Move to folder /
+ * Delete, a folder's submenu ends with Rename / Delete. `item` is `null`
+ * while there is nothing to list. `dialogs` holds the built-in edit, rename
+ * and delete windows and must be rendered next to the menu.
+ *
+ * `closeMenu` closes the whole "+" menu: a flyout submenu is a Radix root of
+ * its own, and a pick inside one dismisses only that root.
+ */
+const usePromptsMenu = (
+  closeMenu: () => void
+): { item: DropDownItemProps | null; dialogs: ReactNode } => {
   const { t } = useI18n();
   const { usePromptsStore } = useStores();
   const {
@@ -293,23 +305,14 @@ const ComposerActionPrompts = () => {
   } = useWidgetConfig();
   const prompts = usePromptsStore((s) => s.prompts);
   const folders = usePromptsStore((s) => s.folders);
-  const promptsLoaded = usePromptsStore((s) => s.promptsLoaded);
-  const ensurePrompts = usePromptsStore((s) => s.ensurePrompts);
   const editPrompt = usePromptsStore((s) => s.editPrompt);
   const renameFolder = usePromptsStore((s) => s.renameFolder);
   const removeFolder = usePromptsStore((s) => s.removeFolder);
   const removePrompt = usePromptsStore((s) => s.removePrompt);
   const composerRuntime = useComposerRuntime();
-  // The menu opens once the saved prompts and folders are read.
-  const { open: isOpen, onOpenChange: setOpen } = useGatedOpen(ensurePrompts);
-  const setIsOpen = setOpen;
-  // Closing the outer menu is driven from here (it's rendered controlled).
-  // Flyout submenus are independent Radix roots, so selecting an item inside
-  // one — "Edit", "Delete", a folder pick — only dismisses that inner root;
-  // the outer prompts menu has to be closed explicitly, otherwise it lingers
-  // (and, when a dialog opens on top of the still-open modal menu, stacked
-  // modal layers block outside-click dismissal). Every leaf action calls this.
-  const closeMenu = useCallback(() => setIsOpen(false), [setIsOpen]);
+  // Every leaf action closes the "+" menu explicitly: selecting a row inside
+  // a flyout only dismisses that inner root, and a dialog opened on top of
+  // the still-open modal menu would be blocked by its stacked layers.
   const [renamingFolder, setRenamingFolder] = useState<{
     id: string;
     name: string;
@@ -321,22 +324,6 @@ const ComposerActionPrompts = () => {
     name: string;
     text: string;
   } | null>(null);
-
-  const trigger = useMemo(
-    () => (
-      <TooltipIconButton visible={!isOpen} tooltip={t("SavedPrompts")}>
-        <IconButton
-          iconName="btn-prompt"
-          className="text-[var(--prompt-button-color,var(--icon-button-color))] hover:enabled:text-[var(--prompt-button-hover-color,var(--text-normal))]"
-          size={20}
-          isActive={isOpen}
-          isStroke
-          data-testid="prompts-button"
-        />
-      </TooltipIconButton>
-    ),
-    [isOpen, t, IconButton, TooltipIconButton]
-  );
 
   // Appends to the draft rather than replacing it, so saved prompts can be
   // combined with each other and with what the user already typed. The
@@ -538,14 +525,7 @@ const ComposerActionPrompts = () => {
         },
       ];
     },
-    [
-      t,
-      folders,
-      editPrompt,
-      requestEditPrompt,
-      requestDeletePrompt,
-      closeMenu,
-    ]
+    [t, folders, editPrompt, requestEditPrompt, requestDeletePrompt, closeMenu]
   );
 
   const items = useMemo(() => {
@@ -649,29 +629,23 @@ const ComposerActionPrompts = () => {
     t,
   ]);
 
-  // Hidden only once the read says there is nothing to offer.
-  if (
-    promptsLoaded &&
-    prompts.length === 0 &&
-    folders.length === 0 &&
-    builtInPrompts.length === 0
-  )
-    return null;
+  const item = useMemo<DropDownItemProps | null>(
+    () =>
+      items.length === 0
+        ? null
+        : {
+            id: "prompts",
+            text: t("Prompts"),
+            icon: "btn-prompt",
+            "data-testid": "attachment-menu-prompts",
+            onClick: () => undefined,
+            subMenu: items,
+          },
+    [items, t]
+  );
 
-  return (
+  const dialogs = (
     <>
-      <DropdownMenu
-        trigger={trigger}
-        items={items}
-        open={isOpen}
-        onOpenChange={setIsOpen}
-        contentClassName="w-[225px]"
-        // Folders open as hover flyouts, as in any native menu; where the
-        // pane is too narrow for a side flyout it opens above the row and
-        // stays inside the pane (same as the model selector).
-        navigation="flyout"
-        data-testid="prompts-menu"
-      />
       {editingPrompt ? (
         <EditPromptDialog
           promptId={editingPrompt.id}
@@ -701,6 +675,8 @@ const ComposerActionPrompts = () => {
       ) : null}
     </>
   );
+
+  return { item, dialogs };
 };
 
-export { ComposerActionPrompts };
+export { usePromptsMenu };

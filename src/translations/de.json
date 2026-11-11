@@ -186,5 +186,9 @@
   "HideSummary": "Zusammenfassung ausblenden",
   "FolderSource": "Ordner",
   "FolderContextHint": "Der Chat liest die Dateien dieses Ordners und speichert seine Ergebnisse dort",
-  "ChangeFolder": "Ordner ändern"
+  "ChangeFolder": "Ordner ändern",
+  "Prompts": "Prompts",
+  "SkillSets": "Skill-Sets",
+  "KnowledgeBases": "Wissensdatenbanken",
+  "DataSources": "Datenquellen"
 }
