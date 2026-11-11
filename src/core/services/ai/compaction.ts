@@ -83,6 +83,19 @@ export type CompactThreadContext = {
   actionArgs: Omit<ActionArgs, "messages">;
   /** The request history the round would send, already cut at an earlier summary. */
   messages: ThreadMessageLike[];
+  /**
+   * The round's new user message (attachments inline where they could be
+   * read): counted in the request size, never folded. See
+   * `CompactionParams.pending`.
+   */
+  pending?: ThreadMessageLike[];
+  /**
+   * The transport for a profile — the engine's `pickFetch`. A summary
+   * profile other than the thread's (`options.profileId`) may need another
+   * transport than the one in `actionArgs.fetch`: an external profile its
+   * `externalFetch`, a `useProxy` one the proxy.
+   */
+  pickFetch?: (profile: ActionArgs["profile"]) => ActionArgs["fetch"];
   options: ResolvedCompactionOptions;
 };
 
@@ -114,10 +127,16 @@ export async function compactThread(
     // thread's profile — even when another profile writes the summary.
     const contextWindow = resolveContextWindow(ctx.actionArgs.profile, options);
     let profile = ctx.actionArgs.profile;
+    let fetch = ctx.actionArgs.fetch;
+    let summaryContextWindow: number | undefined;
     if (options.profileId) {
       const other = await ctx.storage.profiles.readById(options.profileId);
-      if (other) profile = other;
-      else {
+      if (other) {
+        profile = other;
+        // The summary model has its own transport and its own window.
+        if (ctx.pickFetch) fetch = ctx.pickFetch(other);
+        summaryContextWindow = resolveContextWindow(other, options);
+      } else {
         logger.warn(
           `[compaction] summary profile ${options.profileId} not found, using the thread's profile`
         );
@@ -127,6 +146,7 @@ export async function compactThread(
       {
         ...ctx.actionArgs,
         profile,
+        fetch,
         messages: ctx.messages,
         // The chat round's prompt override (host instructions, tool notes,
         // the skills index) is about answering, not about recapping.
@@ -137,6 +157,8 @@ export async function compactThread(
         contextWindow,
         threshold: options.threshold,
         keepRecent: options.keepRecent,
+        pending: ctx.pending,
+        summaryContextWindow,
       }
     );
     if (!result) return { messages: ctx.messages };

@@ -170,15 +170,17 @@ describe("estimates", () => {
     expect(estimateNextRequestTokens(msgs)).toBe(57 + 20);
   });
 
-  it("ignores usage that is not on the newest assistant message", () => {
+  it("falls back to the newest assistant message that carries usage", () => {
     const msgs = [
       user("u1"),
       assistant("a1", "a", { promptTokens: 500, completionTokens: 5 }),
       user("u2"),
+      // A stopped reply: no usage of its own.
       assistant("a2", "b".repeat(40)),
     ];
-    expect(lastReportedUsage(msgs)).toBeUndefined();
-    expect(estimateNextRequestTokens(msgs)).toBe(13);
+    expect(lastReportedUsage(msgs)).toEqual({ index: 1, tokens: 505 });
+    // 505 reported, then u2 (1) and a2 (10) estimated on top.
+    expect(estimateNextRequestTokens(msgs)).toBe(516);
   });
 
   it("ignores usage reported before the summary in front of it was made", () => {
