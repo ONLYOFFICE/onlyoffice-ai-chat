@@ -5,6 +5,7 @@ import type {
 } from "@mistralai/mistralai/models/components";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { toChatError } from "../../services/ai/error";
+import { toStepUsage, withStepUsage } from "../usage";
 
 // ---------------------------------------------------------------------------
 // Response factories
@@ -56,26 +57,29 @@ export const handleToolCall = (
   if (!delta.toolCalls?.length) return responseMessage;
   if (typeof responseMessage.content === "string") return responseMessage;
 
-  const toolCall = delta.toolCalls[0];
-  const toolCallId = toolCall.id || "";
-  const argsText = toolCall.function?.arguments || "{}";
-
-  const toolCallPart: ThreadMessageLike["content"] = [
-    {
-      type: "tool-call",
-      toolCallId,
-      toolName: toolCall.function?.name || "",
-      args: typeof argsText === "string" ? JSON.parse(argsText) : argsText,
-      argsText:
-        typeof argsText === "string" ? argsText : JSON.stringify(argsText),
-      result: "",
-      parentId: toolCallId,
-    },
-  ];
+  // Mistral ships a turn's tool calls complete, in one delta — several of
+  // them when the request allowed parallel calls — so every entry becomes
+  // its own part; reading only the first would silently drop the rest.
+  const toolCallParts: ThreadMessageLike["content"] = delta.toolCalls.map(
+    (toolCall) => {
+      const toolCallId = toolCall.id || "";
+      const argsText = toolCall.function?.arguments || "{}";
+      return {
+        type: "tool-call",
+        toolCallId,
+        toolName: toolCall.function?.name || "",
+        args: typeof argsText === "string" ? JSON.parse(argsText) : argsText,
+        argsText:
+          typeof argsText === "string" ? argsText : JSON.stringify(argsText),
+        result: "",
+        parentId: toolCallId,
+      };
+    }
+  );
 
   return {
     ...responseMessage,
-    content: [...responseMessage.content, ...toolCallPart],
+    content: [...responseMessage.content, ...toolCallParts],
   };
 };
 
@@ -155,7 +159,16 @@ export async function* processStream(
     responseMessage = handleTextContent(delta, responseMessage);
 
     if (choice.finishReason) {
-      yield { isEnd: true, responseMessage };
+      // Mistral puts the counts on the same chunk that carries the finish
+      // reason, so nothing has to be held back.
+      const usage = event.data.usage;
+      yield {
+        isEnd: true,
+        responseMessage: withStepUsage(
+          responseMessage,
+          toStepUsage(usage?.promptTokens, usage?.completionTokens)
+        ),
+      };
       return;
     }
 

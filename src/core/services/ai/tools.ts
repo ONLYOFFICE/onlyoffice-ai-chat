@@ -2,6 +2,11 @@ import type { TMCPItem } from "../../../shared/mcp-item";
 import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { SourceMeta } from "../../../shared/source-meta";
 import { stripToolIntent } from "../../../shared/tool-intent";
+import {
+  createProgressLog,
+  type Progress,
+  type ProgressCallback,
+} from "../../../shared/tool-progress";
 import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
 import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
@@ -25,7 +30,13 @@ import {
   type ResolvedRoomSkills,
   SKILLS_TYPE,
 } from "../context/skills";
-import { readToolCall, readToolCallArgs, resumeChat } from "./tool-call";
+import {
+  patchToolCallProgress,
+  readToolCall,
+  readToolCallArgs,
+  resumeChat,
+  type ToolCallOutcome,
+} from "./tool-call";
 import type { ChatEvent } from "./types";
 
 /**
@@ -125,7 +136,13 @@ export async function buildToolContext(
     (t) => t.enabled !== false && !isDisabledByPrefs(t, disabled)
   );
   const adapterTools = flattenAndFilter(grouped, disabled);
-  const mergedTools = mergeToolsByName(adapterTools, enabledUserTools);
+  // Sorted by name: the tool list heads the prefix the model caches, and
+  // the sources answer in whatever order they like (an MCP server's
+  // `tools/list`, the adapter's group map). Any reshuffle between two
+  // rounds would invalidate the whole cached prefix, history included.
+  const mergedTools = mergeToolsByName(adapterTools, enabledUserTools).sort(
+    (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+  );
 
   const systemToolNames = new Set<string>();
   for (const type of systemServerTypes) {
@@ -258,6 +275,12 @@ export type AdapterRunContext = {
    */
   pickFetch?: ProfileFetchResolver;
 
+  /** Mirrors {@link AIEngineDeps.toolProgress}, resolved for this round. */
+  toolProgress?: boolean;
+
+  /** Mirrors {@link AIEngineDeps.parallelToolCalls}, resolved for this round. */
+  parallelToolCalls?: boolean;
+
   /** Mirrors {@link AIEngineDeps.pagination} for resume-history reads. */
   pagination?: boolean | (() => boolean);
   /** Mirrors {@link AIEngineDeps.persistIntervalMs} for the resumed stream. */
@@ -286,34 +309,185 @@ export async function* executeAdapterTool(
     string,
     unknown
   >;
-  const result = await dispatchAdapterTool(
-    storage,
-    adapter,
-    toolCall.toolName,
-    args,
-    ctx.entityId,
-    ctx.webSearchFetch,
-    ctx.pickFetch,
-    ctx.signal,
-    ctx.entityMeta?.source,
-    ctx.skills
-  );
+  const dispatch = (onprogress?: ProgressCallback) =>
+    dispatchAdapterTool(
+      storage,
+      adapter,
+      toolCall.toolName,
+      args,
+      ctx.entityId,
+      ctx.webSearchFetch,
+      ctx.pickFetch,
+      ctx.signal,
+      ctx.entityMeta?.source,
+      ctx.skills,
+      onprogress
+    );
 
-  // Note: `generate_image` base64 → attachment-ref swap happens centrally
-  // in `resumeChat`, which every tool-result path funnels through.
+  let result: unknown;
+  if (ctx.toolProgress) {
+    // While the tool runs, every notification it reports redraws the
+    // pending card with the progress so far; the resumed round below
+    // replaces the message with the result, and the progress goes with it.
+    const log = createProgressLog();
+    const run = streamWhileRunning<Progress, unknown>((emit) =>
+      dispatch((progress) => {
+        if (log.push(progress)) emit(progress);
+      })
+    );
+    for (;;) {
+      const step = await run.next();
+      if (step.done) {
+        result = step.value;
+        break;
+      }
+      yield {
+        type: "message-delta",
+        message: patchToolCallProgress(event.message, event.idx, log.entries()),
+        messageId: event.messageId,
+      };
+    }
+  } else {
+    result = await dispatch();
+  }
+
+  yield* resumeAfterTools(storage, event, ctx, [{ idx: event.idx, result }]);
+}
+
+/**
+ * One call of a parallel batch: the part to settle and, for a name no
+ * dispatcher serves, the result to record without running anything.
+ */
+export type AdapterBatchItem = {
+  idx: number;
+  /** Preset result; when present the call is not dispatched. */
+  result?: unknown;
+};
+
+/**
+ * Run several adapter-served tool calls of one assistant message side by
+ * side and resume the chat once with every result — the parallel
+ * counterpart of {@link executeAdapterTool}. The calls are dispatched
+ * together and awaited together; with `toolProgress` on, every
+ * notification any of them reports redraws the message with the progress
+ * of all of them so far. A rejected dispatch rejects the whole batch,
+ * as a single failing call does today.
+ *
+ * @param storage - Storage adapter for persistence.
+ * @param adapter - The configured tools adapter, if any.
+ * @param event - The `tool-call-pending` event that paused the stream.
+ * @param batch - The calls to settle; see {@link AdapterBatchItem}.
+ * @param ctx - Resume context.
+ * @yields Progress deltas while the tools run, then the resumed round.
+ */
+export async function* executeAdapterTools(
+  storage: StorageAdapter,
+  adapter: ToolsAdapter | undefined,
+  event: Extract<ChatEvent, { type: "tool-call-pending" }>,
+  batch: ReadonlyArray<AdapterBatchItem>,
+  ctx: AdapterRunContext
+): AsyncGenerator<ChatEvent> {
+  const calls = batch.flatMap((item) => {
+    const toolCall = readToolCall(event.message, item.idx);
+    return toolCall ? [{ item, toolName: toolCall.toolName }] : [];
+  });
+  if (calls.length === 0) return;
+
+  const dispatchOne = (
+    call: (typeof calls)[number],
+    onprogress?: ProgressCallback
+  ): Promise<unknown> =>
+    "result" in call.item
+      ? Promise.resolve(call.item.result)
+      : dispatchAdapterTool(
+          storage,
+          adapter,
+          call.toolName,
+          readToolCallArgs(event.message, call.item.idx) as Record<
+            string,
+            unknown
+          >,
+          ctx.entityId,
+          ctx.webSearchFetch,
+          ctx.pickFetch,
+          ctx.signal,
+          ctx.entityMeta?.source,
+          ctx.skills,
+          onprogress
+        );
+
+  let results: unknown[];
+  if (ctx.toolProgress) {
+    // One log per call. A wake-up redraws every card from its log rather
+    // than carrying the notification itself: `streamWhileRunning` keeps
+    // only the latest emit, so two tools reporting at once must not race
+    // for one slot.
+    const logs = calls.map(() => createProgressLog());
+    const run = streamWhileRunning<void, unknown[]>((emit) =>
+      Promise.all(
+        calls.map((call, i) =>
+          dispatchOne(call, (progress) => {
+            if (logs[i].push(progress)) emit();
+          })
+        )
+      )
+    );
+    for (;;) {
+      const step = await run.next();
+      if (step.done) {
+        results = step.value;
+        break;
+      }
+      let shown = event.message;
+      calls.forEach((call, i) => {
+        shown = patchToolCallProgress(shown, call.item.idx, logs[i].entries());
+      });
+      yield {
+        type: "message-delta",
+        message: shown,
+        messageId: event.messageId,
+      };
+    }
+  } else {
+    results = await Promise.all(calls.map((call) => dispatchOne(call)));
+  }
+
+  yield* resumeAfterTools(
+    storage,
+    event,
+    ctx,
+    calls.map((call, i) => ({ idx: call.item.idx, result: results[i] }))
+  );
+}
+
+/**
+ * Hand the settled results to {@link resumeChat}. The `generate_image`
+ * base64 → attachment-ref swap happens there, the one chokepoint every
+ * tool-result path funnels through.
+ */
+async function* resumeAfterTools(
+  storage: StorageAdapter,
+  event: Extract<ChatEvent, { type: "tool-call-pending" }>,
+  ctx: AdapterRunContext,
+  outcomes: ReadonlyArray<ToolCallOutcome>
+): AsyncGenerator<ChatEvent> {
+  const [first, ...rest] = outcomes;
+  if (!first) return;
   yield* resumeChat(
     {
       storage,
       pagination: ctx.pagination,
       persistIntervalMs: ctx.persistIntervalMs,
       defaultToolPermissionMode: ctx.defaultToolPermissionMode,
+      parallelToolCalls: ctx.parallelToolCalls,
     },
     {
       threadId: event.threadId,
       messageId: event.messageId,
-      idx: event.idx,
+      idx: first.idx,
       message: event.message,
-      result,
+      result: first.result,
+      ...(rest.length > 0 ? { moreResults: rest } : {}),
       profile: ctx.profile,
       profileId: ctx.profileId,
       isReasoning: ctx.isReasoning,
@@ -346,7 +520,8 @@ async function dispatchAdapterTool(
   pickFetch?: ProfileFetchResolver,
   signal?: AbortSignal,
   source?: SourceMeta,
-  skills?: ResolvedRoomSkills
+  skills?: ResolvedRoomSkills,
+  onprogress?: ProgressCallback
 ): Promise<unknown> {
   // Drop the synthetic `aiChatIntent` arg (injected into every tool schema
   // for the UI label) before the real tool ever sees it. Idempotent — the
@@ -377,7 +552,67 @@ async function dispatchAdapterTool(
     );
   }
   if (adapter) {
-    return adapter.callTool(toolName, cleanArgs, entityId);
+    return onprogress
+      ? adapter.callTool(toolName, cleanArgs, entityId, { onprogress })
+      : adapter.callTool(toolName, cleanArgs, entityId);
   }
   return JSON.stringify({ error: `No dispatcher for tool: ${toolName}` });
+}
+
+/**
+ * Run `task` and yield what it emits while it runs, then return its
+ * result. Emits that arrive while the consumer is busy are coalesced: the
+ * consumer is woken once and reads the current state itself, so a burst of
+ * notifications costs one redraw (the rate limiting MCP asks receivers
+ * for). A rejection of `task` is rethrown.
+ */
+async function* streamWhileRunning<E, R>(
+  task: (emit: (value: E) => void) => Promise<R>
+): AsyncGenerator<E, R> {
+  let latest: { value: E } | undefined;
+  let outcome:
+    | { ok: true; value: R }
+    | { ok: false; error: unknown }
+    | undefined;
+  // One waiter at a time; both an emit and the settlement wake it, so no
+  // reaction piles up per notification.
+  let wake: (() => void) | undefined;
+  const signal = () => {
+    const resolve = wake;
+    wake = undefined;
+    resolve?.();
+  };
+  // `new Promise` turns a synchronous throw of `task` into a rejection.
+  new Promise<R>((resolve) =>
+    resolve(
+      task((value) => {
+        latest = { value };
+        signal();
+      })
+    )
+  ).then(
+    (value) => {
+      outcome = { ok: true, value };
+      signal();
+    },
+    (error: unknown) => {
+      outcome = { ok: false, error };
+      signal();
+    }
+  );
+  for (;;) {
+    if (latest) {
+      const { value } = latest;
+      latest = undefined;
+      yield value;
+      continue;
+    }
+    if (outcome) {
+      if (!outcome.ok) throw outcome.error;
+      return outcome.value;
+    }
+    await new Promise<void>((resolve) => {
+      wake = resolve;
+    });
+  }
 }

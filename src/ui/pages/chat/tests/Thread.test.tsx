@@ -15,6 +15,9 @@ const messageState = {
 };
 const profilesState = {
   profiles: [{ id: "p1", name: "Test" }],
+  // The page reads the flag, not `profiles.length` — `init` sets it from
+  // the assignments read before the catalogue is loaded.
+  hasProfiles: true,
   initialized: true,
 };
 const routerState = {

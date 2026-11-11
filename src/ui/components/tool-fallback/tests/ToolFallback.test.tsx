@@ -820,4 +820,120 @@ describe("ToolFallback", () => {
       expect(screen.queryByLabelText("CreatingImage")).toBeNull();
     });
   });
+
+  describe("tool progress", () => {
+    const steps = [
+      "Open Q3-report.docx",
+      "Read the document structure",
+      "Find the revenue table",
+      "Recalculate the totals",
+      "Build the chart",
+    ];
+    const entries = steps.map((message, i) => ({ progress: i + 1, message }));
+    const stepTexts = () =>
+      screen
+        .getAllByTestId("tool-call-progress-step")
+        .map((el) => el.textContent?.replace(/\.+$/, ""));
+
+    it("draws every step under the header while the call runs", () => {
+      render(
+        <ToolFallback {...defaultProps} artifact={{ progress: entries }} />
+      );
+      expect(stepTexts()).toEqual(steps);
+      const current = screen
+        .getAllByTestId("tool-call-progress-step")
+        .filter((el) => el.dataset.current);
+      expect(current.map((el) => el.textContent)).toEqual([
+        "Build the chart...",
+      ]);
+    });
+
+    it("keeps a long log in its scrolled box, with no toggle", () => {
+      const long = Array.from({ length: 60 }, (_, i) => ({
+        progress: i + 1,
+        message: `Step ${i + 1}`,
+      }));
+      render(<ToolFallback {...defaultProps} artifact={{ progress: long }} />);
+      expect(screen.getAllByTestId("tool-call-progress-step")).toHaveLength(60);
+      expect(screen.getByTestId("tool-call-progress").className).toContain(
+        "overflow-y-auto"
+      );
+      expect(screen.queryByTestId("tool-call-progress-earlier")).toBeNull();
+    });
+
+    it("goes away once the result lands", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          status={{ type: "complete" as const }}
+          result="ok"
+          artifact={{ progress: entries }}
+        />
+      );
+      expect(screen.queryByTestId("tool-call-progress")).toBeNull();
+    });
+
+    it("ignores an artifact without usable lines", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          artifact={{ progress: [42, "Open", { message: "No number" }] }}
+        />
+      );
+      expect(screen.queryByTestId("tool-call-progress")).toBeNull();
+    });
+
+    it("shows the share done on the current step when there is a total", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          artifact={{
+            progress: [
+              { progress: 1, message: "Copy" },
+              { progress: 3, total: 4, message: "Index" },
+            ],
+          }}
+        />
+      );
+      const percents = screen.getAllByTestId("tool-call-progress-percent");
+      expect(percents).toHaveLength(1);
+      expect(percents[0]).toHaveTextContent("75%");
+    });
+
+    it("labels a numbers-only entry with its share", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          artifact={{ progress: [{ progress: 1, total: 4 }] }}
+        />
+      );
+      expect(stepTexts()).toEqual(["25%"]);
+    });
+
+    it("labels a finished numbers-only entry, and one without a total by its value", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          artifact={{
+            progress: [
+              { progress: 1, total: 4 },
+              { progress: 7, message: "Index" },
+            ],
+          }}
+        />
+      );
+      expect(stepTexts()).toEqual(["25%", "Index"]);
+    });
+
+    it("keeps each step's marker outside any clipped box", () => {
+      render(
+        <ToolFallback {...defaultProps} artifact={{ progress: entries }} />
+      );
+      for (const step of screen.getAllByTestId("tool-call-progress-step")) {
+        // The marker is positioned outside the step's start edge, so the
+        // step itself must not clip (truncate = overflow: hidden).
+        expect(step.className).not.toMatch(/\btruncate\b/);
+      }
+    });
+  });
 });

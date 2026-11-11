@@ -16,6 +16,9 @@ let mockPrompts: {
   folderId?: string | null;
 }[] = [];
 let mockFolders: { id: string; name: string }[] = [];
+// The read is done by default: the menu hides or opens on what is there.
+let mockPromptsLoaded = true;
+const mockEnsurePrompts = vi.fn(() => Promise.resolve());
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: "en" } }),
@@ -27,6 +30,8 @@ vi.mock("../../../store/context", () => ({
       const state = {
         prompts: mockPrompts,
         folders: mockFolders,
+        promptsLoaded: mockPromptsLoaded,
+        ensurePrompts: mockEnsurePrompts,
         editPrompt: mockEditPrompt,
         removePrompt: mockRemovePrompt,
         renameFolder: mockRenameFolder,
@@ -247,17 +252,52 @@ describe("ComposerActionPrompts", () => {
     mockDraft = "";
     mockDropdownItems = [];
     mockOnOpenChange = undefined;
+    mockPromptsLoaded = true;
+    mockEnsurePrompts.mockImplementation(() => Promise.resolve());
   });
 
   // Drive the controlled menu open the way Radix would (via onOpenChange), so
   // "closes on action" assertions have a real open→closed transition to check.
-  const openMenu = () => act(() => mockOnOpenChange?.(true));
+  // The menu is gated on `ensurePrompts`, so the open lands a tick later.
+  const openMenu = () =>
+    act(async () => {
+      mockOnOpenChange?.(true);
+      await new Promise((r) => setTimeout(r, 0));
+    });
   const isMenuOpen = () =>
     screen.getByTestId("dropdown-menu").getAttribute("data-open") === "true";
 
   it("returns null when no prompts and no folders", () => {
     const { container } = render(<ComposerActionPrompts />);
     expect(container.innerHTML).toBe("");
+  });
+
+  it("keeps the trigger while the prompts have not been read yet", () => {
+    mockPromptsLoaded = false;
+    render(<ComposerActionPrompts />);
+    expect(screen.getByTestId("dropdown-menu")).toBeInTheDocument();
+    expect(mockEnsurePrompts).not.toHaveBeenCalled();
+  });
+
+  it("opens only once ensurePrompts has resolved", async () => {
+    mockPrompts = [{ id: "1", name: "P", text: "T", folderId: null }];
+    let release!: () => void;
+    mockEnsurePrompts.mockImplementation(
+      () =>
+        new Promise<void>((r) => {
+          release = r;
+        })
+    );
+    render(<ComposerActionPrompts />);
+    // The read starts on the click; the menu stays shut while it is pending.
+    await openMenu();
+    expect(mockEnsurePrompts).toHaveBeenCalledTimes(1);
+    expect(isMenuOpen()).toBe(false);
+    await act(async () => {
+      release();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(isMenuOpen()).toBe(true);
   });
 
   it("renders dropdown when prompts exist", () => {
@@ -347,12 +387,12 @@ describe("ComposerActionPrompts", () => {
   });
 
   describe("prompt actions", () => {
-    it("clicking a prompt applies its text via composerRuntime.setText and closes the menu", () => {
+    it("clicking a prompt applies its text via composerRuntime.setText and closes the menu", async () => {
       mockPrompts = [
         { id: "1", name: "My Prompt", text: "Apply this text", folderId: null },
       ];
       render(<ComposerActionPrompts />);
-      openMenu();
+      await openMenu();
       expect(isMenuOpen()).toBe(true);
       const items = mockDropdownItems as {
         text: string;
@@ -524,10 +564,10 @@ describe("ComposerActionPrompts", () => {
   });
 
   describe("closes the menu on leaf actions", () => {
-    it("closes when a prompt is edited (built-in dialog path)", () => {
+    it("closes when a prompt is edited (built-in dialog path)", async () => {
       mockPrompts = [{ id: "p1", name: "P", text: "T", folderId: null }];
       render(<ComposerActionPrompts />);
-      openMenu();
+      await openMenu();
       expect(isMenuOpen()).toBe(true);
       const items = mockDropdownItems as {
         subMenu?: { text: string; onClick: () => void }[];
@@ -539,10 +579,10 @@ describe("ComposerActionPrompts", () => {
       expect(isMenuOpen()).toBe(false);
     });
 
-    it("closes when a prompt is deleted", () => {
+    it("closes when a prompt is deleted", async () => {
       mockPrompts = [{ id: "p1", name: "P", text: "T", folderId: null }];
       render(<ComposerActionPrompts />);
-      openMenu();
+      await openMenu();
       const items = mockDropdownItems as {
         subMenu?: { text: string; onClick: () => void }[];
       }[];
@@ -551,10 +591,10 @@ describe("ComposerActionPrompts", () => {
       expect(isMenuOpen()).toBe(false);
     });
 
-    it("closes when a folder is renamed (built-in dialog path)", () => {
+    it("closes when a folder is renamed (built-in dialog path)", async () => {
       mockFolders = [{ id: "f1", name: "My Folder" }];
       render(<ComposerActionPrompts />);
-      openMenu();
+      await openMenu();
       const items = mockDropdownItems as {
         text: string;
         subMenu?: { text: string; onClick: () => void }[];

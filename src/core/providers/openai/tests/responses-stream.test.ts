@@ -89,10 +89,13 @@ const functionCallArgsDone = (
     sequence_number: ++seq,
   }) as ResponseStreamEvent;
 
-const completed = (): ResponseStreamEvent =>
+const completed = (usage?: {
+  input_tokens: number;
+  output_tokens: number;
+}): ResponseStreamEvent =>
   ({
     type: "response.completed",
-    response: {} as never,
+    response: (usage ? { usage } : {}) as never,
     sequence_number: ++seq,
   }) as ResponseStreamEvent;
 
@@ -248,6 +251,31 @@ describe("processResponsesStream", () => {
       status?: { reason?: string; error?: unknown };
     };
     expect(msg.status?.reason).toBe("error");
+  });
+
+  it("records nothing when response.completed carries no usage", async () => {
+    const results = await collect(
+      processResponsesStream(iter([textDelta("hi"), completed()]))
+    );
+    const final = lastTerminal(results);
+    if (!("isEnd" in final)) throw new Error("expected terminal");
+    expect(final.responseMessage.metadata).toBeUndefined();
+  });
+
+  it("records response.usage as the round's step", async () => {
+    const results = await collect(
+      processResponsesStream(
+        iter([
+          textDelta("hi"),
+          completed({ input_tokens: 9, output_tokens: 3 }),
+        ])
+      )
+    );
+    const final = lastTerminal(results);
+    if (!("isEnd" in final)) throw new Error("expected terminal");
+    expect(final.responseMessage.metadata?.steps).toEqual([
+      { usage: { promptTokens: 9, completionTokens: 3 } },
+    ]);
   });
 
   it("stream ends without response.completed and with content — surfaces what we have", async () => {

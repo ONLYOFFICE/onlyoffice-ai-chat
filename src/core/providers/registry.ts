@@ -7,6 +7,7 @@ import {
 } from "../../shared/reasoning-level";
 
 import type { AbstractBaseProvider, ProviderConstructor } from "./base";
+import { contextWindowOf } from "./context-window";
 
 // SDK-free provider metadata (name + base URL). These `*Info` modules carry
 // no vendor SDK import, so the whole set can be pulled eagerly and read
@@ -197,6 +198,22 @@ export const getReasoningSupport = (
     return custom.getReasoningSupport?.(model) ?? FULL_REASONING_SUPPORT;
   const builtin = builtinReasoning[type as ProviderType];
   return builtin ? builtin(model) : FULL_REASONING_SUPPORT;
+};
+
+/**
+ * Synchronously answer a model's context window in tokens, without
+ * importing the provider's SDK: a custom provider through its optional
+ * static `getContextWindow`, every built-in from the shared id-based table.
+ * `undefined` for an id neither knows — the caller picks its own default.
+ * For an `external` profile pass `Profile.basedOn` as the type.
+ */
+export const getContextWindow = (
+  type: string,
+  model: string
+): number | undefined => {
+  const custom = customProviders.get(type);
+  if (custom?.getContextWindow) return custom.getContextWindow(model);
+  return contextWindowOf(model);
 };
 
 /** Display name for a provider type, falling back to the raw type string. */

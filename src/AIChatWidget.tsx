@@ -12,6 +12,7 @@ import { CallbacksManager, ChatEventBus } from "./ui/providers/EventsProvider";
 import type { ChatCallbacks } from "./ui/providers/EventsProvider";
 import { MiddlewareRunner } from "./core/middleware";
 import type { ChatMiddleware } from "./core/middleware";
+import type { CompactionOptions } from "./core/services";
 import {
   AIEngine,
   AssignmentsEngine,
@@ -219,6 +220,30 @@ export interface AIChatWidgetProps {
    * ever sent. See {@link WidgetConfig.enablePagination}.
    */
   enablePagination?: boolean;
+  /**
+   * Live progress of running tools (default false): the MCP-shaped
+   * progress a tool reports while it works is drawn under its card until
+   * the result arrives. Switches it on for the in-process engine
+   * (`AIEngineDeps.toolProgress`) and for the tools the widget runs
+   * itself (host tools, custom MCP servers). A remote engine is switched
+   * on by its own host. See {@link WidgetConfig.toolProgress}.
+   */
+  toolProgress?: boolean;
+  /**
+   * Let the model call several tools in one turn (default false). Switches
+   * `AIEngineDeps.parallelToolCalls` on for the in-process engine; a
+   * remote engine is switched on by its own host. Calls the widget runs
+   * itself still surface one at a time, each with its own approval.
+   */
+  parallelToolCalls?: boolean;
+  /**
+   * Fold a thread that nears its model's context window into a summary
+   * before the round (default on). `false` switches
+   * `AIEngineDeps.compaction` off for the in-process engine; an object sets
+   * the threshold and the rest. A remote engine is configured by its own
+   * host.
+   */
+  compaction?: boolean | CompactionOptions;
   /** Optional remote API routing — defaults to in-process engines. */
   apiConfig?: Partial<Pick<ServerAPIConfig, "origin" | "baseUrl" | "headers">>;
   /**
@@ -401,6 +426,9 @@ export const AIChatWidget = React.forwardRef<
       forceProxy,
       disableBuiltinImageTool,
       enablePagination,
+      toolProgress,
+      parallelToolCalls,
+      compaction,
       apiConfig,
       assistantActions,
       composerActions,
@@ -446,6 +474,7 @@ export const AIChatWidget = React.forwardRef<
         isDialogFullscreen,
         entityId,
         enablePagination,
+        toolProgress,
         systemPrompt,
         assistantActions,
         composerActions,
@@ -488,6 +517,7 @@ export const AIChatWidget = React.forwardRef<
         isDialogFullscreen,
         entityId,
         enablePagination,
+        toolProgress,
         systemPrompt,
         assistantActions,
         composerActions,
@@ -583,6 +613,16 @@ export const AIChatWidget = React.forwardRef<
         ...(forceProxy ? { forceProxy: true } : {}),
         ...(disableBuiltinImageTool ? { disableBuiltinImageTool: true } : {}),
         ...(enablePagination ? { pagination: true } : {}),
+        ...(toolProgress ? { toolProgress: true } : {}),
+        ...(parallelToolCalls ? { parallelToolCalls: true } : {}),
+        ...(compaction !== undefined
+          ? {
+              compaction:
+                typeof compaction === "boolean"
+                  ? { enabled: compaction }
+                  : compaction,
+            }
+          : {}),
       });
 
       const ctx: AppContext = {
@@ -641,6 +681,9 @@ export const AIChatWidget = React.forwardRef<
       forceProxy,
       disableBuiltinImageTool,
       enablePagination,
+      toolProgress,
+      parallelToolCalls,
+      compaction,
     ]);
 
     // Tear down MCP servers when this widget instance is replaced (ctx

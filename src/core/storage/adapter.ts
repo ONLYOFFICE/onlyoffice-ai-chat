@@ -94,6 +94,17 @@ export interface StorageAdapter {
   getContextFolders?(): Promise<ContextFolder[]>;
 
   /**
+   * List the rooms the user may connect to the conversation as a knowledge
+   * base, grouped by cloud account like {@link getContextFolders}. The
+   * connected rooms travel in `ActionArgs.knowledgeRooms`; the host scopes
+   * its knowledge search to them.
+   *
+   * Optional: a host without knowledge bases leaves it out and the menu
+   * shows no knowledge rows.
+   */
+  getKnowledgeFolders?(): Promise<ContextFolder[]>;
+
+  /**
    * List the skills configured in one room, identified by the `cloud` and
    * room `id` a {@link ContextFolder} carried — frontmatter only (`name`,
    * `description`), never the bodies. Read once a room is connected as

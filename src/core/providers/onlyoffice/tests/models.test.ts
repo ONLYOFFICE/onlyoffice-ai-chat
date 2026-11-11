@@ -30,6 +30,17 @@ describe("onlyoffice/models/listModels", () => {
     }
   });
 
+  it("carries the route's context_length as contextWindow", async () => {
+    modelsListMock.mockResolvedValueOnce({
+      data: [{ id: "a", context_length: 200000 }, { id: "b" }],
+    });
+    const out = await listModels({
+      baseUrl: "https://internal-llm",
+      apiKey: "k",
+    });
+    expect(out.map((m) => m.contextWindow)).toEqual([200000, undefined]);
+  });
+
   it("reads OpenRouter's reasoning object off each entry", async () => {
     modelsListMock.mockResolvedValueOnce({
       data: [

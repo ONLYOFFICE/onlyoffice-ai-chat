@@ -9,6 +9,7 @@ import type { ProfilePickerAction } from "../profile-picker-actions";
 import type { Profile } from "../../../../types";
 import { useEffortMenuItem } from "./effort-menu";
 import { usePermissionsMenuItem } from "./permissions-menu";
+import { useGatedOpen } from "../../../hooks/useGatedOpen";
 
 const SEPARATOR: DropDownItemProps = {
   text: "",
@@ -36,9 +37,37 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
     onProfilePickerSelect,
     modelSelectorArrowIcon,
     profilePickerReadOnly,
+    onProfilePickerOpen,
   } = useWidgetConfig();
-  const { useProfilesStore, selectCurrentChatProfile } = useStores();
+  const { useProfilesStore, useServersStore, selectCurrentChatProfile } =
+    useStores();
   const profiles = useProfilesStore((s) => s.profiles);
+  const ensureProfiles = useProfilesStore((s) => s.ensureProfiles);
+  const ensureReasoningLevel = useProfilesStore(
+    (s) => s.ensureReasoningLevel
+  );
+  const ensureToolPermissionMode = useServersStore(
+    (s) => s.ensureToolPermissionMode
+  );
+  // The menu opens once what it lists is there: the catalogue, the depth
+  // of the Effort row, the mode of the Permissions row and the host's
+  // own entries.
+  const ensureMenu = React.useCallback(
+    () =>
+      Promise.all([
+        ensureProfiles(),
+        ensureReasoningLevel(),
+        ensureToolPermissionMode(),
+        Promise.resolve(onProfilePickerOpen?.()),
+      ]),
+    [
+      ensureProfiles,
+      ensureReasoningLevel,
+      ensureToolPermissionMode,
+      onProfilePickerOpen,
+    ]
+  );
+  const gated = useGatedOpen(ensureMenu);
   const setSessionChatProfile = useProfilesStore(
     (s) => s.setSessionChatProfile
   );
@@ -209,6 +238,8 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
       maxWidth="min(var(--dropdown-model-selector-max-width), var(--radix-dropdown-menu-content-available-width))"
       className="h-[22px] ps-[4px] pe-0 rounded-[4px] hover:bg-[var(--icon-button-hover-background-color)] aria-expanded:bg-[var(--icon-button-hover-background-color)] text-[length:var(--chat-model-selector-font-size,var(--fs-12,12px))]"
       arrowIcon={modelSelectorArrowIcon ?? "arrow"}
+      open={gated.open}
+      onOpenChange={gated.onOpenChange}
       data-testid="model-selector"
     />
   );

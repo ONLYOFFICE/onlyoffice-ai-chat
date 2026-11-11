@@ -109,6 +109,18 @@ export interface ServersStoreState {
   initServers: () => Promise<void>;
   getTools: () => Promise<void>;
   /**
+   * {@link initServers} then {@link getTools}, once per tools entity: the
+   * first round, the attachments menu (web search) and the permissions row
+   * wait for it instead of the chat reading everything on mount.
+   */
+  ensureServers: () => Promise<void>;
+  /** The servers and tools of the current tools entity have been read. */
+  serversLoaded: boolean;
+  /** Reads the tool permission mode once; the Permissions row opens on it. */
+  ensureToolPermissionMode: () => Promise<void>;
+  /** The tool permission mode has been read. */
+  toolPermissionModeLoaded: boolean;
+  /**
    * The client-executed tool list for the next chat round, assembled
    * locally with no API round trip and tagged with each tool's
    * `serverType` so the engine can apply the persisted disabled map
@@ -310,10 +322,19 @@ export function createServersStore(deps: {
     );
   };
 
+  // Keyed by the entity it reads for: after `setToolsEntityId` switches
+  // entities mid-read, the next caller starts its own read instead of
+  // awaiting the previous entity's.
+  let ensureServersInFlight: {
+    entityId: string | undefined;
+    promise: Promise<void>;
+  } | null = null;
+
   // A host built before the mode existed answers the route with a 404:
   // keep the default and stop asking for the rest of this store's life.
   // A transient failure is rethrown like any other, so a flaky network
   // never downgrades the host.
+  let ensureModeInFlight: Promise<void> | null = null;
   let modeRouteMissing = false;
   const readMode = async (): Promise<ToolPermissionMode | null> => {
     if (modeRouteMissing) return null;
@@ -356,6 +377,7 @@ export function createServersStore(deps: {
     try {
       const mode = await readMode();
       if (mode !== null) store.setState({ toolPermissionMode: mode });
+      store.setState({ toolPermissionModeLoaded: true });
     } catch (error) {
       logger.error("Failed to read the tool permission mode:", error);
     }
@@ -374,6 +396,8 @@ export function createServersStore(deps: {
     systemTools: {},
     systemToolsErrors: {},
     registeredServers: [],
+    serversLoaded: false,
+    toolPermissionModeLoaded: false,
     disabledTools: {},
     toolPrefsScope: undefined,
     manageToolData: undefined,
@@ -387,7 +411,47 @@ export function createServersStore(deps: {
     setToolPrefsScope: (scope) => set({ toolPrefsScope: scope }),
 
     toolsEntityId: undefined,
-    setToolsEntityId: (entityId) => set({ toolsEntityId: entityId }),
+    setToolsEntityId: (entityId) => {
+      if (get().toolsEntityId === entityId) return;
+      // Another entity has its own servers and tools: read them again.
+      set({ toolsEntityId: entityId, serversLoaded: false });
+    },
+
+    ensureToolPermissionMode: () => {
+      if (get().toolPermissionModeLoaded) return Promise.resolve();
+      if (ensureModeInFlight) return ensureModeInFlight;
+      ensureModeInFlight = loadMode().finally(() => {
+        ensureModeInFlight = null;
+      });
+      return ensureModeInFlight;
+    },
+
+    ensureServers: () => {
+      if (get().serversLoaded) return Promise.resolve();
+      const forEntity = get().toolsEntityId;
+      if (
+        ensureServersInFlight &&
+        ensureServersInFlight.entityId === forEntity
+      ) {
+        return ensureServersInFlight.promise;
+      }
+      const promise = (async () => {
+        try {
+          await get().initServers();
+          await get().getTools();
+          if (get().toolsEntityId === forEntity) set({ serversLoaded: true });
+        } finally {
+          if (
+            ensureServersInFlight &&
+            ensureServersInFlight.entityId === forEntity
+          ) {
+            ensureServersInFlight = null;
+          }
+        }
+      })();
+      ensureServersInFlight = { entityId: forEntity, promise };
+      return promise;
+    },
 
     initServers: async () => {
       // Called without an await from the mount effects (`useServers`,

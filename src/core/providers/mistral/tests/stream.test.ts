@@ -146,7 +146,67 @@ describe("mistral/stream/getChoiceFromEvent", () => {
   });
 });
 
+describe("mistral/stream/handleToolCall — parallel calls", () => {
+  it("keeps every tool call of a delta, in order", () => {
+    const out = handleToolCall(
+      {
+        toolCalls: [
+          { id: "a", function: { name: "one", arguments: '{"x":1}' } },
+          { id: "b", function: { name: "two", arguments: { y: 2 } } },
+        ],
+      } as never,
+      createEmptyResponse()
+    );
+    expect(out.content).toEqual([
+      expect.objectContaining({
+        toolCallId: "a",
+        toolName: "one",
+        args: { x: 1 },
+      }),
+      expect.objectContaining({
+        toolCallId: "b",
+        toolName: "two",
+        args: { y: 2 },
+      }),
+    ]);
+  });
+});
+
 describe("mistral/stream/processStream", () => {
+  it("records nothing when the finishing chunk has no usage", async () => {
+    const out = await drain(
+      processStream(iter([makeEvent({ content: "hi" }), makeEvent({}, "stop")]))
+    );
+    const last = out[out.length - 1] as { responseMessage: ThreadMessageLike };
+    expect(last.responseMessage.metadata).toBeUndefined();
+  });
+
+  it("records the usage carried by the finishing chunk", async () => {
+    const finish = makeEvent({}, "stop") as unknown as {
+      data: { usage?: Record<string, number> };
+    };
+    finish.data.usage = {
+      promptTokens: 8,
+      completionTokens: 2,
+      totalTokens: 10,
+    };
+    const out = await drain(
+      processStream(
+        iter([
+          makeEvent({ content: "hi" }),
+          finish as unknown as CompletionEvent,
+        ])
+      )
+    );
+    const last = out[out.length - 1] as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.responseMessage.metadata?.steps).toEqual([
+      { usage: { promptTokens: 8, completionTokens: 2 } },
+    ]);
+  });
+
   it("yields snapshots and isEnd on finishReason", async () => {
     const out = await drain(
       processStream(iter([makeEvent({ content: "hi" }), makeEvent({}, "stop")]))

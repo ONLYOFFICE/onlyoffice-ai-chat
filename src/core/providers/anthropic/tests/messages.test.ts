@@ -141,6 +141,47 @@ describe("anthropic/messages/convertMessages", () => {
       ]);
     });
 
+    it("keeps a parallel round in one assistant and one user message", () => {
+      const call = (id: string, result?: string) => ({
+        type: "tool-call",
+        toolCallId: id,
+        toolName: "search",
+        args: { q: id },
+        argsText: "{}",
+        ...(result ? { result } : {}),
+      });
+      const out = convertMessages([
+        {
+          role: "assistant",
+          content: [
+            { type: "text", text: "looking" },
+            call("a", "ra"),
+            call("b", "rb"),
+            { type: "text", text: "both done" },
+            call("c", "rc"),
+          ],
+        } as ThreadMessageLike,
+      ]);
+      expect(out.map((m) => m.role)).toEqual([
+        "assistant",
+        "user",
+        "assistant",
+        "user",
+      ]);
+      const blocks = (m: (typeof out)[number]) =>
+        (
+          m.content as Array<{
+            type: string;
+            id?: string;
+            tool_use_id?: string;
+          }>
+        ).map((b) => b.id ?? b.tool_use_id ?? b.type);
+      expect(blocks(out[0])).toEqual(["text", "a", "b"]);
+      expect(blocks(out[1])).toEqual(["a", "b"]);
+      expect(blocks(out[2])).toEqual(["text", "c"]);
+      expect(blocks(out[3])).toEqual(["c"]);
+    });
+
     it("splits assistant+tool_use+tool_result across two wire messages", () => {
       const out = convertMessages([
         {

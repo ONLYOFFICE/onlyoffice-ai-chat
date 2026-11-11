@@ -400,6 +400,128 @@ async function* toStream(chunks: ChatCompletionChunk[]) {
 }
 
 describe("openai/stream/processStream", () => {
+  it("waits for the trailing usage chunk and records it as a step", async () => {
+    const usageChunk = {
+      id: "u",
+      object: "chat.completion.chunk",
+      created: 0,
+      model: "m",
+      choices: [],
+      usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 },
+    } as unknown as ChatCompletionChunk;
+    const out = await collect(
+      processStream(
+        toStream([createTextDeltaChunk("hi"), createFinishChunk(), usageChunk])
+      )
+    );
+    const last = out[out.length - 1] as unknown as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.isEnd).toBe(true);
+    expect(last.responseMessage.content).toEqual([
+      { type: "text", text: "hi" },
+    ]);
+    expect(last.responseMessage.metadata?.steps).toEqual([
+      { usage: { promptTokens: 20, completionTokens: 5 } },
+    ]);
+  });
+
+  it("accepts usage sent on the finish chunk itself", async () => {
+    const finishWithUsage = {
+      ...createFinishChunk(),
+      usage: { prompt_tokens: 4, completion_tokens: 1, total_tokens: 5 },
+    } as ChatCompletionChunk;
+    const out = await collect(
+      processStream(toStream([createTextDeltaChunk("hi"), finishWithUsage]))
+    );
+    const last = out[out.length - 1] as unknown as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.isEnd).toBe(true);
+    expect(last.responseMessage.metadata?.steps).toEqual([
+      { usage: { promptTokens: 4, completionTokens: 1 } },
+    ]);
+  });
+
+  it("stops reading once the usage chunk arrived", async () => {
+    const usageChunk = {
+      ...createFinishChunk(),
+      choices: [],
+      usage: { prompt_tokens: 4, completion_tokens: 1, total_tokens: 5 },
+    } as ChatCompletionChunk;
+    let pulledPastUsage = false;
+    async function* chatty(): AsyncGenerator<ChatCompletionChunk> {
+      yield createTextDeltaChunk("hi");
+      yield createFinishChunk();
+      yield usageChunk;
+      pulledPastUsage = true;
+      yield createTextDeltaChunk("ignored");
+    }
+    const out = await collect(processStream(chatty()));
+    expect(pulledPastUsage).toBe(false);
+    const last = out[out.length - 1] as unknown as {
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.responseMessage.content).toEqual([
+      { type: "text", text: "hi" },
+    ]);
+  });
+
+  it("does not emit a snapshot for the usage chunk and ignores its null usage frames", async () => {
+    const nullUsage = {
+      ...createFinishChunk(),
+      choices: [],
+      usage: null,
+    } as unknown as ChatCompletionChunk;
+    const out = await collect(
+      processStream(
+        toStream([createTextDeltaChunk("hi"), createFinishChunk(), nullUsage])
+      )
+    );
+    // One snapshot for the text, then the terminal frame — nothing for
+    // the finish chunk or the empty trailer.
+    expect(out).toHaveLength(2);
+    const last = out[out.length - 1] as unknown as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.isEnd).toBe(true);
+    expect(last.responseMessage.metadata).toBeUndefined();
+  });
+
+  it("keeps a finished reply when the hang-up lands while waiting for usage", async () => {
+    const ac = new AbortController();
+    async function* done(): AsyncGenerator<ChatCompletionChunk> {
+      yield createTextDeltaChunk("Done.");
+      yield createFinishChunk();
+      ac.abort();
+    }
+    const out = await collect(processStream(done(), ac.signal));
+    const last = out[out.length - 1] as unknown as {
+      isEnd: true;
+      responseMessage: { status?: { reason: string }; content: unknown };
+    };
+    expect(last.isEnd).toBe(true);
+    expect(last.responseMessage.status).toBeUndefined();
+    expect(last.responseMessage.content).toEqual([
+      { type: "text", text: "Done." },
+    ]);
+  });
+
+  it("still ends cleanly when a backend sends no usage chunk", async () => {
+    const out = await collect(
+      processStream(toStream([createTextDeltaChunk("hi"), createFinishChunk()]))
+    );
+    const last = out[out.length - 1] as unknown as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.isEnd).toBe(true);
+    expect(last.responseMessage.metadata).toBeUndefined();
+  });
+
   it("yields snapshots then a terminal isEnd on finish", async () => {
     const out = await collect(
       processStream(toStream([createTextDeltaChunk("hi"), createFinishChunk()]))

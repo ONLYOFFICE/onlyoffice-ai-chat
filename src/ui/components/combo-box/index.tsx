@@ -41,6 +41,10 @@ export type ComboBoxProps = {
    * `<id>-search-input`. Defaults to `"combo-box"`.
    */
   "data-testid"?: string;
+  /** Controlled open state; the combo box keeps its own when left out. */
+  open?: boolean;
+  /** Fired when the trigger asks to open or the panel to close. */
+  onOpenChange?: (open: boolean) => void;
 };
 
 const ComboBox = ({
@@ -60,8 +64,11 @@ const ComboBox = ({
   arrowIcon,
   navigation,
   "data-testid": dataTestId = "combo-box",
+  open,
+  onOpenChange,
 }: ComboBoxProps) => {
-  const [isOpen, setIsOpen] = React.useState(false);
+  const [ownOpen, setOwnOpen] = React.useState(false);
+  const isOpen = open ?? ownOpen;
   const [searchQuery, setSearchQuery] = React.useState("");
   const { comboBoxArrowIcon } = useWidgetConfig();
   // Explicit prop wins (e.g. the model selector passes its own icon), then
@@ -70,7 +77,8 @@ const ComboBox = ({
 
   const handleOpenChange = (next: boolean) => {
     if (!next) setSearchQuery("");
-    setIsOpen(next);
+    if (open === undefined) setOwnOpen(next);
+    onOpenChange?.(next);
   };
 
   const visibleItems =
@@ -102,6 +110,7 @@ const ComboBox = ({
 
   return (
     <DropdownMenu
+      open={isOpen}
       onOpenChange={handleOpenChange}
       trigger={
         <div

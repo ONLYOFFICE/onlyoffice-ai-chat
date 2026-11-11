@@ -120,6 +120,7 @@ export const EditModelCard = ({
         reasoning: selectedModel?.reasoning ?? profile.reasoning,
         reasoningSupport:
           selectedModel?.reasoningSupport ?? profile.reasoningSupport,
+        contextWindow: selectedModel?.contextWindow ?? profile.contextWindow,
         isCloudProvider: values.isCloudProvider,
       });
     } catch (e) {

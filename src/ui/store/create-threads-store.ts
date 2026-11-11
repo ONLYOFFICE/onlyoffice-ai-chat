@@ -47,6 +47,13 @@ export interface ThreadsStoreState {
    */
   initThreads: (entityId?: string) => Promise<void>;
   /**
+   * Loads the list once for `entityId` (see {@link initThreads}); later
+   * calls for the same scope resolve at once. The history opens on it.
+   */
+  ensureThreads: (entityId?: string) => Promise<void>;
+  /** The list of the current scope has been read. */
+  threadsLoaded: boolean;
+  /**
    * True when the last loaded page was full, i.e. storage may hold more
    * threads than are currently in {@link threads}. Always `false` with
    * pagination disabled (the full list is loaded up front).
@@ -189,6 +196,7 @@ export function createThreadsStore(deps: {
   // Scope of the currently loaded list — `loadMoreThreads` must page
   // within the same entity `initThreads` was called with.
   let loadedEntityId: string | undefined;
+  let ensureThreadsInFlight: Promise<void> | null = null;
   // Coalesces concurrent `loadMoreThreads` callers onto ONE in-flight
   // page fetch. Returning the shared promise (instead of bailing out
   // early) is load-bearing: `ensureAllThreads` loops `while (hasMore)
@@ -218,12 +226,28 @@ export function createThreadsStore(deps: {
   return create<ThreadsStoreState>((set, get) => ({
     threadId: "",
     threads: [],
+    threadsLoaded: false,
     _draftEpoch: 0,
     hasMoreThreads: false,
     isLoadingMoreThreads: false,
     searchResults: null,
     hasMoreSearchResults: false,
     isSearchLoading: false,
+
+    ensureThreads: (entityId) => {
+      if (get().threadsLoaded && loadedEntityId === entityId) {
+        return Promise.resolve();
+      }
+      if (ensureThreadsInFlight && loadedEntityId === entityId) {
+        return ensureThreadsInFlight;
+      }
+      ensureThreadsInFlight = get()
+        .initThreads(entityId)
+        .finally(() => {
+          ensureThreadsInFlight = null;
+        });
+      return ensureThreadsInFlight;
+    },
 
     initThreads: async (entityId) => {
       loadedEntityId = entityId;
@@ -234,12 +258,13 @@ export function createThreadsStore(deps: {
       try {
         if (!paginated()) {
           const threads = await api.threads.list(entityId);
-          set({ threads, hasMoreThreads: false });
+          set({ threads, threadsLoaded: true, hasMoreThreads: false });
           return;
         }
         const page = await api.threads.list(entityId, PAGE_SIZE);
         set({
           threads: page,
+          threadsLoaded: true,
           // A full page means storage may hold more; a longer page means a
           // legacy backend ignored `count` and returned everything.
           hasMoreThreads: page.length === PAGE_SIZE,

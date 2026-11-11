@@ -17,6 +17,10 @@ export type ContextEngineMethod = {
  */
 export const DEFAULT_CONTEXT_ROUTES: Record<ContextEngineMethod, RouteSpec> = {
   getContextFolders: { method: "GET", path: "context/get-context-folders" },
+  getKnowledgeFolders: {
+    method: "GET",
+    path: "context/get-knowledge-folders",
+  },
   getRoomSkills: {
     method: "GET",
     path: "context/get-room-skills",

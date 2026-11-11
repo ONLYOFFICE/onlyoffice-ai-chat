@@ -17,6 +17,11 @@ import type {
 import type { SendMessageSyncArgs } from "../../../shared/send-message-sync-args";
 import { AbstractBaseProvider } from "../base";
 import { extractErrorMessage, getErrorStatus, ProviderErrors } from "../errors";
+import {
+  withMessagesCacheControl,
+  withSystemCacheControl,
+  withToolsCacheControl,
+} from "./cache-control";
 import { createAnthropicClient } from "./client";
 import { anthropicInfo } from "./info";
 import { getAnthropicReasoningSupport } from "./reasoning";
@@ -66,6 +71,16 @@ async function createWithThinking<T>(
   }
 }
 
+/**
+ * Anthropic's native Messages API client.
+ *
+ * Every request carries prompt-caching breakpoints (see
+ * `./cache-control.ts`): a chat round marks the tool list, the system
+ * prompt and the last message; a one-shot call marks the system prompt
+ * only. Claude reuses a cached prefix only when the request marks it; the
+ * markers are pure additions, so a proxy that ignores them sees an
+ * otherwise unchanged request.
+ */
 class AnthropicProvider extends AbstractBaseProvider {
   protected client: Anthropic;
 
@@ -75,7 +90,8 @@ class AnthropicProvider extends AbstractBaseProvider {
   }
 
   async *sendMessage(args: SendMessageArgs): AsyncGenerator<SendMessageResult> {
-    const { messages, model, systemPrompt, tools, signal } = args;
+    const { messages, model, systemPrompt, tools, parallelToolCalls, signal } =
+      args;
     const support = this.reasoningSupportFor(
       model,
       getAnthropicReasoningSupport
@@ -83,7 +99,7 @@ class AnthropicProvider extends AbstractBaseProvider {
     const level = effectiveReasoningLevel(resolveReasoningLevel(args), support);
 
     try {
-      const convertedTools = convertTools(tools ?? []);
+      const convertedTools = withToolsCacheControl(convertTools(tools ?? []));
 
       const stream = await createWithThinking(
         model,
@@ -92,14 +108,17 @@ class AnthropicProvider extends AbstractBaseProvider {
         (thinking) =>
           this.client.messages.create(
             {
-              messages: convertMessages(messages),
+              messages: withMessagesCacheControl(convertMessages(messages)),
               model,
-              system: systemPrompt,
+              system: withSystemCacheControl(systemPrompt),
               tools: convertedTools.length > 0 ? convertedTools : undefined,
               stream: true,
               max_tokens: level !== "off" ? THINKING_MAX_TOKENS : 30000,
               ...(convertedTools.length > 0 && {
-                tool_choice: { disable_parallel_tool_use: true, type: "auto" },
+                tool_choice: {
+                  disable_parallel_tool_use: parallelToolCalls !== true,
+                  type: "auto",
+                },
               }),
               ...thinking,
             },
@@ -133,7 +152,11 @@ class AnthropicProvider extends AbstractBaseProvider {
         this.client.messages.create(
           {
             model,
-            system: systemPrompt,
+            // One-shot actions share one static prompt across calls, so the
+            // prefix is worth caching. The message itself is never resent,
+            // so it carries no breakpoint: a cache write nothing reads back
+            // is billed at a premium for nothing.
+            system: withSystemCacheControl(systemPrompt),
             messages: convertMessages(messages),
             // Thinking needs headroom above its own budget for the visible reply.
             max_tokens: level !== "off" ? THINKING_MAX_TOKENS : 4096,

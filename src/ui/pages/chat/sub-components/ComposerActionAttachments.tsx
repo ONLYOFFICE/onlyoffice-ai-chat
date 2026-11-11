@@ -12,6 +12,7 @@ import {
   isSupportedImagePath,
 } from "../../../../shared/attachment-formats";
 import { useStores } from "../../../store/context";
+import { useGatedOpen } from "../../../hooks/useGatedOpen";
 import { useWidgetConfig } from "../../../../widget-config";
 import logger from "../../../../shared/logger";
 
@@ -33,7 +34,6 @@ const hasPath = (
 
 const ComposerActionAttachment = () => {
   const { DropdownMenu, IconButton, TooltipIconButton } = useComponents();
-  const [isOpen, setIsOpen] = React.useState(false);
   const imageInputRef = React.useRef<HTMLInputElement>(null);
   const platform = usePlatform();
   const { eventBus } = useToolsContext();
@@ -48,6 +48,11 @@ const ComposerActionAttachment = () => {
     (s) => s.failPendingAttachments
   );
   const changeToolStatus = useServersStore((s) => s.changeToolStatus);
+  const ensureServers = useServersStore((s) => s.ensureServers);
+  // The menu shows the web-search toggle: it opens once the servers and
+  // the disabled map are read.
+  const { open: isOpen, onOpenChange: onGatedOpenChange } =
+    useGatedOpen(ensureServers);
   const webSearchEnabled = useServersStore((s) => s.webSearchEnabled);
   const disabledTools = useServersStore((s) => s.disabledTools);
 
@@ -58,9 +63,7 @@ const ComposerActionAttachment = () => {
   const { composerActions, addLocalImageEnabled, attachFilesByPath } =
     useWidgetConfig();
 
-  const onOpenChange = (open: boolean) => {
-    setIsOpen(open);
-  };
+  const onOpenChange = onGatedOpenChange;
 
   const selectRecentFile = React.useCallback(
     async (path: string, type: number) => {
