@@ -796,6 +796,59 @@ describe("createServersStore", () => {
     });
   });
 
+  describe("ensureServers — entity switched A→B→A mid-read", () => {
+    // Every servers read hangs until released by hand, in call order.
+    const setup = () => {
+      const deps = makeDeps();
+      const releases: ((v: Record<string, unknown>) => void)[] = [];
+      deps.api.tools.listCustomServers = vi.fn(
+        () =>
+          new Promise<Record<string, unknown>>((r) => {
+            releases.push(r);
+          })
+      ) as unknown as typeof deps.api.tools.listCustomServers;
+      const s = createServersStore(deps);
+      const first = s.getState().ensureServers();
+      s.getState().setToolsEntityId("agent-b");
+      const second = s.getState().ensureServers();
+      s.getState().setToolsEntityId(undefined);
+      const third = s.getState().ensureServers();
+      expect(releases).toHaveLength(3);
+      return { deps, s, releases, first, second, third };
+    };
+    const servers = (name: string) => ({ [name]: { command: "x" } });
+
+    it("marks the servers loaded only once the latest read settles", async () => {
+      const { s, releases, first, second, third } = setup();
+      releases[0](servers("a-old"));
+      releases[1](servers("b"));
+      await Promise.all([first, second]);
+      expect(s.getState().serversLoaded).toBe(false);
+      expect(s.getState().registeredServers).toEqual([]);
+
+      releases[2](servers("a-new"));
+      await third;
+      expect(s.getState().serversLoaded).toBe(true);
+      expect(s.getState().registeredServers).toEqual(["a-new"]);
+    });
+
+    it("keeps the latest answer when an older read settles after it", async () => {
+      const { deps, s, releases, first, second, third } = setup();
+      releases[2](servers("a-new"));
+      await third;
+      releases[1](servers("b"));
+      releases[0](servers("a-old"));
+      await Promise.all([first, second]);
+
+      expect(s.getState().serversLoaded).toBe(true);
+      expect(s.getState().registeredServers).toEqual(["a-new"]);
+      expect(deps.servers.setCustomServers).toHaveBeenCalledTimes(1);
+      expect(deps.servers.setCustomServers).toHaveBeenLastCalledWith({
+        mcpServers: servers("a-new"),
+      });
+    });
+  });
+
   describe("ensureToolPermissionMode", () => {
     it("reads the mode once and dedupes concurrent calls", async () => {
       const deps = makeDeps({ toolPermissionMode: "allow" });
