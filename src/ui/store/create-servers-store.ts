@@ -399,8 +399,53 @@ export function createServersStore(deps: {
   // as MCP servers connect), each of which fans out to three reads. While one run is active, extra calls flag a
   // single trailing re-run so the final state still reflects the latest
   // tools (an MCP server that connected mid-run) without a fetch per event.
-  let toolsInFlight: Promise<void> | null = null;
+  // Resolves to whether the (last) read succeeded: `ensureServers` marks
+  // the servers loaded only on success, so a failed read is retried.
+  let toolsInFlight: Promise<boolean> | null = null;
   let toolsDirty = false;
+
+  // `initServers` / `getTools` and the success flag `ensureServers` needs.
+  const readServers = async (): Promise<boolean> => {
+    // Called without an await from the mount effects (`useServers`,
+    // `useEnsureTools`) — see `reportStoreError`.
+    try {
+      const [registeredServers] = await Promise.all([
+        loadAndStartCustomServers(),
+        loadMode(),
+      ]);
+      if (registeredServers) store.setState({ registeredServers });
+      return true;
+    } catch (error) {
+      reportStoreError(callbacksManager, "servers:init", error);
+      return false;
+    }
+  };
+
+  const readTools = (): Promise<boolean> => {
+    if (toolsInFlight) {
+      toolsDirty = true;
+      return toolsInFlight;
+    }
+    toolsInFlight = (async () => {
+      try {
+        do {
+          toolsDirty = false;
+          const result = await buildToolsList();
+          store.setState(result);
+        } while (toolsDirty);
+        return true;
+      } catch (error) {
+        // Called without an await from the mount effects and from the
+        // `tools-changed` bus handler — see `reportStoreError`. The last
+        // known tool list stays in place.
+        reportStoreError(callbacksManager, "tools:list", error);
+        return false;
+      } finally {
+        toolsInFlight = null;
+      }
+    })();
+    return toolsInFlight;
+  };
 
   const store = create<ServersStoreState>((set, get) => ({
     servers: {},
@@ -450,9 +495,13 @@ export function createServersStore(deps: {
       const call = ++lastEnsureServersCall;
       const promise = (async () => {
         try {
-          await get().initServers();
-          await get().getTools();
+          const serversRead = await readServers();
+          const toolsRead = await readTools();
+          // A failed read was reported and leaves the servers unloaded, so
+          // the next `ensureServers` (next round, menu open) tries again.
           if (
+            serversRead &&
+            toolsRead &&
             call === lastEnsureServersCall &&
             get().toolsEntityId === forEntity
           ) {
@@ -469,41 +518,11 @@ export function createServersStore(deps: {
     },
 
     initServers: async () => {
-      // Called without an await from the mount effects (`useServers`,
-      // `useEnsureTools`) — see `reportStoreError`.
-      try {
-        const [registeredServers] = await Promise.all([
-          loadAndStartCustomServers(),
-          loadMode(),
-        ]);
-        if (registeredServers) set({ registeredServers });
-      } catch (error) {
-        reportStoreError(callbacksManager, "servers:init", error);
-      }
+      await readServers();
     },
 
-    getTools: () => {
-      if (toolsInFlight) {
-        toolsDirty = true;
-        return toolsInFlight;
-      }
-      toolsInFlight = (async () => {
-        try {
-          do {
-            toolsDirty = false;
-            const result = await buildToolsList();
-            set(result);
-          } while (toolsDirty);
-        } catch (error) {
-          // Called without an await from the mount effects and from the
-          // `tools-changed` bus handler — see `reportStoreError`. The last
-          // known tool list stays in place.
-          reportStoreError(callbacksManager, "tools:list", error);
-        } finally {
-          toolsInFlight = null;
-        }
-      })();
-      return toolsInFlight;
+    getTools: async () => {
+      await readTools();
     },
 
     getUserTools: () => buildUserTools(),
