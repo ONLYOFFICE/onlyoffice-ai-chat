@@ -68,12 +68,19 @@ import type { DropDownItemProps } from "../../../components/dropdown-item/DropDo
 
 const closeMenu = vi.fn();
 
-const renderMenus = (config: WidgetConfig = {}) =>
-  renderHook(() => useSourceMenus(closeMenu), {
+// The built-in lists start their engine read on mount; the rows are read
+// once it has landed.
+const renderMenus = async (config: WidgetConfig = {}) => {
+  const { result } = renderHook(() => useSourceMenus(closeMenu), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <WidgetConfigProvider config={config}>{children}</WidgetConfigProvider>
     ),
-  }).result.current;
+  });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  return result.current;
+};
 
 const texts = (rows: DropDownItemProps[] | undefined) =>
   (rows ?? []).map((row) => (row.isSeparator ? "|" : row.text));
@@ -98,8 +105,8 @@ describe("useSourceMenus", () => {
   });
 
   describe("host lists", () => {
-    it("lists the host's rows under Skill sets, ticked as the host says", () => {
-      const { skills } = renderMenus({
+    it("lists the host's rows under Skill sets, ticked as the host says", async () => {
+      const { skills } = await renderMenus({
         composerSkills: [
           { id: "a", text: "Legal", checked: true, icon: "btn-rename" },
           { id: "b", text: "Sales" },
@@ -119,7 +126,7 @@ describe("useSourceMenus", () => {
 
     it("closes the menu and runs the row's click", async () => {
       const onClick = vi.fn();
-      const { knowledge } = renderMenus({
+      const { knowledge } = await renderMenus({
         composerKnowledge: [{ id: "a", text: "Wiki", onClick }],
       });
       expect(knowledge?.text).toBe("KnowledgeBases");
@@ -130,7 +137,7 @@ describe("useSourceMenus", () => {
     });
 
     it("logs a row whose click fails", async () => {
-      const { dataSources } = renderMenus({
+      const { dataSources } = await renderMenus({
         composerDataSources: [
           {
             id: "a",
@@ -147,7 +154,7 @@ describe("useSourceMenus", () => {
 
     it("opens a second level and stops there", async () => {
       const leaf = vi.fn();
-      const { skills } = renderMenus({
+      const { skills } = await renderMenus({
         composerSkills: [
           {
             id: "group",
@@ -178,15 +185,15 @@ describe("useSourceMenus", () => {
       expect(closeMenu).toHaveBeenCalledTimes(1);
     });
 
-    it("treats an empty second level as a leaf", () => {
-      const { skills } = renderMenus({
+    it("treats an empty second level as a leaf", async () => {
+      const { skills } = await renderMenus({
         composerSkills: [{ id: "a", text: "A", items: [] }],
       });
       expect(skills?.subMenu?.[0].subMenu).toBeUndefined();
     });
 
-    it("drops separators at the edges and doubled ones", () => {
-      const { skills } = renderMenus({
+    it("drops separators at the edges and doubled ones", async () => {
+      const { skills } = await renderMenus({
         composerSkills: [
           { id: "s0", text: "", isSeparator: true },
           { id: "a", text: "A" },
@@ -199,8 +206,8 @@ describe("useSourceMenus", () => {
       expect(texts(skills?.subMenu)).toEqual(["A", "|", "B"]);
     });
 
-    it("drops a run of separators at the end", () => {
-      const { skills } = renderMenus({
+    it("drops a run of separators at the end", async () => {
+      const { skills } = await renderMenus({
         composerSkills: [
           { id: "a", text: "A" },
           { id: "s1", text: "", isSeparator: true },
@@ -210,8 +217,8 @@ describe("useSourceMenus", () => {
       expect(texts(skills?.subMenu)).toEqual(["A"]);
     });
 
-    it("drops a section the host passes empty, and reads nothing", () => {
-      const { skills, knowledge, dataSources } = renderMenus({
+    it("drops a section the host passes empty, and reads nothing", async () => {
+      const { skills, knowledge, dataSources } = await renderMenus({
         composerSkills: [],
         composerKnowledge: [],
         composerDataSources: [],
@@ -223,8 +230,8 @@ describe("useSourceMenus", () => {
       expect(mockFetchKnowledgeFolders).not.toHaveBeenCalled();
     });
 
-    it("drops every section while the host hides the composer context", () => {
-      const { skills, knowledge, dataSources } = renderMenus({
+    it("drops every section while the host hides the composer context", async () => {
+      const { skills, knowledge, dataSources } = await renderMenus({
         hideComposerContext: true,
         composerSkills: [{ id: "a", text: "A" }],
         composerKnowledge: [{ id: "b", text: "B" }],
@@ -241,10 +248,10 @@ describe("useSourceMenus", () => {
     const legal = { id: "1", name: "Legal" };
     const sales = { id: "2", name: "Sales" };
 
-    it("lists the engine's rooms per cloud, ticks the connected ones and switches them", () => {
+    it("lists the engine's rooms per cloud, ticks the connected ones and switches them", async () => {
       mockClouds.contextFolders = [{ cloud: "c1", rooms: [legal, sales] }];
       mockClouds.selectedContextFolders = [{ cloud: "c1", room: legal }];
-      const { skills } = renderMenus();
+      const { skills } = await renderMenus();
       expect(mockFetchContextFolders).toHaveBeenCalledTimes(1);
 
       const cloud = skills?.subMenu?.[0];
@@ -259,23 +266,23 @@ describe("useSourceMenus", () => {
       expect(closeMenu).toHaveBeenCalledTimes(2);
     });
 
-    it("lists the rooms at the first level without the clouds", () => {
+    it("lists the rooms at the first level without the clouds", async () => {
       mockClouds.contextFolders = [{ cloud: "c1", rooms: [legal, sales] }];
-      const { skills } = renderMenus({ hideContextClouds: true });
+      const { skills } = await renderMenus({ hideContextClouds: true });
       expect(texts(skills?.subMenu)).toEqual(["Legal", "Sales"]);
     });
 
-    it("keeps a connected room the list no longer offers", () => {
+    it("keeps a connected room the list no longer offers", async () => {
       mockClouds.selectedContextFolders = [{ cloud: "c1", room: legal }];
-      const { skills } = renderMenus({ hideContextClouds: true });
+      const { skills } = await renderMenus({ hideContextClouds: true });
       expect(texts(skills?.subMenu)).toEqual(["Legal"]);
       expect(skills?.subMenu?.[0].checked).toBe(true);
     });
 
-    it("does not disconnect with hideContextRoomDisconnect", () => {
+    it("does not disconnect with hideContextRoomDisconnect", async () => {
       mockClouds.contextFolders = [{ cloud: "c1", rooms: [legal] }];
       mockClouds.selectedContextFolders = [{ cloud: "c1", room: legal }];
-      const { skills } = renderMenus({
+      const { skills } = await renderMenus({
         hideContextClouds: true,
         hideContextRoomDisconnect: true,
       });
@@ -283,13 +290,39 @@ describe("useSourceMenus", () => {
       expect(mockDeselectContextFolder).not.toHaveBeenCalled();
     });
 
-    it("has no row with no rooms to offer", () => {
-      expect(renderMenus().skills).toBeNull();
+    it("is a disabled row that opens nothing while the rooms are being read", async () => {
+      let release!: () => void;
+      mockFetchContextFolders.mockImplementationOnce(
+        () =>
+          new Promise<void>((r) => {
+            release = r;
+          })
+      );
+      mockClouds.contextFolders = [{ cloud: "c1", rooms: [legal] }];
+      const { result } = renderHook(() => useSourceMenus(closeMenu));
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(result.current.skills).toMatchObject({
+        text: "SkillSets",
+        disabled: true,
+      });
+      expect(result.current.skills?.subMenu).toBeUndefined();
+      await act(async () => {
+        release();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(result.current.skills?.disabled).toBeUndefined();
+      expect(result.current.skills?.subMenu).toHaveLength(1);
     });
 
-    it("opens the host's picker straight from the row while nothing is connected", () => {
+    it("has no row with no rooms to offer", async () => {
+      expect((await renderMenus()).skills).toBeNull();
+    });
+
+    it("opens the host's picker straight from the row while nothing is connected", async () => {
       const onPickContextRooms = vi.fn();
-      const { skills } = renderMenus({ onPickContextRooms });
+      const { skills } = await renderMenus({ onPickContextRooms });
       expect(mockFetchContextFolders).not.toHaveBeenCalled();
       expect(skills?.subMenu).toBeUndefined();
       click(skills ?? undefined);
@@ -297,11 +330,14 @@ describe("useSourceMenus", () => {
       expect(onPickContextRooms).toHaveBeenCalledTimes(1);
     });
 
-    it("lists the connected rooms, the host's picker and the way out", () => {
+    it("lists the connected rooms, the host's picker and the way out", async () => {
       const onPickContextRooms = vi.fn();
       const onOpenContextRoom = vi.fn();
       mockClouds.selectedContextFolders = [{ cloud: "c1", room: legal }];
-      const { skills } = renderMenus({ onPickContextRooms, onOpenContextRoom });
+      const { skills } = await renderMenus({
+        onPickContextRooms,
+        onOpenContextRoom,
+      });
       expect(texts(skills?.subMenu)).toEqual([
         "Legal",
         "|",
@@ -320,22 +356,24 @@ describe("useSourceMenus", () => {
   describe("built-in Knowledge bases", () => {
     const wiki = { id: "7", name: "Wiki" };
 
-    it("lists the engine's bases at the first level and switches them", () => {
+    it("lists the engine's bases at the first level and switches them", async () => {
       mockClouds.knowledgeFolders = [{ cloud: "c1", rooms: [wiki] }];
-      const { knowledge } = renderMenus();
+      const { knowledge } = await renderMenus();
       expect(mockFetchKnowledgeFolders).toHaveBeenCalledTimes(1);
       expect(texts(knowledge?.subMenu)).toEqual(["Wiki"]);
       click(knowledge?.subMenu?.[0]);
       expect(mockSelectKnowledgeFolder).toHaveBeenCalledWith("c1", wiki);
     });
 
-    it("offers only the way out once the picker is switched off", () => {
+    it("offers only the way out once the picker is switched off", async () => {
       mockClouds.knowledgeFolders = [{ cloud: "c1", rooms: [wiki] }];
-      expect(renderMenus({ hideKnowledgePicker: true }).knowledge).toBeNull();
+      expect(
+        (await renderMenus({ hideKnowledgePicker: true })).knowledge
+      ).toBeNull();
       expect(mockFetchKnowledgeFolders).not.toHaveBeenCalled();
 
       mockClouds.selectedKnowledgeFolders = [{ cloud: "c1", room: wiki }];
-      const { knowledge } = renderMenus({
+      const { knowledge } = await renderMenus({
         hideKnowledgePicker: true,
         onPickKnowledgeRooms: vi.fn(),
       });
@@ -346,8 +384,8 @@ describe("useSourceMenus", () => {
       ]);
     });
 
-    it("has no row with the picker switched off and nothing connected", () => {
-      const { knowledge } = renderMenus({
+    it("has no row with the picker switched off and nothing connected", async () => {
+      const { knowledge } = await renderMenus({
         hideKnowledgePicker: true,
         onPickKnowledgeRooms: vi.fn(),
       });
@@ -358,30 +396,30 @@ describe("useSourceMenus", () => {
   describe("built-in Data sources", () => {
     const folder = { id: "9", name: "Reports" };
 
-    it("has no row without a folder or a picker", () => {
-      expect(renderMenus().dataSources).toBeNull();
+    it("has no row without a folder or a picker", async () => {
+      expect((await renderMenus()).dataSources).toBeNull();
     });
 
-    it("opens the host's folder picker from the row", () => {
+    it("opens the host's folder picker from the row", async () => {
       const onPickFolderContext = vi.fn();
-      const { dataSources } = renderMenus({ onPickFolderContext });
+      const { dataSources } = await renderMenus({ onPickFolderContext });
       click(dataSources ?? undefined);
       expect(onPickFolderContext).toHaveBeenCalledTimes(1);
     });
 
-    it("labels the connected folder with its path when it has one", () => {
+    it("labels the connected folder with its path when it has one", async () => {
       mockClouds.selectedFolderContext = {
         cloud: "c1",
         room: { ...folder, path: "My documents/Reports" } as typeof folder,
       };
-      const { dataSources } = renderMenus();
+      const { dataSources } = await renderMenus();
       expect(dataSources?.subMenu?.[0].text).toBe("My documents/Reports");
     });
 
-    it("lists the connected folder, the picker and the way out", () => {
+    it("lists the connected folder, the picker and the way out", async () => {
       mockClouds.selectedFolderContext = { cloud: "c1", room: folder };
       const onOpenFolderContext = vi.fn();
-      const { dataSources } = renderMenus({
+      const { dataSources } = await renderMenus({
         onPickFolderContext: vi.fn(),
         onOpenFolderContext,
       });

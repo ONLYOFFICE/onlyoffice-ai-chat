@@ -41,12 +41,15 @@ let mockSourceMenus: {
   dataSources: MockRow | null;
 } = { skills: null, knowledge: null, dataSources: null };
 let mockMenuClose: (() => void) | undefined;
+let mockPromptsLoading = false;
+let mockPromptsLoaded = false;
 
 // The Prompts row and the source rows have tests of their own; here they
 // are stand-ins, so the menu's grouping and closing can be checked.
 vi.mock("../sub-components/ComposerActionPrompts", () => ({
-  usePromptsMenu: (closeMenu: () => void) => {
+  usePromptsMenu: (closeMenu: () => void, loading: boolean) => {
     mockMenuClose = closeMenu;
+    mockPromptsLoading = loading;
     return {
       item: mockPromptsItem,
       dialogs: <div data-testid="prompts-dialogs" />,
@@ -101,7 +104,10 @@ vi.mock("../../../store/context", () => ({
       return typeof selector === "function" ? selector(state) : state;
     },
     usePromptsStore: (selector?: (s: unknown) => unknown) => {
-      const state = { ensurePrompts: mockEnsurePrompts };
+      const state = {
+        ensurePrompts: mockEnsurePrompts,
+        promptsLoaded: mockPromptsLoaded,
+      };
       return typeof selector === "function" ? selector(state) : state;
     },
     useProfilesStore: (selector?: (s: unknown) => unknown) => {
@@ -268,6 +274,8 @@ describe("ComposerActionAttachment", () => {
     mockPromptsItem = null;
     mockSourceMenus = { skills: null, knowledge: null, dataSources: null };
     mockMenuClose = undefined;
+    mockPromptsLoading = false;
+    mockPromptsLoaded = false;
     mockEnsureServers.mockImplementation(() => Promise.resolve());
     mockEnsurePrompts.mockImplementation(() => Promise.resolve());
   });
@@ -317,8 +325,8 @@ describe("ComposerActionAttachment", () => {
       expect(screen.getByTestId("prompts-dialogs")).toBeInTheDocument();
     });
 
-    it("opens once the prompts are read, without waiting for the servers", async () => {
-      // A tools read that never settles must not keep the menu shut.
+    it("opens at once and keeps the Prompts row disabled until the prompts are read", async () => {
+      // Reads that never settle must not keep the menu shut.
       mockEnsureServers.mockImplementation(() => new Promise<void>(() => {}));
       let release!: () => void;
       mockEnsurePrompts.mockImplementation(
@@ -330,21 +338,27 @@ describe("ComposerActionAttachment", () => {
       render(<ComposerActionAttachment />);
       const menu = () =>
         screen.getByTestId("dropdown-menu").getAttribute("data-open");
-      await act(async () => {
-        mockOnOpenChange?.(true);
-        await new Promise((r) => setTimeout(r, 0));
-      });
+      act(() => mockOnOpenChange?.(true));
+      expect(menu()).toBe("true");
       expect(mockEnsureServers).toHaveBeenCalledTimes(1);
       expect(mockEnsurePrompts).toHaveBeenCalledTimes(1);
-      expect(menu()).toBe("false");
+      expect(mockPromptsLoading).toBe(true);
       await act(async () => {
         release();
         await new Promise((r) => setTimeout(r, 0));
       });
-      expect(menu()).toBe("true");
+      expect(mockPromptsLoading).toBe(false);
       // A pick inside a flyout closes the whole menu through this.
       act(() => mockMenuClose?.());
       expect(menu()).toBe("false");
+    });
+
+    it("does not read the prompts again once they are loaded", () => {
+      mockPromptsLoaded = true;
+      render(<ComposerActionAttachment />);
+      act(() => mockOnOpenChange?.(true));
+      expect(mockEnsurePrompts).not.toHaveBeenCalled();
+      expect(mockPromptsLoading).toBe(false);
     });
   });
 

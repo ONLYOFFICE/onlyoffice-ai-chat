@@ -18,7 +18,9 @@ vi.mock("@radix-ui/react-dropdown-menu", () => ({
         className,
         onMouseEnter,
         dir,
+        disabled,
       }: {
+        disabled?: boolean;
         children: React.ReactNode;
         onSelect?: (e: Event) => void;
         onClick?: (e: React.MouseEvent) => void;
@@ -31,6 +33,7 @@ vi.mock("@radix-ui/react-dropdown-menu", () => ({
       <div
         ref={ref}
         role="menuitem"
+        data-disabled={disabled ? "" : undefined}
         className={className}
         dir={dir}
         // Mirrors Radix: the consumer's onClick runs first and a
@@ -656,6 +659,15 @@ describe("DropDownItem", () => {
     expect(onClick).not.toHaveBeenCalled();
     expect((lastSelectEvent as Event | null)?.defaultPrevented).toBe(true);
     expect(screen.getByTestId("submenu")).toHaveAttribute("data-open", "true");
+  });
+
+  it("hands disabled to the Radix item, which takes no selection", () => {
+    renderInDropdownContext(
+      <DropDownItem text="Loading" onClick={vi.fn()} disabled />
+    );
+    expect(
+      screen.getByText("Loading").closest("[role='menuitem']")
+    ).toHaveAttribute("data-disabled");
   });
 
   it("a click on a leaf row still selects it", () => {

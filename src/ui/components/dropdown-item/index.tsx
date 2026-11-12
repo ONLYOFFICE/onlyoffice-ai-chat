@@ -89,6 +89,7 @@ const DropDownItem = ({
   subMenuIcon,
   subMenuIconSize,
   checked,
+  disabled,
   tooltipText,
   withTruncateTooltip,
   withSpace,
@@ -374,6 +375,7 @@ const DropDownItem = ({
           ? "bg-[var(--drop-down-menu-item-active-color)] text-[var(--drop-down-menu-item-active-color)]"
           : ""
       )}
+      disabled={disabled}
       onSelect={withToggle ? (e) => e.preventDefault() : onSelect}
       onClick={withToggle ? handleToggleClick : handleRowClick}
       onMouseEnter={!isDrill && !subMenuIcon ? handleMouseEnter : undefined}

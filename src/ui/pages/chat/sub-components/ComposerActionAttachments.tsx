@@ -12,7 +12,6 @@ import {
   isSupportedImagePath,
 } from "../../../../shared/attachment-formats";
 import { useStores } from "../../../store/context";
-import { useGatedOpen } from "../../../hooks/useGatedOpen";
 import { useWidgetConfig } from "../../../../widget-config";
 import logger from "../../../../shared/logger";
 import { usePromptsMenu } from "./ComposerActionPrompts";
@@ -52,16 +51,34 @@ const ComposerActionAttachment = () => {
   const changeToolStatus = useServersStore((s) => s.changeToolStatus);
   const ensureServers = useServersStore((s) => s.ensureServers);
   const ensurePrompts = usePromptsStore((s) => s.ensurePrompts);
-  // The menu opens once the saved prompts are read, so the Prompts row is
-  // there or absent from the start — as the prompts button it replaces did.
-  // The servers (the web-search toggle) are only started: the toggle follows
-  // the store when the read lands, and the file entries must not wait on a
-  // tools read.
-  const ensureMenuData = React.useCallback(() => {
-    void ensureServers().catch(() => undefined);
-    return ensurePrompts();
-  }, [ensureServers, ensurePrompts]);
-  const { open: isOpen, onOpenChange } = useGatedOpen(ensureMenuData);
+  // The menu opens at once. The reads it needs start on the open and none
+  // holds it shut: the web-search toggle follows the store when the servers
+  // land, and the Prompts row stays disabled until the prompts are read.
+  const promptsLoaded = usePromptsStore((s) => s.promptsLoaded);
+  const [isOpen, setIsOpen] = React.useState(false);
+  const [promptsLoading, setPromptsLoading] = React.useState(false);
+  const mounted = React.useRef(false);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const onOpenChange = React.useCallback(
+    (next: boolean) => {
+      setIsOpen(next);
+      if (!next) return;
+      void ensureServers().catch(() => undefined);
+      if (promptsLoaded) return;
+      setPromptsLoading(true);
+      void ensurePrompts()
+        .catch(() => undefined)
+        .then(() => {
+          if (mounted.current) setPromptsLoading(false);
+        });
+    },
+    [ensureServers, ensurePrompts, promptsLoaded]
+  );
   // The menu is rendered controlled so a pick inside a flyout can close it:
   // a flyout submenu is its own Radix root, and selecting a row there
   // dismisses only that root.
@@ -73,7 +90,7 @@ const ComposerActionAttachment = () => {
   // callback must not depend on the open state.
   const closeMenuRef = React.useRef(closeMenu);
   closeMenuRef.current = closeMenu;
-  const prompts = usePromptsMenu(closeMenu);
+  const prompts = usePromptsMenu(closeMenu, promptsLoading);
   const sources = useSourceMenus(closeMenu);
   const webSearchEnabled = useServersStore((s) => s.webSearchEnabled);
   const disabledTools = useServersStore((s) => s.disabledTools);

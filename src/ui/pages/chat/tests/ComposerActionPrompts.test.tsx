@@ -250,6 +250,7 @@ import { WidgetConfigProvider } from "../../../../widget-config";
 // The Prompts row lives in the composer's "+" menu; this stand-in renders
 // its submenu as a menu of its own, gated and closed the way the "+" menu
 // does it, so the rows and the dialogs can be driven directly.
+let mockLoading = false;
 let mockPromptsRow: {
   text: string;
   icon?: unknown;
@@ -258,7 +259,7 @@ let mockPromptsRow: {
 const ComposerActionPrompts = () => {
   const { open, onOpenChange } = useGatedOpen(mockEnsurePrompts);
   const closeMenu = useCallback(() => onOpenChange(false), [onOpenChange]);
-  const { item, dialogs } = usePromptsMenu(closeMenu);
+  const { item, dialogs } = usePromptsMenu(closeMenu, mockLoading);
   mockPromptsRow = item;
   return (
     <>
@@ -284,6 +285,7 @@ describe("usePromptsMenu", () => {
     mockDropdownItems = [];
     mockOnOpenChange = undefined;
     mockPromptsRow = null;
+    mockLoading = false;
     mockPromptsLoaded = true;
     mockEnsurePrompts.mockImplementation(() => Promise.resolve());
   });
@@ -324,6 +326,15 @@ describe("usePromptsMenu", () => {
     expect(mockPromptsRow?.text).toBe("Prompts");
     expect(mockPromptsRow?.icon).toBe("btn-prompt");
     expect(mockPromptsRow?.["data-testid"]).toBe("attachment-menu-prompts");
+  });
+
+  it("is a disabled row with no submenu while the prompts are being read", () => {
+    mockLoading = true;
+    render(<ComposerActionPrompts />);
+    expect(mockPromptsRow).toMatchObject({ text: "Prompts", disabled: true });
+    expect(
+      (mockPromptsRow as { subMenu?: unknown } | null)?.subMenu
+    ).toBeUndefined();
   });
 
   it("has no row while there is nothing to list", () => {

@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- The composer's "+" menu opens at once: the Prompts row, and the built-in Skill sets and Knowledge bases rows, are disabled and open nothing while their data is being read (new `disabled` on a dropdown row), instead of the whole menu waiting.
 - A click on a menu row that opens a flyout (Prompts, Skill sets, Effort, Permissions, "Export to…") opens the flyout instead of closing the whole menu; a recent file picked in its flyout closes the "+" menu.
 - Compaction counts the tool results that close the last reply. The reported usage predates them, so one large `read_file` result never triggered a compaction and the next request overflowed.
 - Compaction with `profileId` measures against the chat model's window, not the summary model's.

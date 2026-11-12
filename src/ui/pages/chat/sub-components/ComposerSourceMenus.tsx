@@ -144,16 +144,54 @@ const useSourceMenus = (closeMenu: () => void) => {
     !composerKnowledge &&
     !onPickKnowledgeRooms &&
     !hideKnowledgePicker;
+  // While a read is in flight its row is disabled and opens nothing.
+  const [skillsLoading, setSkillsLoading] = React.useState(false);
+  const [knowledgeLoading, setKnowledgeLoading] = React.useState(false);
   React.useEffect(() => {
-    if (skillsFromEngine) void fetchContextFolders();
+    if (!skillsFromEngine) return;
+    let current = true;
+    setSkillsLoading(true);
+    void fetchContextFolders()
+      .catch(() => undefined)
+      .then(() => {
+        if (current) setSkillsLoading(false);
+      });
+    return () => {
+      current = false;
+      setSkillsLoading(false);
+    };
   }, [skillsFromEngine, fetchContextFolders]);
   React.useEffect(() => {
-    if (knowledgeFromEngine) void fetchKnowledgeFolders();
+    if (!knowledgeFromEngine) return;
+    let current = true;
+    setKnowledgeLoading(true);
+    void fetchKnowledgeFolders()
+      .catch(() => undefined)
+      .then(() => {
+        if (current) setKnowledgeLoading(false);
+      });
+    return () => {
+      current = false;
+      setKnowledgeLoading(false);
+    };
   }, [knowledgeFromEngine, fetchKnowledgeFolders]);
 
   if (hideComposerContext) {
     return { skills: null, knowledge: null, dataSources: null };
   }
+
+  const loadingRow = (
+    section: Section,
+    text: string,
+    icon: string
+  ): DropDownItemProps => ({
+    id: section,
+    text,
+    icon,
+    disabled: true,
+    "data-testid": `attachment-menu-${section}`,
+    onClick: () => undefined,
+  });
 
   const sectionRow = (
     section: Section,
@@ -323,6 +361,8 @@ const useSourceMenus = (closeMenu: () => void) => {
               footer
             )
           );
+  } else if (skillsLoading) {
+    skills = loadingRow("skills", skillsText, skillsIcon);
   } else {
     skills = sectionRow(
       "skills",
@@ -394,6 +434,8 @@ const useSourceMenus = (closeMenu: () => void) => {
             onPickKnowledgeRooms
           );
     }
+  } else if (knowledgeLoading) {
+    knowledge = loadingRow("knowledge", knowledgeText, knowledgeIcon);
   } else {
     knowledge = sectionRow(
       "knowledge",

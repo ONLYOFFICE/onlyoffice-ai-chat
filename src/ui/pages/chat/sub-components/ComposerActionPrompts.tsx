@@ -285,14 +285,16 @@ const DeletePromptDialog = ({ promptId, onClose }: DeletePromptDialogProps) => {
  * prompt folders and the host's built-in prompts as submenus. A prompt row
  * appends its text to the draft; its "…" opens Edit / Move to folder /
  * Delete, a folder's submenu ends with Rename / Delete. `item` is `null`
- * while there is nothing to list. `dialogs` holds the built-in edit, rename
+ * while there is nothing to list, and a disabled row with no submenu while
+ * `loading` (the prompts read is in flight). `dialogs` holds the built-in edit, rename
  * and delete windows and must be rendered next to the menu.
  *
  * `closeMenu` closes the whole "+" menu: a flyout submenu is a Radix root of
  * its own, and a pick inside one dismisses only that root.
  */
 const usePromptsMenu = (
-  closeMenu: () => void
+  closeMenu: () => void,
+  loading = false
 ): { item: DropDownItemProps | null; dialogs: ReactNode } => {
   const { t } = useI18n();
   const { usePromptsStore } = useStores();
@@ -629,20 +631,17 @@ const usePromptsMenu = (
     t,
   ]);
 
-  const item = useMemo<DropDownItemProps | null>(
-    () =>
-      items.length === 0
-        ? null
-        : {
-            id: "prompts",
-            text: t("Prompts"),
-            icon: "btn-prompt",
-            "data-testid": "attachment-menu-prompts",
-            onClick: () => undefined,
-            subMenu: items,
-          },
-    [items, t]
-  );
+  const item = useMemo<DropDownItemProps | null>(() => {
+    const row = {
+      id: "prompts",
+      text: t("Prompts"),
+      icon: "btn-prompt",
+      "data-testid": "attachment-menu-prompts",
+      onClick: () => undefined,
+    };
+    if (loading) return { ...row, disabled: true };
+    return items.length === 0 ? null : { ...row, subMenu: items };
+  }, [items, loading, t]);
 
   const dialogs = (
     <>
