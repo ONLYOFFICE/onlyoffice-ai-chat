@@ -228,7 +228,7 @@ describe("ComposerSkillsMenu", () => {
     expect(screen.getAllByTestId("composer-skills-menu-item")).toHaveLength(1);
   });
 
-  it("offers Manage skill sets only with a host picker, and hides behind it", () => {
+  it("offers Manage skill sets only with a host picker, and stays open under it", () => {
     mockText = "/";
     const { rerender } = render(<Menu />);
     expect(screen.queryByTestId("composer-skills-menu-manage")).toBeNull();
@@ -236,7 +236,7 @@ describe("ComposerSkillsMenu", () => {
     rerender(<Menu />);
     fireEvent.click(screen.getByTestId("composer-skills-menu-manage"));
     expect(mockPickRooms).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId("composer-skills-menu")).toBeNull();
+    expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
   });
 
   it("picks a skill on click, leaving the input focused", () => {

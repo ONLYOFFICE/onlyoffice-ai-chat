@@ -138,7 +138,7 @@ type ComposerSkillsMenuProps = {
  * the draft already calls are left out. A click, or Enter / Tab on the row
  * the arrows moved to, picks the skill: the "/query" becomes "/name " and
  * the trailing space closes the list. With a host room picker
- * (`onPickContextRooms`) the last row, "Manage skill sets", opens it. Every
+ * (`onPickContextRooms`) the last row, "Manage skill sets", opens it and the list stays open under it. Every
  * text in it has a fixed size rather than one scaled with the widget's font
  * base, so the host's base size does not set the menu apart from the
  * DocSpace dropdowns (`--chat-skills-menu-font-size` overrides it). Escape
@@ -415,11 +415,9 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
           data-testid="composer-skills-menu-manage"
           className={`${ROW_BOX} ${ROW_TEXT} shrink-0 border-0 bg-transparent ps-[var(--chat-skills-menu-padding-x,12px)] text-start text-[var(--chat-skill-ref-color,var(--text-link))] hover:bg-[var(--drop-down-menu-item-hover-color)]`}
           onMouseDown={keepFocus}
-          onClick={() => {
-            // The picker takes over: the list would stay open behind it.
-            setDismissedQuery(query);
-            onPickContextRooms();
-          }}
+          // The list stays open under the picker: the draft still ends in
+          // the "/query", and the sets picked there show up in it at once.
+          onClick={() => onPickContextRooms()}
         >
           <Icon
             name="btn-settings"
