@@ -60,6 +60,8 @@ import {
   getCalledSkillNames,
   getSlashQuery,
   groupSkillsBySet,
+  getCalledSkillIds,
+  removeLastSkillCall,
   removeSkillCall,
   skillCommand,
 } from "../sub-components/ComposerSkillsMenu";
@@ -149,6 +151,28 @@ describe("removeSkillCall", () => {
     expect(removeSkillCall("x /a /a y /a", "a")).toBe("x y /a");
     expect(removeSkillCall("/ab /a.b /", "a.b")).toBe("/ab /");
     expect(removeSkillCall("and/a b", "a")).toBe("and/a b");
+  });
+});
+
+describe("removeLastSkillCall", () => {
+  it("drops one call, the last, and keeps the others of that name", () => {
+    expect(removeLastSkillCall("/a x /a /", "a")).toBe("/a x /");
+    expect(removeLastSkillCall("/b /", "a")).toBe("/b /");
+  });
+});
+
+describe("getCalledSkillIds", () => {
+  const twin = { ...GOLLUM, id: "9" };
+  it("ticks the picked one of several skills named alike", () => {
+    expect(
+      getCalledSkillIds([GOLLUM, twin, REPORT], new Set(["gollum"]), ["9"])
+    ).toEqual(new Set(["9"]));
+  });
+
+  it("ticks the first one when the name was typed, not picked", () => {
+    expect(
+      getCalledSkillIds([GOLLUM, twin, REPORT], new Set(["gollum"]), [])
+    ).toEqual(new Set(["2"]));
   });
 });
 
@@ -445,5 +469,34 @@ describe("ComposerSkillsMenu", () => {
     render(<Menu />);
     fireEvent.click(screen.getAllByTestId("composer-skills-menu-item")[1]);
     expect(mockPick).toHaveBeenCalledWith("do /sales-report it /");
+  });
+
+  it("tells skills named alike apart by id: a pick ticks only that one", () => {
+    const twin = { ...GOLLUM, id: "9" };
+    mockRoomSkills = [GOLLUM, twin];
+    mockText = "/";
+    const { rerender } = render(<Menu />);
+    const checked = () =>
+      screen
+        .getAllByTestId("composer-skills-menu-item")
+        .map((item) => item.getAttribute("aria-checked"));
+
+    fireEvent.click(screen.getAllByTestId("composer-skills-menu-item")[1]);
+    expect(mockPick).toHaveBeenLastCalledWith("/gollum ");
+    mockText = "/gollum /";
+    rerender(<Menu />);
+    expect(checked()).toEqual(["false", "true"]);
+
+    // The other one adds a call of its own; taking one out leaves the other.
+    fireEvent.click(screen.getAllByTestId("composer-skills-menu-item")[0]);
+    expect(mockPick).toHaveBeenLastCalledWith("/gollum /gollum ");
+    mockText = "/gollum /gollum /";
+    rerender(<Menu />);
+    expect(checked()).toEqual(["true", "true"]);
+    fireEvent.click(screen.getAllByTestId("composer-skills-menu-item")[1]);
+    expect(mockPick).toHaveBeenLastCalledWith("/gollum /");
+    mockText = "/gollum /";
+    rerender(<Menu />);
+    expect(checked()).toEqual(["true", "false"]);
   });
 });

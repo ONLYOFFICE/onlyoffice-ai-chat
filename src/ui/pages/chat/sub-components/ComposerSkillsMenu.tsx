@@ -69,6 +69,42 @@ export function removeSkillCall(text: string, name: string): string {
 }
 
 /**
+ * The draft without the last call of a skill: one "/name " goes, earlier
+ * calls of the same name stay - they belong to other skills named alike.
+ */
+export function removeLastSkillCall(text: string, name: string): string {
+  const call = new RegExp(
+    `(^|\\s)/${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s`,
+    "g"
+  );
+  const last = Array.from(text.matchAll(call)).at(-1);
+  if (!last) return text;
+  const start = last.index + last[1].length;
+  return text.slice(0, start) + text.slice(last.index + last[0].length);
+}
+
+/**
+ * Which skills the draft calls, by id. The draft holds only names, and two
+ * skills may share one, so the ids picked in the menu tell them apart: of
+ * the skills with a called name the picked ones are it, and when none was
+ * picked (the name was typed, or recalled from history) the first one is.
+ */
+export function getCalledSkillIds(
+  skills: ConnectedRoomSkill[],
+  calledNames: Set<string>,
+  pickedIds: string[]
+): Set<string> {
+  const ids = new Set<string>();
+  for (const name of calledNames) {
+    const named = skills.filter((skill) => skill.name === name);
+    const picked = named.filter((skill) => pickedIds.includes(skill.id));
+    for (const skill of picked.length > 0 ? picked : named.slice(0, 1))
+      ids.add(skill.id);
+  }
+  return ids;
+}
+
+/**
  * The skills the chat runs with — every skill of the connected rooms except
  * the ones switched off — that match the query by name or description.
  */
@@ -152,7 +188,9 @@ type ComposerSkillsMenuProps = {
  * or Enter / Tab on the row the arrows moved to, picks the skill: the
  * "/query" becomes "/name " and the trailing space closes the list. A skill
  * the draft already calls stays listed, ticked, and picking it again takes
- * its "/name" out of the draft - the list stays open, as the "/query" does. With a host room picker
+ * its "/name" out of the draft - the list stays open, as the "/query" does.
+ * Skills are told apart by id, not by name: of several named alike only the
+ * ones picked here are ticked (see {@link getCalledSkillIds}). With a host room picker
  * (`onPickContextRooms`) the last row, "Manage skill sets", opens it and the list stays open under it. Every
  * text in it has a fixed size rather than one scaled with the widget's font
  * base, so the host's base size does not set the menu apart from the
@@ -179,6 +217,8 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [collapsed, setCollapsed] = useState<string[]>([]);
+  // The ids picked here: the draft keeps names only, and names may repeat.
+  const [pickedIds, setPickedIds] = useState<string[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
   const optionId = (index: number) => `${listboxId}-option-${index}`;
@@ -191,7 +231,21 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
     );
   }, [isOpen, query, roomSkills, disabledSkillIds]);
   // The skills the draft already calls: ticked, and a pick takes them out.
-  const called = useMemo(() => getCalledSkillNames(text), [text]);
+  const calledNames = useMemo(() => getCalledSkillNames(text), [text]);
+  const called = useMemo(
+    () =>
+      getCalledSkillIds(
+        filterChatSkills(roomSkills, disabledSkillIds, ""),
+        calledNames,
+        pickedIds
+      ),
+    [roomSkills, disabledSkillIds, calledNames, pickedIds]
+  );
+  // A draft that calls nothing (sent, cleared, another thread) forgets them.
+  const callsNothing = calledNames.size === 0;
+  useEffect(() => {
+    if (callsNothing) setPickedIds((ids) => (ids.length > 0 ? [] : ids));
+  }, [callsNothing]);
   // A query unfolds every set: a match must not hide in a folded one.
   const isFolded = (group: SkillSetGroup) =>
     query === "" && collapsed.includes(group.key);
@@ -208,12 +262,29 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
     if (query === null) setDismissedQuery(null);
   }, [query]);
 
-  const pick = (skill: ConnectedRoomSkill) =>
-    onPick(
-      called.has(skill.name)
-        ? removeSkillCall(text, skill.name)
-        : applySkillPick(text, skill.name)
+  const pick = (skill: ConnectedRoomSkill) => {
+    // The other ticked skills of the same name: their calls must stay.
+    const alike = filterChatSkills(roomSkills, disabledSkillIds, "").filter(
+      (other) =>
+        other.name === skill.name &&
+        other.id !== skill.id &&
+        called.has(other.id)
     );
+    if (called.has(skill.id)) {
+      setPickedIds((ids) => ids.filter((id) => id !== skill.id));
+      onPick(
+        alike.length > 0
+          ? removeLastSkillCall(text, skill.name)
+          : removeSkillCall(text, skill.name)
+      );
+      return;
+    }
+    // An alike one ticked only by its name being there is now picked too.
+    setPickedIds((ids) => [
+      ...new Set([...ids, ...alike.map((other) => other.id), skill.id]),
+    ]);
+    onPick(applySkillPick(text, skill.name));
+  };
 
   // The latest list and handler for the key listener, which is attached once
   // per open menu rather than on every render.
@@ -378,7 +449,7 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
                   ? null
                   : group.skills.map((skill) => {
                       const index = optionIndex++;
-                      const isCalled = called.has(skill.name);
+                      const isCalled = called.has(skill.id);
                       return (
                         <Tooltip key={skill.id}>
                           <TooltipTrigger asChild>
