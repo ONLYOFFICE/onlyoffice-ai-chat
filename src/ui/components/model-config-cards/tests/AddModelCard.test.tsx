@@ -27,12 +27,14 @@ vi.mock("../../../../widget-config", () => ({
 }));
 
 vi.mock("../../../store/context", () => ({
-  useStores: () => ({
-    useProfilesStore: (selector?: (s: Record<string, unknown>) => unknown) => {
-      const state = { addProfile: mockAddProfile };
-      return selector ? selector(state) : state;
-    },
-  }),
+  useStores: () => {
+    const state = { addProfile: mockAddProfile, profiles: [] };
+    const useProfilesStore = (
+      selector?: (s: Record<string, unknown>) => unknown
+    ) => (selector ? selector(state) : state);
+    useProfilesStore.getState = () => state;
+    return { useProfilesStore };
+  },
 }));
 
 vi.mock("../hooks/useModelForm", () => ({
@@ -147,7 +149,7 @@ describe("AddModelCard", () => {
   it("renders in card variant with ModelCardShell", () => {
     render(<AddModelCard variant="card" />);
     expect(screen.getByTestId("card-shell")).toBeInTheDocument();
-    expect(screen.getByText("ConnectNewAIModel")).toBeInTheDocument();
+    expect(screen.getByText("ConnectAIModel")).toBeInTheDocument();
   });
 
   it("renders config form", () => {

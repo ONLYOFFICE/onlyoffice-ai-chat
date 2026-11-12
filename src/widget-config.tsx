@@ -446,6 +446,16 @@ export interface WidgetConfig {
    */
   onOpenCustomProvider?: () => void;
   /**
+   * Host-owned flow behind the composer model picker's "Add model…" row.
+   * When provided, the row calls this instead of opening the built-in
+   * "Connect AI Model" dialog — for hosts whose widget frame is too small
+   * to hold it and that show the form in a window of their own. Resolve
+   * with the new profile's id to have the picker reload the profiles and
+   * select it; resolve with nothing when the user cancelled. When omitted,
+   * the built-in dialog is used.
+   */
+  onAddModel?: () => Promise<string | null | undefined> | void;
+  /**
    * Custom confirmation for deleting a profile (AI model). When provided,
    * the widget's built-in confirmation dialog is NOT shown — the host owns
    * the confirmation UI (e.g. its own modal) and resolves the result:
