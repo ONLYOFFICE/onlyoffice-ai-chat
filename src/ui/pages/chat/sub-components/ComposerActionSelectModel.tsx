@@ -7,6 +7,7 @@ import { useWidgetConfig } from "../../../../widget-config";
 import logger from "../../../../shared/logger";
 import type { DropDownItemProps } from "../../../components/dropdown-item/DropDownItem.types";
 import { AddModelDialog } from "../../../components/model-config-cards";
+import { useToast } from "../../../components/toast";
 import type { ProfilePickerAction } from "../profile-picker-actions";
 import type { Profile } from "../../../../types";
 import { useEffortMenuItem } from "./effort-menu";
@@ -52,6 +53,7 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
   const reloadProfiles = useProfilesStore((s) => s.reloadProfiles);
   const currentProfile = useProfilesStore(selectCurrentChatProfile);
   const { t } = useI18n();
+  const { showToast } = useToast();
   // The reasoning depth belongs with the model it applies to, so the row
   // sits at the foot of the model picker rather than among the composer's
   // request switches. `null` for a model that cannot think — no row then.
@@ -98,7 +100,10 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
   );
 
   // A host flow adds the model outside this widget's stores, so the list is
-  // re-read before the new profile can be looked up and picked.
+  // re-read before the new profile can be looked up and picked. The menu has
+  // closed by then, so a failure — the flow rejecting, or an id the reloaded
+  // list doesn't hold — is shown as a toast; otherwise the row would just
+  // seem to do nothing.
   const openAddModel = React.useCallback(async () => {
     if (!onAddModel) {
       setIsAddModelOpen(true);
@@ -108,11 +113,16 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
       const profileId = await onAddModel();
       if (!profileId) return;
       await reloadProfiles();
-      onModelAdded(getProfileById(profileId));
+      const profile = getProfileById(profileId);
+      if (!profile) {
+        throw new Error(`profile "${profileId}" not found after reload`);
+      }
+      onModelAdded(profile);
     } catch (e) {
       logger.error("onAddModel handler failed:", e);
+      showToast(t("ProfileCreateFailed"));
     }
-  }, [onAddModel, reloadProfiles, getProfileById, onModelAdded]);
+  }, [onAddModel, reloadProfiles, getProfileById, onModelAdded, showToast, t]);
 
   const items = React.useMemo(() => {
     if (locked) {

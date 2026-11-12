@@ -47,6 +47,12 @@ vi.mock("../../../components/combo-box", () => ({
   },
 }));
 
+const mockShowToast = vi.fn();
+
+vi.mock("../../../components/toast", () => ({
+  useToast: () => ({ showToast: mockShowToast, dismissToast: vi.fn() }),
+}));
+
 let lastAddModelDialogProps: {
   onClose: () => void;
   onSuccess?: (profile?: unknown) => void;
@@ -758,6 +764,46 @@ describe("SelectModel add model", () => {
     expect(onAddModel).toHaveBeenCalledTimes(1);
     expect(mockReloadProfiles).not.toHaveBeenCalled();
     expect(mockSetSessionChatProfile).not.toHaveBeenCalled();
+  });
+
+  it("shows a toast when the host flow fails", async () => {
+    mockShowToast.mockClear();
+    const onAddModel = vi.fn(async () => {
+      throw new Error("window failed");
+    });
+    render(
+      <WidgetConfigProvider config={{ onAddModel }}>
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    await act(async () => addRow().onClick(new Event("click")));
+    expect(mockShowToast).toHaveBeenCalledWith("ProfileCreateFailed");
+    expect(mockSetSessionChatProfile).not.toHaveBeenCalled();
+  });
+
+  it("shows a toast when the returned id is missing after reload", async () => {
+    mockShowToast.mockClear();
+    const onAddModel = vi.fn(async () => "missing");
+    render(
+      <WidgetConfigProvider config={{ onAddModel }}>
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    await act(async () => addRow().onClick(new Event("click")));
+    expect(mockReloadProfiles).toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith("ProfileCreateFailed");
+    expect(mockSetSessionChatProfile).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet when the host flow is cancelled", async () => {
+    mockShowToast.mockClear();
+    render(
+      <WidgetConfigProvider config={{ onAddModel: async () => undefined }}>
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    await act(async () => addRow().onClick(new Event("click")));
+    expect(mockShowToast).not.toHaveBeenCalled();
   });
 
   it("is not offered when the picker is locked", () => {
