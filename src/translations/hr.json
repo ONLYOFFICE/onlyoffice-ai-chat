@@ -170,7 +170,6 @@
   "ChangeRooms": "Promijeni sobe",
   "DisconnectRooms": "Odspoji sobe",
   "DisconnectKnowledgeBases": "Odspoji baze znanja",
-  "ConnectedSkills": "Vještine u ovom chatu",
   "NoConnectedSkills": "Ovom chatu nisu povezane nikakve vještine",
   "NoMatchingSkills": "Nijedna vještina ne odgovara „{{query}}”",
   "ChatInterrupted.insufficient_funds": "Odgovor je prekinut: pružatelju umjetne inteligencije ponestalo je kredita",
@@ -190,5 +189,7 @@
   "Prompts": "Upiti",
   "SkillSets": "Skupovi vještina",
   "KnowledgeBases": "Baze znanja",
-  "DataSources": "Izvori podataka"
+  "DataSources": "Izvori podataka",
+  "ManageSkillSets": "Upravljanje skupovima vještina...",
+  "SkillSetsHint": "Asistent sam odabire vještinu. Odaberite vještinu da biste je izričito upotrijebili."
 }

@@ -170,7 +170,6 @@
   "ChangeRooms": "Spremeni sobe",
   "DisconnectRooms": "Odklopi sobe",
   "DisconnectKnowledgeBases": "Odklopi baze znanja",
-  "ConnectedSkills": "Veščine v tem klepetu",
   "NoConnectedSkills": "S tem klepetom ni povezana nobena veščina",
   "NoMatchingSkills": "Nobena veščina se ne ujema z »{{query}}«",
   "ChatInterrupted.insufficient_funds": "Odgovor je prekinjen: ponudniku UI so pošli krediti",
@@ -190,5 +189,7 @@
   "Prompts": "Pozivi",
   "SkillSets": "Nabori veščin",
   "KnowledgeBases": "Baze znanja",
-  "DataSources": "Viri podatkov"
+  "DataSources": "Viri podatkov",
+  "ManageSkillSets": "Upravljanje naborov veščin...",
+  "SkillSetsHint": "Pomočnik sam izbere veščino. Izberite veščino, če jo želite uporabiti izrecno."
 }

@@ -408,10 +408,12 @@ describe("useSourceMenus", () => {
     });
 
     it("labels the connected folder with its path when it has one", async () => {
-      mockClouds.selectedFolderContexts = [{
-        cloud: "c1",
-        room: { ...folder, path: "My documents/Reports" } as typeof folder,
-      }];
+      mockClouds.selectedFolderContexts = [
+        {
+          cloud: "c1",
+          room: { ...folder, path: "My documents/Reports" } as typeof folder,
+        },
+      ];
       const { dataSources } = await renderMenus();
       expect(dataSources?.subMenu?.[0].text).toBe("My documents/Reports");
     });

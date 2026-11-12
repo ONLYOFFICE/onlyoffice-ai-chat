@@ -59,6 +59,10 @@ vi.mock("@assistant-ui/react", () => ({
 // the non-modal menu's focus-outside dismissal meet, which a mock would hide.
 // The connected-room chip reads the clouds store, which this test's store
 // mock does not carry; it is not what is under test here.
+vi.mock("../sub-components/ComposerInputHighlights", () => ({
+  ComposerInputHighlights: () => null,
+}));
+
 vi.mock("../sub-components/ComposerSkillsMenu", () => ({
   ComposerSkillsMenu: () => null,
 }));

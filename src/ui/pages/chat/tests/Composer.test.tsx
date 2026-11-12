@@ -56,6 +56,10 @@ vi.mock("@assistant-ui/react", () => ({
   useComposerRuntime: () => mockComposerRuntime,
 }));
 
+vi.mock("../sub-components/ComposerInputHighlights", () => ({
+  ComposerInputHighlights: () => null,
+}));
+
 vi.mock("../sub-components/ComposerSkillsMenu", () => ({
   ComposerSkillsMenu: () => null,
 }));

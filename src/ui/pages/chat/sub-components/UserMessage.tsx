@@ -4,12 +4,13 @@ import {
   useMessage,
 } from "@assistant-ui/react";
 import { motion } from "framer-motion";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import { Dialog } from "../../../components/dialog";
 import { FileItem } from "../../../components/file-item";
 import { MarkdownText } from "../../../components/markdown";
+import { SkillNamesProvider } from "../../../components/markdown/SkillRefs";
 import { cn } from "../../../../shared/utils";
 import { usePlatform } from "../../../providers/PlatformProvider";
 import { useStores } from "../../../store/context";
@@ -359,6 +360,14 @@ const UserActionBar = () => {
 export const UserMessage = memo(() => {
   const message = useMessage();
   const { isRTL } = useI18n();
+  const { useCloudsStore } = useStores();
+  // The skills of the chat, so a "/name" the user called reads as a skill
+  // in the sent message as it did in the draft.
+  const roomSkills = useCloudsStore((s) => s.roomSkills);
+  const skillNames = useMemo(
+    () => new Set(roomSkills.map((skill) => skill.name)),
+    [roomSkills]
+  );
 
   // A compaction summary is stored with user role (it is what the model
   // reads in place of the folded turns) but is not something the user said.
@@ -416,9 +425,11 @@ export const UserMessage = memo(() => {
               isRTL ? "rounded-bl-[0px]" : "rounded-br-[0px]"
             )}
           >
-            <MessagePrimitive.Content
-              components={{ Text: MarkdownText, Image: () => null }}
-            />
+            <SkillNamesProvider value={skillNames}>
+              <MessagePrimitive.Content
+                components={{ Text: MarkdownText, Image: () => null }}
+              />
+            </SkillNamesProvider>
           </div>
         ) : null}
 

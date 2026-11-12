@@ -170,7 +170,6 @@
   "ChangeRooms": "Schimbare camere",
   "DisconnectRooms": "Deconectare camere",
   "DisconnectKnowledgeBases": "Deconectare baze de cunoștințe",
-  "ConnectedSkills": "Abilități în acest chat",
   "NoConnectedSkills": "Nicio abilitate nu este conectată la acest chat",
   "NoMatchingSkills": "Nicio abilitate nu corespunde cu „{{query}}”",
   "ChatInterrupted.insufficient_funds": "Răspuns întrerupt: furnizorul de IA a rămas fără credite",
@@ -190,5 +189,7 @@
   "Prompts": "Prompturi",
   "SkillSets": "Seturi de abilități",
   "KnowledgeBases": "Baze de cunoștințe",
-  "DataSources": "Surse de date"
+  "DataSources": "Surse de date",
+  "ManageSkillSets": "Gestionare seturi de abilități...",
+  "SkillSetsHint": "Asistentul alege singur o abilitate. Alegeți una pentru a o folosi în mod explicit."
 }

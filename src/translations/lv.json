@@ -170,7 +170,6 @@
   "ChangeRooms": "Mainīt istabas",
   "DisconnectRooms": "Atvienot istabas",
   "DisconnectKnowledgeBases": "Atvienot zināšanu bāzes",
-  "ConnectedSkills": "Prasmes šajā tērzēšanā",
   "NoConnectedSkills": "Šai tērzēšanai nav pievienota neviena prasme",
   "NoMatchingSkills": "Neviena prasme neatbilst “{{query}}”",
   "ChatInterrupted.insufficient_funds": "Atbilde pārtraukta: MI pakalpojumu sniedzējam beigušies kredīti",
@@ -190,5 +189,7 @@
   "Prompts": "Uzvednes",
   "SkillSets": "Prasmju kopas",
   "KnowledgeBases": "Zināšanu bāzes",
-  "DataSources": "Datu avoti"
+  "DataSources": "Datu avoti",
+  "ManageSkillSets": "Pārvaldīt prasmju kopas...",
+  "SkillSetsHint": "Asistents prasmi izvēlas pats. Izvēlieties prasmi, lai to izmantotu tieši."
 }

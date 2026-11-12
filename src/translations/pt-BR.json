@@ -170,7 +170,6 @@
   "ChangeRooms": "Alterar salas",
   "DisconnectRooms": "Desconectar salas",
   "DisconnectKnowledgeBases": "Desconectar bases de conhecimento",
-  "ConnectedSkills": "Habilidades neste chat",
   "NoConnectedSkills": "Nenhuma habilidade está conectada a este chat",
   "NoMatchingSkills": "Nenhuma habilidade corresponde a “{{query}}”",
   "ChatInterrupted.insufficient_funds": "Resposta interrompida: o provedor de IA ficou sem créditos",
@@ -190,5 +189,7 @@
   "Prompts": "Prompts",
   "SkillSets": "Conjuntos de habilidades",
   "KnowledgeBases": "Bases de conhecimento",
-  "DataSources": "Fontes de dados"
+  "DataSources": "Fontes de dados",
+  "ManageSkillSets": "Gerenciar conjuntos de habilidades...",
+  "SkillSetsHint": "O assistente escolhe uma habilidade por conta própria. Escolha uma para usá-la explicitamente."
 }

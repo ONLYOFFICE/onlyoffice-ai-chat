@@ -170,7 +170,6 @@
   "ChangeRooms": "Ubah ruangan",
   "DisconnectRooms": "Putuskan ruangan",
   "DisconnectKnowledgeBases": "Putuskan basis pengetahuan",
-  "ConnectedSkills": "Keterampilan di obrolan ini",
   "NoConnectedSkills": "Tidak ada keterampilan yang terhubung ke obrolan ini",
   "NoMatchingSkills": "Tidak ada keterampilan yang cocok dengan “{{query}}”",
   "ChatInterrupted.insufficient_funds": "Respons terputus: penyedia AI kehabisan kredit",
@@ -190,5 +189,7 @@
   "Prompts": "Prompt",
   "SkillSets": "Set keterampilan",
   "KnowledgeBases": "Basis pengetahuan",
-  "DataSources": "Sumber data"
+  "DataSources": "Sumber data",
+  "ManageSkillSets": "Kelola set keterampilan...",
+  "SkillSetsHint": "Asisten memilih keterampilan sendiri. Pilih salah satu untuk menggunakannya secara eksplisit."
 }

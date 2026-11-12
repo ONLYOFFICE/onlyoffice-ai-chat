@@ -170,7 +170,6 @@
   "ChangeRooms": "Изменить комнаты",
   "DisconnectRooms": "Отключить комнаты",
   "DisconnectKnowledgeBases": "Отключить базы знаний",
-  "ConnectedSkills": "Навыки в этом чате",
   "NoConnectedSkills": "К этому чату не подключено ни одного навыка",
   "NoMatchingSkills": "Нет навыков, подходящих под «{{query}}»",
   "ChatInterrupted.insufficient_funds": "Ответ прерван: у провайдера ИИ закончились кредиты",
@@ -190,5 +189,7 @@
   "Prompts": "Запросы",
   "SkillSets": "Наборы навыков",
   "KnowledgeBases": "Базы знаний",
-  "DataSources": "Источники данных"
+  "DataSources": "Источники данных",
+  "ManageSkillSets": "Управление наборами навыков...",
+  "SkillSetsHint": "Ассистент выбирает навык сам. Выберите навык, чтобы использовать его явно."
 }

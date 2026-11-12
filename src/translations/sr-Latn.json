@@ -170,7 +170,6 @@
   "ChangeRooms": "Promeni sobe",
   "DisconnectRooms": "Odvoji sobe",
   "DisconnectKnowledgeBases": "Odvoji baze znanja",
-  "ConnectedSkills": "Veštine u ovom ćaskanju",
   "NoConnectedSkills": "Ovom ćaskanju nije povezana nijedna veština",
   "NoMatchingSkills": "Nijedna veština ne odgovara „{{query}}“",
   "ChatInterrupted.insufficient_funds": "Odgovor je prekinut: dobavljaču veštačke inteligencije su ponestali krediti",
@@ -190,5 +189,7 @@
   "Prompts": "Promptovi",
   "SkillSets": "Skupovi veština",
   "KnowledgeBases": "Baze znanja",
-  "DataSources": "Izvori podataka"
+  "DataSources": "Izvori podataka",
+  "ManageSkillSets": "Upravljanje skupovima veština...",
+  "SkillSetsHint": "Asistent sam bira veštinu. Izaberite veštinu da biste je izričito koristili."
 }

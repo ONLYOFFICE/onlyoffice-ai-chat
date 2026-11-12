@@ -170,7 +170,6 @@
   "ChangeRooms": "Змінити кімнати",
   "DisconnectRooms": "Відключити кімнати",
   "DisconnectKnowledgeBases": "Відключити бази знань",
-  "ConnectedSkills": "Навички в цьому чаті",
   "NoConnectedSkills": "До цього чату не підключено жодної навички",
   "NoMatchingSkills": "Немає навичок, що відповідають «{{query}}»",
   "ChatInterrupted.insufficient_funds": "Відповідь перервано: у провайдера ШІ закінчилися кредити",
@@ -190,5 +189,7 @@
   "Prompts": "Запити",
   "SkillSets": "Набори навичок",
   "KnowledgeBases": "Бази знань",
-  "DataSources": "Джерела даних"
+  "DataSources": "Джерела даних",
+  "ManageSkillSets": "Керування наборами навичок...",
+  "SkillSetsHint": "Асистент сам обирає навичку. Виберіть навичку, щоб використати її явно."
 }

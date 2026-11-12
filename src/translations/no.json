@@ -170,7 +170,6 @@
   "ChangeRooms": "Endre rom",
   "DisconnectRooms": "Koble fra rom",
   "DisconnectKnowledgeBases": "Koble fra kunnskapsbaser",
-  "ConnectedSkills": "Ferdigheter i denne chatten",
   "NoConnectedSkills": "Ingen ferdigheter er koblet til denne chatten",
   "NoMatchingSkills": "Ingen ferdigheter samsvarer med «{{query}}»",
   "ChatInterrupted.insufficient_funds": "Svaret ble avbrutt: AI-leverandøren er tom for kreditter",
@@ -190,5 +189,7 @@
   "Prompts": "Prompter",
   "SkillSets": "Ferdighetssett",
   "KnowledgeBases": "Kunnskapsbaser",
-  "DataSources": "Datakilder"
+  "DataSources": "Datakilder",
+  "ManageSkillSets": "Administrer ferdighetssett...",
+  "SkillSetsHint": "Assistenten velger selv en ferdighet. Velg en for å bruke den eksplisitt."
 }

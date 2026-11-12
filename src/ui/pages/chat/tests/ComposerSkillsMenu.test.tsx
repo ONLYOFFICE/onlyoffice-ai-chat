@@ -6,6 +6,8 @@ import type { ConnectedRoomSkill } from "../../../../core/storage";
 let mockText = "";
 let mockRoomSkills: ConnectedRoomSkill[] = [];
 let mockDisabled: string[] = [];
+let mockSelected: { cloud: string; room: { id: string; name: string } }[] = [];
+let mockPickRooms: (() => void) | undefined;
 const mockPick = vi.fn();
 
 vi.mock("@assistant-ui/react", () => ({
@@ -32,10 +34,22 @@ vi.mock("../../../components/tooltip", () => ({
   ),
 }));
 
+vi.mock("../../../components/icon", () => ({
+  Icon: ({ name }: { name: string }) => <i data-icon={name} />,
+}));
+
+vi.mock("../../../../widget-config", () => ({
+  useWidgetConfig: () => ({ onPickContextRooms: mockPickRooms }),
+}));
+
 vi.mock("../../../store/context", () => ({
   useStores: () => ({
     useCloudsStore: (selector: (s: Record<string, unknown>) => unknown) =>
-      selector({ roomSkills: mockRoomSkills, disabledSkillIds: mockDisabled }),
+      selector({
+        roomSkills: mockRoomSkills,
+        disabledSkillIds: mockDisabled,
+        selectedContextFolders: mockSelected,
+      }),
   }),
 }));
 
@@ -45,6 +59,7 @@ import {
   filterChatSkills,
   getCalledSkillNames,
   getSlashQuery,
+  groupSkillsBySet,
   skillCommand,
 } from "../sub-components/ComposerSkillsMenu";
 
@@ -125,15 +140,26 @@ describe("filterChatSkills", () => {
 const input = document.createElement("textarea");
 document.body.appendChild(input);
 const inputRef = { current: input };
-const Menu = () => (
-  <ComposerSkillsMenu onPick={mockPick} inputRef={inputRef} />
-);
+const Menu = () => <ComposerSkillsMenu onPick={mockPick} inputRef={inputRef} />;
+
+describe("groupSkillsBySet", () => {
+  it("groups by room, keeping the order the skills come in", () => {
+    const other = { ...GOLLUM, roomId: "11" };
+    const groups = groupSkillsBySet([REPORT, other, { ...REPORT, id: "4" }]);
+    expect(groups.map((g) => [g.roomId, g.skills.length])).toEqual([
+      ["10", 2],
+      ["11", 1],
+    ]);
+  });
+});
 
 describe("ComposerSkillsMenu", () => {
   beforeEach(() => {
     mockText = "";
     mockRoomSkills = [REPORT, GOLLUM];
     mockDisabled = [];
+    mockSelected = [{ cloud: "docspace", room: { id: "10", name: "Sales" } }];
+    mockPickRooms = undefined;
     mockPick.mockClear();
   });
 
@@ -143,17 +169,74 @@ describe("ComposerSkillsMenu", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("lists each skill on one line: its name, then its description", () => {
+  it("lists the skills under their skill set, with readable names", () => {
     mockText = "/";
     render(<Menu />);
-    const items = screen.getAllByTestId("composer-skills-menu-item");
-    expect(items).toHaveLength(2);
-    expect(
-      screen.getAllByTestId("composer-skills-menu-item-name")[0]
-    ).toHaveTextContent(/^sales-report$/);
-    expect(
-      screen.getAllByTestId("composer-skills-menu-item-description")[0]
-    ).toHaveTextContent("Writes the weekly sales report.");
+    expect(screen.getByTestId("composer-skills-menu-title")).toHaveTextContent(
+      "SkillSets"
+    );
+    expect(screen.getByTestId("composer-skills-menu-hint")).toHaveTextContent(
+      "SkillSetsHint"
+    );
+    expect(screen.getByTestId("composer-skills-menu-set")).toHaveTextContent(
+      "Sales"
+    );
+    const names = screen
+      .getAllByTestId("composer-skills-menu-item-name")
+      .map((item) => item.textContent);
+    expect(names).toEqual(["Sales report", "Gollum"]);
+  });
+
+  it("groups the skills of several rooms and names a set the store forgot by its cloud", () => {
+    mockText = "/";
+    mockRoomSkills = [REPORT, { ...GOLLUM, roomId: "11" }];
+    render(<Menu />);
+    const sets = screen
+      .getAllByTestId("composer-skills-menu-set")
+      .map((item) => item.textContent);
+    expect(sets).toEqual(["Sales", "docspace"]);
+  });
+
+  it("folds a set on a click on its row and takes its skills off the arrows", () => {
+    mockText = "/";
+    mockRoomSkills = [REPORT, { ...GOLLUM, roomId: "11" }];
+    render(<Menu />);
+    fireEvent.click(screen.getAllByTestId("composer-skills-menu-set")[0]);
+    const names = screen
+      .getAllByTestId("composer-skills-menu-item-name")
+      .map((item) => item.textContent);
+    expect(names).toEqual(["Gollum"]);
+    act(() => {
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    expect(mockPick).toHaveBeenCalledWith("/gollum ");
+  });
+
+  it("unfolds every set while a query filters the list", () => {
+    mockText = "/";
+    const { rerender } = render(<Menu />);
+    fireEvent.click(screen.getByTestId("composer-skills-menu-set"));
+    expect(screen.queryByTestId("composer-skills-menu-item")).toBeNull();
+    mockText = "/gol";
+    rerender(<Menu />);
+    expect(screen.getAllByTestId("composer-skills-menu-item")).toHaveLength(1);
+  });
+
+  it("matches the query against the readable name too", () => {
+    mockText = "/sales";
+    render(<Menu />);
+    expect(screen.getAllByTestId("composer-skills-menu-item")).toHaveLength(1);
+  });
+
+  it("offers Manage skill sets only with a host picker, and hides behind it", () => {
+    mockText = "/";
+    const { rerender } = render(<Menu />);
+    expect(screen.queryByTestId("composer-skills-menu-manage")).toBeNull();
+    mockPickRooms = vi.fn();
+    rerender(<Menu />);
+    fireEvent.click(screen.getByTestId("composer-skills-menu-manage"));
+    expect(mockPickRooms).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("composer-skills-menu")).toBeNull();
   });
 
   it("picks a skill on click, leaving the input focused", () => {
@@ -338,7 +421,7 @@ describe("ComposerSkillsMenu", () => {
     const names = screen
       .getAllByTestId("composer-skills-menu-item-name")
       .map((item) => item.textContent);
-    expect(names).toEqual(["sales-report"]);
+    expect(names).toEqual(["Sales report"]);
     fireEvent.click(screen.getByTestId("composer-skills-menu-item"));
     expect(mockPick).toHaveBeenCalledWith("/gollum /sales-report ");
   });

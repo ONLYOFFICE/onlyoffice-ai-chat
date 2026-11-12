@@ -98,6 +98,33 @@
   unicode-bidi: plaintext;
 }
 
+/* A skill called by name ("/name"), in the draft and in a sent message. */
+.aui-skill-ref {
+  color: var(--chat-skill-ref-color, var(--text-link));
+}
+
+/* The draft drawn under the input with its skills coloured: a textarea
+   cannot colour part of its text, so while a skill is called the input's
+   own text is transparent and this copy shows through. It mirrors the
+   input's box, font and wrapping, hence the shared `composer-input`. */
+.composer-input-highlights {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  user-select: none;
+}
+
+.composer-input-highlighted {
+  position: relative;
+  color: transparent;
+  caret-color: var(--chat-composer-text-color);
+  background: transparent;
+}
+
 .composer-input::placeholder {
   color: var(--chat-composer-placeholder-color);
 }

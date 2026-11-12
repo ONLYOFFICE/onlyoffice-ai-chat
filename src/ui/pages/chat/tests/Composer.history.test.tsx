@@ -57,6 +57,10 @@ vi.mock("../sub-components/ComposerAction", () => ({
   ComposerAction: () => <div data-testid="composer-action" />,
 }));
 
+vi.mock("../sub-components/ComposerInputHighlights", () => ({
+  ComposerInputHighlights: () => null,
+}));
+
 vi.mock("../sub-components/ComposerSkillsMenu", () => ({
   ComposerSkillsMenu: () => null,
 }));

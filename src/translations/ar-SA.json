@@ -170,7 +170,6 @@
   "ChangeRooms": "تغيير الغرف",
   "DisconnectRooms": "فصل الغرف",
   "DisconnectKnowledgeBases": "فصل قواعد المعرفة",
-  "ConnectedSkills": "المهارات في هذه الدردشة",
   "NoConnectedSkills": "لا توجد مهارات متصلة بهذه الدردشة",
   "NoMatchingSkills": "لا توجد مهارات تطابق “{{query}}”",
   "ChatInterrupted.insufficient_funds": "توقفت الاستجابة: نفدت أرصدة مزوّد الذكاء الاصطناعي",
@@ -190,5 +189,7 @@
   "Prompts": "الموجّهات",
   "SkillSets": "مجموعات المهارات",
   "KnowledgeBases": "قواعد المعرفة",
-  "DataSources": "مصادر البيانات"
+  "DataSources": "مصادر البيانات",
+  "ManageSkillSets": "إدارة مجموعات المهارات...",
+  "SkillSetsHint": "يختار المساعد المهارة بنفسه. اختر مهارة لاستخدامها بشكل صريح."
 }

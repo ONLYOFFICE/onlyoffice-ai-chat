@@ -170,7 +170,6 @@
   "ChangeRooms": "Zmeniť miestnosti",
   "DisconnectRooms": "Odpojiť miestnosti",
   "DisconnectKnowledgeBases": "Odpojiť znalostné bázy",
-  "ConnectedSkills": "Zručnosti v tomto chate",
   "NoConnectedSkills": "K tomuto chatu nie sú pripojené žiadne zručnosti",
   "NoMatchingSkills": "Žiadne zručnosti nezodpovedajú „{{query}}“",
   "ChatInterrupted.insufficient_funds": "Odpoveď prerušená: poskytovateľovi AI došli kredity",
@@ -190,5 +189,7 @@
   "Prompts": "Výzvy",
   "SkillSets": "Sady zručností",
   "KnowledgeBases": "Znalostné databázy",
-  "DataSources": "Zdroje údajov"
+  "DataSources": "Zdroje údajov",
+  "ManageSkillSets": "Spravovať sady zručností...",
+  "SkillSetsHint": "Asistent si zručnosť vyberá sám. Vyberte zručnosť, ak ju chcete použiť výslovne."
 }
