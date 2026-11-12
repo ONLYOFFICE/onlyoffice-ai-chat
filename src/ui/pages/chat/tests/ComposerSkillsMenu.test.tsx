@@ -60,6 +60,7 @@ import {
   getCalledSkillNames,
   getSlashQuery,
   groupSkillsBySet,
+  removeSkillCall,
   skillCommand,
 } from "../sub-components/ComposerSkillsMenu";
 
@@ -141,6 +142,15 @@ const input = document.createElement("textarea");
 document.body.appendChild(input);
 const inputRef = { current: input };
 const Menu = () => <ComposerSkillsMenu onPick={mockPick} inputRef={inputRef} />;
+
+describe("removeSkillCall", () => {
+  it("drops every call of the skill and nothing else", () => {
+    expect(removeSkillCall("/a /b /", "a")).toBe("/b /");
+    expect(removeSkillCall("x /a /a y /a", "a")).toBe("x y /a");
+    expect(removeSkillCall("/ab /a.b /", "a.b")).toBe("/ab /");
+    expect(removeSkillCall("and/a b", "a")).toBe("and/a b");
+  });
+});
 
 describe("groupSkillsBySet", () => {
   it("groups by room, keeping the order the skills come in", () => {
@@ -415,14 +425,25 @@ describe("ComposerSkillsMenu", () => {
     expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
   });
 
-  it("offers a second skill after the first, without the one already called", () => {
+  it("keeps a called skill listed, ticked, and offers the others", () => {
     mockText = "/gollum /";
     render(<Menu />);
-    const names = screen
-      .getAllByTestId("composer-skills-menu-item-name")
-      .map((item) => item.textContent);
-    expect(names).toEqual(["Sales report"]);
-    fireEvent.click(screen.getByTestId("composer-skills-menu-item"));
+    const items = screen.getAllByTestId("composer-skills-menu-item");
+    expect(items.map((item) => item.getAttribute("aria-checked"))).toEqual([
+      "false",
+      "true",
+    ]);
+    expect(
+      screen.getAllByTestId("composer-skills-menu-item-check")
+    ).toHaveLength(1);
+    fireEvent.click(items[0]);
     expect(mockPick).toHaveBeenCalledWith("/gollum /sales-report ");
+  });
+
+  it("takes a called skill out of the draft on a second pick, keeping the query", () => {
+    mockText = "do /gollum /sales-report it /";
+    render(<Menu />);
+    fireEvent.click(screen.getAllByTestId("composer-skills-menu-item")[1]);
+    expect(mockPick).toHaveBeenCalledWith("do /sales-report it /");
   });
 });

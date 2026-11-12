@@ -55,6 +55,20 @@ export function applySkillPick(text: string, name: string): string {
 }
 
 /**
+ * The draft without a skill it calls: every "/name " goes, the rest - other
+ * skills, the request, the "/query" being typed at its end - stays.
+ */
+export function removeSkillCall(text: string, name: string): string {
+  const call = new RegExp(
+    `(^|\\s)/${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s`
+  );
+  let draft = text;
+  // One at a time: a call's trailing space is the next one's leading space.
+  while (call.test(draft)) draft = draft.replace(call, "$1");
+  return draft;
+}
+
+/**
  * The skills the chat runs with — every skill of the connected rooms except
  * the ones switched off — that match the query by name or description.
  */
@@ -134,10 +148,11 @@ type ComposerSkillsMenuProps = {
  * by the skill set (the connected room) they belong to: a set's row folds
  * and unfolds its skills, each skill is a row with its name made readable
  * ("document-summary" reads "Document summary") and its description in a
- * tooltip. While a query filters the list every set is unfolded. The skills
- * the draft already calls are left out. A click, or Enter / Tab on the row
- * the arrows moved to, picks the skill: the "/query" becomes "/name " and
- * the trailing space closes the list. With a host room picker
+ * tooltip. While a query filters the list every set is unfolded. A click,
+ * or Enter / Tab on the row the arrows moved to, picks the skill: the
+ * "/query" becomes "/name " and the trailing space closes the list. A skill
+ * the draft already calls stays listed, ticked, and picking it again takes
+ * its "/name" out of the draft - the list stays open, as the "/query" does. With a host room picker
  * (`onPickContextRooms`) the last row, "Manage skill sets", opens it and the list stays open under it. Every
  * text in it has a fixed size rather than one scaled with the widget's font
  * base, so the host's base size does not set the menu apart from the
@@ -171,13 +186,12 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
   const isOpen = query !== null && query !== dismissedQuery;
   const groups = useMemo(() => {
     if (!isOpen || query === null) return [];
-    const called = getCalledSkillNames(text);
     return groupSkillsBySet(
-      filterChatSkills(roomSkills, disabledSkillIds, query).filter(
-        (skill) => !called.has(skill.name)
-      )
+      filterChatSkills(roomSkills, disabledSkillIds, query)
     );
-  }, [isOpen, query, text, roomSkills, disabledSkillIds]);
+  }, [isOpen, query, roomSkills, disabledSkillIds]);
+  // The skills the draft already calls: ticked, and a pick takes them out.
+  const called = useMemo(() => getCalledSkillNames(text), [text]);
   // A query unfolds every set: a match must not hide in a folded one.
   const isFolded = (group: SkillSetGroup) =>
     query === "" && collapsed.includes(group.key);
@@ -195,7 +209,11 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
   }, [query]);
 
   const pick = (skill: ConnectedRoomSkill) =>
-    onPick(applySkillPick(text, skill.name));
+    onPick(
+      called.has(skill.name)
+        ? removeSkillCall(text, skill.name)
+        : applySkillPick(text, skill.name)
+    );
 
   // The latest list and handler for the key listener, which is attached once
   // per open menu rather than on every render.
@@ -360,6 +378,7 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
                   ? null
                   : group.skills.map((skill) => {
                       const index = optionIndex++;
+                      const isCalled = called.has(skill.name);
                       return (
                         <Tooltip key={skill.id}>
                           <TooltipTrigger asChild>
@@ -367,6 +386,7 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
                               id={optionId(index)}
                               role="option"
                               aria-selected={index === active}
+                              aria-checked={isCalled}
                               data-testid="composer-skills-menu-item"
                               className={`${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-item-padding-start,36px)] hover:bg-[var(--drop-down-menu-item-hover-color)] ${
                                 index === active
@@ -389,6 +409,19 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
                               >
                                 {skillLabel(skill.name)}
                               </span>
+                              {isCalled ? (
+                                <span
+                                  data-testid="composer-skills-menu-item-check"
+                                  className="flex shrink-0"
+                                >
+                                  <Icon
+                                    name="checked"
+                                    size={16}
+                                    isStroke
+                                    color="var(--chat-skill-ref-color,var(--text-link))"
+                                  />
+                                </span>
+                              ) : null}
                             </div>
                           </TooltipTrigger>
                           {skill.description ? (
