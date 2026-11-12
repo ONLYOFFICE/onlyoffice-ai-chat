@@ -52,12 +52,15 @@ const ComposerActionAttachment = () => {
   const changeToolStatus = useServersStore((s) => s.changeToolStatus);
   const ensureServers = useServersStore((s) => s.ensureServers);
   const ensurePrompts = usePromptsStore((s) => s.ensurePrompts);
-  // The menu shows the web-search toggle and the saved prompts: it opens
-  // once the servers, the disabled map and the prompts are read.
-  const ensureMenuData = React.useCallback(
-    () => Promise.all([ensureServers(), ensurePrompts()]),
-    [ensureServers, ensurePrompts]
-  );
+  // The menu opens once the saved prompts are read, so the Prompts row is
+  // there or absent from the start — as the prompts button it replaces did.
+  // The servers (the web-search toggle) are only started: the toggle follows
+  // the store when the read lands, and the file entries must not wait on a
+  // tools read.
+  const ensureMenuData = React.useCallback(() => {
+    void ensureServers().catch(() => undefined);
+    return ensurePrompts();
+  }, [ensureServers, ensurePrompts]);
   const { open: isOpen, onOpenChange } = useGatedOpen(ensureMenuData);
   // The menu is rendered controlled so a pick inside a flyout can close it:
   // a flyout submenu is its own Radix root, and selecting a row there
@@ -66,6 +69,10 @@ const ComposerActionAttachment = () => {
     () => onOpenChange(false),
     [onOpenChange]
   );
+  // For the recent-files rows, built in an effect-driven read whose
+  // callback must not depend on the open state.
+  const closeMenuRef = React.useRef(closeMenu);
+  closeMenuRef.current = closeMenu;
   const prompts = usePromptsMenu(closeMenu);
   const sources = useSourceMenus(closeMenu);
   const webSearchEnabled = useServersStore((s) => s.webSearchEnabled);
@@ -298,7 +305,11 @@ const ComposerActionAttachment = () => {
                     noColor
                   />
                 ),
-                onClick: () => selectRecentFile(file.path, type),
+                onClick: () => {
+                  // The flyout is a Radix root of its own: close the menu.
+                  closeMenuRef.current();
+                  void selectRecentFile(file.path, type);
+                },
               };
             });
           setRecentFiles(items);

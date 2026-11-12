@@ -21,12 +21,16 @@ const separator = (): DropDownItemProps => ({
 });
 
 /** Drops a separator at either end of a level and collapses repeated ones. */
-const tidy = (rows: DropDownItemProps[]): DropDownItemProps[] =>
-  rows.filter(
-    (row, i) =>
-      !row.isSeparator ||
-      (i > 0 && i < rows.length - 1 && !rows[i - 1].isSeparator)
-  );
+const tidy = (rows: DropDownItemProps[]): DropDownItemProps[] => {
+  const result: DropDownItemProps[] = [];
+  for (const row of rows) {
+    if (row.isSeparator && (result.length === 0 || result.at(-1)?.isSeparator))
+      continue;
+    result.push(row);
+  }
+  if (result.at(-1)?.isSeparator) result.pop();
+  return result;
+};
 
 const run = (onClick: (() => void | Promise<void>) | undefined) => {
   if (!onClick) return;
@@ -201,7 +205,7 @@ const useSourceMenus = (closeMenu: () => void) => {
   });
 
   // A host with its own picker: the connected rooms (a click opens one in
-  // the host), then the picker and the way out.
+  // the host; a folder shows its path), then the picker and the way out.
   const connectedRows = (
     section: Section,
     selected: RoomRef[],
@@ -212,7 +216,7 @@ const useSourceMenus = (closeMenu: () => void) => {
       ...selected.map(
         ({ cloud, room }): DropDownItemProps => ({
           id: `${section}:${cloud}:${room.id}`,
-          text: room.name,
+          text: room.path || room.name,
           checked: true,
           withTruncateTooltip: true,
           "data-testid": `attachment-menu-${section}-item`,

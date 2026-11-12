@@ -317,7 +317,9 @@ describe("ComposerActionAttachment", () => {
       expect(screen.getByTestId("prompts-dialogs")).toBeInTheDocument();
     });
 
-    it("opens once both the servers and the prompts are read", async () => {
+    it("opens once the prompts are read, without waiting for the servers", async () => {
+      // A tools read that never settles must not keep the menu shut.
+      mockEnsureServers.mockImplementation(() => new Promise<void>(() => {}));
       let release!: () => void;
       mockEnsurePrompts.mockImplementation(
         () =>
@@ -754,8 +756,21 @@ describe("ComposerActionAttachment", () => {
       const recentItem = items.find((i) => i.text === "RecentFiles")!;
 
       await act(async () => {
+        mockOnOpenChange?.(true);
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(
+        screen.getByTestId("dropdown-menu").getAttribute("data-open")
+      ).toBe("true");
+
+      await act(async () => {
         recentItem.subMenu![0].onClick();
       });
+      // The recent files sit in a flyout, a Radix root of its own: the pick
+      // closes the whole menu.
+      expect(
+        screen.getByTestId("dropdown-menu").getAttribute("data-open")
+      ).toBe("false");
 
       await waitFor(() => {
         expect(mockConvertFileToText).toHaveBeenCalledWith(

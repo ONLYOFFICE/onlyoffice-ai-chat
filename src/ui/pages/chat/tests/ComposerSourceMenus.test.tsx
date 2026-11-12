@@ -199,6 +199,17 @@ describe("useSourceMenus", () => {
       expect(texts(skills?.subMenu)).toEqual(["A", "|", "B"]);
     });
 
+    it("drops a run of separators at the end", () => {
+      const { skills } = renderMenus({
+        composerSkills: [
+          { id: "a", text: "A" },
+          { id: "s1", text: "", isSeparator: true },
+          { id: "s2", text: "", isSeparator: true },
+        ],
+      });
+      expect(texts(skills?.subMenu)).toEqual(["A"]);
+    });
+
     it("drops a section the host passes empty, and reads nothing", () => {
       const { skills, knowledge, dataSources } = renderMenus({
         composerSkills: [],
@@ -356,6 +367,15 @@ describe("useSourceMenus", () => {
       const { dataSources } = renderMenus({ onPickFolderContext });
       click(dataSources ?? undefined);
       expect(onPickFolderContext).toHaveBeenCalledTimes(1);
+    });
+
+    it("labels the connected folder with its path when it has one", () => {
+      mockClouds.selectedFolderContext = {
+        cloud: "c1",
+        room: { ...folder, path: "My documents/Reports" } as typeof folder,
+      };
+      const { dataSources } = renderMenus();
+      expect(dataSources?.subMenu?.[0].text).toBe("My documents/Reports");
     });
 
     it("lists the connected folder, the picker and the way out", () => {

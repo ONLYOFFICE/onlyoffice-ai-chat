@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import React from "react";
 
+// The last selection event the mocked Radix Item fired: Radix closes the
+// menu unless the row cancels it.
+let lastSelectEvent: Event | null = null;
+
 // Mock Radix Item to make onSelect/onClick testable
 vi.mock("@radix-ui/react-dropdown-menu", () => ({
   Item: React.forwardRef(
@@ -37,6 +41,7 @@ vi.mock("@radix-ui/react-dropdown-menu", () => ({
           }
           if (onSelect && !e.defaultPrevented) {
             const event = new Event("select", { cancelable: true });
+            lastSelectEvent = event;
             onSelect(event);
           }
         }}
@@ -132,11 +137,13 @@ vi.mock("../../dropdown", () => ({
     items,
     dropdownRef,
     modal,
+    open,
   }: {
     trigger: React.ReactNode;
     items: { text: string }[];
     dropdownRef?: React.MutableRefObject<HTMLDivElement | null>;
     modal?: boolean;
+    open?: boolean;
   }) => {
     const localRef = React.useRef<HTMLDivElement>(null);
     React.useEffect(() => {
@@ -145,7 +152,12 @@ vi.mock("../../dropdown", () => ({
       }
     }, [dropdownRef]);
     return (
-      <div data-testid="submenu" ref={localRef} data-modal={String(modal)}>
+      <div
+        data-testid="submenu"
+        ref={localRef}
+        data-modal={String(modal)}
+        data-open={String(open)}
+      >
         {trigger}
         <span data-testid="submenu-count">{items.length}</span>
       </div>
@@ -626,6 +638,33 @@ describe("DropDownItem", () => {
       fireEvent.mouseEnter(item);
     }
     expect(screen.getByTestId("submenu")).toBeInTheDocument();
+  });
+
+  // A click on a flyout row must not select it: Radix would close the whole
+  // menu the row sits in (the composer's "+" with its Prompts, Skill sets...).
+  it("a click on a flyout row opens its flyout and keeps the menu open", () => {
+    const onClick = vi.fn();
+    lastSelectEvent = null;
+    renderInDropdownContext(
+      <DropDownItem
+        text="Skill sets"
+        onClick={onClick}
+        subMenu={[{ text: "Legal", onClick: vi.fn() }]}
+      />
+    );
+    fireEvent.click(screen.getByText("Skill sets"));
+    expect(onClick).not.toHaveBeenCalled();
+    expect((lastSelectEvent as Event | null)?.defaultPrevented).toBe(true);
+    expect(screen.getByTestId("submenu")).toHaveAttribute("data-open", "true");
+  });
+
+  it("a click on a leaf row still selects it", () => {
+    const onClick = vi.fn();
+    lastSelectEvent = null;
+    renderInDropdownContext(<DropDownItem text="Leaf" onClick={onClick} />);
+    fireEvent.click(screen.getByText("Leaf"));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect((lastSelectEvent as Event | null)?.defaultPrevented).toBe(false);
   });
 
   it("renders subMenu with subMenuIcon", () => {

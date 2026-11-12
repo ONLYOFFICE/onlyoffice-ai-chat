@@ -133,7 +133,10 @@ export interface WidgetConfig {
    * Omitted → the engine's list (`getKnowledgeFolders`).
    */
   onPickKnowledgeRooms?: () => void;
-  /** Opens a connected knowledge base in the host, from the built-in list. */
+  /**
+   * Opens a connected knowledge base in the host, from its row in the
+   * built-in Knowledge bases list of a host with its own picker.
+   */
   onOpenKnowledgeRoom?: (
     cloud: string,
     room: { id: string; name: string }

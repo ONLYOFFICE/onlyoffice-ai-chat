@@ -150,6 +150,14 @@ const DropDownItem = ({
       onDrill?.();
       return;
     }
+    // Flyout: a click (or Enter) on such a row opens its flyout, as hovering
+    // does, and must not select the row — Radix would close the whole menu
+    // the row sits in.
+    if (subMenu && !subMenuIcon) {
+      e.preventDefault();
+      handleMouseEnter();
+      return;
+    }
     onClick(e);
   };
 
