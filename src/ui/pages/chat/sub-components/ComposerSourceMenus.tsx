@@ -131,7 +131,9 @@ const useSourceMenus = (closeMenu: () => void) => {
   );
   const clearKnowledgeFolder = useCloudsStore((s) => s.clearKnowledgeFolder);
 
-  const selectedFolderContext = useCloudsStore((s) => s.selectedFolderContext);
+  const selectedFolderContexts = useCloudsStore(
+    (s) => s.selectedFolderContexts
+  );
   const clearFolderContext = useCloudsStore((s) => s.clearFolderContext);
 
   // The built-in lists read the engine's rooms on mount, so a row is already
@@ -464,7 +466,7 @@ const useSourceMenus = (closeMenu: () => void) => {
       dataSourcesIcon,
       toRows(composerDataSources, "data-sources", 1, closeMenu)
     );
-  } else if (selectedFolderContext) {
+  } else if (selectedFolderContexts.length > 0) {
     const footer: DropDownItemProps[] = [];
     if (onPickFolderContext) {
       footer.push(
@@ -484,7 +486,7 @@ const useSourceMenus = (closeMenu: () => void) => {
       dataSourcesIcon,
       connectedRows(
         "data-sources",
-        [selectedFolderContext],
+        selectedFolderContexts,
         onOpenFolderContext,
         footer
       )

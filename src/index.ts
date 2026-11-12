@@ -362,6 +362,7 @@ export type {
   ThreadsStoreState,
   TPendingAttachment,
 } from "./ui/store";
+export { FOLDER_CONTEXTS_LIMIT } from "./ui/store/create-clouds-store";
 export { createStores, StoresProvider, useStores } from "./ui/store";
 
 // ---------------------------------------------------------------------------

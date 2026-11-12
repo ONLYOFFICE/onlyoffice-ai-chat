@@ -13,7 +13,7 @@ import { useStores } from "../store/context";
  * A folder connected as context through the host's picker is the most
  * specific scope of all and wins over the rooms; it is gated the same way,
  * since its id means as little to a remote-cloud host as a room's. Several
- * rooms, one scope: the first connected room is the round's.
+ * rooms or folders, one scope: the first connected one is the round's.
  *
  * `undefined` means the round falls back to the widget's `entityId`.
  */

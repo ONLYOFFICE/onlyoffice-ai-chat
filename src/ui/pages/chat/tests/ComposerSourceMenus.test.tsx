@@ -29,7 +29,7 @@ let mockClouds: {
   selectedContextFolders: Ref[];
   knowledgeFolders: { cloud: string; rooms: Room[] }[];
   selectedKnowledgeFolders: Ref[];
-  selectedFolderContext: Ref | null;
+  selectedFolderContexts: Ref[];
 };
 const mockFetchContextFolders = vi.fn(() => Promise.resolve());
 const mockFetchKnowledgeFolders = vi.fn(() => Promise.resolve());
@@ -100,7 +100,7 @@ describe("useSourceMenus", () => {
       selectedContextFolders: [],
       knowledgeFolders: [],
       selectedKnowledgeFolders: [],
-      selectedFolderContext: null,
+      selectedFolderContexts: [],
     };
   });
 
@@ -408,16 +408,16 @@ describe("useSourceMenus", () => {
     });
 
     it("labels the connected folder with its path when it has one", async () => {
-      mockClouds.selectedFolderContext = {
+      mockClouds.selectedFolderContexts = [{
         cloud: "c1",
         room: { ...folder, path: "My documents/Reports" } as typeof folder,
-      };
+      }];
       const { dataSources } = await renderMenus();
       expect(dataSources?.subMenu?.[0].text).toBe("My documents/Reports");
     });
 
     it("lists the connected folder, the picker and the way out", async () => {
-      mockClouds.selectedFolderContext = { cloud: "c1", room: folder };
+      mockClouds.selectedFolderContexts = [{ cloud: "c1", room: folder }];
       const onOpenFolderContext = vi.fn();
       const { dataSources } = await renderMenus({
         onPickFolderContext: vi.fn(),

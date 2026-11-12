@@ -358,10 +358,13 @@ export interface WidgetConfig {
   /**
    * The rows of the "+" menu's Data sources submenu, built by the host, as
    * {@link WidgetConfig.composerSkills} does for the skills. Unset → the
-   * widget offers the context folder: the connected one (opened through
+   * widget offers the context folders: the connected ones (opened through
    * {@link WidgetConfig.onOpenFolderContext}), "Change folder" and
    * "Disconnect folder" — or, with none connected, a Data sources row that
-   * opens {@link WidgetConfig.onPickFolderContext}.
+   * opens {@link WidgetConfig.onPickFolderContext}. A chat takes up to
+   * `FOLDER_CONTEXTS_LIMIT` folders and rooms (the clouds store's
+   * `addFolderContext` / `selectFolderContexts` / `deselectFolderContext`);
+   * every round carries them as `actionArgs.folderContexts`.
    */
   composerDataSources?: ComposerMenuItem[];
   /**
