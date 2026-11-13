@@ -118,6 +118,13 @@ export interface WidgetConfig {
    */
   onPickContextRooms?: () => void;
   /**
+   * Called once the user has disconnected a skill set from its row in the
+   * composer's slash menu, after the clouds store dropped the room. For a
+   * host that keeps the connected rooms somewhere of its own (DocSpace
+   * saves them with an AI project) and has to take the room out there too.
+   */
+  onDisconnectContextRoom?: (cloud: string, roomId: string) => void;
+  /**
    * Opens a connected context room in the host, from its row in the
    * built-in Skill sets list of a host with its own picker. Omitted → the
    * rows only list the rooms.

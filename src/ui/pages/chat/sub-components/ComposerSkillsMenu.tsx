@@ -190,7 +190,8 @@ type ComposerSkillsMenuProps = {
  * the draft already calls stays listed, ticked, and picking it again takes
  * its "/name" out of the draft - the list stays open, as the "/query" does.
  * A set's row ends in a bin that disconnects the set, taking the calls of
- * its ticked skills out of the draft (not with `hideContextRoomDisconnect`).
+ * its ticked skills out of the draft (not with `hideContextRoomDisconnect`);
+ * the host hears of it through `onDisconnectContextRoom`.
  * Skills are told apart by id, not by name: of several named alike only the
  * ones picked here are ticked (see {@link getCalledSkillIds}). With a host room picker
  * (`onPickContextRooms`) the last row, "Manage skill sets", opens it and the list stays open under it. Every
@@ -207,7 +208,11 @@ type ComposerSkillsMenuProps = {
 const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
   const { t } = useI18n();
   const { TooltipContent } = useComponents();
-  const { onPickContextRooms, hideContextRoomDisconnect } = useWidgetConfig();
+  const {
+    onPickContextRooms,
+    onDisconnectContextRoom,
+    hideContextRoomDisconnect,
+  } = useWidgetConfig();
   const { useCloudsStore } = useStores();
   const roomSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
@@ -403,6 +408,7 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
     setCollapsed((keys) => keys.filter((key) => key !== group.key));
     if (draft !== text) onPick(draft);
     deselectContextFolder(group.cloud, group.roomId);
+    onDisconnectContextRoom?.(group.cloud, group.roomId);
   };
   // Keep the focus in the input: a mousedown on a row would otherwise blur
   // it before the click lands.

@@ -10,6 +10,7 @@ let mockSelected: { cloud: string; room: { id: string; name: string } }[] = [];
 let mockPickRooms: (() => void) | undefined;
 let mockHideDisconnect = false;
 const mockDeselect = vi.fn();
+const mockDisconnected = vi.fn();
 const mockPick = vi.fn();
 
 vi.mock("@assistant-ui/react", () => ({
@@ -43,6 +44,7 @@ vi.mock("../../../components/icon", () => ({
 vi.mock("../../../../widget-config", () => ({
   useWidgetConfig: () => ({
     onPickContextRooms: mockPickRooms,
+    onDisconnectContextRoom: mockDisconnected,
     hideContextRoomDisconnect: mockHideDisconnect,
   }),
 }));
@@ -203,6 +205,7 @@ describe("ComposerSkillsMenu", () => {
     mockPick.mockClear();
     mockHideDisconnect = false;
     mockDeselect.mockClear();
+    mockDisconnected.mockClear();
   });
 
   it("renders nothing unless the word being typed starts with a slash", () => {
@@ -288,6 +291,7 @@ describe("ComposerSkillsMenu", () => {
     expect(fireEvent.mouseDown(remove)).toBe(false);
     fireEvent.click(remove);
     expect(mockDeselect).toHaveBeenCalledWith("docspace", "10");
+    expect(mockDisconnected).toHaveBeenCalledWith("docspace", "10");
     expect(mockPick).toHaveBeenCalledWith("hi /");
     expect(screen.getByTestId("composer-skills-menu-set")).toHaveAttribute(
       "data-folded",
