@@ -189,6 +189,8 @@ type ComposerSkillsMenuProps = {
  * "/query" becomes "/name " and the trailing space closes the list. A skill
  * the draft already calls stays listed, ticked, and picking it again takes
  * its "/name" out of the draft - the list stays open, as the "/query" does.
+ * A set's row ends in a bin that disconnects the set, taking the calls of
+ * its ticked skills out of the draft (not with `hideContextRoomDisconnect`).
  * Skills are told apart by id, not by name: of several named alike only the
  * ones picked here are ticked (see {@link getCalledSkillIds}). With a host room picker
  * (`onPickContextRooms`) the last row, "Manage skill sets", opens it and the list stays open under it. Every
@@ -205,13 +207,14 @@ type ComposerSkillsMenuProps = {
 const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
   const { t } = useI18n();
   const { TooltipContent } = useComponents();
-  const { onPickContextRooms } = useWidgetConfig();
+  const { onPickContextRooms, hideContextRoomDisconnect } = useWidgetConfig();
   const { useCloudsStore } = useStores();
   const roomSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
   const selectedContextFolders = useCloudsStore(
     (s) => s.selectedContextFolders
   );
+  const deselectContextFolder = useCloudsStore((s) => s.deselectContextFolder);
   const text = useComposer((s) => s.text);
   const query = getSlashQuery(text);
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null);
@@ -377,6 +380,30 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
     setCollapsed((keys) =>
       keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]
     );
+  // Disconnects a set. The calls of its ticked skills leave the draft with
+  // it; a call shared with a ticked skill of another set stays for that one.
+  const removeSet = (group: SkillSetGroup) => {
+    const all = filterChatSkills(roomSkills, disabledSkillIds, "");
+    let draft = text;
+    for (const skill of group.skills) {
+      if (!called.has(skill.id)) continue;
+      const alike = all.some(
+        (other) =>
+          other.name === skill.name &&
+          other.id !== skill.id &&
+          called.has(other.id) &&
+          !(other.cloud === group.cloud && other.roomId === group.roomId)
+      );
+      draft = alike
+        ? removeLastSkillCall(draft, skill.name)
+        : removeSkillCall(draft, skill.name);
+    }
+    const gone = new Set(group.skills.map((skill) => skill.id));
+    setPickedIds((ids) => ids.filter((id) => !gone.has(id)));
+    setCollapsed((keys) => keys.filter((key) => key !== group.key));
+    if (draft !== text) onPick(draft);
+    deselectContextFolder(group.cloud, group.roomId);
+  };
   // Keep the focus in the input: a mousedown on a row would otherwise blur
   // it before the click lands.
   const keepFocus = (e: ReactMouseEvent) => e.preventDefault();
@@ -444,6 +471,23 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
                     }`}
                   />
                   <span className="min-w-0 flex-1 truncate">{name}</span>
+                  {hideContextRoomDisconnect ? null : (
+                    <button
+                      type="button"
+                      data-testid="composer-skills-menu-set-remove"
+                      aria-label={t("DisconnectRoom")}
+                      title={t("DisconnectRoom")}
+                      className="flex size-[20px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] hover:text-[var(--drop-down-menu-item-color)] [&_svg_path]:fill-current"
+                      onMouseDown={keepFocus}
+                      onClick={(e) => {
+                        // Not a click on the row: the set must not fold.
+                        e.stopPropagation();
+                        removeSet(group);
+                      }}
+                    >
+                      <Icon name="btn-remove" size={16} />
+                    </button>
+                  )}
                 </div>
                 {folded
                   ? null

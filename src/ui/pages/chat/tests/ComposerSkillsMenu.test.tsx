@@ -8,6 +8,8 @@ let mockRoomSkills: ConnectedRoomSkill[] = [];
 let mockDisabled: string[] = [];
 let mockSelected: { cloud: string; room: { id: string; name: string } }[] = [];
 let mockPickRooms: (() => void) | undefined;
+let mockHideDisconnect = false;
+const mockDeselect = vi.fn();
 const mockPick = vi.fn();
 
 vi.mock("@assistant-ui/react", () => ({
@@ -39,7 +41,10 @@ vi.mock("../../../components/icon", () => ({
 }));
 
 vi.mock("../../../../widget-config", () => ({
-  useWidgetConfig: () => ({ onPickContextRooms: mockPickRooms }),
+  useWidgetConfig: () => ({
+    onPickContextRooms: mockPickRooms,
+    hideContextRoomDisconnect: mockHideDisconnect,
+  }),
 }));
 
 vi.mock("../../../store/context", () => ({
@@ -49,6 +54,7 @@ vi.mock("../../../store/context", () => ({
         roomSkills: mockRoomSkills,
         disabledSkillIds: mockDisabled,
         selectedContextFolders: mockSelected,
+        deselectContextFolder: mockDeselect,
       }),
   }),
 }));
@@ -195,6 +201,8 @@ describe("ComposerSkillsMenu", () => {
     mockSelected = [{ cloud: "docspace", room: { id: "10", name: "Sales" } }];
     mockPickRooms = undefined;
     mockPick.mockClear();
+    mockHideDisconnect = false;
+    mockDeselect.mockClear();
   });
 
   it("renders nothing unless the word being typed starts with a slash", () => {
@@ -271,6 +279,27 @@ describe("ComposerSkillsMenu", () => {
     fireEvent.click(screen.getByTestId("composer-skills-menu-manage"));
     expect(mockPickRooms).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
+  });
+
+  it("disconnects a set from its row, without folding it, and drops its calls", () => {
+    mockText = "/gollum hi /";
+    render(<Menu />);
+    const remove = screen.getByTestId("composer-skills-menu-set-remove");
+    expect(fireEvent.mouseDown(remove)).toBe(false);
+    fireEvent.click(remove);
+    expect(mockDeselect).toHaveBeenCalledWith("docspace", "10");
+    expect(mockPick).toHaveBeenCalledWith("hi /");
+    expect(screen.getByTestId("composer-skills-menu-set")).toHaveAttribute(
+      "data-folded",
+      "false"
+    );
+  });
+
+  it("offers no way to disconnect a set the host keeps connected", () => {
+    mockText = "/";
+    mockHideDisconnect = true;
+    render(<Menu />);
+    expect(screen.queryByTestId("composer-skills-menu-set-remove")).toBeNull();
   });
 
   it("picks a skill on click, leaving the input focused", () => {
