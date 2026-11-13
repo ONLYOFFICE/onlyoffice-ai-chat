@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatEventBus } from "../../providers/EventsProvider";
 import type { PlatformAdapter } from "../../providers/PlatformProvider/types";
+import logger from "../../../shared/logger";
 import { CustomServers } from "../sources/CustomServers";
 
 // =============================================================================
@@ -2082,6 +2083,86 @@ describe("CustomServers", () => {
 
       expect(customServers.initedCustomServers.test).not.toBe(true);
       expect(stdinMock).not.toHaveBeenCalled();
+    });
+  });
+
+  // ==========================================================================
+  // Console logging
+  // ==========================================================================
+
+  describe("console logging", () => {
+    // Everywhere an MCP config carries a credential.
+    const SECRETS = [
+      "header-secret",
+      "env-secret",
+      "arg-secret",
+      "query-secret",
+      "userinfo-secret",
+    ];
+    const SECRET_SERVERS = {
+      mcpServers: {
+        remote: {
+          url: "https://me:userinfo-secret@mcp.example.com/mcp?api_key=query-secret",
+          headers: { Authorization: "Bearer header-secret" },
+        },
+        local: {
+          command: "npx",
+          args: ["mcp-x", "--api-key", "arg-secret"],
+          env: { MCP_TOKEN: "env-secret" },
+        },
+      },
+    };
+
+    let printed: unknown[][];
+
+    beforeEach(() => {
+      printed = [];
+      for (const level of ["log", "info", "debug", "warn", "error"] as const) {
+        vi.spyOn(logger, level).mockImplementation((...args: unknown[]) => {
+          printed.push(args);
+        });
+      }
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const expectNoSecrets = () => {
+      const output = JSON.stringify(printed);
+      for (const secret of SECRETS) expect(output).not.toContain(secret);
+    };
+
+    it("never prints a credential from a server's config", async () => {
+      mockFetch.mockRejectedValue(new Error("offline"));
+
+      customServers.setCustomServers(SECRET_SERVERS);
+      customServers.startCustomServers();
+      // A stateful session makes teardown log the URL when its DELETE fails.
+      customServers.httpServers.remote.sessionId = "session";
+      customServers.deleteCustomServer("remote");
+      await vi.runAllTimersAsync();
+
+      expectNoSecrets();
+      // Still enough to tell which server a line is about.
+      const output = JSON.stringify(printed);
+      expect(output).toContain("https://mcp.example.com/mcp");
+      expect(output).toContain("MCP_TOKEN");
+    });
+
+    it("never prints a credential when the host cannot create the process", () => {
+      const servers = new CustomServers(
+        {
+          ...mockPlatform,
+          process: { createProcess: () => null, isAvailable: () => true },
+        } as unknown as PlatformAdapter,
+        mockEventBus as unknown as ChatEventBus
+      );
+
+      servers.setCustomServers(SECRET_SERVERS);
+      servers.startCustomServers();
+
+      expectNoSecrets();
     });
   });
 });

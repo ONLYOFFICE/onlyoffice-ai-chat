@@ -43,6 +43,29 @@ const getParams = (config: Record<string, unknown>) => {
   return { commandLine, env };
 };
 
+// What the console may show of a server's config. The logger prints at
+// `debug` unless the host lowers it, and an MCP config is where users paste
+// credentials: `headers` and `env` values, a token in the URL's query or
+// userinfo, `--api-key …` among a stdio server's args. Log names and keys,
+// never those values. The per-server log in settings still shows the full
+// URL and command line — that is the user's own config shown back to them.
+
+/** A server URL for the console: origin and path only. */
+const urlForLog = (url: string): string => {
+  try {
+    const { origin, pathname } = new URL(url);
+    return `${origin}${pathname}`;
+  } catch {
+    return "(unparsable URL)";
+  }
+};
+
+/** A stdio server's config for the console: the executable, not its args. */
+const commandForLog = (config: Record<string, unknown>) => ({
+  command: typeof config.command === "string" ? config.command : null,
+  argCount: Array.isArray(config.args) ? config.args.length : 0,
+});
+
 const isHttpServer = (config: Record<string, unknown>): boolean => {
   return typeof config.url === "string";
 };
@@ -293,7 +316,7 @@ class CustomServers {
       });
     } catch (error) {
       logger.info("[mcp] closeHttpSession failed (best-effort)", {
-        url: server.url,
+        url: urlForLog(server.url),
         error: error instanceof Error ? error.message : String(error),
       });
     }
@@ -723,7 +746,6 @@ class CustomServers {
         ? Object.keys(servers.mcpServers)
         : null,
       skippedNonStartable: skipped,
-      raw: servers,
     });
     this.customServers = startable;
   };
@@ -795,7 +817,7 @@ class CustomServers {
     const { url, headers } = getHttpParams(config);
     logger.info("[mcp] startHttpServer", {
       type,
-      url,
+      url: urlForLog(url),
       headerKeys: headers ? Object.keys(headers) : null,
       alreadyStarted: this.startedCustomServers[type] === url,
     });
@@ -830,7 +852,7 @@ class CustomServers {
     const { commandLine, env } = getParams(config);
     logger.info("[mcp] startStdioServer", {
       type,
-      commandLine,
+      ...commandForLog(config),
       envKeys: Object.keys(env),
       alreadyStarted: this.startedCustomServers[type] === commandLine,
       processAdapter: !!this.platform.process,
@@ -859,7 +881,7 @@ class CustomServers {
         "[mcp] startStdioServer aborted — createProcess returned null/undefined",
         {
           type,
-          commandLine,
+          ...commandForLog(config),
           processAdapter: !!this.platform.process,
         }
       );
