@@ -191,5 +191,7 @@
   "KnowledgeBases": "Бази знань",
   "DataSources": "Джерела даних",
   "ManageSkillSets": "Керування наборами навичок...",
+  "ManageKnowledgeBases": "Керування базами знань...",
+  "ManageDataSources": "Керування джерелами...",
   "SkillSetsHint": "Асистент сам обирає навичку. Виберіть навичку, щоб використати її явно."
 }

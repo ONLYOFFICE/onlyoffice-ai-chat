@@ -191,5 +191,7 @@
   "KnowledgeBases": "ナレッジベース",
   "DataSources": "データソース",
   "ManageSkillSets": "スキルセットを管理...",
+  "ManageKnowledgeBases": "ナレッジベースを管理...",
+  "ManageDataSources": "ソースを管理...",
   "SkillSetsHint": "アシスタントはスキルを自動で選択します。明示的に使用するにはスキルを選択してください。"
 }

@@ -191,5 +191,7 @@
   "KnowledgeBases": "Kunskapsbaser",
   "DataSources": "Datakällor",
   "ManageSkillSets": "Hantera färdighetsuppsättningar...",
+  "ManageKnowledgeBases": "Hantera kunskapsbaser...",
+  "ManageDataSources": "Hantera källor...",
   "SkillSetsHint": "Assistenten väljer själv en färdighet. Välj en för att använda den uttryckligen."
 }

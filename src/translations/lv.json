@@ -191,5 +191,7 @@
   "KnowledgeBases": "Zināšanu bāzes",
   "DataSources": "Datu avoti",
   "ManageSkillSets": "Pārvaldīt prasmju kopas...",
+  "ManageKnowledgeBases": "Pārvaldīt zināšanu bāzes...",
+  "ManageDataSources": "Pārvaldīt avotus...",
   "SkillSetsHint": "Asistents prasmi izvēlas pats. Izvēlieties prasmi, lai to izmantotu tieši."
 }

@@ -191,5 +191,7 @@
   "KnowledgeBases": "Tietopankit",
   "DataSources": "Tietolähteet",
   "ManageSkillSets": "Hallitse taitokokoelmia...",
+  "ManageKnowledgeBases": "Hallitse tietopankkeja...",
+  "ManageDataSources": "Hallitse lähteitä...",
   "SkillSetsHint": "Avustaja valitsee taidon itse. Valitse taito käyttääksesi sitä nimenomaisesti."
 }

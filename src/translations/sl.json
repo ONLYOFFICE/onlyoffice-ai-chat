@@ -191,5 +191,7 @@
   "KnowledgeBases": "Baze znanja",
   "DataSources": "Viri podatkov",
   "ManageSkillSets": "Upravljanje naborov veščin...",
+  "ManageKnowledgeBases": "Upravljanje baz znanja...",
+  "ManageDataSources": "Upravljanje virov...",
   "SkillSetsHint": "Pomočnik sam izbere veščino. Izberite veščino, če jo želite uporabiti izrecno."
 }

@@ -101,6 +101,8 @@ export type TranslationKey =
   | "LocalServersNotSupportedInWebEditor"
   | "MCPServers"
   | "MCPServersDescription"
+  | "ManageDataSources"
+  | "ManageKnowledgeBases"
   | "ManageSkillSets"
   | "MessageInput"
   | "Model"

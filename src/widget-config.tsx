@@ -93,11 +93,23 @@ export interface WidgetConfig {
    */
   hideKnowledgePicker?: boolean;
   /**
+   * Keep the composer's slash menu from disconnecting a knowledge base: its
+   * Knowledge bases section lists the connected bases without a bin. For a
+   * host that keeps the bases somewhere of its own (DocSpace saves them
+   * with an AI project), where a base dropped from the chat alone would
+   * come back.
+   */
+  hideKnowledgeDisconnect?: boolean;
+  /**
    * Opens the host's folder picker from the built-in Data sources list (used
    * while {@link WidgetConfig.composerDataSources} is unset): the row itself
    * while no folder is connected, "Change folder" once one is. The host
    * calls the clouds store's `selectFolderContext` with the pick. Omitted →
    * no Data sources row until a folder is connected.
+   *
+   * The composer's slash menu opens it too, from "Manage sources" in its
+   * Data sources section, whatever builds the "+" menu's list; a host that
+   * connects several folders answers with `addFolderContext` there.
    */
   onPickFolderContext?: () => void;
   /**
@@ -138,6 +150,9 @@ export interface WidgetConfig {
    * {@link WidgetConfig.onPickContextRooms} does for the skills; the host
    * calls the clouds store's `selectKnowledgeFolders` with the pick.
    * Omitted → the engine's list (`getKnowledgeFolders`).
+   *
+   * The composer's slash menu opens it too, from "Manage knowledge bases"
+   * in its Knowledge bases section.
    */
   onPickKnowledgeRooms?: () => void;
   /**

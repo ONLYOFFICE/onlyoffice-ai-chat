@@ -191,5 +191,7 @@
   "KnowledgeBases": "Bases de connaissances",
   "DataSources": "Sources de données",
   "ManageSkillSets": "Gérer les ensembles de compétences...",
+  "ManageKnowledgeBases": "Gérer les bases de connaissances...",
+  "ManageDataSources": "Gérer les sources...",
   "SkillSetsHint": "L'assistant choisit lui-même une compétence. Choisissez-en une pour l'utiliser explicitement."
 }

@@ -191,5 +191,7 @@
   "KnowledgeBases": "知识库",
   "DataSources": "数据源",
   "ManageSkillSets": "管理技能集...",
+  "ManageKnowledgeBases": "管理知识库...",
+  "ManageDataSources": "管理数据源...",
   "SkillSetsHint": "助手会自行选择技能。选择一项技能即可明确使用它。"
 }

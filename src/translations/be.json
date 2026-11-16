@@ -191,5 +191,7 @@
   "KnowledgeBases": "Базы ведаў",
   "DataSources": "Крыніцы даных",
   "ManageSkillSets": "Кіраванне наборамі навыкаў...",
+  "ManageKnowledgeBases": "Кіраванне базамі ведаў...",
+  "ManageDataSources": "Кіраванне крыніцамі...",
   "SkillSetsHint": "Асістэнт сам выбірае навык. Выберыце навык, каб выкарыстаць яго яўна."
 }

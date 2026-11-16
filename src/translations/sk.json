@@ -191,5 +191,7 @@
   "KnowledgeBases": "Znalostné databázy",
   "DataSources": "Zdroje údajov",
   "ManageSkillSets": "Spravovať sady zručností...",
+  "ManageKnowledgeBases": "Spravovať znalostné databázy...",
+  "ManageDataSources": "Spravovať zdroje...",
   "SkillSetsHint": "Asistent si zručnosť vyberá sám. Vyberte zručnosť, ak ju chcete použiť výslovne."
 }

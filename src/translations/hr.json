@@ -191,5 +191,7 @@
   "KnowledgeBases": "Baze znanja",
   "DataSources": "Izvori podataka",
   "ManageSkillSets": "Upravljanje skupovima vještina...",
+  "ManageKnowledgeBases": "Upravljanje bazama znanja...",
+  "ManageDataSources": "Upravljanje izvorima...",
   "SkillSetsHint": "Asistent sam odabire vještinu. Odaberite vještinu da biste je izričito upotrijebili."
 }

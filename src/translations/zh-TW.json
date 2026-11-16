@@ -191,5 +191,7 @@
   "KnowledgeBases": "知識庫",
   "DataSources": "資料來源",
   "ManageSkillSets": "管理技能集...",
+  "ManageKnowledgeBases": "管理知識庫...",
+  "ManageDataSources": "管理來源...",
   "SkillSetsHint": "助理會自行選擇技能。選擇一項技能即可明確使用它。"
 }

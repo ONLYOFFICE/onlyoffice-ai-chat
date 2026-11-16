@@ -191,5 +191,7 @@
   "KnowledgeBases": "Knowledge bases",
   "DataSources": "Data sources",
   "ManageSkillSets": "Manage skill sets...",
+  "ManageKnowledgeBases": "Manage knowledge bases...",
+  "ManageDataSources": "Manage sources...",
   "SkillSetsHint": "The assistant picks a skill itself. Choose one to use it explicitly."
 }
