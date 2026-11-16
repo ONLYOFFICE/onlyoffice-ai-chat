@@ -116,22 +116,44 @@ vi.mock("../../../../widget-config", () => ({
   }),
 }));
 
+// The saved prompts have their own suite; here only where their row lands
+// and that the menu hands them a working `closeMenu`.
+let mockSavedPromptsItem: unknown = null;
+let mockSavedPromptsCloseMenu: VoidFunction | undefined;
+vi.mock("../sub-components/ComposerActionPrompts", () => ({
+  useSavedPromptsMenu: (closeMenu: VoidFunction) => {
+    mockSavedPromptsCloseMenu = closeMenu;
+    return {
+      item: mockSavedPromptsItem,
+      dialogs: mockSavedPromptsItem ? (
+        <div data-testid="saved-prompts-dialogs" />
+      ) : null,
+    };
+  },
+}));
+
 let mockDropdownItems: unknown[] = [];
 let mockOnOpenChange: ((open: boolean) => void) | undefined;
 vi.mock("../../../components/dropdown", () => ({
   DropdownMenu: ({
     trigger,
     items,
+    open,
     onOpenChange,
   }: {
     trigger: React.ReactNode;
     items: unknown[];
+    open?: boolean;
     onOpenChange?: (open: boolean) => void;
   }) => {
     mockDropdownItems = items;
     mockOnOpenChange = onOpenChange;
     return (
-      <div data-testid="dropdown-menu" data-item-count={items.length}>
+      <div
+        data-testid="dropdown-menu"
+        data-item-count={items.length}
+        data-open={String(open)}
+      >
         {trigger}
       </div>
     );
@@ -229,6 +251,58 @@ describe("ComposerActionAttachment", () => {
     mockComposerActions = undefined;
     mockAddLocalImageEnabled = false;
     mockAttachFilesByPath = false;
+    mockSavedPromptsItem = null;
+    mockSavedPromptsCloseMenu = undefined;
+  });
+
+  describe("saved prompts", () => {
+    const savedPromptsRow = {
+      id: "saved-prompts",
+      text: "SavedPrompts",
+      onClick: () => undefined,
+      subMenu: [{ text: "Prompt", onClick: () => undefined }],
+    };
+
+    it("omits the row when there are no saved prompts", () => {
+      render(<ComposerActionAttachment />);
+      const items = mockDropdownItems as { text: string }[];
+      expect(items.map((i) => i.text)).toEqual(["WebSearch"]);
+      expect(screen.queryByTestId("saved-prompts-dialogs")).toBeNull();
+    });
+
+    it("places the row above the separator, after the host actions", () => {
+      mockSavedPromptsItem = savedPromptsRow;
+      mockComposerActions = [
+        { id: "host", text: "Host action", onClick: vi.fn() },
+      ];
+      render(<ComposerActionAttachment />);
+      const items = mockDropdownItems as {
+        text: string;
+        isSeparator?: boolean;
+      }[];
+      expect(items.map((i) => (i.isSeparator ? "---" : i.text))).toEqual([
+        "Host action",
+        "SavedPrompts",
+        "---",
+        "WebSearch",
+      ]);
+    });
+
+    it("renders the prompts dialogs beside the menu", () => {
+      mockSavedPromptsItem = savedPromptsRow;
+      render(<ComposerActionAttachment />);
+      expect(screen.getByTestId("saved-prompts-dialogs")).toBeInTheDocument();
+    });
+
+    it("lets a prompt action close the controlled menu", () => {
+      mockSavedPromptsItem = savedPromptsRow;
+      render(<ComposerActionAttachment />);
+      const menu = screen.getByTestId("dropdown-menu");
+      act(() => mockOnOpenChange?.(true));
+      expect(menu.getAttribute("data-open")).toBe("true");
+      act(() => mockSavedPromptsCloseMenu?.());
+      expect(menu.getAttribute("data-open")).toBe("false");
+    });
   });
 
   it("renders the dropdown trigger", () => {

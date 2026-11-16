@@ -8,10 +8,6 @@ vi.mock("../sub-components/ComposerActionAttachments", () => ({
   ),
 }));
 
-vi.mock("../sub-components/ComposerActionPrompts", () => ({
-  ComposerActionPrompts: () => <div data-testid="composer-action-prompts" />,
-}));
-
 vi.mock("../sub-components/ComposerActionSettings", () => ({
   ComposerActionSettings: () => <div data-testid="composer-action-settings" />,
 }));
@@ -57,13 +53,14 @@ describe("ComposerAction", () => {
     setupWidgetConfig();
   });
 
-  it("renders all three sub-components", () => {
+  it("renders the composer action sub-components", () => {
     render(<ComposerAction />);
     expect(
       screen.getByTestId("composer-action-attachment")
     ).toBeInTheDocument();
-    expect(screen.getByTestId("composer-action-prompts")).toBeInTheDocument();
     expect(screen.getByTestId("composer-action-settings")).toBeInTheDocument();
+    // Saved prompts live in the "+" menu, not as a button of their own.
+    expect(screen.queryByTestId("prompts-button")).toBeNull();
     // The connected room lives at the top of the composer box, not here.
     expect(screen.queryByTestId("composer-room-button")).toBeNull();
     expect(screen.getByTestId("composer-action-send")).toBeInTheDocument();
@@ -76,13 +73,12 @@ describe("ComposerAction", () => {
     expect(root.className).toContain("flex-col");
   });
 
-  it("groups attachment, prompts and settings on the left", () => {
+  it("groups attachment and settings on the left", () => {
     render(<ComposerAction />);
     const attachment = screen.getByTestId("composer-action-attachment");
-    const prompts = screen.getByTestId("composer-action-prompts");
     const settings = screen.getByTestId("composer-action-settings");
-    expect(attachment.parentElement).toBe(prompts.parentElement);
-    expect(settings.parentElement).toBe(prompts.parentElement);
+    expect(settings.parentElement).toBe(attachment.parentElement);
+    expect(attachment.nextElementSibling).toBe(settings);
     // The cloud cog closes the left group.
     expect(settings.nextElementSibling).toBeNull();
   });
