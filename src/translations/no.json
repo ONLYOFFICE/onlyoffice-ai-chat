@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Prompten er lagret i «{{folder}}»",
   "WebSearchKeySaved": "API-nøkkelen er lagret.",
   "WebSearchAvailable": "Nettsøk er tilgjengelig i AI Chat.",
-  "Close": "Lukk"
+  "Close": "Lukk",
+  "ImagePreview": "Forhåndsvisning av bilde"
 }

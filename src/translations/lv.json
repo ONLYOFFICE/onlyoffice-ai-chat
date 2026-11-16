@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Uzvedne saglabāta mapē “{{folder}}”",
   "WebSearchKeySaved": "API atslēga saglabāta.",
   "WebSearchAvailable": "Tīmekļa meklēšana ir pieejama: AI tērzēšana.",
-  "Close": "Aizvērt"
+  "Close": "Aizvērt",
+  "ImagePreview": "Attēla priekšskatījums"
 }

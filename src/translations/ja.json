@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "プロンプトを「{{folder}}」に保存しました",
   "WebSearchKeySaved": "APIキーを保存しました。",
   "WebSearchAvailable": "AI チャットでWeb検索を利用できます。",
-  "Close": "閉じる"
+  "Close": "閉じる",
+  "ImagePreview": "画像のプレビュー"
 }

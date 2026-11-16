@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Prompt disimpan ke “{{folder}}”",
   "WebSearchKeySaved": "Kunci API disimpan.",
   "WebSearchAvailable": "Pencarian web tersedia di AI Chat.",
-  "Close": "Tutup"
+  "Close": "Tutup",
+  "ImagePreview": "Pratinjau gambar"
 }

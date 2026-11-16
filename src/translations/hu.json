@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "A prompt mentve a(z) „{{folder}}” mappába",
   "WebSearchKeySaved": "API kulcs mentve.",
   "WebSearchAvailable": "A webes keresés elérhető az AI Chat szolgáltatásban.",
-  "Close": "Bezárás"
+  "Close": "Bezárás",
+  "ImagePreview": "Kép előnézete"
 }

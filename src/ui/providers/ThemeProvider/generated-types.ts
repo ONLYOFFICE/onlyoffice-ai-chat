@@ -151,6 +151,10 @@ export interface ThemeTokens {
   "--icon-gray-secondary"?: string;
   "--icon-normal"?: string;
   "--icon-success"?: string;
+  "--image-viewer-close-color"?: string;
+  "--image-viewer-close-hover-background-color"?: string;
+  "--image-viewer-close-pressed-background-color"?: string;
+  "--image-viewer-overlay-background"?: string;
   "--input-active-background-color"?: string;
   "--input-active-border-color"?: string;
   "--input-background-color"?: string;

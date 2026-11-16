@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Prompt guardado em “{{folder}}”",
   "WebSearchKeySaved": "Chave API guardada.",
   "WebSearchAvailable": "A pesquisa na web está disponível no AI Chat.",
-  "Close": "Fechar"
+  "Close": "Fechar",
+  "ImagePreview": "Pré-visualização da imagem"
 }

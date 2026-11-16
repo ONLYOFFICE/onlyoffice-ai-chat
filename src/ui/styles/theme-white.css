@@ -137,6 +137,10 @@
   --modal-dialog-header-color: var(--text-normal);
   --modal-dialog-shadows: 0px 8px 16px 0px #040f1b29, 0px 0px 4px 0px #040f1b1f;
   --modal-dialog-overlay-background: var(--background-scrim);
+  --image-viewer-overlay-background: #000000cc;
+  --image-viewer-close-color: #ffffff;
+  --image-viewer-close-hover-background-color: #ffffff26;
+  --image-viewer-close-pressed-background-color: #ffffff40;
 
   /* field container */
   --field-container-header-color: var(--text-normal);

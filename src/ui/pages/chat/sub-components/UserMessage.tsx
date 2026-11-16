@@ -9,6 +9,7 @@ import { useI18n } from "../../../providers/LocalesProvider";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import { Dialog } from "../../../components/dialog";
 import { FileItem } from "../../../components/file-item";
+import { ImageViewer } from "../../../components/image-viewer";
 import { MarkdownText } from "../../../components/markdown";
 import { cn } from "../../../../shared/utils";
 import { usePlatform } from "../../../providers/PlatformProvider";
@@ -428,7 +429,7 @@ export const UserMessage = memo(() => {
 // Attachment block parsing (legacy inline + new ref form)
 // ---------------------------------------------------------------------------
 
-type ImageItem = { refId?: string; inline?: string };
+type ImageItem = { refId?: string; inline?: string; title?: string };
 
 function parseRefMeta(value: unknown): {
   ref: string;
@@ -480,11 +481,12 @@ function parseFileBlock(mimeType: string, data: string): TAttachmentFile {
 
 function parseImageBlock(image: string): ImageItem {
   const ref = parseRefMeta(image);
-  if (ref) return { refId: ref.ref };
+  if (ref) return { refId: ref.ref, title: ref.title };
   return { inline: image };
 }
 
 const ImagePreview = ({ item }: { item: ImageItem }) => {
+  const { t } = useI18n();
   const { api, useAttachmentsStore } = useStores();
   const cachedBase64 = useAttachmentsStore(selectImageBase64(item.refId));
   const [fetchedSrc, setFetchedSrc] = useState<string | null>(null);
@@ -503,6 +505,7 @@ const ImagePreview = ({ item }: { item: ImageItem }) => {
   }, [api, item.inline, item.refId, cachedBase64]);
 
   const src = item.inline ?? cachedBase64 ?? fetchedSrc;
+  const [viewerOpen, setViewerOpen] = useState(false);
 
   if (!src) {
     return (
@@ -513,11 +516,27 @@ const ImagePreview = ({ item }: { item: ImageItem }) => {
     );
   }
   return (
-    <img
-      src={src}
-      alt=""
-      data-testid="user-message-image"
-      className="h-[72px] w-[72px] rounded-[8px] object-cover"
-    />
+    <>
+      <button
+        type="button"
+        aria-label={item.title || t("ImagePreview")}
+        data-testid="user-message-image-button"
+        className="block h-[72px] w-[72px] shrink-0 cursor-zoom-in overflow-hidden rounded-[8px] border-none bg-transparent p-0 outline-none"
+        onClick={() => setViewerOpen(true)}
+      >
+        <img
+          src={src}
+          alt=""
+          data-testid="user-message-image"
+          className="block size-full object-cover"
+        />
+      </button>
+      <ImageViewer
+        src={src}
+        title={item.title}
+        open={viewerOpen}
+        onOpenChange={setViewerOpen}
+      />
+    </>
   );
 };

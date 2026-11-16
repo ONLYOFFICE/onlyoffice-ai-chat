@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Prompt enregistré dans « {{folder}} »",
   "WebSearchKeySaved": "Clé API enregistrée.",
   "WebSearchAvailable": "La recherche web est disponible dans Chat IA.",
-  "Close": "Fermer"
+  "Close": "Fermer",
+  "ImagePreview": "Aperçu de l’image"
 }

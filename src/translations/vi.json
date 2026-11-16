@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Đã lưu prompt vào “{{folder}}”",
   "WebSearchKeySaved": "Đã lưu khóa API.",
   "WebSearchAvailable": "Tìm kiếm web đã khả dụng trong AI Chat.",
-  "Close": "Đóng"
+  "Close": "Đóng",
+  "ImagePreview": "Xem trước hình ảnh"
 }

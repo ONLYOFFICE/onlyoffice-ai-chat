@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Monit zapisany w folderze „{{folder}}”",
   "WebSearchKeySaved": "Klucz API został zapisany.",
   "WebSearchAvailable": "Wyszukiwanie w sieci jest dostępne w AI Chat.",
-  "Close": "Zamknij"
+  "Close": "Zamknij",
+  "ImagePreview": "Podgląd obrazu"
 }

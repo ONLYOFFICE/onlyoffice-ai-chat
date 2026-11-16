@@ -152,6 +152,21 @@ vi.mock("../../../components/button", () => ({
   ),
 }));
 
+vi.mock("../../../components/image-viewer", () => ({
+  ImageViewer: ({
+    src,
+    title,
+    open,
+  }: {
+    src: string;
+    title?: string;
+    open: boolean;
+  }) =>
+    open ? (
+      <div data-testid="image-viewer" data-src={src} data-title={title} />
+    ) : null,
+}));
+
 vi.mock("../../../components/dialog", () => ({
   Dialog: ({
     children,
@@ -366,6 +381,22 @@ describe("UserMessage", () => {
     expect(images).toHaveLength(2);
     expect(images[0].getAttribute("src")).toBe("data:image/png;base64,abc");
     expect(images[1].getAttribute("src")).toBe("data:image/png;base64,def");
+  });
+
+  it("opens the clicked image in the viewer", () => {
+    mockMessageContent.current = [
+      { type: "text", text: "With images" },
+      { type: "image", image: "data:image/png;base64,abc" },
+      { type: "image", image: "data:image/png;base64,def" },
+    ];
+    render(<UserMessage />);
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+    fireEvent.click(screen.getAllByTestId("user-message-image-button")[1]);
+    const viewers = screen.getAllByTestId("image-viewer");
+    expect(viewers).toHaveLength(1);
+    expect(viewers[0].getAttribute("data-src")).toBe(
+      "data:image/png;base64,def"
+    );
   });
 
   it("renders files when content has file items", () => {

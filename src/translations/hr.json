@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Upit je spremljen u „{{folder}}”",
   "WebSearchKeySaved": "API ključ je spremljen.",
   "WebSearchAvailable": "Pretraživanje weba dostupno je u AI Chat.",
-  "Close": "Zatvori"
+  "Close": "Zatvori",
+  "ImagePreview": "Pregled slike"
 }

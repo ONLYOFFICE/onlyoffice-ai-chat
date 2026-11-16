@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "تم حفظ الموجّه في ”{{folder}}“",
   "WebSearchKeySaved": "تم حفظ مفتاح API.",
   "WebSearchAvailable": "البحث على الويب متاح في محادثة الذكاء الاصطناعي.",
-  "Close": "إغلاق"
+  "Close": "إغلاق",
+  "ImagePreview": "معاينة الصورة"
 }

@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Kehote tallennettu kansioon ”{{folder}}”",
   "WebSearchKeySaved": "API-avain tallennettu.",
   "WebSearchAvailable": "Verkkohaku on käytettävissä: AI-chat.",
-  "Close": "Sulje"
+  "Close": "Sulje",
+  "ImagePreview": "Kuvan esikatselu"
 }

@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "AI-запит збережено до папки «{{folder}}»",
   "WebSearchKeySaved": "API-ключ збережено.",
   "WebSearchAvailable": "Вебпошук доступний в AI Chat.",
-  "Close": "Закрити"
+  "Close": "Закрити",
+  "ImagePreview": "Перегляд зображення"
 }

@@ -77,6 +77,7 @@ export type TranslationKey =
   | "GetAPIKey"
   | "GoToAISettings"
   | "ImageGeneration"
+  | "ImagePreview"
   | "Import"
   | "InvalidJsonFormat"
   | "InvalidUrl"

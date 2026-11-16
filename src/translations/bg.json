@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Подканата е запазена в „{{folder}}“",
   "WebSearchKeySaved": "API ключът е запазен.",
   "WebSearchAvailable": "Търсенето в мрежата е достъпно в AI Chat.",
-  "Close": "Затвори"
+  "Close": "Затвори",
+  "ImagePreview": "Преглед на изображението"
 }

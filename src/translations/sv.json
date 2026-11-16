@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Prompten har sparats i ”{{folder}}”",
   "WebSearchKeySaved": "API-nyckeln har sparats.",
   "WebSearchAvailable": "Webbsökning är tillgänglig i AI Chat.",
-  "Close": "Stäng"
+  "Close": "Stäng",
+  "ImagePreview": "Förhandsgranskning av bild"
 }

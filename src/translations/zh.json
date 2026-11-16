@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "提示词已保存到“{{folder}}”",
   "WebSearchKeySaved": "API 密钥已保存。",
   "WebSearchAvailable": "现在可以在 AI Chat 中使用网络搜索。",
-  "Close": "关闭"
+  "Close": "关闭",
+  "ImagePreview": "图片预览"
 }

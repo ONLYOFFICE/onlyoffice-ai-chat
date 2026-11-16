@@ -64,6 +64,21 @@ vi.mock("../../icon-button", () => ({
   ),
 }));
 
+vi.mock("../../image-viewer", () => ({
+  ImageViewer: ({
+    src,
+    title,
+    open,
+  }: {
+    src: string;
+    title?: string;
+    open: boolean;
+  }) =>
+    open ? (
+      <div data-testid="image-viewer" data-src={src} data-title={title} />
+    ) : null,
+}));
+
 import { FileItem } from "../index";
 import type { TAttachmentFile, TAttachmentRef } from "../../../../types";
 
@@ -259,11 +274,18 @@ describe("FileItem", () => {
   // RTL rendering
   it("applies RTL-specific classes when RTL", async () => {
     mockIsRTL = true;
-    const { container } = render(<FileItem file={image} />);
-    await waitFor(() => {
-      const img = container.querySelector("img");
-      expect(img).not.toBeNull();
-      expect(img?.className).toContain("rounded-r");
-    });
+    render(<FileItem file={image} />);
+    const thumb = await screen.findByTestId("file-item-image-button");
+    expect(thumb.className).toContain("rounded-r");
+  });
+
+  it("opens the image thumbnail in the viewer on click", async () => {
+    render(<FileItem file={image} />);
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+    fireEvent.click(await screen.findByTestId("file-item-image-button"));
+    const viewer = screen.getByTestId("image-viewer");
+    expect(viewer.getAttribute("data-src")).toBe("data:image/png;base64,abc");
+    expect(viewer.getAttribute("data-title")).toBe("screenshot.png");
+    expect(mockDeleteImage).not.toHaveBeenCalled();
   });
 });

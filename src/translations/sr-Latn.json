@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Prompt je sačuvan u „{{folder}}”",
   "WebSearchKeySaved": "API ključ je sačuvan.",
   "WebSearchAvailable": "Pretraga veba je dostupna u AI Chat.",
-  "Close": "Zatvori"
+  "Close": "Zatvori",
+  "ImagePreview": "Pregled slike"
 }

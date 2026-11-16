@@ -165,5 +165,6 @@
   "PromptSavedToFolder": "Výzva byla uložena do „{{folder}}“",
   "WebSearchKeySaved": "API klíč byl uložen.",
   "WebSearchAvailable": "Vyhledávání na webu je dostupné v AI Chat.",
-  "Close": "Zavřít"
+  "Close": "Zavřít",
+  "ImagePreview": "Náhled obrázku"
 }
