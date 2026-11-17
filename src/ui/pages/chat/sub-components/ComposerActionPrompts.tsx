@@ -642,7 +642,11 @@ const usePromptsMenu = (
     if (loading) return { ...row, disabled: true };
     return items.length === 0
       ? null
-      : { ...row, subMenu: items, subMenuClassName: "w-[225px]" };
+      : {
+          ...row,
+          subMenu: items,
+          subMenuClassName: "w-[var(--dropdown-prompts-submenu-width)]",
+        };
   }, [items, loading, t]);
 
   const dialogs = (

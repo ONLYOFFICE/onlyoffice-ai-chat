@@ -328,7 +328,7 @@ const UserActionBar = () => {
               onClick: () => {
                 // TODO
               },
-              subMenuClassName: "w-[225px]",
+              subMenuClassName: "w-[var(--dropdown-prompts-submenu-width)]",
               subMenu: [
                 ...folders.map((folder) => ({
                   text: folder.name,

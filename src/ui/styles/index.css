@@ -82,6 +82,9 @@
      instead of stretching the panel to fit. */
   --dropdown-context-menu-min-width: 240px;
   --dropdown-context-menu-max-width: var(--dropdown-menu-max-width);
+  /* Fixed width of the prompt-library submenus: the composer `+` menu's
+     Prompts flyout and a user message's "Save to folder" list. */
+  --dropdown-prompts-submenu-width: 225px;
 
   /* Toggle (switch) geometry. Colors live in the theme files
      (`--toggle-button-*-color`); these tokens are the structural sizes.
