@@ -145,6 +145,7 @@
   --input-active-background-color: var(--background-normal);
   --input-error-color: var(--border-error);
   --combo-box-height: 24px;
+  --combo-box-value-suffix-gap: 6px;
 
   /* tabs */
   --tabs-border-width: 1px;
@@ -162,6 +163,7 @@
   --modal-dialog-header-color: var(--text-normal);
   --modal-dialog-shadows: 0px 8px 16px 0px #040f1b29, 0px 0px 4px 0px #040f1b1f;
   --modal-dialog-overlay-background: var(--background-scrim);
+  --add-model-dialog-padding-bottom: 24px;
 
   /* field container */
   --field-container-header-color: var(--text-normal);
@@ -172,6 +174,7 @@
   --drop-down-menu-border-color: var(--border-divider, #e1e1e1);
   --drop-down-menu-shadow:
     0px 8px 16px 0px #040f1b14, 0px 0px 4px 0px #040f1b0a;
+  --dropdown-prompts-submenu-width: 225px;
 
   /* drop down menu item */
   --drop-down-menu-item-color: var(--text-normal);

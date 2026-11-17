@@ -2,6 +2,7 @@
 // Run `npm run generate:theme` to regenerate from theme-light.css.
 
 export interface ThemeTokens {
+  "--add-model-dialog-padding-bottom"?: string;
   "--ai-provider-item-background-color"?: string;
   "--ai-provider-item-color"?: string;
   "--ai-provider-item-description-color"?: string;
@@ -131,6 +132,7 @@ export interface ThemeTokens {
   "--checkbox-check-mark-background"?: string;
   "--checkbox-color"?: string;
   "--combo-box-height"?: string;
+  "--combo-box-value-suffix-gap"?: string;
   "--drop-down-menu-background-color"?: string;
   "--drop-down-menu-border-color"?: string;
   "--drop-down-menu-item-active-color"?: string;
@@ -138,6 +140,7 @@ export interface ThemeTokens {
   "--drop-down-menu-item-hover-color"?: string;
   "--drop-down-menu-separator-color"?: string;
   "--drop-down-menu-shadow"?: string;
+  "--dropdown-prompts-submenu-width"?: string;
   "--empty-screen-color"?: string;
   "--empty-screen-description-color"?: string;
   "--field-container-error-color"?: string;
