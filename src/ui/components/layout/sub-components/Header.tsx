@@ -16,7 +16,7 @@ const Navigation = () => {
 
   const settingsActive = isSettingsActive ?? currentPage === "settings";
   const handleSettingsClick = onSettingsClick
-    ? onSettingsClick
+    ? () => onSettingsClick()
     : () => setCurrentPage(currentPage === "settings" ? "chat" : "settings");
 
   return (

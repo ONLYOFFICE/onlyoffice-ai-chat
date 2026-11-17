@@ -94,6 +94,7 @@
   "WebSearchEngine": "Nettsøkemotor",
   "SelectEngine": "Velg motor",
   "EnableWebSearch": "Aktiver nettsøk i innstillinger",
+  "SetUpWebSearch": "Konfigurer nettsøk...",
   "CheckInfo": "KI-chat kan ta feil. Kontroller viktig informasjon.",
   "Error": "Feil",
   "UnknownError": "Ukjent feil",

@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Replace the disabled web search toggle in the composer's `+` menu with a "Set up Web search..." item while web search is not configured. The click opens Settings on the Web search tab; a host that sets `onSettingsClick` receives the tab as its new optional argument (`onSettingsClick("web-search")`) and opens its own settings there. `openSettings(tab?)` on the widget ref and `router.goToSettings(tab?)` take the same optional tab, and `SettingsTab` is exported.
 - Highlight code blocks through a fine-grained shiki bundle: the two kanagawa themes and 28 common languages (JS/TS/JSX/TSX, JSON, HTML, CSS/SCSS, XML, Markdown, YAML, TOML, INI, shell, PowerShell, Dockerfile, SQL, Python, Java, Kotlin, C#, C, C++, Go, Rust, PHP, Swift, diff), on the JavaScript regex engine. The full bundle `react-shiki` pulled in emitted all 66 themes, ~230 grammars and the oniguruma WASM into every consumer's build (~10 MB of chunks) although only two themes were ever drawn; a fence in any other language now renders as plain text. Each grammar is still fetched only when a block first needs it.
 - `shiki` is a new optional peer dependency (`^3.11.0`, already installed alongside `react-shiki`), and `SyntaxHighlighter`'s `theme` prop accepts only `"kanagawa-wave"` / `"kanagawa-lotus"`, since no other theme is loaded.
 
