@@ -309,6 +309,22 @@ describe("ComposerSkillsMenu", () => {
     expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
   });
 
+  it("draws a gear on every Manage row", () => {
+    mockText = "/";
+    mockPickRooms = vi.fn();
+    mockPickKnowledge = vi.fn();
+    mockPickFolder = vi.fn();
+    render(<Menu />);
+    for (const id of [
+      "composer-skills-menu-manage",
+      "composer-skills-menu-knowledge-manage",
+      "composer-skills-menu-data-sources-manage",
+    ]) {
+      const icon = screen.getByTestId(id).querySelector("[data-icon]");
+      expect(icon?.getAttribute("data-icon")).toBe("btn-gear");
+    }
+  });
+
   it("leaves out a sources section with nothing connected and no picker", () => {
     mockText = "/";
     render(<Menu />);

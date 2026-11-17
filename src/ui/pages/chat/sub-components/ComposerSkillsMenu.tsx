@@ -259,9 +259,8 @@ const SourcesSection = ({
         onClick={() => onManage()}
       >
         <Icon
-          name="btn-settings"
+          name="btn-gear"
           size={16}
-          isStroke
           color="var(--chat-skill-ref-color,var(--text-link))"
           className="shrink-0"
         />
@@ -732,9 +731,8 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
             onClick={() => onPickContextRooms()}
           >
             <Icon
-              name="btn-settings"
+              name="btn-gear"
               size={16}
-              isStroke
               color="var(--chat-skill-ref-color,var(--text-link))"
               className="shrink-0"
             />

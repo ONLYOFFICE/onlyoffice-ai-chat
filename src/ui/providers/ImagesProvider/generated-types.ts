@@ -20,6 +20,7 @@ export type IconName =
   | "btn-edit"
   | "btn-extended-thinking"
   | "btn-external"
+  | "btn-gear"
   | "btn-list-search"
   | "btn-menu-about"
   | "btn-menu-navigation"
