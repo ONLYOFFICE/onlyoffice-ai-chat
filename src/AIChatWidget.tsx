@@ -176,7 +176,7 @@ export interface AIChatWidgetProps {
    * this in wider hosts where the extra horizontal space is available.
    */
   isAddModelCardHorizontal?: boolean;
-  onSettingsClick?: () => void;
+  onSettingsClick?: WidgetConfig["onSettingsClick"];
   isSettingsActive?: boolean;
   isDialogFullscreen?: boolean;
   /**
@@ -323,6 +323,11 @@ export interface AIChatWidgetProps {
    */
   onOpenCustomProvider?: WidgetConfig["onOpenCustomProvider"];
   /**
+   * Host-owned flow behind the model picker's "Add model…" row.
+   * See {@link WidgetConfig.onAddModel}.
+   */
+  onAddModel?: WidgetConfig["onAddModel"];
+  /**
    * Confirmation gate fired when leaving the MCP servers tab with unsaved
    * config edits. See {@link WidgetConfig.onDiscardMcpChanges}.
    */
@@ -419,6 +424,7 @@ export const AIChatWidget = React.forwardRef<
       onCreatePrompt,
       onEditPrompt,
       onOpenCustomProvider,
+      onAddModel,
       onDiscardMcpChanges,
       onToolCallApproveResult,
       formatChatError,
@@ -464,6 +470,7 @@ export const AIChatWidget = React.forwardRef<
         onCreatePrompt,
         onEditPrompt,
         onOpenCustomProvider,
+        onAddModel,
         onDiscardMcpChanges,
         onToolCallApproveResult,
         formatChatError,
@@ -506,6 +513,7 @@ export const AIChatWidget = React.forwardRef<
         onCreatePrompt,
         onEditPrompt,
         onOpenCustomProvider,
+        onAddModel,
         onDiscardMcpChanges,
         onToolCallApproveResult,
         formatChatError,
