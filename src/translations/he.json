@@ -142,7 +142,7 @@
   "AIModelsDescription": "חבר מקור AI משלך — באמצעות מפתח API מספק או מודל מאורח מקומי",
   "ConnectAIModel": "חבר מודל AI",
   "AddModel": "הוסף מודל",
-  "AddModelEllipsis": "הוסף מודל…",
+  "AddModelMenuItem": "הוסף מודל...",
   "CustomProviders": "ספקים מותאמים אישית",
   "Import": "ייבא ספק מותאם אישית",
   "BaseURL": "כתובת URL בסיסית",

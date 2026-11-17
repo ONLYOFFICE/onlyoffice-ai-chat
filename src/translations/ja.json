@@ -142,7 +142,7 @@
   "AIModelsDescription": "プロバイダーの API キーまたはローカルホストモデルを使って独自の AI ソースを接続します",
   "ConnectAIModel": "AI モデルを接続",
   "AddModel": "モデルを追加",
-  "AddModelEllipsis": "モデルを追加…",
+  "AddModelMenuItem": "モデルを追加...",
   "CustomProviders": "カスタムプロバイダー",
   "Import": "カスタムプロバイダーをインポート",
   "BaseURL": "ベース URL",

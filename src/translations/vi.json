@@ -142,7 +142,7 @@
   "AIModelsDescription": "Kết nối nguồn AI của riêng bạn — qua API key từ nhà cung cấp hoặc mô hình tự lưu trữ",
   "ConnectAIModel": "Kết nối mô hình AI",
   "AddModel": "Thêm mô hình",
-  "AddModelEllipsis": "Thêm mô hình…",
+  "AddModelMenuItem": "Thêm mô hình...",
   "CustomProviders": "Nhà cung cấp tùy chỉnh",
   "Import": "Nhập nhà cung cấp tùy chỉnh",
   "BaseURL": "Base URL",

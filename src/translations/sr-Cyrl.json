@@ -142,7 +142,7 @@
   "AIModelsDescription": "Повежите сопствени AI извор — путем API кључа провајдера или локално хостованог модела",
   "ConnectAIModel": "Повежи AI модел",
   "AddModel": "Додај модел",
-  "AddModelEllipsis": "Додај модел…",
+  "AddModelMenuItem": "Додај модел...",
   "CustomProviders": "Прилагођени провајдери",
   "Import": "Увоз прилагођеног провајдера",
   "BaseURL": "Основни URL",

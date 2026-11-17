@@ -142,7 +142,7 @@
   "AIModelsDescription": "Verbinden Sie Ihre eigene KI-Quelle — entweder über einen API-Schlüssel eines Anbieters oder ein lokal gehostetes Modell",
   "ConnectAIModel": "KI-Modell verbinden",
   "AddModel": "Modell hinzufügen",
-  "AddModelEllipsis": "Modell hinzufügen…",
+  "AddModelMenuItem": "Modell hinzufügen...",
   "CustomProviders": "Benutzerdefinierte Anbieter",
   "Import": "Benutzerdefinierten Anbieter importieren",
   "BaseURL": "Basis-URL",

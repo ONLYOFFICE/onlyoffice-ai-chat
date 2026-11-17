@@ -14,7 +14,7 @@ export type TranslationKey =
   | "AddLocalFile"
   | "AddLocalImage"
   | "AddModel"
-  | "AddModelEllipsis"
+  | "AddModelMenuItem"
   | "AddRoomContext"
   | "AddRoomContextDescription"
   | "AllTools"

@@ -348,7 +348,7 @@ export interface AIChatWidgetProps {
    */
   onOpenCustomProvider?: WidgetConfig["onOpenCustomProvider"];
   /**
-   * Host-owned flow behind the model picker's "Add model…" row.
+   * Host-owned flow behind the model picker's "Add model..." row.
    * See {@link WidgetConfig.onAddModel}.
    */
   onAddModel?: WidgetConfig["onAddModel"];

@@ -142,7 +142,7 @@
   "AIModelsDescription": "Կապեք ձեր AI աղբյուրը՝ կա՛մ մատակարարի API բանալիով, կա՛մ տեղական մոդելով",
   "ConnectAIModel": "Կապել AI մոդել",
   "AddModel": "Ավելացնել մոդել",
-  "AddModelEllipsis": "Ավելացնել մոդել…",
+  "AddModelMenuItem": "Ավելացնել մոդել...",
   "CustomProviders": "Հատուկ մատակարարներ",
   "Import": "Ներմուծել հատուկ մատակարար",
   "BaseURL": "Բազային URL",

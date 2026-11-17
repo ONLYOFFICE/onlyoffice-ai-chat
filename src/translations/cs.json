@@ -142,7 +142,7 @@
   "AIModelsDescription": "Připojte vlastní AI zdroj — pomocí API klíče od poskytovatele nebo lokálně hostovaného modelu",
   "ConnectAIModel": "Připojit AI model",
   "AddModel": "Přidat model",
-  "AddModelEllipsis": "Přidat model…",
+  "AddModelMenuItem": "Přidat model...",
   "CustomProviders": "Vlastní poskytovatelé",
   "Import": "Importovat vlastního poskytovatele",
   "BaseURL": "Základní URL",

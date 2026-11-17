@@ -142,7 +142,7 @@
   "AIModelsDescription": "Yhdistä oma AI-lähde — joko API-avaimella palveluntarjoajalta tai paikallisesti isännöidyllä mallilla",
   "ConnectAIModel": "Yhdistä AI-malli",
   "AddModel": "Lisää malli",
-  "AddModelEllipsis": "Lisää malli…",
+  "AddModelMenuItem": "Lisää malli...",
   "CustomProviders": "Mukautetut palveluntarjoajat",
   "Import": "Tuo mukautettu palveluntarjoaja",
   "BaseURL": "Perus-URL",

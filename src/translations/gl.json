@@ -142,7 +142,7 @@
   "AIModelsDescription": "Conecte a súa propia fonte de IA: mediante clave de API dun provedor ou un modelo aloxado localmente",
   "ConnectAIModel": "Conectar modelo de IA",
   "AddModel": "Engadir modelo",
-  "AddModelEllipsis": "Engadir modelo…",
+  "AddModelMenuItem": "Engadir modelo...",
   "CustomProviders": "Provedores personalizados",
   "Import": "Importar provedor personalizado",
   "BaseURL": "URL base",

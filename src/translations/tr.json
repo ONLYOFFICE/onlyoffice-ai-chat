@@ -142,7 +142,7 @@
   "AIModelsDescription": "Kendi AI kaynağınızı bağlayın — bir sağlayıcıdan API anahtarı veya yerel barındırılan model aracılığıyla",
   "ConnectAIModel": "AI Modeli bağla",
   "AddModel": "Model Ekle",
-  "AddModelEllipsis": "Model Ekle…",
+  "AddModelMenuItem": "Model Ekle...",
   "CustomProviders": "Özel Sağlayıcılar",
   "Import": "Özel Sağlayıcıyı İçe Aktar",
   "BaseURL": "Temel URL",

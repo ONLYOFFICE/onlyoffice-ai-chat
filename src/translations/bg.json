@@ -142,7 +142,7 @@
   "AIModelsDescription": "Свържете собствен AI източник — чрез API ключ от доставчик или локално хостван модел",
   "ConnectAIModel": "Свържи AI модел",
   "AddModel": "Добави модел",
-  "AddModelEllipsis": "Добави модел…",
+  "AddModelMenuItem": "Добави модел...",
   "CustomProviders": "Персонализирани доставчици",
   "Import": "Импортирай персонализиран доставчик",
   "BaseURL": "Базов URL",

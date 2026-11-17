@@ -142,7 +142,7 @@
   "AIModelsDescription": "Підключіть власне джерело AI — через API-ключ провайдера або локально розгорнуту модель",
   "ConnectAIModel": "Підключити AI-модель",
   "AddModel": "Додати модель",
-  "AddModelEllipsis": "Додати модель…",
+  "AddModelMenuItem": "Додати модель...",
   "CustomProviders": "Власні провайдери",
   "Import": "Імпортувати власного провайдера",
   "BaseURL": "Базова URL",

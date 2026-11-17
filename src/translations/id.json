@@ -142,7 +142,7 @@
   "AIModelsDescription": "Hubungkan sumber AI Anda sendiri — melalui kunci API dari penyedia atau model yang dihosting secara lokal",
   "ConnectAIModel": "Hubungkan Model AI",
   "AddModel": "Tambah Model",
-  "AddModelEllipsis": "Tambah Model…",
+  "AddModelMenuItem": "Tambah Model...",
   "CustomProviders": "Penyedia Kustom",
   "Import": "Impor Penyedia Kustom",
   "BaseURL": "URL Dasar",
