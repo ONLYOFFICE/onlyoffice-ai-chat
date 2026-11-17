@@ -14,6 +14,7 @@ import {
 import { useStores } from "../../../store/context";
 import { useWidgetConfig } from "../../../../widget-config";
 import logger from "../../../../shared/logger";
+import { useSavedPromptsMenu } from "./ComposerActionPrompts";
 
 // The engine resolves the web-search tools on the fly per-request, so they
 // never appear in the UI's `servers` aggregator — the composer toggle has
@@ -37,7 +38,9 @@ const ComposerActionAttachment = () => {
   const imageInputRef = React.useRef<HTMLInputElement>(null);
   const platform = usePlatform();
   const { eventBus } = useToolsContext();
-  const { useAttachmentsStore, useServersStore } = useStores();
+  const { useAttachmentsStore, useServersStore, useRouter } = useStores();
+  const goToSettings = useRouter((s) => s.goToSettings);
+  const requestSettingsTab = useRouter((s) => s.requestSettingsTab);
 
   const addAttachmentFile = useAttachmentsStore((s) => s.addAttachmentFile);
   const addAttachmentImage = useAttachmentsStore((s) => s.addAttachmentImage);
@@ -55,12 +58,21 @@ const ComposerActionAttachment = () => {
   const webSearchActive =
     webSearchEnabled &&
     WEB_SEARCH_TOOL_NAMES.some((n) => !webSearchDisabledNames.includes(n));
-  const { composerActions, addLocalImageEnabled, attachFilesByPath } =
-    useWidgetConfig();
+  const {
+    composerActions,
+    addLocalImageEnabled,
+    attachFilesByPath,
+    onSettingsClick,
+  } = useWidgetConfig();
 
   const onOpenChange = (open: boolean) => {
     setIsOpen(open);
   };
+
+  // The menu is rendered controlled so a pick inside a flyout submenu (the
+  // saved prompts) can close it — see `useSavedPromptsMenu`.
+  const closeMenu = React.useCallback(() => setIsOpen(false), []);
+  const savedPrompts = useSavedPromptsMenu(closeMenu);
 
   const selectRecentFile = React.useCallback(
     async (path: string, type: number) => {
@@ -381,6 +393,10 @@ const ComposerActionAttachment = () => {
     }
   }
 
+  if (savedPrompts.item) {
+    items.push(savedPrompts.item);
+  }
+
   if (items.length > 0) {
     items.push({
       text: "",
@@ -391,26 +407,48 @@ const ComposerActionAttachment = () => {
     });
   }
 
-  items.push({
-    text: t("WebSearch"),
-    "data-testid": "attachment-menu-web-search",
-    onClick: () => {
-      // ignore
-    },
-    icon: <IconButton iconName="btn-web-search" size={24} disableHover />,
-    withToggle: true,
-    toggleChecked: webSearchActive,
-    toggleDisabled: !webSearchEnabled,
-    tooltipText: webSearchEnabled ? "" : t("EnableWebSearch"),
-    onToggleChange: async () => {
-      if (!webSearchEnabled) return;
-      const next = !webSearchActive;
-      // Flip both web-search tools in one atomic write — a per-tool
-      // Promise.all races and leaves one tool enabled.
-      await changeToolStatus(WEB_SEARCH_TYPE, WEB_SEARCH_TOOL_NAMES, next);
-      eventBus.emit("tools-changed");
-    },
-  });
+  const webSearchIcon = (
+    <IconButton iconName="btn-web-search" size={24} disableHover />
+  );
+
+  if (webSearchEnabled) {
+    items.push({
+      text: t("WebSearch"),
+      "data-testid": "attachment-menu-web-search",
+      onClick: () => {
+        // ignore
+      },
+      icon: webSearchIcon,
+      withToggle: true,
+      toggleChecked: webSearchActive,
+      onToggleChange: async () => {
+        const next = !webSearchActive;
+        // Flip both web-search tools in one atomic write — a per-tool
+        // Promise.all races and leaves one tool enabled.
+        await changeToolStatus(WEB_SEARCH_TYPE, WEB_SEARCH_TOOL_NAMES, next);
+        eventBus.emit("tools-changed");
+      },
+    });
+  } else {
+    items.push({
+      text: t("SetUpWebSearch"),
+      "data-testid": "attachment-menu-set-up-web-search",
+      icon: webSearchIcon,
+      onClick: () => {
+        // A host that owns the settings click gets the tab as an argument
+        // (its settings may live in another window), and the request is
+        // also left in the router for a `<Settings />` rendered inside the
+        // same stores. If nothing consumes it, the next router navigation
+        // drops it.
+        if (onSettingsClick) {
+          requestSettingsTab("web-search");
+          onSettingsClick("web-search");
+        } else {
+          goToSettings("web-search");
+        }
+      },
+    });
+  }
 
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target;
@@ -478,9 +516,11 @@ const ComposerActionAttachment = () => {
       <DropdownMenu
         trigger={trigger}
         items={items}
+        open={isOpen}
         onOpenChange={onOpenChange}
         data-testid="attachment-menu"
       />
+      {savedPrompts.dialogs}
     </>
   );
 };

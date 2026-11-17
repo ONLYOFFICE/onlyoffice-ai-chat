@@ -4,7 +4,10 @@ import { CapabilitiesUI } from "../../../../capabilities";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import { useStores } from "../../../store/context";
 import { useWidgetConfig } from "../../../../widget-config";
+import logger from "../../../../shared/logger";
 import type { DropDownItemProps } from "../../../components/dropdown-item/DropDownItem.types";
+import { AddModelDialog } from "../../../components/model-config-cards";
+import { useToast } from "../../../components/toast";
 import type { ProfilePickerAction } from "../profile-picker-actions";
 import type { Profile } from "../../../../types";
 import { useEffortMenuItem } from "./effort-menu";
@@ -17,6 +20,9 @@ const SEPARATOR: DropDownItemProps = {
   },
   isSeparator: true,
 };
+
+const isChatProfile = (p: Profile) =>
+  !p.capabilities || (p.capabilities & CapabilitiesUI.Chat) !== 0;
 
 type SelectModelProps = {
   /**
@@ -36,6 +42,7 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
     onProfilePickerSelect,
     modelSelectorArrowIcon,
     profilePickerReadOnly,
+    onAddModel,
   } = useWidgetConfig();
   const { useProfilesStore, selectCurrentChatProfile } = useStores();
   const profiles = useProfilesStore((s) => s.profiles);
@@ -43,20 +50,20 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
     (s) => s.setSessionChatProfile
   );
   const getProfileById = useProfilesStore((s) => s.getProfileById);
+  const reloadProfiles = useProfilesStore((s) => s.reloadProfiles);
   const currentProfile = useProfilesStore(selectCurrentChatProfile);
   const { t } = useI18n();
+  const { showToast } = useToast();
   // The reasoning depth belongs with the model it applies to, so the row
   // sits at the foot of the model picker rather than among the composer's
   // request switches. `null` for a model that cannot think — no row then.
   const effortItem = useEffortMenuItem();
   // Permissions follows Effort in the same pinned footer.
   const permissionsItem = usePermissionsMenuItem();
+  const [isAddModelOpen, setIsAddModelOpen] = React.useState(false);
 
   const chatProfiles = React.useMemo(
-    () =>
-      profiles.filter(
-        (p) => !p.capabilities || (p.capabilities & CapabilitiesUI.Chat) !== 0
-      ),
+    () => profiles.filter(isChatProfile),
     [profiles]
   );
 
@@ -80,6 +87,42 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
       onSelectProfile(chatProfiles[0]);
     }
   }, [currentProfile, chatProfiles, onSelectProfile]);
+
+  // A model added from the picker is the one the user wants to talk to, so
+  // it is picked right away — as an explicit pick, like any other row.
+  const onModelAdded = React.useCallback(
+    (profile?: Profile | null) => {
+      if (!profile || !isChatProfile(profile)) return;
+      onSelectProfile(profile, { persistAssignment: true });
+      onProfilePickerSelect?.(profile);
+    },
+    [onSelectProfile, onProfilePickerSelect]
+  );
+
+  // A host flow adds the model outside this widget's stores, so the list is
+  // re-read before the new profile can be looked up and picked. The menu has
+  // closed by then, so a failure — the flow rejecting, or an id the reloaded
+  // list doesn't hold — is shown as a toast; otherwise the row would just
+  // seem to do nothing.
+  const openAddModel = React.useCallback(async () => {
+    if (!onAddModel) {
+      setIsAddModelOpen(true);
+      return;
+    }
+    try {
+      const profileId = await onAddModel();
+      if (!profileId) return;
+      await reloadProfiles();
+      const profile = getProfileById(profileId);
+      if (!profile) {
+        throw new Error(`profile "${profileId}" not found after reload`);
+      }
+      onModelAdded(profile);
+    } catch (e) {
+      logger.error("onAddModel handler failed:", e);
+      showToast(t("ProfileCreateFailed"));
+    }
+  }, [onAddModel, reloadProfiles, getProfileById, onModelAdded, showToast, t]);
 
   const items = React.useMemo(() => {
     if (locked) {
@@ -113,6 +156,14 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
       // the profile is active under an action's alias.
       checked: p.id === currentProfile?.id && p.name === currentProfile?.name,
     }));
+
+    profileItems.push({
+      text: t("AddModelEllipsis"),
+      id: "add-model",
+      "data-testid": "model-selector-add-model",
+      icon: <IconButton iconName="btn-zoomup" size={24} disableHover />,
+      onClick: () => void openAddModel(),
+    });
 
     if (!profilePickerActions?.length) return profileItems;
 
@@ -160,6 +211,8 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
     setSessionChatProfile,
     IconButton,
     locked,
+    t,
+    openAddModel,
   ]);
 
   // Effort and Permissions are pinned below the list under their own
@@ -189,19 +242,30 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
   }
 
   return (
-    <ComboBox
-      placeholder={t("SelectModel")}
-      value={currentProfile?.name ?? ""}
-      items={items}
-      footerItems={footerItems}
-      withoutBg
-      matchTriggerWidth={false}
-      contentClassName="min-w-[var(--dropdown-model-selector-min-width)]"
-      maxWidth="min(var(--dropdown-model-selector-max-width), var(--radix-dropdown-menu-content-available-width))"
-      className="h-[22px] ps-[4px] pe-0 rounded-[4px] hover:bg-[var(--icon-button-hover-background-color)] aria-expanded:bg-[var(--icon-button-hover-background-color)] text-[length:var(--chat-model-selector-font-size,var(--fs-12,12px))]"
-      arrowIcon={modelSelectorArrowIcon ?? "arrow"}
-      data-testid="model-selector"
-    />
+    <>
+      <ComboBox
+        placeholder={t("SelectModel")}
+        value={currentProfile?.name ?? ""}
+        // The depth the model runs at sits right after its name; the name
+        // truncates first so the depth stays readable as long as it can.
+        valueSuffix={effortItem?.trailingText}
+        items={items}
+        footerItems={footerItems}
+        withoutBg
+        matchTriggerWidth={false}
+        contentClassName="min-w-[var(--dropdown-model-selector-min-width)]"
+        maxWidth="min(var(--dropdown-model-selector-max-width), var(--radix-dropdown-menu-content-available-width))"
+        className="h-[22px] ps-[4px] pe-0 rounded-[4px] hover:bg-[var(--icon-button-hover-background-color)] aria-expanded:bg-[var(--icon-button-hover-background-color)] text-[length:var(--chat-model-selector-font-size,var(--fs-12,12px))]"
+        arrowIcon={modelSelectorArrowIcon ?? "arrow"}
+        data-testid="model-selector"
+      />
+      {isAddModelOpen && (
+        <AddModelDialog
+          onClose={() => setIsAddModelOpen(false)}
+          onSuccess={onModelAdded}
+        />
+      )}
+    </>
   );
 };
 

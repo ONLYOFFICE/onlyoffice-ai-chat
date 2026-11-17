@@ -1,4 +1,4 @@
-import { useCallback, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { useI18n } from "../../providers/LocalesProvider";
 import { useComponents } from "../../providers/ComponentsProvider";
 import { useStores } from "../../store/context";
@@ -36,7 +36,7 @@ const Settings = ({
 }: SettingsProps) => {
   const { Tabs } = useComponents();
   const { t } = useI18n();
-  const { useProfilesStore, useServersStore } = useStores();
+  const { useProfilesStore, useServersStore, useRouter } = useStores();
   const widgetConfig = useWidgetConfig();
   const { onDiscardMcpChanges } = widgetConfig;
   const isAddModelCardHorizontal =
@@ -47,7 +47,12 @@ const Settings = ({
   const mcpConfigDirty = useServersStore((s) => s.mcpConfigDirty);
   const setMcpConfigDirty = useServersStore((s) => s.setMcpConfigDirty);
 
-  const [activeTab, setActiveTab] = useState("ai-settings");
+  const requestedTab = useRouter((s) => s.requestedSettingsTab);
+  const requestSettingsTab = useRouter((s) => s.requestSettingsTab);
+
+  const [activeTab, setActiveTab] = useState<string>(
+    requestedTab ?? "ai-settings"
+  );
 
   const frameStyle = {
     marginInline: noPadding ? "0px" : "var(--ai-settings-margin-x)",
@@ -72,6 +77,15 @@ const Settings = ({
     },
     [activeTab, mcpConfigDirty, onDiscardMcpChanges, setMcpConfigDirty]
   );
+
+  // A tab request (e.g. "Set up Web search..." in the composer) is consumed
+  // once: the initial state already applied it on mount, and a request that
+  // lands while the page is open goes through the MCP discard gate.
+  useEffect(() => {
+    if (!requestedTab) return;
+    requestSettingsTab(null);
+    if (requestedTab !== activeTab) void handleTabChange(requestedTab);
+  }, [requestedTab, activeTab, handleTabChange, requestSettingsTab]);
 
   return (
     <div
