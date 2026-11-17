@@ -13,11 +13,13 @@ import type { ServerAPI } from "../../providers/ApiProvider";
 import { createThreadsStore } from "../create-threads-store";
 import type { MessageStoreState } from "../create-message-store";
 import type { ProfilesStoreState } from "../create-profiles-store";
+import type { AttachmentsStoreState } from "../create-attachments-store";
 import type { StoreApi, UseBoundStore } from "zustand";
 import type { Thread } from "../../../types";
 
 type ProfilesStore = UseBoundStore<StoreApi<ProfilesStoreState>>;
 type MessageStore = UseBoundStore<StoreApi<MessageStoreState>>;
+type AttachmentsStore = UseBoundStore<StoreApi<AttachmentsStoreState>>;
 
 function makeDeps(initialThreads: Thread[] = []) {
   const profilesGetState = vi.fn(() => ({
@@ -40,6 +42,12 @@ function makeDeps(initialThreads: Thread[] = []) {
       orphanStreams,
     }),
   } as unknown as MessageStore;
+
+  const clearAttachmentFiles = vi.fn().mockResolvedValue(undefined);
+  const clearAttachmentImages = vi.fn().mockResolvedValue(undefined);
+  const useAttachmentsStore = {
+    getState: () => ({ clearAttachmentFiles, clearAttachmentImages }),
+  } as unknown as AttachmentsStore;
 
   const api = {
     threads: {
@@ -68,12 +76,15 @@ function makeDeps(initialThreads: Thread[] = []) {
     platform,
     useProfilesStore,
     useMessageStore,
+    useAttachmentsStore,
     callbacksManager,
     profilesGetState,
     clearMessages,
     claimThreadId,
     fetchPrevMessages,
     orphanStreams,
+    clearAttachmentFiles,
+    clearAttachmentImages,
     saveAsFile,
     getExportFormats,
   };
@@ -226,6 +237,47 @@ describe("createThreadsStore", () => {
       "onThreadsUpdated",
       { kind: "switched", threadId: "a", previousThreadId: "" }
     );
+  });
+
+  it("switching to another thread drops the unsent draft", () => {
+    const deps = makeDeps();
+    const s = createThreadsStore(deps);
+    s.setState({ threads: [mkThread("a"), mkThread("b")], threadId: "a" });
+
+    s.getState().onSwitchToThread("b");
+    expect(deps.clearAttachmentFiles).toHaveBeenCalledTimes(1);
+    expect(deps.clearAttachmentImages).toHaveBeenCalledTimes(1);
+    expect(s.getState()._draftEpoch).toBe(1);
+
+    s.getState().onSwitchToNewThread();
+    expect(deps.clearAttachmentFiles).toHaveBeenCalledTimes(2);
+    expect(deps.clearAttachmentImages).toHaveBeenCalledTimes(2);
+    expect(s.getState()._draftEpoch).toBe(2);
+  });
+
+  it("re-opening the active thread keeps the draft", () => {
+    const deps = makeDeps();
+    const s = createThreadsStore(deps);
+    s.setState({ threads: [mkThread("a")], threadId: "a" });
+
+    s.getState().onSwitchToThread("a");
+    s.setState({ threadId: "" });
+    s.getState().onSwitchToNewThread();
+
+    expect(deps.clearAttachmentFiles).not.toHaveBeenCalled();
+    expect(deps.clearAttachmentImages).not.toHaveBeenCalled();
+    expect(s.getState()._draftEpoch).toBe(0);
+  });
+
+  it("insertThread moves threadId without touching the draft", async () => {
+    const deps = makeDeps();
+    const s = createThreadsStore(deps);
+
+    await s.getState().insertThread("new", "New");
+
+    expect(s.getState().threadId).toBe("new");
+    expect(deps.clearAttachmentFiles).not.toHaveBeenCalled();
+    expect(s.getState()._draftEpoch).toBe(0);
   });
 
   it("onDownloadThread fetches messages and saves via platform", async () => {
@@ -623,6 +675,68 @@ describe("createThreadsStore pagination", () => {
     const profilesState = deps.profilesGetState.mock.results.at(-1)
       ?.value as ReturnType<typeof deps.profilesGetState>;
     expect(profilesState.setSessionChatProfile).toHaveBeenCalled();
+  });
+
+  it("onSwitchToThread recovers the profile binding when the list was never read", async () => {
+    const deps = makeDeps([]);
+    const store = createThreadsStore({ ...deps, getPagination: () => false });
+    deps.api.threads.getById = vi.fn().mockResolvedValue({
+      threadId: "t7",
+      title: "Not listed",
+      profileId: "p9",
+    }) as never;
+    store.getState().onSwitchToThread("t7");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(deps.api.threads.getById).toHaveBeenCalledWith("t7");
+    const profilesState = deps.profilesGetState.mock.results.at(-1)
+      ?.value as ReturnType<typeof deps.profilesGetState>;
+    expect(profilesState.getProfileById).toHaveBeenLastCalledWith("p9");
+  });
+
+  describe("a thread run on a profile the chat has not loaded", () => {
+    const setup = () => {
+      const deps = makeDeps();
+      const state = {
+        sessionChatProfile: null as unknown,
+        getProfileById: vi.fn(() => null),
+        loadProfileById: vi.fn(async (id: string) => ({ id, name: `p-${id}` })),
+        setSessionChatProfile: vi.fn((p: unknown) => {
+          state.sessionChatProfile = p;
+        }),
+      };
+      deps.profilesGetState.mockReturnValue(state as never);
+      const store = createThreadsStore(deps);
+      store.setState({
+        threads: [{ ...mkThread("a"), profileId: "p9" }],
+      });
+      return { store, state };
+    };
+
+    it("switches the session to it once the catalogue is read", async () => {
+      const { store, state } = setup();
+      store.getState().onSwitchToThread("a");
+      expect(state.setSessionChatProfile).toHaveBeenLastCalledWith(null);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(state.loadProfileById).toHaveBeenCalledWith("p9");
+      expect(state.setSessionChatProfile).toHaveBeenLastCalledWith({
+        id: "p9",
+        name: "p-p9",
+      });
+    });
+
+    it("leaves a model picked meanwhile, or another thread, alone", async () => {
+      const { store, state } = setup();
+      store.getState().onSwitchToThread("a");
+      state.sessionChatProfile = { id: "picked" };
+      await new Promise((r) => setTimeout(r, 0));
+      expect(state.setSessionChatProfile).toHaveBeenCalledTimes(1);
+
+      state.sessionChatProfile = null;
+      store.getState().onSwitchToThread("a");
+      store.getState().onSwitchToNewThread();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(state.setSessionChatProfile).toHaveBeenLastCalledWith(null);
+    });
   });
 
   it("onDownloadThread drains messages in pages when the flag is on", async () => {

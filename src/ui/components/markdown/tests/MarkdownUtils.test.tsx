@@ -35,6 +35,7 @@ describe("defaultComponents", () => {
     "h6",
     "p",
     "a",
+    "img",
     "blockquote",
     "ul",
     "ol",
@@ -277,6 +278,7 @@ describe("plainMarkdownComponents", () => {
     expect(plainMarkdownComponents.code).not.toBe(defaultComponents.code);
     expect(plain.h1).toBe(defaultComponents.h1);
     expect(plain.a).toBe(defaultComponents.a);
+    expect(plain.img).toBe(defaultComponents.img);
     expect(plain.table).toBe(defaultComponents.table);
   });
 
@@ -307,12 +309,12 @@ describe("plainMarkdownComponents", () => {
     ).toBeTruthy();
   });
 
-  it("keeps inline code inline with font-bold, not italic", () => {
+  it("keeps inline code inline with italic, not font-bold", () => {
     const { container } = render(<PlainCode>{"x"}</PlainCode>);
     const code = container.querySelector("code");
     expect(code).toBeTruthy();
-    expect(code!.className).toContain("font-bold");
-    expect(code!.className).not.toContain("italic");
+    expect(code!.className).toContain("italic");
+    expect(code!.className).not.toContain("font-bold");
   });
 
   it("pre unwraps a single element child (the block UI owns the markup)", () => {

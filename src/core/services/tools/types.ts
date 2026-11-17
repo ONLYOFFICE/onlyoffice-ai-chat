@@ -47,7 +47,7 @@ export const DEFAULT_TOOLS_ROUTES: Record<ToolsEngineMethod, RouteSpec> = {
   getDisabled: {
     method: "GET",
     path: "tools/get-disabled",
-    params: ["entityId"],
+    params: ["entityId", "scope"],
   },
   isToolDisabled: {
     method: "GET",

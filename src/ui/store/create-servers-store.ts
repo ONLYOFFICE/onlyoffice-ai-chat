@@ -10,6 +10,7 @@ import {
   isToolPermissionMode,
   type ToolPermissionMode,
 } from "../../shared/tool-permission-mode";
+import type { ToolPrefsScope } from "../../shared/tool-prefs-scope";
 import logger from "../../shared/logger";
 import { isRouteUnavailable } from "../providers/ApiProvider/fetcher";
 import { reportStoreError } from "./report-error";
@@ -48,6 +49,25 @@ export interface ServersStoreState {
    */
   systemToolsErrors: Record<string, string>;
   disabledTools: Record<string, string[]>;
+  /**
+   * Which disable list the store reads and writes — see
+   * {@link ToolPrefsScope}. Unset means the caller's own list. The portal
+   * settings page sets `"tenant"` while it is mounted so its toggles land in
+   * the list the administrator keeps for everyone, and clears it on unmount
+   * so the composer's web-search toggle stays personal.
+   */
+  toolPrefsScope?: ToolPrefsScope;
+  setToolPrefsScope: (scope: ToolPrefsScope | undefined) => void;
+  /**
+   * The scope the tool listing and the tool toggles address, when it differs
+   * from the bundle's entity: the round's context scope (a picked agent, a
+   * connected context room). The round reaches the tools of that scope, so
+   * the cards the composer renders and switches must be that scope's too.
+   * Unset means the bundle's entity. Custom server configuration (save,
+   * delete) stays on the bundle's entity either way.
+   */
+  toolsEntityId?: string;
+  setToolsEntityId: (entityId: string | undefined) => void;
   manageToolData?: {
     threadId: string;
     message: ThreadMessageLike;
@@ -88,6 +108,18 @@ export interface ServersStoreState {
   setMcpConfigDirty: (dirty: boolean) => void;
   initServers: () => Promise<void>;
   getTools: () => Promise<void>;
+  /**
+   * {@link initServers} then {@link getTools}, once per tools entity: the
+   * first round, the attachments menu (web search) and the permissions row
+   * wait for it instead of the chat reading everything on mount.
+   */
+  ensureServers: () => Promise<void>;
+  /** The servers and tools of the current tools entity have been read. */
+  serversLoaded: boolean;
+  /** Reads the tool permission mode once; the Permissions row opens on it. */
+  ensureToolPermissionMode: () => Promise<void>;
+  /** The tool permission mode has been read. */
+  toolPermissionModeLoaded: boolean;
   /**
    * The client-executed tool list for the next chat round, assembled
    * locally with no API round trip and tagged with each tool's
@@ -147,6 +179,10 @@ export function createServersStore(deps: {
 }): UseBoundStore<StoreApi<ServersStoreState>> {
   const { ctx, api, callbacksManager, getEntityId } = deps;
   const entity = () => getEntityId?.();
+  // Read at call time: `store` is assigned below, after this closure is
+  // created, and every caller runs after the store exists.
+  const prefsScope = () => store.getState().toolPrefsScope;
+  const toolsEntity = () => store.getState().toolsEntityId ?? entity();
 
   // Reload the persisted MCP config from storage before starting — otherwise
   // a widget instance that didn't see the in-memory `setCustomServers` (e.g. a
@@ -154,8 +190,16 @@ export function createServersStore(deps: {
   // different instance) would run `startCustomServers` over an empty map and
   // never spawn anything. Re-reading from storage covers the cross-instance
   // and cold-start cases uniformly.
-  const loadAndStartCustomServers = async (): Promise<string[]> => {
-    const mcpServers = (await api.tools.listCustomServers(entity())) ?? {};
+  //
+  // The last read started wins: one overtaken by a later read (the tools
+  // entity switched, or the config was saved meanwhile) applies nothing and
+  // answers `null`, so a slow answer for another entity can neither start
+  // its servers nor replace the pending cards.
+  let serversReadSeq = 0;
+  const loadAndStartCustomServers = async (): Promise<string[] | null> => {
+    const seq = ++serversReadSeq;
+    const mcpServers = (await api.tools.listCustomServers(toolsEntity())) ?? {};
+    if (seq !== serversReadSeq) return null;
     ctx.servers.setCustomServers({ mcpServers });
     ctx.servers.startCustomServers();
     // Startable entries only: whitelist markers for system servers come
@@ -202,10 +246,10 @@ export function createServersStore(deps: {
         // Single fetch — the server already connected + listed these.
         // Tolerate hosts that haven't wired the route yet.
         api.tools
-          .listSystemTools(entity())
+          .listSystemTools(toolsEntity())
           .catch(() => ({}) as TSystemToolsListing),
-        api.tools.getDisabled(entity()),
-        api.webSearch.isConfigured(entity()),
+        api.tools.getDisabled(toolsEntity(), prefsScope()),
+        api.webSearch.isConfigured(toolsEntity()),
       ]);
     const { groups: systemTools, errors: systemToolsErrors } =
       normalizeSystemListing(systemListing);
@@ -286,10 +330,23 @@ export function createServersStore(deps: {
     );
   };
 
+  // Keyed by the entity it reads for: after `setToolsEntityId` switches
+  // entities mid-read, the next caller starts its own read instead of
+  // awaiting the previous entity's. Only the latest call marks the servers
+  // loaded — after A→B→A the first A read settles while the second, whose
+  // answer is the one kept, may still be running.
+  let ensureServersInFlight: {
+    entityId: string | undefined;
+    call: number;
+    promise: Promise<void>;
+  } | null = null;
+  let lastEnsureServersCall = 0;
+
   // A host built before the mode existed answers the route with a 404:
   // keep the default and stop asking for the rest of this store's life.
   // A transient failure is rethrown like any other, so a flaky network
   // never downgrades the host.
+  let ensureModeInFlight: Promise<void> | null = null;
   let modeRouteMissing = false;
   const readMode = async (): Promise<ToolPermissionMode | null> => {
     if (modeRouteMissing) return null;
@@ -332,6 +389,7 @@ export function createServersStore(deps: {
     try {
       const mode = await readMode();
       if (mode !== null) store.setState({ toolPermissionMode: mode });
+      store.setState({ toolPermissionModeLoaded: true });
     } catch (error) {
       logger.error("Failed to read the tool permission mode:", error);
     }
@@ -341,8 +399,53 @@ export function createServersStore(deps: {
   // as MCP servers connect), each of which fans out to three reads. While one run is active, extra calls flag a
   // single trailing re-run so the final state still reflects the latest
   // tools (an MCP server that connected mid-run) without a fetch per event.
-  let toolsInFlight: Promise<void> | null = null;
+  // Resolves to whether the (last) read succeeded: `ensureServers` marks
+  // the servers loaded only on success, so a failed read is retried.
+  let toolsInFlight: Promise<boolean> | null = null;
   let toolsDirty = false;
+
+  // `initServers` / `getTools` and the success flag `ensureServers` needs.
+  const readServers = async (): Promise<boolean> => {
+    // Called without an await from the mount effects (`useServers`,
+    // `useEnsureTools`) — see `reportStoreError`.
+    try {
+      const [registeredServers] = await Promise.all([
+        loadAndStartCustomServers(),
+        loadMode(),
+      ]);
+      if (registeredServers) store.setState({ registeredServers });
+      return true;
+    } catch (error) {
+      reportStoreError(callbacksManager, "servers:init", error);
+      return false;
+    }
+  };
+
+  const readTools = (): Promise<boolean> => {
+    if (toolsInFlight) {
+      toolsDirty = true;
+      return toolsInFlight;
+    }
+    toolsInFlight = (async () => {
+      try {
+        do {
+          toolsDirty = false;
+          const result = await buildToolsList();
+          store.setState(result);
+        } while (toolsDirty);
+        return true;
+      } catch (error) {
+        // Called without an await from the mount effects and from the
+        // `tools-changed` bus handler — see `reportStoreError`. The last
+        // known tool list stays in place.
+        reportStoreError(callbacksManager, "tools:list", error);
+        return false;
+      } finally {
+        toolsInFlight = null;
+      }
+    })();
+    return toolsInFlight;
+  };
 
   const store = create<ServersStoreState>((set, get) => ({
     servers: {},
@@ -350,7 +453,10 @@ export function createServersStore(deps: {
     systemTools: {},
     systemToolsErrors: {},
     registeredServers: [],
+    serversLoaded: false,
+    toolPermissionModeLoaded: false,
     disabledTools: {},
+    toolPrefsScope: undefined,
     manageToolData: undefined,
     isApprovingTool: false,
     webSearchEnabled: false,
@@ -359,42 +465,64 @@ export function createServersStore(deps: {
 
     setMcpConfigDirty: (dirty) => set({ mcpConfigDirty: dirty }),
 
-    initServers: async () => {
-      // Called without an await from the mount effects (`useServers`,
-      // `useEnsureTools`) — see `reportStoreError`.
-      try {
-        const [registeredServers] = await Promise.all([
-          loadAndStartCustomServers(),
-          loadMode(),
-        ]);
-        set({ registeredServers });
-      } catch (error) {
-        reportStoreError(callbacksManager, "servers:init", error);
-      }
+    setToolPrefsScope: (scope) => set({ toolPrefsScope: scope }),
+
+    toolsEntityId: undefined,
+    setToolsEntityId: (entityId) => {
+      if (get().toolsEntityId === entityId) return;
+      // Another entity has its own servers and tools: read them again.
+      set({ toolsEntityId: entityId, serversLoaded: false });
     },
 
-    getTools: () => {
-      if (toolsInFlight) {
-        toolsDirty = true;
-        return toolsInFlight;
+    ensureToolPermissionMode: () => {
+      if (get().toolPermissionModeLoaded) return Promise.resolve();
+      if (ensureModeInFlight) return ensureModeInFlight;
+      ensureModeInFlight = loadMode().finally(() => {
+        ensureModeInFlight = null;
+      });
+      return ensureModeInFlight;
+    },
+
+    ensureServers: () => {
+      if (get().serversLoaded) return Promise.resolve();
+      const forEntity = get().toolsEntityId;
+      if (
+        ensureServersInFlight &&
+        ensureServersInFlight.entityId === forEntity
+      ) {
+        return ensureServersInFlight.promise;
       }
-      toolsInFlight = (async () => {
+      const call = ++lastEnsureServersCall;
+      const promise = (async () => {
         try {
-          do {
-            toolsDirty = false;
-            const result = await buildToolsList();
-            set(result);
-          } while (toolsDirty);
-        } catch (error) {
-          // Called without an await from the mount effects and from the
-          // `tools-changed` bus handler — see `reportStoreError`. The last
-          // known tool list stays in place.
-          reportStoreError(callbacksManager, "tools:list", error);
+          const serversRead = await readServers();
+          const toolsRead = await readTools();
+          // A failed read was reported and leaves the servers unloaded, so
+          // the next `ensureServers` (next round, menu open) tries again.
+          if (
+            serversRead &&
+            toolsRead &&
+            call === lastEnsureServersCall &&
+            get().toolsEntityId === forEntity
+          ) {
+            set({ serversLoaded: true });
+          }
         } finally {
-          toolsInFlight = null;
+          if (ensureServersInFlight?.call === call) {
+            ensureServersInFlight = null;
+          }
         }
       })();
-      return toolsInFlight;
+      ensureServersInFlight = { entityId: forEntity, call, promise };
+      return promise;
+    },
+
+    initServers: async () => {
+      await readServers();
+    },
+
+    getTools: async () => {
+      await readTools();
     },
 
     getUserTools: () => buildUserTools(),
@@ -406,7 +534,7 @@ export function createServersStore(deps: {
         loadAndStartCustomServers(),
         loadMode(),
       ]);
-      set({ registeredServers });
+      if (registeredServers) set({ registeredServers });
       const result = await buildToolsList();
       set(result);
     },
@@ -423,7 +551,7 @@ export function createServersStore(deps: {
       const next = enabled
         ? current.filter((n) => !names.includes(n))
         : Array.from(new Set([...current, ...names]));
-      await api.tools.setDisabled(type, next, entity());
+      await api.tools.setDisabled(type, next, toolsEntity(), prefsScope());
 
       // Optimistic local flip: just toggle `enabled` on the matching tools.
       // Avoids re-running `buildToolsList` (host getTools + getDisabled +
@@ -469,7 +597,7 @@ export function createServersStore(deps: {
       // The persisted disabled list for this type is empty when enabling
       // all, or every tool name when disabling all.
       const next = enabled ? [] : items.map((tool) => tool.name);
-      await api.tools.setDisabled(type, next, entity());
+      await api.tools.setDisabled(type, next, toolsEntity(), prefsScope());
 
       const systemTypes = new Set(Object.keys(state.systemTools));
       const nextServers = {
@@ -512,7 +640,8 @@ export function createServersStore(deps: {
       // backend normalizes it (drops invalid entries, redacts system
       // markers), and the pending cards must reflect what was stored.
       try {
-        set({ registeredServers: await loadAndStartCustomServers() });
+        const registeredServers = await loadAndStartCustomServers();
+        if (registeredServers) set({ registeredServers });
       } catch {
         // keep the previous list — the config itself was saved
       }

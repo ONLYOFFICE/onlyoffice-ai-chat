@@ -9,7 +9,10 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { useOptionalPlatform } from "../../../providers/PlatformProvider";
+import {
+  type ToastMeta,
+  useOptionalPlatform,
+} from "../../../providers/PlatformProvider";
 import { useOptionalTheme } from "../../../providers/ThemeProvider";
 import { ToastContent } from "./ToastContent";
 
@@ -18,11 +21,14 @@ import "../Toast.css";
 /** How long a toast stays up before it closes itself. */
 export const DEFAULT_TOAST_DURATION = 3000;
 
+type ToastPosition = NonNullable<ShowToastOptions["position"]>;
+
 type ToastItem = {
   id: number;
   title: ReactNode;
   heading?: string;
   duration: number;
+  position: ToastPosition;
   open: boolean;
 };
 
@@ -31,6 +37,13 @@ export type ShowToastOptions = {
   duration?: number;
   /** Bold line shown above `title`, for two-line toasts. */
   heading?: string;
+  /**
+   * Which stack the toast joins. `"bottom"` (the default) sits just above the
+   * composer; `"top"` suits pages without one, such as web-search settings,
+   * where a bottom toast would float over an empty pane. See
+   * `--toast-viewport-top` / `--toast-viewport-bottom`.
+   */
+  position?: "top" | "bottom";
 };
 
 type ToastContextValue = {
@@ -47,10 +60,20 @@ export type ToastProviderProps = {
   /** Default lifetime for toasts queued without an explicit duration. */
   duration?: number;
   /**
-   * Where the stack sits. The editors' chat is a narrow panel, so the default
-   * is bottom-centre just above the composer — see `--toast-viewport-*`.
+   * Replaces the classes of the bottom stack, the one toasts join by default.
+   * The editors' chat is a narrow panel, so it sits bottom-centre just above
+   * the composer — see `--toast-viewport-*`. The `position: "top"` stack is
+   * placed by `--toast-viewport-top` alone.
    */
   className?: string;
+};
+
+const VIEWPORT_BASE_CLASS =
+  "aui-toast-viewport fixed z-[9999] flex flex-col items-center gap-[8px] m-0 list-none outline-none left-[var(--toast-viewport-inline,16px)] right-[var(--toast-viewport-inline,16px)]";
+
+const VIEWPORT_POSITION_CLASS: Record<ToastPosition, string> = {
+  top: "top-[var(--toast-viewport-top,16px)]",
+  bottom: "bottom-[var(--toast-viewport-bottom,96px)]",
 };
 
 /**
@@ -95,6 +118,7 @@ const ToastProviderImpl = ({
           title,
           heading: options?.heading,
           duration: options?.duration ?? duration,
+          position: options?.position ?? "bottom",
           open: true,
         },
       ]);
@@ -115,46 +139,71 @@ const ToastProviderImpl = ({
     [showToast, dismissToast]
   );
 
+  const renderToasts = (position: ToastPosition) =>
+    toasts
+      .filter((toast) => toast.position === position)
+      .map((toast) => (
+        <ToastContent
+          key={toast.id}
+          title={toast.title}
+          heading={toast.heading}
+          duration={toast.duration}
+          open={toast.open}
+          onOpenChange={(open) => {
+            if (!open) dismissToast(toast.id);
+          }}
+          onAnimationEnd={() => {
+            if (!toast.open) removeToast(toast.id);
+          }}
+        />
+      ));
+
   // The stack must live *inside* an `.aui-root`: the scoped preflight and the
   // `--fs-*` / `--lh-*` typography tokens are defined on that class, so a
   // viewport rendered as its sibling gets neither. `ThemeProvider` keeps a
   // dedicated `.aui-root` container for exactly this — dialogs, dropdowns and
   // tooltips already portal into it.
-  const viewport = (
-    <ToastPrimitive.Viewport
-      className={
-        className ??
-        "aui-toast-viewport fixed z-[9999] flex flex-col items-center gap-[8px] m-0 list-none outline-none bottom-[var(--toast-viewport-bottom,96px)] left-[var(--toast-viewport-inline,16px)] right-[var(--toast-viewport-inline,16px)]"
-      }
-      // The stack is an announcement, not a landmark the user tabs into;
-      // Radix's default F8 hotkey would steal a key the editors use.
-      hotkey={[]}
-    />
-  );
+  //
+  // Falls back to rendering in-tree when no theme container is mounted yet
+  // (first render) or when the provider is used standalone in a host's own
+  // tree — a toast is never worth dropping outright.
+  const renderViewport = (
+    position: ToastPosition,
+    viewportClassName: string
+  ) => {
+    const viewport = (
+      <ToastPrimitive.Viewport
+        className={viewportClassName}
+        data-toast-position={position}
+        data-testid={`toast-viewport-${position}`}
+        // The stack is an announcement, not a landmark the user tabs into;
+        // Radix's default F8 hotkey would steal a key the editors use.
+        hotkey={[]}
+      />
+    );
+    return portalContainer ? createPortal(viewport, portalContainer) : viewport;
+  };
 
+  // A Radix provider owns exactly one viewport, so each position gets its own.
+  // `children` stay under the bottom one, as before the split, so a host
+  // rendering `ToastContent` directly still lands in the default stack.
   return (
     <ToastContext.Provider value={value}>
       <ToastPrimitive.Provider duration={duration} swipeDirection="down">
         {children}
-        {toasts.map((toast) => (
-          <ToastContent
-            key={toast.id}
-            title={toast.title}
-            heading={toast.heading}
-            duration={toast.duration}
-            open={toast.open}
-            onOpenChange={(open) => {
-              if (!open) dismissToast(toast.id);
-            }}
-            onAnimationEnd={() => {
-              if (!toast.open) removeToast(toast.id);
-            }}
-          />
-        ))}
-        {/* Falls back to rendering in-tree when no theme container is
-            mounted yet (first render) or when the provider is used standalone
-            in a host's own tree — a toast is never worth dropping outright. */}
-        {portalContainer ? createPortal(viewport, portalContainer) : viewport}
+        {renderToasts("bottom")}
+        {renderViewport(
+          "bottom",
+          className ??
+            `${VIEWPORT_BASE_CLASS} ${VIEWPORT_POSITION_CLASS.bottom}`
+        )}
+      </ToastPrimitive.Provider>
+      <ToastPrimitive.Provider duration={duration} swipeDirection="up">
+        {renderToasts("top")}
+        {renderViewport(
+          "top",
+          `${VIEWPORT_BASE_CLASS} ${VIEWPORT_POSITION_CLASS.top}`
+        )}
       </ToastPrimitive.Provider>
     </ToastContext.Provider>
   );
@@ -188,7 +237,12 @@ const useToast = (): ToastContextValue => {
         // that, so they stay with the built-in stack rather than being
         // stringified into `[object Object]`.
         if (typeof title !== "string") return fallback.showToast(title, options);
-        if (options?.heading) hostToast(title, { heading: options.heading });
+        // Only the parts actually set are passed, so a plain toast still
+        // reaches the host as a single argument.
+        const meta: ToastMeta = {};
+        if (options?.heading) meta.heading = options.heading;
+        if (options?.position) meta.position = options.position;
+        if (Object.keys(meta).length > 0) hostToast(title, meta);
         else hostToast(title);
         // Nothing local to dismiss — the host owns the toast's lifetime.
         return -1;

@@ -52,6 +52,15 @@ const makeStore = (
     api: makeApi(context) as unknown as CreateCloudsStoreConfig["api"],
   });
 
+/** A skill as the store keeps it: tagged with the room it was read from. */
+const skill = (id: string, name: string, roomId = "r1") => ({
+  id,
+  name,
+  description: "",
+  cloud: "a.example.com",
+  roomId,
+});
+
 describe("createCloudsStore", () => {
   it("returns a store with initial empty cloudProviders", () => {
     const store = makeStore();
@@ -286,7 +295,7 @@ describe("createCloudsStore", () => {
   describe("selectContextFolder", () => {
     it("starts with nothing selected", () => {
       const store = makeStore();
-      expect(store.getState().selectedContextFolder).toBeNull();
+      expect(store.getState().selectedContextFolders).toEqual([]);
     });
 
     it("keeps the picked room together with its cloud", () => {
@@ -295,10 +304,9 @@ describe("createCloudsStore", () => {
         id: "r1",
         name: "Room 1",
       });
-      expect(store.getState().selectedContextFolder).toEqual({
-        cloud: "a.example.com",
-        room: { id: "r1", name: "Room 1" },
-      });
+      expect(store.getState().selectedContextFolders).toEqual([
+        { cloud: "a.example.com", room: { id: "r1", name: "Room 1" } },
+      ]);
     });
 
     it("takes over a new name of the connected room and keeps its skills", () => {
@@ -308,22 +316,21 @@ describe("createCloudsStore", () => {
         name: "Room 1",
       });
       store.setState({
-        roomSkills: [{ id: "s1", name: "Skill", description: "" }],
+        roomSkills: [skill("s1", "Skill")],
         disabledSkillIds: ["s1"],
       });
       store.getState().selectContextFolder("a.example.com", {
         id: "r1",
         name: "Room 1 (renamed)",
       });
-      expect(store.getState().selectedContextFolder).toEqual({
-        cloud: "a.example.com",
-        room: { id: "r1", name: "Room 1 (renamed)" },
-      });
+      expect(store.getState().selectedContextFolders).toEqual([
+        { cloud: "a.example.com", room: { id: "r1", name: "Room 1 (renamed)" } },
+      ]);
       expect(store.getState().roomSkills).toHaveLength(1);
       expect(store.getState().disabledSkillIds).toEqual(["s1"]);
     });
 
-    it("replaces the previous pick — one room at a time", () => {
+    it("adds a second room after the first, in pick order", () => {
       const store = makeStore();
       store.getState().selectContextFolder("a.example.com", {
         id: "r1",
@@ -333,10 +340,69 @@ describe("createCloudsStore", () => {
         id: "r1",
         name: "Other room",
       });
-      expect(store.getState().selectedContextFolder).toEqual({
-        cloud: "b.example.com",
-        room: { id: "r1", name: "Other room" },
+      expect(store.getState().selectedContextFolders).toEqual([
+        { cloud: "a.example.com", room: { id: "r1", name: "Room 1" } },
+        { cloud: "b.example.com", room: { id: "r1", name: "Other room" } },
+      ]);
+    });
+
+    it("deselectContextFolder drops that room with its skills and switches", () => {
+      const store = makeStore();
+      store.getState().selectContextFolder("a.example.com", {
+        id: "r1",
+        name: "Room 1",
       });
+      store.getState().selectContextFolder("a.example.com", {
+        id: "r2",
+        name: "Room 2",
+      });
+      store.setState({
+        roomSkills: [skill("s1", "S1"), skill("s2", "S2", "r2")],
+        disabledSkillIds: ["s1", "s2"],
+      });
+      store.getState().deselectContextFolder("a.example.com", "r1");
+      expect(store.getState().selectedContextFolders).toEqual([
+        { cloud: "a.example.com", room: { id: "r2", name: "Room 2" } },
+      ]);
+      expect(store.getState().roomSkills).toEqual([skill("s2", "S2", "r2")]);
+      expect(store.getState().disabledSkillIds).toEqual(["s2"]);
+      // Unknown room: nothing changes.
+      const before = store.getState().selectedContextFolders;
+      store.getState().deselectContextFolder("a.example.com", "nope");
+      expect(store.getState().selectedContextFolders).toBe(before);
+    });
+
+    it("selectContextFolders replaces the whole set and reads the new rooms", async () => {
+      const getRoomSkills = vi
+        .fn()
+        .mockImplementation((_cloud: string, roomId: string) =>
+          Promise.resolve([{ id: `s-${roomId}`, name: roomId, description: "" }])
+        );
+      const store = makeStore(null, { getRoomSkills });
+      store.getState().selectContextFolders("a.example.com", [
+        { id: "r1", name: "Room 1" },
+        { id: "r2", name: "Room 2" },
+      ]);
+      expect(store.getState().selectedContextFolders).toEqual([
+        { cloud: "a.example.com", room: { id: "r1", name: "Room 1" } },
+        { cloud: "a.example.com", room: { id: "r2", name: "Room 2" } },
+      ]);
+      await vi.waitFor(() =>
+        expect(store.getState().roomSkills.map((item) => item.id)).toEqual([
+          "s-r1",
+          "s-r2",
+        ])
+      );
+      // The same set again is not another read.
+      store.getState().selectContextFolders("a.example.com", [
+        { id: "r1", name: "Room 1" },
+        { id: "r2", name: "Room 2" },
+      ]);
+      expect(getRoomSkills).toHaveBeenCalledTimes(2);
+      // An empty set is a clear.
+      store.getState().selectContextFolders("a.example.com", []);
+      expect(store.getState().selectedContextFolders).toEqual([]);
+      expect(store.getState().roomSkills).toEqual([]);
     });
 
     it("clearContextFolder drops the pick", () => {
@@ -346,7 +412,7 @@ describe("createCloudsStore", () => {
         name: "Room 1",
       });
       store.getState().clearContextFolder();
-      expect(store.getState().selectedContextFolder).toBeNull();
+      expect(store.getState().selectedContextFolders).toEqual([]);
     });
 
     it("reads the picked room's skills once, through the api", async () => {
@@ -361,9 +427,7 @@ describe("createCloudsStore", () => {
       expect(getRoomSkills).toHaveBeenCalledTimes(1);
       expect(getRoomSkills).toHaveBeenCalledWith("a.example.com", "r1");
       await vi.waitFor(() =>
-        expect(store.getState().roomSkills).toEqual([
-          { id: "s1", name: "S", description: "" },
-        ])
+        expect(store.getState().roomSkills).toEqual([skill("s1", "S")])
       );
       // Re-picking the same room is not another read.
       store.getState().selectContextFolder("a.example.com", {
@@ -380,7 +444,7 @@ describe("createCloudsStore", () => {
         name: "Room 1",
       });
       await store.getState().fetchContextFolders();
-      expect(store.getState().selectedContextFolder).not.toBeNull();
+      expect(store.getState().selectedContextFolders).toHaveLength(1);
     });
   });
 
@@ -427,7 +491,10 @@ describe("createCloudsStore", () => {
       pick(store);
       await store.getState().fetchRoomSkills();
       expect(getRoomSkills).toHaveBeenCalledWith("a.example.com", "r1");
-      expect(store.getState().roomSkills).toEqual(skills);
+      expect(store.getState().roomSkills).toEqual([
+        skill("s1", "Skill 1"),
+        skill("s2", "Skill 2"),
+      ]);
     });
 
     it("ignores a late answer for a room that is no longer connected", async () => {
@@ -436,25 +503,68 @@ describe("createCloudsStore", () => {
         .fn()
         .mockImplementationOnce(
           () => new Promise((resolve) => (resolveFirst = resolve))
-        )
-        .mockResolvedValueOnce([
-          { id: "s2", name: "Second room skill", description: "" },
-        ]);
+        );
       const store = makeStore(null, { getRoomSkills });
-      // Picking reads by itself: the first room's read hangs, the second
-      // room's read answers at once.
+      // Picking reads by itself: the read hangs, the room is disconnected
+      // meanwhile, and its late answer must not come back as skills.
+      pick(store);
+      store.getState().deselectContextFolder("a.example.com", "r1");
+      resolveFirst([{ id: "s1", name: "First room skill", description: "" }]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(getRoomSkills).toHaveBeenCalledTimes(1);
+      expect(store.getState().roomSkills).toEqual([]);
+    });
+
+    it("drops a read that lands after a later one over more rooms", async () => {
+      let resolveFirst!: (v: unknown) => void;
+      const getRoomSkills = vi
+        .fn()
+        .mockImplementationOnce(
+          () => new Promise((resolve) => (resolveFirst = resolve))
+        )
+        .mockImplementation((_cloud: string, roomId: string) =>
+          Promise.resolve([{ id: `s-${roomId}`, name: roomId, description: "" }])
+        );
+      const store = makeStore(null, { getRoomSkills });
+      // The read of r1 hangs; r2 is added, and its read (over r1 and r2)
+      // answers at once. The user switches a skill off meanwhile.
       pick(store);
       store
         .getState()
-        .selectContextFolder("b.example.com", { id: "r2", name: "Room 2" });
-      const second = [{ id: "s2", name: "Second room skill", description: "" }];
+        .selectContextFolder("a.example.com", { id: "r2", name: "Room 2" });
       await vi.waitFor(() =>
-        expect(store.getState().roomSkills).toEqual(second)
+        expect(store.getState().roomSkills.map((item) => item.id)).toEqual([
+          "s-r1",
+          "s-r2",
+        ])
       );
-      resolveFirst([{ id: "s1", name: "First room skill", description: "" }]);
+      store.getState().setSkillEnabled("s-r2", false);
+      resolveFirst([{ id: "s-r1", name: "r1", description: "" }]);
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(getRoomSkills).toHaveBeenCalledTimes(2);
-      expect(store.getState().roomSkills).toEqual(second);
+      expect(store.getState().roomSkills.map((item) => item.id)).toEqual([
+        "s-r1",
+        "s-r2",
+      ]);
+      expect(store.getState().disabledSkillIds).toEqual(["s-r2"]);
+    });
+
+    it("merges the skills of every connected room, tagged with their room", async () => {
+      const getRoomSkills = vi
+        .fn()
+        .mockImplementation((_cloud: string, roomId: string) =>
+          Promise.resolve([{ id: `s-${roomId}`, name: roomId, description: "" }])
+        );
+      const store = makeStore(null, { getRoomSkills });
+      pick(store);
+      store
+        .getState()
+        .selectContextFolder("a.example.com", { id: "r2", name: "Room 2" });
+      await vi.waitFor(() =>
+        expect(store.getState().roomSkills).toEqual([
+          skill("s-r1", "r1"),
+          skill("s-r2", "r2", "r2"),
+        ])
+      );
     });
 
     it("drops a switch whose skill the host no longer lists", async () => {
@@ -475,7 +585,7 @@ describe("createCloudsStore", () => {
       });
       pick(store);
       store.setState({
-        roomSkills: [{ id: "old", name: "Old", description: "" }],
+        roomSkills: [skill("old", "Old")],
       });
       await expect(store.getState().fetchRoomSkills()).resolves.toBeUndefined();
       expect(store.getState().roomSkills).toEqual([]);
@@ -497,47 +607,161 @@ describe("createCloudsStore", () => {
       expect(store.getState().disabledSkillIds).toEqual(["s2"]);
     });
 
-    it("selecting a different room resets skills and switches", () => {
+    it("connecting another room keeps the first room's skills and switches", () => {
       const store = makeStore();
       pick(store);
       store.setState({
-        roomSkills: [{ id: "s1", name: "S", description: "" }],
+        roomSkills: [skill("s1", "S")],
       });
       store.getState().setSkillEnabled("s1", false);
       store
         .getState()
         .selectContextFolder("a.example.com", { id: "r2", name: "Room 2" });
-      expect(store.getState().roomSkills).toEqual([]);
-      expect(store.getState().disabledSkillIds).toEqual([]);
+      expect(store.getState().roomSkills).toEqual([skill("s1", "S")]);
+      expect(store.getState().disabledSkillIds).toEqual(["s1"]);
     });
 
     it("re-picking the connected room keeps its skills and switches", () => {
       const store = makeStore();
       pick(store);
-      const before = store.getState().selectedContextFolder;
+      const before = store.getState().selectedContextFolders;
       store.setState({
-        roomSkills: [{ id: "s1", name: "S", description: "" }],
+        roomSkills: [skill("s1", "S")],
       });
       store.getState().setSkillEnabled("s1", false);
       pick(store);
-      expect(store.getState().roomSkills).toEqual([
-        { id: "s1", name: "S", description: "" },
-      ]);
+      expect(store.getState().roomSkills).toEqual([skill("s1", "S")]);
       expect(store.getState().disabledSkillIds).toEqual(["s1"]);
-      // Same object, so subscribers keyed on it do not re-run.
-      expect(store.getState().selectedContextFolder).toBe(before);
+      // Same array, so subscribers keyed on it do not re-run.
+      expect(store.getState().selectedContextFolders).toBe(before);
     });
 
     it("clearContextFolder resets skills and switches too", () => {
       const store = makeStore();
       pick(store);
       store.setState({
-        roomSkills: [{ id: "s1", name: "S", description: "" }],
+        roomSkills: [skill("s1", "S")],
       });
       store.getState().setSkillEnabled("s1", false);
       store.getState().clearContextFolder();
       expect(store.getState().roomSkills).toEqual([]);
       expect(store.getState().disabledSkillIds).toEqual([]);
     });
+  });
+});
+
+describe("createCloudsStore - knowledge base", () => {
+  const legal = { id: "77", name: "Legal" };
+
+  it("starts with no knowledge bases and none connected", () => {
+    const store = makeStore();
+    expect(store.getState().knowledgeFolders).toEqual([]);
+    expect(store.getState().selectedKnowledgeFolders).toEqual([]);
+  });
+
+  it("reads the knowledge bases through the api bridge, dropping empty clouds", async () => {
+    const getKnowledgeFolders = vi.fn().mockResolvedValue([
+      { cloud: "docspace", rooms: [legal] },
+      { cloud: "empty", rooms: [] },
+    ]);
+    const store = makeStore(null, { getKnowledgeFolders } as never);
+    await store.getState().fetchKnowledgeFolders();
+    expect(getKnowledgeFolders).toHaveBeenCalledTimes(1);
+    expect(store.getState().knowledgeFolders).toEqual([
+      { cloud: "docspace", rooms: [legal] },
+    ]);
+  });
+
+  it("keeps the menu alive when the read fails", async () => {
+    const getKnowledgeFolders = vi.fn().mockRejectedValue(new Error("boom"));
+    const store = makeStore(null, { getKnowledgeFolders } as never);
+    await store.getState().fetchKnowledgeFolders();
+    expect(store.getState().knowledgeFolders).toEqual([]);
+    expect(mockLoggerError).toHaveBeenCalled();
+  });
+
+  it("connects and disconnects knowledge bases without touching the context rooms", () => {
+    const store = makeStore();
+    store.getState().selectContextFolder("docspace", { id: "12", name: "Sales" });
+    store.getState().selectKnowledgeFolder("docspace", legal);
+    expect(store.getState().selectedKnowledgeFolders).toEqual([
+      { cloud: "docspace", room: legal },
+    ]);
+    expect(store.getState().selectedContextFolders[0]?.room.id).toBe("12");
+
+    store.getState().selectKnowledgeFolder("docspace", {
+      ...legal,
+      name: "Legal EMEA",
+    });
+    expect(store.getState().selectedKnowledgeFolders[0]?.room.name).toBe(
+      "Legal EMEA"
+    );
+
+    const hr = { id: "78", name: "HR" };
+    store.getState().selectKnowledgeFolder("docspace", hr);
+    expect(store.getState().selectedKnowledgeFolders.map((i) => i.room.id)).toEqual(
+      ["77", "78"]
+    );
+    store.getState().deselectKnowledgeFolder("docspace", "77");
+    expect(store.getState().selectedKnowledgeFolders).toEqual([
+      { cloud: "docspace", room: hr },
+    ]);
+
+    store.getState().selectKnowledgeFolders("docspace", [legal, hr]);
+    expect(store.getState().selectedKnowledgeFolders.map((i) => i.room.id)).toEqual(
+      ["77", "78"]
+    );
+
+    store.getState().clearKnowledgeFolder();
+    expect(store.getState().selectedKnowledgeFolders).toEqual([]);
+    expect(store.getState().selectedContextFolders[0]?.room.id).toBe("12");
+  });
+});
+
+describe("createCloudsStore - folder context", () => {
+  it("starts with no folder connected", () => {
+    const store = makeStore();
+    expect(store.getState().selectedFolderContext).toBeNull();
+  });
+
+  it("connects and disconnects a folder without touching the rooms", () => {
+    const store = makeStore();
+    store.getState().selectContextFolder("docspace", { id: "12", name: "Sales" });
+    store.getState().selectFolderContext("docspace", { id: "77", name: "Q3" });
+    expect(store.getState().selectedFolderContext).toEqual({
+      cloud: "docspace",
+      room: { id: "77", name: "Q3" },
+    });
+    expect(store.getState().selectedContextFolders[0]?.room.id).toBe("12");
+
+    store.getState().selectFolderContext("docspace", { id: "77", name: "Q3 (final)" });
+    expect(store.getState().selectedFolderContext?.room.name).toBe("Q3 (final)");
+
+    store.getState().clearFolderContext();
+    expect(store.getState().selectedFolderContext).toBeNull();
+    expect(store.getState().selectedContextFolders[0]?.room.id).toBe("12");
+  });
+
+  it("applies a path-only change to the same folder, and ignores an identical pick", () => {
+    const store = makeStore();
+    store.getState().selectFolderContext("docspace", { id: "77", name: "Q3" });
+    store
+      .getState()
+      .selectFolderContext("docspace", {
+        id: "77",
+        name: "Q3",
+        path: "Sales/Q3",
+      });
+    expect(store.getState().selectedFolderContext?.room.path).toBe("Sales/Q3");
+
+    const before = store.getState().selectedFolderContext;
+    store
+      .getState()
+      .selectFolderContext("docspace", {
+        id: "77",
+        name: "Q3",
+        path: "Sales/Q3",
+      });
+    expect(store.getState().selectedFolderContext).toBe(before);
   });
 });

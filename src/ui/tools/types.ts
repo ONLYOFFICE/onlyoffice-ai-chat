@@ -1,4 +1,5 @@
 import type { TMCPItem } from "../../types";
+import type { ToolCallOptions } from "../../shared/tool-progress";
 
 /**
  * A single tool that the host application exposes to the AI model.
@@ -51,8 +52,17 @@ export interface HostTool {
    * provider SDKs require tool-result content to be a string. Non-string
    * values are auto-serialised by {@link HostToolSource.callTool}; thrown
    * errors are caught and turned into `{ error }` payloads.
+   *
+   * `options.onprogress` is set while the widget runs with
+   * `toolProgress` on: a handler that takes a while reports MCP-shaped
+   * progress through it (`progress` increasing with each call, optional
+   * `total` and `message`), and it shows under the tool card until the
+   * handler returns.
    */
-  handler: (args: Record<string, unknown>) => Promise<unknown>;
+  handler: (
+    args: Record<string, unknown>,
+    options?: ToolCallOptions
+  ) => Promise<unknown>;
 
   /**
    * Whether to show an approval dialog before executing. Default: false —
@@ -159,7 +169,11 @@ export interface ToolSource {
   getTools(): Promise<TMCPItem[]> | TMCPItem[];
 
   /** Execute a tool from this source by name */
-  callTool(name: string, args: Record<string, unknown>): Promise<unknown>;
+  callTool(
+    name: string,
+    args: Record<string, unknown>,
+    options?: ToolCallOptions
+  ): Promise<unknown>;
 
   /** Whether tools from this source are auto-allowed (no approval dialog). Default: false */
   autoAllow?: boolean;

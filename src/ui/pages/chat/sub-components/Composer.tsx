@@ -11,6 +11,11 @@ import { useWidgetConfig } from "../../../../widget-config";
 import { useChatPasteAttachments } from "../useChatPasteAttachments";
 import { ComposerAction } from "./ComposerAction";
 import { ComposerActionRoom } from "./ComposerActionRoom";
+import { ComposerActionKnowledge } from "./ComposerActionKnowledge";
+import { ComposerActionFolderContext } from "./ComposerActionFolderContext";
+import { ComposerActionSettings } from "./ComposerActionSettings";
+import { ComposerActionKnowledgeSettings } from "./ComposerActionKnowledgeSettings";
+import { ComposerSkillsMenu } from "./ComposerSkillsMenu";
 
 // Coarse-pointer devices (phones, tablets) must not autofocus the input:
 // focusing on mount pops the virtual keyboard over the chat before the user
@@ -26,6 +31,7 @@ const Composer = () => {
     useProfilesStore,
     selectCurrentChatProfile,
     useMessageStore,
+    useThreadsStore,
   } = useStores();
   const attachmentFiles = useAttachmentsStore((s) => s.attachmentFiles);
   const attachmentImages = useAttachmentsStore((s) => s.attachmentImages);
@@ -39,10 +45,18 @@ const Composer = () => {
   const currentProfile = useProfilesStore(selectCurrentChatProfile);
   const isStreamRunning = useMessageStore((s) => s.isStreamRunning);
   const { t } = useI18n();
-  const { composerPlaceholder, composerDisabled } = useWidgetConfig();
+  const {
+    composerPlaceholder,
+    composerDisabled,
+    hideComposerContext,
+    composerNotice,
+  } = useWidgetConfig();
+  // Typing stays open under a blocking notice; only sending is held back.
+  const isSendBlocked = !!composerNotice?.blocksSending;
   const composerRuntime = useComposerRuntime();
   const composerBridge = useComposerBridge();
   const rootRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const history = usePromptHistory();
   const { onPaste } = useChatPasteAttachments();
 
@@ -98,16 +112,50 @@ const Composer = () => {
     rootRef.current?.querySelector("textarea")?.focus();
   };
 
+  // Switching threads drops the unsent draft — see `_draftEpoch`. The store
+  // already cleared the attachments; the text and an unfinished history
+  // walk live here. A subscription rather than a selector so mounting with
+  // an epoch that moved earlier (a router that unmounts the chat) does not
+  // wipe a fresh draft.
+  const { reset: resetHistory } = history;
+  useEffect(
+    () =>
+      useThreadsStore.subscribe((state, prev) => {
+        if (state._draftEpoch === prev._draftEpoch) return;
+        composerRuntime.setText("");
+        resetHistory();
+        caretParkedByHistory.current = false;
+      }),
+    [useThreadsStore, composerRuntime, resetHistory]
+  );
+
   useEffect(() => {
     if (!composerBridge) return;
     const bridge = composerBridge.current;
     bridge.setText = (text: string) => {
       composerRuntime.setText(text);
     };
-    return () => {
-      if (bridge.setText) {
-        bridge.setText = null;
+    // Same joining rule as a saved prompt (see `applyPrompt`). The caller sits
+    // outside the composer (a button above it), so focus is brought back here;
+    // `setText` re-renders the textarea, hence the post-paint placement.
+    bridge.insertText = (text: string) => {
+      const draft = composerRuntime.getState().text;
+      if (!draft.trim()) {
+        composerRuntime.setText(text);
+      } else {
+        const separator = draft.endsWith("\n") ? "" : "\n";
+        composerRuntime.setText(`${draft}${separator}${text}`);
       }
+      requestAnimationFrame(() => {
+        const textarea = rootRef.current?.querySelector("textarea");
+        if (!textarea) return;
+        textarea.focus();
+        textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+      });
+    };
+    return () => {
+      bridge.setText = null;
+      bridge.insertText = null;
     };
   }, [composerBridge, composerRuntime]);
 
@@ -116,6 +164,23 @@ const Composer = () => {
       data-testid="composer"
       className="relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-[var(--chat-composer-wrapper-gap,8px)] px-[var(--chat-composer-wrapper-padding-x,12px)] pb-[var(--chat-composer-wrapper-padding-bottom,4px)]"
     >
+      <ComposerSkillsMenu
+        inputRef={inputRef}
+        onPick={(draft) => {
+          // The draft with the "/query" the menu was opened with replaced;
+          // the caret goes after the space, where the request - or the next
+          // "/" - is typed.
+          composerRuntime.setText(draft);
+          history.reset();
+          requestAnimationFrame(() => {
+            const textarea = rootRef.current?.querySelector("textarea");
+            if (!textarea) return;
+            textarea.focus();
+            textarea.selectionStart = textarea.selectionEnd =
+              textarea.value.length;
+          });
+        }}
+      />
       <ComposerPrimitive.Root
         ref={rootRef}
         data-testid="composer-root"
@@ -129,6 +194,10 @@ const Composer = () => {
           // attachment list empty. It never sees our `useAttachmentsStore`,
           // so an attachment-only draft would silently fail to submit on
           // Enter. Take over here whenever we have attachments it can't see.
+          if (isSendBlocked) {
+            e.preventDefault();
+            return;
+          }
           if (!currentProfile || hasPending || !hasAttachments) return;
           e.preventDefault();
           composerRuntime.send();
@@ -141,7 +210,22 @@ const Composer = () => {
             : "cursor-text"
         }`}
       >
-        <ComposerActionRoom />
+        {hideComposerContext ? null : (
+          // The sources row: one slot per role — skills, knowledge, context
+          // — each a tinted pill once connected and a dashed placeholder
+          // that opens its picker while empty. A slot with nothing to offer
+          // renders nothing, and an empty row takes no space.
+          <div
+            data-testid="composer-sources"
+            className="flex flex-row flex-wrap gap-[6px] min-w-0 empty:hidden"
+          >
+            <ComposerActionRoom />
+            <ComposerActionSettings />
+            <ComposerActionKnowledge />
+            <ComposerActionKnowledgeSettings />
+            <ComposerActionFolderContext />
+          </div>
+        )}
         {attachmentFiles.length ||
         attachmentImages.length ||
         pendingAttachments.length ? (
@@ -171,6 +255,7 @@ const Composer = () => {
         ) : null}
 
         <ComposerPrimitive.Input
+          ref={inputRef}
           placeholder={composerPlaceholder ?? t("AskAnything")}
           className="composer-input max-h-[var(--chat-input-max-height,50vh)] min-h-[var(--chat-input-min-height,20px)] w-full resize-none outline-none select-text px-[4px]"
           rows={1}
@@ -193,7 +278,7 @@ const Composer = () => {
             // the settled refs. The Enter path bypasses the Send button's
             // disabled state, so it needs its own guard.
             if (
-              (isStreamRunning || hasPending) &&
+              (isStreamRunning || hasPending || isSendBlocked) &&
               e.key === "Enter" &&
               !e.shiftKey
             ) {

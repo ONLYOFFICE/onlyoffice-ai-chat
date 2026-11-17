@@ -47,7 +47,11 @@ export type {
 export type { MessageStoreState } from "./create-message-store";
 export type { ProfilesStoreState } from "./create-profiles-store";
 export type { PromptsStoreState } from "./create-prompts-store";
-export type { Page, RouterStoreState } from "./create-router-store";
+export type {
+  Page,
+  RouterStoreState,
+  SettingsTab,
+} from "./create-router-store";
 export type { ServersStoreState } from "./create-servers-store";
 export type { ThemeStoreState } from "./create-theme-store";
 export type { ThreadsStoreState } from "./create-threads-store";
@@ -132,11 +136,16 @@ export function createStores(config: CreateStoresConfig): Stores {
     api,
     getEntityId,
   });
+  const useAttachmentsStore = createAttachmentsStore({
+    attachments: api.attachments,
+    getEntityId,
+  });
   const useThreadsStore = createThreadsStore({
     api,
     platform: ctx.platform,
     useProfilesStore,
     useMessageStore,
+    useAttachmentsStore,
     callbacksManager: ctx.callbacksManager,
     getPagination,
   });
@@ -150,12 +159,10 @@ export function createStores(config: CreateStoresConfig): Stores {
     api,
     callbacksManager: ctx.callbacksManager,
   });
-  const useAttachmentsStore = createAttachmentsStore({
-    attachments: api.attachments,
-    getEntityId,
-  });
   const useThemeStore = createThemeStore(ctx);
-  const useRouter = createRouterStore();
+  const useRouter = createRouterStore({
+    beforeHistory: () => useThreadsStore.getState().ensureThreads(getEntityId()),
+  });
   const useCloudsStore = createCloudsStore({ ctx, api });
 
   const selectCurrentChatProfile = (s: ProfilesStoreState) =>

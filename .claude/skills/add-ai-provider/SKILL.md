@@ -51,7 +51,7 @@ of them is caught by a compile error except the first two:
 | `docs/core/providers/built-in.md` | a row in the "Extended thinking depth" table if the vendor's knob differs from the parent's |
 | `src/shared/images.ts` | `<type>: "<icon_key>"` mapping |
 | `src/shared/api-key-links.ts` | the vendor's API-key page URL |
-| `src/assets/providers/light/` + `dark/` | `<icon_key>_light.png` / `_dark.png` — **no codegen step**, see below |
+| `src/assets/providers/light/` + `dark/` | `<icon_key>.svg` + `<icon_key>.png` … `<icon_key>@2x.png` in **each** folder — **no codegen step**, see below |
 | `src/core/providers/tests/test-utils.ts`, `registry.test.ts`, `branch-coverage.test.ts` | the type in the provider tables these tests iterate |
 
 The `builtinLoaders` entry uses a dynamic `import()` so the vendor SDK
@@ -59,13 +59,13 @@ loads only on first instantiation — never convert it to a static import.
 
 **Provider logos are not part of `IconName`.** They live in their own
 namespace: `shared/images.ts` glob-imports
-`assets/providers/{light,dark}/*.png` eagerly and resolves them through
-the `PROVIDER_ICON_NAMES` map via `getProviderImageSrc(type, theme)`,
-deliberately kept out of the general icon collections. So dropping the
-two PNGs in and adding the map entry is enough — **don't run
-`npm run generate:icons`** expecting your logo to appear in `IconName`;
-it won't, and it doesn't need to. An unmapped provider falls back to
-`custom_provider_<theme>.png`.
+`assets/providers/{light,dark}/*.{png,svg}` eagerly and resolves them
+through the `PROVIDER_ICON_NAMES` map via
+`getProviderImageSrc(type, theme, scale, format)`, deliberately kept out
+of the general icon collections. So dropping the files in and adding the
+map entry is enough — **don't run `npm run generate:icons`** expecting
+your logo to appear in `IconName`; it won't, and it doesn't need to. An
+unmapped provider falls back to the `custom_provider` logo.
 
 Add the SDK to `peerDependencies` **and** mark it `optional: true` in
 `peerDependenciesMeta` (see the packaging rules in `CLAUDE.md`).

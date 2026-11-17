@@ -14,7 +14,7 @@ export const ProviderLogo = ({
   className,
 }: ProviderLogoProps) => {
   const { getProviderImageSrc } = useImages();
-  const { themeType } = useTheme();
+  const { themeType, scale } = useTheme();
   const { t } = useI18n();
 
   return (
@@ -25,9 +25,9 @@ export const ProviderLogo = ({
       )}
     >
       <img
-        src={getProviderImageSrc(providerType, themeType)}
+        src={getProviderImageSrc(providerType, themeType, scale)}
         alt={t("ModelLogo")}
-        className="w-[var(--model-card-logo-image-size,18px)] h-[var(--model-card-logo-image-size,18px)]"
+        className="w-[var(--model-card-logo-image-size,24px)] h-[var(--model-card-logo-image-size,24px)]"
       />
     </div>
   );

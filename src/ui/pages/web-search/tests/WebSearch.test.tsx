@@ -283,6 +283,7 @@ describe("WebSearch", () => {
     await waitFor(() =>
       expect(mockShowToast).toHaveBeenCalledWith("WebSearchAvailable", {
         heading: "WebSearchKeySaved",
+        position: "top",
       })
     );
   });

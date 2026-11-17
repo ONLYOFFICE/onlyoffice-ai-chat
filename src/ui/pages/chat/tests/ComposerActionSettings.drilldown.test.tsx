@@ -28,7 +28,7 @@ vi.mock("../../../store/context", () => ({
       const state = {
         contextFolders: mockContextFolders,
         fetchContextFolders: mockFetchContextFolders,
-        selectedContextFolder: null,
+        selectedContextFolders: [],
         selectContextFolder: mockSelectContextFolder,
       };
       return typeof selector === "function" ? selector(state) : state;

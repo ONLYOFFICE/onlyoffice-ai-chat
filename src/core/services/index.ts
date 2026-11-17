@@ -9,8 +9,10 @@ export type {
 export {
   AIEngine,
   DEFAULT_AI_ROUTES,
+  DEFAULT_COMPACTION,
   DEFAULT_PERSIST_INTERVAL_MS,
   MIN_PERSIST_INTERVAL_MS,
+  resolveCompactionOptions,
   toChatError,
   toOpenAIChatCompletionStream,
 } from "./ai";
@@ -20,7 +22,9 @@ export type {
   ApproveToolCallInput,
   ChatErrorPayload,
   ChatEvent,
+  CompactionOptions,
   DenyToolCallInput,
+  PendingToolCallData,
   OpenAIChatCompletionChunk,
   OpenAIChoiceDelta,
   OpenAIChunkChoice,

@@ -1,15 +1,39 @@
+import { useEffect } from "react";
 import { useI18n } from "../../providers/LocalesProvider";
 import useEnsureTools from "../../hooks/useEnsureTools";
+import { useStores } from "../../store/context";
+import type { ToolPrefsScope } from "../../../shared/tool-prefs-scope";
 import { Servers } from "./sub-components";
 
 interface McpServersPageProps {
   hideHeader?: boolean;
   noPadding?: boolean;
+  /**
+   * Which disable list the page's toggles read and write. A host that
+   * renders the page in its administrator settings passes `"tenant"` so a
+   * switched-off tool is off for every user, not only for the
+   * administrator; omitted, the page edits the viewer's own list.
+   */
+  toolPrefsScope?: ToolPrefsScope;
 }
 
-const McpServersPage = ({ hideHeader, noPadding }: McpServersPageProps) => {
+const McpServersPage = ({
+  hideHeader,
+  noPadding,
+  toolPrefsScope,
+}: McpServersPageProps) => {
   void noPadding;
   const { t } = useI18n();
+  const { useServersStore } = useStores();
+  const setToolPrefsScope = useServersStore((s) => s.setToolPrefsScope);
+  // Declared before `useEnsureTools` so its effect runs first: the mount
+  // fetch of the tool list then already reads the requested scope. Cleared
+  // on unmount so the composer, which shares the store, stays on the
+  // viewer's own list.
+  useEffect(() => {
+    setToolPrefsScope(toolPrefsScope);
+    return () => setToolPrefsScope(undefined);
+  }, [setToolPrefsScope, toolPrefsScope]);
   useEnsureTools();
 
   return (

@@ -33,7 +33,8 @@ class MistralProvider extends AbstractBaseProvider {
   }
 
   async *sendMessage(args: SendMessageArgs): AsyncGenerator<SendMessageResult> {
-    const { messages, model, systemPrompt, tools, signal } = args;
+    const { messages, model, systemPrompt, tools, parallelToolCalls, signal } =
+      args;
 
     try {
       const convertedTools = convertTools(tools ?? []);
@@ -50,8 +51,11 @@ class MistralProvider extends AbstractBaseProvider {
           ...convertMessages(messages),
         ] as Messages[],
         tools: convertedTools.length > 0 ? convertedTools : undefined,
-        // Force one tool call per turn. Only valid when tools are present.
-        ...(convertedTools.length > 0 ? { parallelToolCalls: false } : {}),
+        // One call per turn unless the engine asked for parallel calls.
+        // Only valid when tools are present.
+        ...(convertedTools.length > 0
+          ? { parallelToolCalls: parallelToolCalls === true }
+          : {}),
       });
 
       yield* processStream(stream, signal);

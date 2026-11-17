@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRouterStore } from "../../../store/create-router-store";
 
 const mockSetMcpConfigDirty = vi.fn();
 // Toggled per-test to simulate unsaved MCP edits.
 let mcpConfigDirty = true;
+let mockRouter = createRouterStore();
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -25,9 +27,11 @@ vi.mock("../../../store/context", () => ({
       const state = {
         mcpConfigDirty,
         setMcpConfigDirty: mockSetMcpConfigDirty,
+        setToolPrefsScope: () => {},
       };
       return selector ? selector(state) : state;
     },
+    useRouter: (...args: Parameters<typeof mockRouter>) => mockRouter(...args),
   }),
 }));
 
@@ -58,6 +62,10 @@ import Settings from "../index";
 import { WidgetConfigProvider } from "../../../../widget-config";
 
 describe("SettingsPage", () => {
+  beforeEach(() => {
+    mockRouter = createRouterStore();
+  });
+
   it("renders settings header", () => {
     render(<Settings />);
     expect(screen.getByText("Settings")).toBeInTheDocument();
@@ -76,6 +84,30 @@ describe("SettingsPage", () => {
   it("shows AI Models content by default", () => {
     render(<Settings />);
     expect(screen.getByTestId("models")).toBeInTheDocument();
+  });
+
+  describe("requested tab", () => {
+    it("opens on the tab requested before mount and clears the request", () => {
+      mockRouter.getState().goToSettings("web-search");
+      render(<Settings />);
+      expect(screen.getByTestId("web-search")).toBeInTheDocument();
+      expect(mockRouter.getState().requestedSettingsTab).toBeNull();
+    });
+
+    it("switches to a tab requested while open", async () => {
+      mcpConfigDirty = false;
+      render(<Settings />);
+      expect(screen.getByTestId("models")).toBeInTheDocument();
+
+      act(() => {
+        mockRouter.getState().requestSettingsTab("web-search");
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId("web-search")).toBeInTheDocument()
+      );
+      expect(mockRouter.getState().requestedSettingsTab).toBeNull();
+    });
   });
 
   describe("leaving the MCP tab with unsaved changes", () => {

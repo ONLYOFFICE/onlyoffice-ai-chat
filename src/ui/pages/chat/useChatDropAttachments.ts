@@ -141,9 +141,11 @@ export const useChatDropAttachments = () => {
       (f) => !f.type.startsWith("image/") && isTextFile(f)
     );
 
-    // Reserve loading chips per bucket before the reads — a big dropped
+    // Reserve loading chips per kind before the reads — a big dropped
     // image takes a visible moment to base64. Each batch keeps its ids
     // aligned with its files by slicing to what the reservation accepted.
+    // Files and images share the cap, so the images take their slots
+    // first and the text files get what is left.
     const imageIds = beginPendingAttachments(
       imageFiles.map((f) => ({ title: f.name, kind: "image" as const }))
     );

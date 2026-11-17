@@ -1,6 +1,7 @@
 import logger from "../../../shared/logger";
 import type { TMCPItem } from "../../../shared/mcp-item";
 import type { ToolsAdapter } from "../../tools-adapter";
+import type { ToolCallOptions } from "../../../shared/tool-progress";
 import {
   closeSession,
   openSession,
@@ -8,6 +9,7 @@ import {
   requestToolCall,
   type FetchLike,
   type McpHttpServerConfig,
+  type McpSession,
 } from "./mcp-http-client";
 
 /**
@@ -97,7 +99,8 @@ export class SystemToolsSource implements ToolsAdapter {
   async callTool(
     toolName: string,
     args: Record<string, unknown>,
-    entityId?: string
+    entityId?: string,
+    options?: ToolCallOptions
   ): Promise<unknown> {
     // Fresh enumeration per call — no routing index is kept (see the class
     // doc). The owning server is resolved from a live listing every time.
@@ -110,14 +113,15 @@ export class SystemToolsSource implements ToolsAdapter {
       return JSON.stringify({ error: `Unknown system tool: ${toolName}` });
     }
     try {
-      return await this.withSession(servers[type], type, (sessionId) =>
+      return await this.withSession(servers[type], type, (session) =>
         requestToolCall(
           this.fetchImpl,
           type,
           servers[type],
           toolName,
           args,
-          sessionId
+          session,
+          options
         )
       );
     } catch (error) {
@@ -154,8 +158,8 @@ export class SystemToolsSource implements ToolsAdapter {
     const entries = await Promise.all(
       Object.entries(servers).map(async ([type, server]) => {
         try {
-          const tools = await this.withSession(server, type, (sessionId) =>
-            requestTools(this.fetchImpl, type, server, sessionId)
+          const tools = await this.withSession(server, type, (session) =>
+            requestTools(this.fetchImpl, type, server, session)
           );
           return [type, tools, undefined] as const;
         } catch (error) {
@@ -196,20 +200,19 @@ export class SystemToolsSource implements ToolsAdapter {
    * reuses a session across calls — see the class doc: the server may bind
    * the caller's credentials and target portal to the session, so sharing
    * one would cross-wire users. Stateless servers (no session id issued)
-   * just run `op` bare.
+   * have nothing to terminate; their requests still carry the negotiated
+   * `MCP-Protocol-Version`.
    */
   private async withSession<T>(
     server: McpHttpServerConfig,
     type: string,
-    op: (sessionId?: string) => Promise<T>
+    op: (session: McpSession) => Promise<T>
   ): Promise<T> {
-    const sessionId = await openSession(this.fetchImpl, type, server);
+    const session = await openSession(this.fetchImpl, type, server);
     try {
-      return await op(sessionId);
+      return await op(session);
     } finally {
-      if (sessionId) {
-        await closeSession(this.fetchImpl, server, sessionId);
-      }
+      await closeSession(this.fetchImpl, server, session);
     }
   }
 }

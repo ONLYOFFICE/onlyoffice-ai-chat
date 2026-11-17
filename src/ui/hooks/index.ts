@@ -9,6 +9,8 @@ export { default as useEnsureProfiles } from "./useEnsureProfiles";
 export { default as useEnsureThreads } from "./useEnsureThreads";
 export { default as useEnsurePrompts } from "./useEnsurePrompts";
 export { default as useEnsureTools } from "./useEnsureTools";
+export { useGatedOpen } from "./useGatedOpen";
+export { default as useRoundContextEntityId } from "./useRoundContextEntityId";
 export { default as useSanitizedCopy } from "./useSanitizedCopy";
 export { useReasoningSupport } from "./useReasoningSupport";
 export { usePromptHistory } from "./usePromptHistory";

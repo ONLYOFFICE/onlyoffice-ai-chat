@@ -7,15 +7,25 @@ import {
 } from "../../core/actions/attachment-resolution";
 import { toChatError } from "../../core/services";
 import type { ChatErrorPayload, ChatEvent } from "../../core/services";
-import type { ContextRoomRef } from "../../core/storage";
+import type {
+  ContextRoomRef,
+  FolderContextRef,
+  KnowledgeRoomRef,
+} from "../../core/storage";
 import {
   patchToolCallArgs,
+  patchToolCallProgress,
   patchToolCallResult,
   readToolCall,
 } from "../../core/services/ai/tool-call";
+import {
+  createProgressLog,
+  type ToolCallOptions,
+} from "../../shared/tool-progress";
 import { useWidgetConfig } from "../../widget-config";
 import { useStores } from "../store/context";
 import { useToolsContext } from "../tools/context";
+import useRoundContextEntityId from "./useRoundContextEntityId";
 import logger from "../../shared/logger";
 
 type UseMessagesProps = {
@@ -173,44 +183,67 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   const extendedThinking = useProfilesStore((s) => s.extendedThinking);
   const reasoningLevel = useProfilesStore((s) => s.reasoningLevel);
   const { servers } = useToolsContext();
-  const {
-    entityId,
-    contextEntityId: configuredContextEntityId,
-    contextRoomScopesRounds,
-    systemPrompt,
-    onToolCallApproveResult,
-  } = useWidgetConfig();
-  const selectedContextFolder = useCloudsStore((s) => s.selectedContextFolder);
+  const { entityId, systemPrompt, onToolCallApproveResult, toolProgress } =
+    useWidgetConfig();
+  const selectedContextFolders = useCloudsStore(
+    (s) => s.selectedContextFolders
+  );
+  const selectedKnowledgeFolders = useCloudsStore(
+    (s) => s.selectedKnowledgeFolders
+  );
+  const selectedFolderContext = useCloudsStore((s) => s.selectedFolderContext);
   const roomSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
-  // Where the host asks for it, a connected room *is* the round's context:
-  // its tools, allow-always preferences and assignment fallback take over
-  // from the configured scope, while the thread stays where the user is
-  // (`entityId`). Elsewhere (the desktop editors) the room id would only
-  // point local storage at a scope it has never heard of, so the room
-  // contributes its skills and nothing else. Disconnecting hands the scope
-  // back to the host's value either way.
-  const contextEntityId =
-    contextRoomScopesRounds && selectedContextFolder
-      ? selectedContextFolder.room.id
-      : configuredContextEntityId;
-  // The connected room, as the engine wants it: the reference plus the
-  // skills the round may use — the list the store read when the room was
-  // picked, minus the switched-off ones. The engine builds the index and
-  // the `read_skill` tool from this, with no read of its own. `undefined`
-  // while no room is connected — the field then stays out of `actionArgs`.
-  const contextRoom = useMemo<ContextRoomRef | undefined>(
+  // The round's context scope - a connected folder or room where the host
+  // lets it scope rounds, otherwise the configured one (see the hook).
+  const contextEntityId = useRoundContextEntityId();
+  // The connected rooms, as the engine wants them: each reference plus the
+  // skills the round may use from it — the lists the store read when the
+  // rooms were picked, minus the switched-off ones. The engine builds the
+  // merged index and the `read_skill` tool from this, with no read of its
+  // own. `undefined` while no room is connected — the field then stays out
+  // of `actionArgs`.
+  const contextRooms = useMemo<ContextRoomRef[] | undefined>(
     () =>
-      selectedContextFolder
+      selectedContextFolders.length > 0
+        ? selectedContextFolders.map((item) => ({
+            cloud: item.cloud,
+            id: item.room.id,
+            skills: roomSkills
+              .filter(
+                (skill) =>
+                  skill.cloud === item.cloud &&
+                  skill.roomId === item.room.id &&
+                  !disabledSkillIds.includes(skill.id)
+              )
+              .map(({ id, name, description }) => ({ id, name, description })),
+          }))
+        : undefined,
+    [selectedContextFolders, roomSkills, disabledSkillIds]
+  );
+  // The connected knowledge bases, as the host wants them: references only.
+  // `undefined` while none is connected — the field then stays out of
+  // `actionArgs`.
+  const knowledgeRooms = useMemo<KnowledgeRoomRef[] | undefined>(
+    () =>
+      selectedKnowledgeFolders.length > 0
+        ? selectedKnowledgeFolders.map((item) => ({
+            cloud: item.cloud,
+            id: item.room.id,
+          }))
+        : undefined,
+    [selectedKnowledgeFolders]
+  );
+  // The connected context folder, the same way: the reference only.
+  const folderContext = useMemo<FolderContextRef | undefined>(
+    () =>
+      selectedFolderContext
         ? {
-            cloud: selectedContextFolder.cloud,
-            id: selectedContextFolder.room.id,
-            skills: roomSkills.filter(
-              (skill) => !disabledSkillIds.includes(skill.id)
-            ),
+            cloud: selectedFolderContext.cloud,
+            id: selectedFolderContext.room.id,
           }
         : undefined,
-    [selectedContextFolder, roomSkills, disabledSkillIds]
+    [selectedFolderContext]
   );
 
   // Fields every request that *resumes the same thread* must carry — tool
@@ -230,7 +263,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         tools: currentTools(),
         toolInstructions: currentToolInstructions(),
         prompt: systemPrompt,
-        contextRoom,
+        contextRooms,
+        knowledgeRooms,
+        folderContext,
         signal: ensureAbortSignal(),
       },
     }),
@@ -243,7 +278,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       currentTools,
       currentToolInstructions,
       systemPrompt,
-      contextRoom,
+      contextRooms,
+      knowledgeRooms,
+      folderContext,
       ensureAbortSignal,
     ]
   );
@@ -294,6 +331,45 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       return message;
     },
     [middlewareRunner]
+  );
+
+  // Runs a tool the widget handles itself. With `toolProgress` on, the
+  // progress the tool reports is drawn on its pending card while it runs;
+  // off, the call goes out exactly as before, without options.
+  // A notification is dropped once the call has returned (a host tool may
+  // still report afterwards, and the snapshot it would draw has no result)
+  // and once the message is no longer the list's last one (the user
+  // switched threads, or the round was orphaned); the result patch that
+  // follows replaces the card and the progress with it.
+  const callToolWithProgress = useCallback(
+    async (
+      serverType: string,
+      bareName: string,
+      toolArgs: Record<string, unknown>,
+      message: ThreadMessageLike,
+      idx: number,
+      isStale?: () => boolean
+    ): Promise<unknown> => {
+      if (!toolProgress) {
+        return servers.callTools(serverType, bareName, toolArgs);
+      }
+      const log = createProgressLog();
+      let settled = false;
+      const options: ToolCallOptions = {
+        onprogress: (progress) => {
+          if (settled || !log.push(progress) || isStale?.()) return;
+          const last = useMessageStore.getState().messages.at(-1);
+          if (message.id !== undefined && last?.id !== message.id) return;
+          updateLastMessage(patchToolCallProgress(message, idx, log.entries()));
+        },
+      };
+      try {
+        return await servers.callTools(serverType, bareName, toolArgs, options);
+      } finally {
+        settled = true;
+      }
+    },
+    [servers, toolProgress, updateLastMessage, useMessageStore]
   );
 
   const processStream = useCallback(
@@ -415,6 +491,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       let lastDisplayedMessage: ThreadMessageLike | null = null;
       let resolvedThreadId = initialThreadId;
       const resolvedProfileId: string | undefined = currentProfile?.id;
+      // The provider behind this round, reported with an error so the host
+      // can tell its own billing (the DocSpace gateway) from a provider's.
+      const resolvedProviderType = currentProfile?.providerType;
       // The signal driving THIS round, captured up front: `stopMessage()`
       // clears `_abortController` from the store right after aborting, so
       // reading it lazily inside the loop would miss the abort.
@@ -539,6 +618,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
                 message: streamError,
                 code: errorPayload.code,
               },
+              providerType: resolvedProviderType,
             });
             continue;
           }
@@ -581,6 +661,19 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
               // fallback that would otherwise produce phantom branches.
               addMessage(event.message);
             }
+            continue;
+          }
+
+          if (event.type === "context-compacted") {
+            // The summary is stored after the user message of the round, so
+            // appending keeps the list in storage order; `UserMessage` draws
+            // it as a divider.
+            addMessage(event.message);
+            callbacksManager.emit("onContextCompacted", {
+              threadId: resolvedThreadId,
+              messageUID: event.messageId,
+              message: event.message,
+            });
             continue;
           }
 
@@ -628,6 +721,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
                 message: extractErrorMessage(status?.error),
                 code: extractErrorCode(status?.error),
               },
+              providerType: resolvedProviderType,
             });
             // Terminal for the round — unblock the composer; the loop
             // keeps draining the tail (`thread-title`) in the background.
@@ -732,6 +826,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
               message: String(status?.error ?? ""),
               code: extractErrorCode(status?.error),
             },
+            providerType: resolvedProviderType,
           });
         }
       } finally {
@@ -777,8 +872,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             messageUID: event.messageId,
           });
           if (mw.action === "approve") {
-            if (isServerExecuted)
-              await approveServerExecuted(event, event.message);
+            if (isServerExecuted) await approveServerExecuted(event);
             else await dispatchAndApprove(event, toolCall.toolName, toolArgs);
             return;
           }
@@ -788,7 +882,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
               threadId: event.threadId,
               messageId: event.messageId,
               idx: event.idx,
-              message: event.message,
               ...resumeCommon(),
             });
             await processStream(next, resolvedThreadId, {
@@ -812,8 +905,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             : event.message;
 
         if (event.autoAllow) {
-          if (isServerExecuted)
-            await approveServerExecuted(event, dialogMessage);
+          if (isServerExecuted) await approveServerExecuted(event);
           else await dispatchAndApprove(event, toolCall.toolName, toolArgs);
           return;
         }
@@ -835,8 +927,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // Approve a server-executed (system) tool: no local dispatch — just
       // resume; the engine runs the tool in-process and streams the result.
       async function approveServerExecuted(
-        event: Extract<ChatEvent, { type: "tool-call-pending" }>,
-        message: ThreadMessageLike
+        event: Extract<ChatEvent, { type: "tool-call-pending" }>
       ) {
         setIsToolPending(false);
         // No resume after Stop — or after the round was orphaned (the
@@ -847,7 +938,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           threadId: event.threadId,
           messageId: event.messageId,
           idx: event.idx,
-          message,
           result: undefined,
           ...resumeCommon(),
         });
@@ -864,10 +954,13 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       ) {
         const serverType = servers.getServerType(toolName);
         const bareName = servers.toBareName(serverType, toolName);
-        let result: unknown = await servers.callTools(
+        let result: unknown = await callToolWithProgress(
           serverType,
           bareName,
-          toolArgs
+          toolArgs,
+          event.message,
+          event.idx,
+          isOrphaned
         );
 
         if (!middlewareRunner.isEmpty) {
@@ -932,7 +1025,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           threadId: event.threadId,
           messageId: event.messageId,
           idx: event.idx,
-          message: event.message,
           result,
           ...resumeCommon(),
         });
@@ -961,6 +1053,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       setManageToolData,
       useMessageStore,
       resumeCommon,
+      callToolWithProgress,
     ]
   );
 
@@ -1084,9 +1177,11 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       attachments: { files, images },
     });
 
-    const threadExists = useThreadsStore
-      .getState()
-      .threads.some((t) => t.threadId === threadId);
+    // The active thread id is "" for a new chat and set only once a thread
+    // exists (created by a round, or opened from the history or through
+    // `switchThread`). The history list is read lazily, so presence in
+    // `threads` would turn a follow-up into a fork of a new thread.
+    const threadExists = threadId !== "";
     const inputThreadId = threadExists ? threadId : undefined;
     if (threadExists) {
       await insertNewMessageToThread({ profileId: currentProfile.id });
@@ -1095,13 +1190,20 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     const controller = new AbortController();
     setAbortController(controller);
 
-    // Build the tool list locally instead of refreshing the store: the
-    // render-time `tools` snapshot can be stale (an MCP server that
-    // connected since the last commit), but a pre-send `getTools()` would
-    // pay three API round trips for it. `getUserTools()` reads the live
-    // aggregator, waits out any still-connecting MCP server, and leaves
-    // the disabled filtering to the engine.
+    // The chat starts on the assignments read alone, so the servers, the
+    // disabled map and the thinking depth are read here, once, before the
+    // first round (later rounds find them loaded). Then the tool list is
+    // built locally: the render-time `tools` snapshot can be stale (an MCP
+    // server that connected since the last commit), and `getUserTools()`
+    // reads the live aggregator, waits out any still-connecting MCP server,
+    // and leaves the disabled filtering to the engine.
+    await Promise.all([
+      useServersStore.getState().ensureServers(),
+      useProfilesStore.getState().ensureReasoningLevel(),
+    ]);
     const freshTools = await useServersStore.getState().getUserTools();
+    const { extendedThinking: isReasoning, reasoningLevel: depth } =
+      useProfilesStore.getState();
 
     const stream = api.ai.sendWithStream({
       threadId: inputThreadId,
@@ -1110,15 +1212,17 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       contextEntityId,
       profileId: currentProfile.id,
       actionArgs: {
-        isReasoning: extendedThinking,
-        reasoningLevel,
+        isReasoning,
+        reasoningLevel: depth,
         signal: controller.signal,
         tools: freshTools.length > 0 ? freshTools : undefined,
         // Read after `getUserTools()`, which waits out the still-connecting
         // servers — before it, a server's notes may not have arrived yet.
         toolInstructions: currentToolInstructions(),
         prompt: systemPrompt,
-        contextRoom,
+        contextRooms,
+        knowledgeRooms,
+        folderContext,
       },
     });
 
@@ -1176,7 +1280,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           threadId: data.threadId,
           messageId: data.messageId,
           idx: data.idx,
-          message: data.message,
           result: undefined,
           allowAlways,
           ...resumeCommon(),
@@ -1216,10 +1319,12 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       const bareName = servers.toBareName(serverType, toolCall.toolName);
       const toolArgs = (toolCall.args ?? {}) as Record<string, unknown>;
 
-      let result: unknown = await servers.callTools(
+      let result: unknown = await callToolWithProgress(
         serverType,
         bareName,
-        toolArgs
+        toolArgs,
+        data.message,
+        data.idx
       );
 
       if (!middlewareRunner.isEmpty) {
@@ -1270,7 +1375,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         threadId: data.threadId,
         messageId: data.messageId,
         idx: data.idx,
-        message: data.message,
         result,
         allowAlways,
         ...resumeCommon(),
@@ -1294,6 +1398,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       updateLastMessage,
       useServersStore,
       resumeCommon,
+      callToolWithProgress,
     ]
   );
 
@@ -1308,7 +1413,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       threadId: data.threadId,
       messageId: data.messageId,
       idx: data.idx,
-      message: data.message,
       ...resumeCommon(),
     });
     await processStream(stream, data.threadId, {
@@ -1345,7 +1449,13 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       setAbortController(controller);
 
       // Local build, no API round trip — see the send path above.
+      await Promise.all([
+        useServersStore.getState().ensureServers(),
+        useProfilesStore.getState().ensureReasoningLevel(),
+      ]);
       const freshTools = await useServersStore.getState().getUserTools();
+      const { extendedThinking: isReasoning, reasoningLevel: depth } =
+        useProfilesStore.getState();
 
       const stream = api.ai.regenerateStream({
         threadId,
@@ -1369,13 +1479,15 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         contextEntityId,
         profileId: currentProfile.id,
         actionArgs: {
-          isReasoning: extendedThinking,
-          reasoningLevel,
+          isReasoning,
+          reasoningLevel: depth,
           signal: controller.signal,
           tools: freshTools.length > 0 ? freshTools : undefined,
           toolInstructions: currentToolInstructions(),
           prompt: systemPrompt,
-          contextRoom,
+          contextRooms,
+          knowledgeRooms,
+          folderContext,
         },
       });
 
@@ -1387,15 +1499,16 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       currentToolInstructions,
       entityId,
       contextEntityId,
-      extendedThinking,
-      reasoningLevel,
       processStream,
       setAbortController,
       systemPrompt,
-      contextRoom,
+      contextRooms,
+      knowledgeRooms,
+      folderContext,
       threadId,
       truncateMessagesAfter,
       useMessageStore,
+      useProfilesStore,
       useServersStore,
     ]
   );

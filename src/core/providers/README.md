@@ -35,6 +35,14 @@ OpenRouter, Groq, DeepSeek, xAI, Zhipu); Anthropic and Google in their
 `thinking.ts`. The full per-provider table lives in
 [`docs/core/providers/built-in.md`](../../../docs/core/providers/built-in.md#extended-thinking-depth).
 
+## Context windows
+
+[`context-window.ts`](./context-window.ts) is the SDK-free table of
+context sizes by model id (`contextWindowOf`), served by the registry
+as `getContextWindow(type, model)`; OpenRouter and the ONLYOFFICE route
+carry the catalogue's `context_length` as `Model.contextWindow` instead.
+The engine's history compaction measures a thread against it.
+
 ## Full documentation
 
 See [`docs/core/providers/`](../../../docs/core/providers/README.md):

@@ -94,8 +94,8 @@ function parseRef(value: unknown): RefMeta | null {
  * its hydrated inline form (`{data: content, mimeType: JSON({path,type})}`
  * for files; `{image: base64, name: title}` for images). Legacy inline
  * blocks pass through untouched. A file stored without `content`, or an
- * image stored with a `path`, becomes a text block carrying its path, for
- * the model to read via a tool.
+ * image stored with a `path` but without image bytes, becomes a text block
+ * carrying its path, for the model to read via a tool.
  *
  * Tool-result images are hydrated only in the current turn (after the
  * last user message); earlier ones become a short
@@ -335,16 +335,32 @@ function makePathOnlyBlock(
 }
 
 function hydrateImageBlock(rec: Attachment, meta: RefMeta) {
-  // Image attached by path: the base64 on the record is the chip preview
-  // only; the model gets the path and reads the image through a host
-  // tool, as it does for a path-only file.
   const path = rec.path ?? meta.path;
-  if (path) return makePathOnlyBlock(rec.title ?? meta.title, path, "image");
+  // An image with a path and usable bytes goes to the model as a picture.
+  // The path-only block of 0.6.43 assumed a host tool would read the image
+  // from the path, but no host registers one that returns pixels: the
+  // model called a text tool on it and got an error (Bug 84454). A record
+  // carrying a real `data:image/*` URL — DocSpace inlines the file, a
+  // desktop host returns `readImage(path)` — is sent as the image. Nothing
+  // on the record tells a chip thumbnail from the full file, so the bytes
+  // are preferred either way: a vision model reading a preview beats a text
+  // tool failing on a JPG. The path block remains for an image without
+  // bytes (no `readImage`, or a presigned URL that could not be inlined).
+  if (path && !isUsableImageData(rec.base64)) {
+    return makePathOnlyBlock(rec.title ?? meta.title, path, "image");
+  }
   return {
     type: "image" as const,
     image: rec.base64 ?? "",
     name: rec.title ?? meta.title,
   };
+}
+
+/** A non-empty `data:image/*;base64,…` URL a vision model can consume. */
+function isUsableImageData(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const parsed = parseImageDataUrl(value);
+  return parsed !== null && /^image\//i.test(parsed.mimeType);
 }
 
 function makeUnavailableBlock(title: string) {

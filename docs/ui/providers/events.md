@@ -39,7 +39,7 @@ const callbacks: ChatCallbacks = {
 Errors thrown from a callback are silently swallowed by
 `CallbacksManager` so they never break internal flow.
 
-### Messages (6)
+### Messages (7)
 
 | Callback | Event | Trigger |
 | --- | --- | --- |
@@ -49,6 +49,7 @@ Errors thrown from a callback are silently swallowed by
 | `onStreamEnd` | `StreamEndEvent` | Stream completes successfully |
 | `onStreamError` | `StreamErrorEvent` | Stream error — `error.code` carries the machine-readable `ChatErrorPayload` code (branch on it, not on `error.message`) |
 | `onStreamStop` | `StreamStopEvent` | User cancels stream |
+| `onContextCompacted` | `ContextCompactedEvent` | The engine folded the older turns into a summary before the round — `message` is the stored summary |
 
 ### Tool calls (5)
 
@@ -71,7 +72,7 @@ domain.
 | `onThreadsUpdated` | `ThreadsUpdatedEvent` | `"created"`, `"switched"`, `"renamed"`, `"cleared"`, `"deleted"` |
 | `onProfilesUpdated` | `ProfilesUpdatedEvent` | `"created"`, `"updated"`, `"deleted"` |
 | `onCurrentChatProfileUpdated` | `CurrentChatProfileUpdatedEvent` | `scope: "session" \| "persisted"` |
-| `onModelAssignmentUpdated` | `ModelAssignmentUpdatedEvent` | `task` ∈ `{default, chat, code, summarization, translation, textAnalysis, imageGeneration, ocr, vision, formAnalysis}` |
+| `onModelAssignmentUpdated` | `ModelAssignmentUpdatedEvent` | `task` ∈ `{default, chat, code, summarization, translation, textAnalysis, imageGeneration, ocr, vision, formAnalysis, generateMeta}` |
 | `onServersUpdated` | `ServersUpdatedEvent` | `"config-saved"`, `"server-deleted"`, `"tool-toggled"`, `"tool-auto-approve-changed"` |
 | `onWebSearchUpdated` | `WebSearchUpdatedEvent` | — (carries `enabled`, `provider`, `isCloudProvider`) |
 | `onExtendedThinkingUpdated` | `ExtendedThinkingUpdatedEvent` | — (carries `enabled` and the `level` now in effect; also fired when a chat model switch moves the level to the new model's default depth) |

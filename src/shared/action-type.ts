@@ -9,6 +9,7 @@ export const ActionType = {
   OCR: "OCR",
   Vision: "Vision",
   FormAnalysis: "FormAnalysis",
+  GenerateMeta: "GenerateMeta",
 } as const;
 
 export type ActionType = (typeof ActionType)[keyof typeof ActionType];

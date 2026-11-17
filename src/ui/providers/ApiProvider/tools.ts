@@ -51,16 +51,16 @@ export function createToolsApi(
         [map, entityId],
         engines
       ),
-    setDisabled: (serverType, toolNames, entityId) =>
+    setDisabled: (serverType, toolNames, entityId, scope) =>
       callRoute(
         config,
         "tools",
         "setDisabled",
-        [serverType, toolNames, entityId],
+        [serverType, toolNames, entityId, scope],
         engines
       ),
-    getDisabled: (entityId) =>
-      callRoute(config, "tools", "getDisabled", [entityId], engines),
+    getDisabled: (entityId, scope) =>
+      callRoute(config, "tools", "getDisabled", [entityId, scope], engines),
     isToolDisabled: (serverType, toolName, entityId) =>
       callRoute(
         config,

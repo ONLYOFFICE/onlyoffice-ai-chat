@@ -188,5 +188,8 @@ export const listModels = async (
         : openrouterInfo.reasoningModels.includes(m.id),
     reasoningSupport: reasoningSupportFromCatalog(m.reasoning, m.id),
     capabilities: inferCapabilities(m),
+    ...(typeof m.context_length === "number" && m.context_length > 0
+      ? { contextWindow: m.context_length }
+      : {}),
   }));
 };

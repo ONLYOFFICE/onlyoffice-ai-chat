@@ -80,6 +80,10 @@ function makeStorage() {
     },
     messages: {
       create,
+      readById: vi.fn(
+        async (id: string) =>
+          messages.find((m) => (m as { id?: string }).id === id) ?? null
+      ),
       readByThread: vi.fn(async () => [...messages]),
       update,
       deleteByThread: vi.fn(),
@@ -157,6 +161,51 @@ describe("AIEngine.approveToolCall", () => {
     expect(storage.messages.update).toHaveBeenCalled();
   });
 
+  it("adds the resumed round's usage step after the first round's", async () => {
+    const final = {
+      role: "assistant",
+      content: [{ type: "text", text: "after-tool" }],
+      metadata: {
+        steps: [{ usage: { promptTokens: 30, completionTokens: 4 } }],
+      },
+    } as ThreadMessageLike;
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([{ isEnd: true, responseMessage: final }])
+    );
+    const store = makeStorage();
+    const { storage } = store;
+    const firstRound = {
+      ...toolCallMessage,
+      metadata: {
+        steps: [{ usage: { promptTokens: 10, completionTokens: 5 } }],
+      },
+    } as ThreadMessageLike;
+    await storage.messages.create("t1", firstRound);
+    const engine = new AIEngine({ storage });
+
+    const events = [];
+    for await (const e of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      message: firstRound,
+      result: "tool-result",
+    })) {
+      events.push(e);
+    }
+    const end = events[events.length - 1] as { message: ThreadMessageLike };
+    expect(end.message.metadata?.steps).toEqual([
+      { usage: { promptTokens: 10, completionTokens: 5 } },
+      { usage: { promptTokens: 30, completionTokens: 4 } },
+    ]);
+    // `store.messages` is a getter: `update` swaps the backing array, so
+    // the lookup must run after the round, not on a reference taken before.
+    const stored = store.messages.find(
+      (m) => (m as { id?: string }).id === "m1"
+    );
+    expect(stored?.metadata?.steps).toEqual(end.message.metadata?.steps);
+  });
+
   it("keeps the MCP server instructions in the resumed round", async () => {
     sendMessageMock.mockReturnValueOnce(
       arrayToStream([
@@ -229,8 +278,10 @@ describe("AIEngine.approveToolCall", () => {
     })) {
       void _;
     }
+    // A caller tool carries no serverType: it is a host tool and pins under
+    // the `host_` prefix the settings routes address it by (bug 84293).
     expect(storage.toolPrefs.upsertAllowAlways).toHaveBeenCalledWith(
-      ["search"],
+      ["host_search"],
       undefined
     );
   });
@@ -430,6 +481,189 @@ describe("AIEngine.approveToolCall", () => {
     // Resolved the thread's profile (p2 / m2), not the default assignment (p1).
     expect(storage.profiles.readById).toHaveBeenCalledWith("p2");
     expect(sendMessageMock.mock.calls[0][0].model).toBe("m2");
+  });
+});
+
+describe("AIEngine tool-call finality (bugs 84283, 84285, 84287, 84288, 84291)", () => {
+  const resolvedMessage: ThreadMessageLike = {
+    role: "assistant",
+    content: [
+      {
+        type: "tool-call",
+        toolCallId: "c1",
+        toolName: "search",
+        args: { q: 1 },
+        result: "done",
+      },
+    ],
+  } as ThreadMessageLike;
+
+  async function drain(gen: AsyncGenerator<unknown>) {
+    for await (const _ of gen) void _;
+  }
+
+  it("rejects an approve for a call that already has a result", async () => {
+    const { storage } = makeStorage();
+    await storage.messages.create("t1", resolvedMessage);
+    const engine = new AIEngine({ storage });
+    await expect(
+      drain(
+        engine.approveToolCall({
+          threadId: "t1",
+          messageId: "m1",
+          idx: 0,
+          message: toolCallMessage,
+          result: "overwrite",
+        })
+      )
+    ).rejects.toMatchObject({ status: 409, expose: true });
+    expect(storage.messages.update).not.toHaveBeenCalled();
+    expect(sendMessageMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a deny for a call that already has a result", async () => {
+    const { storage } = makeStorage();
+    await storage.messages.create("t1", resolvedMessage);
+    const engine = new AIEngine({ storage });
+    await expect(
+      drain(
+        engine.denyToolCall({
+          threadId: "t1",
+          messageId: "m1",
+          idx: 0,
+          message: toolCallMessage,
+        })
+      )
+    ).rejects.toMatchObject({ status: 409 });
+    expect(storage.messages.update).not.toHaveBeenCalled();
+    expect(sendMessageMock).not.toHaveBeenCalled();
+  });
+
+  it("decides on the stored message, not the one the caller sends", async () => {
+    const { storage } = makeStorage();
+    await storage.messages.create("t1", resolvedMessage);
+    const engine = new AIEngine({ storage });
+    // The caller claims the call is still pending; storage says otherwise.
+    await expect(
+      drain(
+        engine.approveToolCall({
+          threadId: "t1",
+          messageId: "m1",
+          idx: 0,
+          message: toolCallMessage,
+          result: "x",
+        })
+      )
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("rejects an approve for a pending call that is no longer the thread tail", async () => {
+    const { storage } = makeStorage();
+    await storage.messages.create("t1", toolCallMessage);
+    await storage.messages.create("t1", {
+      role: "user",
+      content: [{ type: "text", text: "moved on" }],
+    } as ThreadMessageLike);
+    const engine = new AIEngine({ storage });
+    await expect(
+      drain(
+        engine.approveToolCall({
+          threadId: "t1",
+          messageId: "m1",
+          idx: 0,
+          message: toolCallMessage,
+          result: "late",
+        })
+      )
+    ).rejects.toMatchObject({ status: 409 });
+    expect(storage.messages.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unknown message id", async () => {
+    const { storage } = makeStorage();
+    const engine = new AIEngine({ storage });
+    await expect(
+      drain(
+        engine.denyToolCall({
+          threadId: "t1",
+          messageId: "nope",
+          idx: 0,
+          message: toolCallMessage,
+        })
+      )
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("does not pin allowAlways for a rejected approve", async () => {
+    const { storage } = makeStorage();
+    await storage.messages.create("t1", resolvedMessage);
+    const engine = new AIEngine({ storage });
+    await expect(
+      drain(
+        engine.approveToolCall({
+          threadId: "t1",
+          messageId: "m1",
+          idx: 0,
+          message: toolCallMessage,
+          result: "x",
+          allowAlways: true,
+        })
+      )
+    ).rejects.toBeInstanceOf(Error);
+    expect(storage.toolPrefs.upsertAllowAlways).not.toHaveBeenCalled();
+  });
+});
+
+describe("AIEngine approve / deny without a message snapshot (bug 84608)", () => {
+  const finalReply = () =>
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([
+        {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [{ type: "text", text: "ok" }],
+          },
+        },
+      ])
+    );
+
+  it("approves from the stored message when the caller sends none", async () => {
+    finalReply();
+    const { storage } = makeStorage();
+    await storage.messages.create("t1", toolCallMessage);
+    const engine = new AIEngine({ storage });
+    const events = [];
+    for await (const e of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      result: "tool-result",
+    })) {
+      events.push(e);
+    }
+    expect(events.map((e) => e.type)).toEqual(["message-end"]);
+    const persisted = (storage.messages.update as ReturnType<typeof vi.fn>).mock
+      .calls[0][1] as ThreadMessageLike;
+    expect(
+      (persisted.content as unknown as Array<{ result?: unknown }>)[0].result
+    ).toBe("tool-result");
+  });
+
+  it("denies from the stored message when the caller sends none", async () => {
+    finalReply();
+    const { storage } = makeStorage();
+    await storage.messages.create("t1", toolCallMessage);
+    const engine = new AIEngine({ storage });
+    const events = [];
+    for await (const e of engine.denyToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+    })) {
+      events.push(e);
+    }
+    expect(events.map((e) => e.type)).toEqual(["message-end"]);
   });
 });
 

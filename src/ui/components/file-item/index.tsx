@@ -82,6 +82,21 @@ const FileItem = ({ file, withoutClose }: FileItemProps) => {
     // that show a close button, so this branch is effectively unused.
   };
 
+  // The composer chip has a 1px border inside its fixed 36px box, so the
+  // thumbnail must shrink to the 34px content box (and its radius to the
+  // chip's inner 7px) — otherwise it pokes out 1px above and below.
+  const thumbClassName = cn(
+    "shrink-0",
+    withoutClose ? "size-[36px]" : "size-[34px]",
+    isRTL
+      ? withoutClose
+        ? "rounded-r-[8px]"
+        : "rounded-r-[7px]"
+      : withoutClose
+        ? "rounded-l-[8px]"
+        : "rounded-l-[7px]"
+  );
+
   const chip = (
     <div
       data-testid="file-item"
@@ -96,19 +111,13 @@ const FileItem = ({ file, withoutClose }: FileItemProps) => {
       {isImage ? (
         imageSrc ? (
           <img
-            className={cn(
-              "w-[36px] h-[36px] shrink-0",
-              isRTL ? "rounded-r-[8px]" : "rounded-l-[8px]"
-            )}
+            className={cn(thumbClassName, "object-cover")}
             src={imageSrc}
             alt=""
           />
         ) : (
           <div
-            className={cn(
-              "w-[36px] h-[36px] shrink-0 bg-[var(--background-tertiary)]",
-              isRTL ? "rounded-r-[8px]" : "rounded-l-[8px]"
-            )}
+            className={cn(thumbClassName, "bg-[var(--background-tertiary)]")}
           />
         )
       ) : (

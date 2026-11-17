@@ -1,4 +1,8 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
+import type {
+  Progress,
+  ToolProgressArtifact,
+} from "../../../shared/tool-progress";
 import type { ReadonlyJSONObject } from "assistant-stream/utils";
 import logger from "../../../shared/logger";
 import { resolveAttachmentRefs } from "../../actions/attachment-resolution";
@@ -8,6 +12,7 @@ import {
   messagesCursorOf,
 } from "../../storage";
 import { chat } from "../../actions/chat";
+import { splitAtCompaction } from "../../actions/compaction";
 import type { ActionArgs } from "../../actions/types";
 import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { StorageAdapter } from "../../storage";
@@ -15,7 +20,9 @@ import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
 import type { Profile } from "../../types";
 import {
   hasSendableContent,
+  isToolCallSettled,
   processStream,
+  resolvePendingToolCalls,
   stripUnresolvedToolCalls,
 } from "./stream";
 import type { ChatEvent } from "./types";
@@ -38,6 +45,19 @@ export type ToolCallContext = {
   persistIntervalMs?: number;
   /** Mirrors {@link AIEngineDeps.defaultToolPermissionMode} for the resumed stream. */
   defaultToolPermissionMode?: ToolPermissionMode;
+  /**
+   * Mirrors {@link AIEngineDeps.parallelToolCalls}, resolved for the
+   * round. On, {@link resumeChat} holds the provider round until every
+   * tool call of the message has a result, surfacing the next unresolved
+   * one instead; off, it resumes right after the one result it was given.
+   */
+  parallelToolCalls?: boolean;
+};
+
+/** One settled tool call: the part index and what the model should see. */
+export type ToolCallOutcome = {
+  idx: number;
+  result: unknown;
 };
 
 /**
@@ -72,6 +92,95 @@ export function readToolCall(
     return null;
   }
   return part as ToolCallPart;
+}
+
+/**
+ * An approve / deny that names a tool call no longer waiting for an answer.
+ *
+ * `status` / `expose` let a host that maps thrown errors onto HTTP (the
+ * DocSpace Node service does) answer 409 before the event stream opens —
+ * the engine throws this before its first yield.
+ */
+export class ToolCallNotPendingError extends Error {
+  readonly status = 409;
+  readonly expose = true;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "ToolCallNotPendingError";
+  }
+}
+
+/**
+ * Load the message an approve / deny targets from storage and check the
+ * call is still the one the round is paused on.
+ *
+ * The decision has to be taken on the *persisted* message, not on the
+ * copy the caller sends: `resumeChat` writes whatever result it is handed
+ * onto the message, so an approve / deny replayed for a call that already
+ * has a result overwrote it (DocSpace bugs 84283, 84285, 84287), a repeated
+ * deny ran a fresh assistant round for a call denied long ago (84288), and
+ * an approve for a call in an earlier turn mutated history after the
+ * dialog had moved on (84291). A call counts as pending when its part has
+ * no `result` — the same predicate `findPendingToolCall` pauses the stream
+ * on — and its message is the thread's newest one.
+ *
+ * @returns the stored message, for the caller to resume from.
+ * @throws {ToolCallNotPendingError} when the message is unknown, carries no
+ *   tool call at `idx`, the call already has a result, or a later message
+ *   exists in the thread.
+ */
+export async function loadPendingToolCall(
+  storage: StorageAdapter,
+  pagination: ToolCallContext["pagination"],
+  input: { threadId: string; messageId: string; idx: number }
+): Promise<ThreadMessageLike> {
+  const stored = await storage.messages.readById(input.messageId);
+  if (!stored) {
+    throw new ToolCallNotPendingError(`Message "${input.messageId}" not found`);
+  }
+  const part = readToolCall(stored, input.idx);
+  if (!part) {
+    throw new ToolCallNotPendingError(
+      `Message "${input.messageId}" has no tool call at index ${input.idx}`
+    );
+  }
+  if (isToolCallSettled(part)) {
+    throw new ToolCallNotPendingError(
+      `Tool call "${part.toolName}" in message "${input.messageId}" is already resolved`
+    );
+  }
+  const tail = await readThreadTail(storage, pagination, input.threadId);
+  const tailId = tail ? (tail as { id?: string }).id : undefined;
+  if (tailId !== undefined && tailId !== input.messageId) {
+    throw new ToolCallNotPendingError(
+      `Message "${input.messageId}" is not the latest message of thread "${input.threadId}"`
+    );
+  }
+  return stored;
+}
+
+/**
+ * The newest message of a thread: one descending page when the storage
+ * paginates, the last entry of a full read otherwise (a storage without
+ * pagination ignores `count` / `direction`, see `MessagesStorage`).
+ */
+async function readThreadTail(
+  storage: StorageAdapter,
+  pagination: ToolCallContext["pagination"],
+  threadId: string
+): Promise<ThreadMessageLike | undefined> {
+  if (isPaginationEnabled(pagination)) {
+    const page = await storage.messages.readByThread(
+      threadId,
+      1,
+      undefined,
+      "desc"
+    );
+    return page[0];
+  }
+  const all = await storage.messages.readByThread(threadId);
+  return all[all.length - 1];
 }
 
 /** Read the `args` payload from a tool-call part, defaulting to `{}`. */
@@ -120,6 +229,22 @@ export function patchToolCallResult(
   const original = readToolCall(message, idx);
   if (!original) return message;
   return replaceContentPart(message, idx, { ...original, result });
+}
+
+/**
+ * Put the progress of a running call on the tool-call at `idx` as
+ * `artifact.progress` (see `shared/tool-progress`). No-op if the part at
+ * `idx` is not a tool-call.
+ */
+export function patchToolCallProgress(
+  message: ThreadMessageLike,
+  idx: number,
+  progress: readonly Progress[]
+): ThreadMessageLike {
+  const original = readToolCall(message, idx);
+  if (!original) return message;
+  const artifact: ToolProgressArtifact = { progress: [...progress] };
+  return replaceContentPart(message, idx, { ...original, artifact });
 }
 
 /**
@@ -237,6 +362,9 @@ async function persistMcpImages(
   }
 }
 
+/** What a tool that answered with nothing is recorded as. */
+export const EMPTY_TOOL_RESULT = "(empty result)";
+
 /**
  * Coerce a tool result to the string form the provider requires: a tool
  * result becomes the `content` of an OpenAI `tool` message, which must be a
@@ -245,11 +373,16 @@ async function persistMcpImages(
  * raw object that the provider gateway rejects with a deserialization error
  * (Bug 82862). Strings pass through unchanged; everything else is
  * JSON-serialized.
+ *
+ * An empty answer (`""`, `undefined`) becomes {@link EMPTY_TOOL_RESULT}: an
+ * empty result reads as "pending" (see `isToolCallSettled`), and a parallel
+ * resume would surface and run the same call again without end.
  */
-function normalizeToolResult(result: unknown): unknown {
-  if (typeof result === "string") return result;
+function normalizeToolResult(result: unknown): string {
+  if (typeof result === "string") return result || EMPTY_TOOL_RESULT;
   try {
-    return JSON.stringify(result);
+    // `JSON.stringify` returns `undefined` for `undefined` and functions.
+    return JSON.stringify(result) ?? EMPTY_TOOL_RESULT;
   } catch {
     return String(result);
   }
@@ -271,6 +404,12 @@ export async function* resumeChat(
     idx: number;
     message: ThreadMessageLike;
     result: unknown;
+    /**
+     * Results of further calls of the same message, settled together with
+     * `idx` / `result` in one storage write — the batch of adapter tools
+     * a parallel turn ran side by side.
+     */
+    moreResults?: ReadonlyArray<ToolCallOutcome>;
     profile: Profile;
     profileId: string;
     isReasoning?: boolean;
@@ -289,52 +428,90 @@ export async function* resumeChat(
     fetch?: ActionArgs["fetch"];
   }
 ): AsyncGenerator<ChatEvent> {
-  const toolCall = readToolCall(input.message, input.idx);
-  if (!toolCall) return;
+  if (!readToolCall(input.message, input.idx)) return;
 
-  // Tool-generated images: persist the base64 to `storage.attachments`
-  // and swap it for a lightweight `{ data: { ref } }` marker before the
-  // result touches `storage.messages`. This is the single chokepoint for
-  // every tool-result path — engine auto-exec (`executeAdapterTool`),
-  // UI approve, and deny all funnel through here — so the megabyte-scale
-  // base64 never lands in the message and is never re-sent to the model.
-  //
-  // A tool result must reach the provider as a string; a raw object is
-  // rejected by the gateway when it deserializes messages.content (Bug
-  // 82862). Serialize any non-string result first, so that an object-
-  // shaped host result is both persisted as a string and recognised by
-  // the image detection below.
-  const result = await persistGeneratedImage(
-    ctx.storage,
-    toolCall.toolName,
-    normalizeToolResult(input.result),
-    {
-      messageId: input.messageId,
-      threadId: input.threadId,
-      entityId: input.entityId,
-    }
-  );
+  const outcomes: ToolCallOutcome[] = [
+    { idx: input.idx, result: input.result },
+    ...(input.moreResults ?? []),
+  ];
+  let updatedMessage = input.message;
+  for (const outcome of outcomes) {
+    const toolCall = readToolCall(updatedMessage, outcome.idx);
+    if (!toolCall) continue;
 
-  // Persist the tool result onto the assistant message that issued the
+    // Tool-generated images: persist the base64 to `storage.attachments`
+    // and swap it for a lightweight `{ data: { ref } }` marker before the
+    // result touches `storage.messages`. This is the single chokepoint for
+    // every tool-result path — engine auto-exec (`executeAdapterTool`),
+    // UI approve, and deny all funnel through here — so the megabyte-scale
+    // base64 never lands in the message and is never re-sent to the model.
+    //
+    // A tool result must reach the provider as a string; a raw object is
+    // rejected by the gateway when it deserializes messages.content (Bug
+    // 82862). Serialize any non-string result first, so that an object-
+    // shaped host result is both persisted as a string and recognised by
+    // the image detection below.
+    const result = await persistGeneratedImage(
+      ctx.storage,
+      toolCall.toolName,
+      normalizeToolResult(outcome.result),
+      {
+        messageId: input.messageId,
+        threadId: input.threadId,
+        entityId: input.entityId,
+      }
+    );
+    updatedMessage = replaceContentPart(updatedMessage, outcome.idx, {
+      ...toolCall,
+      result,
+    });
+  }
+
+  // Persist the tool result(s) onto the assistant message that issued the
   // call. The UI has already displayed it locally — see the post-
   // `tool-call-executed` handling in `useMessages` — so we don't yield a
   // synthetic `message-delta` here (that previously double-added the
   // message in the runtime list).
-  const updatedMessage = replaceContentPart(input.message, input.idx, {
-    ...toolCall,
-    result,
-  });
   await ctx.storage.messages.update(input.messageId, updatedMessage);
 
+  // A parallel turn is sent back to the model whole: while a call of the
+  // message is still unanswered, surface it instead of the provider
+  // round. The engine's `runChatStream` routes the event like any other —
+  // adapter tools run in-engine, the rest reach the consumer.
+  if (ctx.parallelToolCalls) {
+    const [next] = await resolvePendingToolCalls(
+      ctx.storage,
+      {
+        entityId: input.entityId,
+        defaultToolPermissionMode: ctx.defaultToolPermissionMode,
+        tools: input.tools,
+      },
+      updatedMessage
+    );
+    if (next) {
+      yield {
+        type: "tool-call-pending",
+        message: { ...updatedMessage, id: input.messageId },
+        idx: next.idx,
+        messageId: input.messageId,
+        threadId: input.threadId,
+        autoAllow: next.autoAllow,
+      };
+      return;
+    }
+  }
+
   const history = stripUnresolvedToolCalls(
-    isPaginationEnabled(ctx.pagination)
-      ? await drainPages(
-          (count, cursor) =>
-            ctx.storage.messages.readByThread(input.threadId, count, cursor),
-          messagesCursorOf,
-          (m) => m.id ?? ""
-        )
-      : await ctx.storage.messages.readByThread(input.threadId)
+    splitAtCompaction(
+      isPaginationEnabled(ctx.pagination)
+        ? await drainPages(
+            (count, cursor) =>
+              ctx.storage.messages.readByThread(input.threadId, count, cursor),
+            messagesCursorOf,
+            (m) => m.id ?? ""
+          )
+        : await ctx.storage.messages.readByThread(input.threadId)
+    )
   ).filter(hasSendableContent);
 
   const actionArgs: ActionArgs = {
@@ -343,6 +520,7 @@ export async function* resumeChat(
     threadId: input.threadId,
     messages: await resolveAttachmentRefs(history, ctx.storage.attachments),
     tools: input.tools,
+    parallelToolCalls: ctx.parallelToolCalls,
     prompt: input.prompt,
     toolInstructions: input.toolInstructions,
     isReasoning: input.isReasoning,

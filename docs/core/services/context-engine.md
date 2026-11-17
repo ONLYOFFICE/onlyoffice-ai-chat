@@ -130,16 +130,16 @@ room's skills in front of the model (`src/core/services/context/skills.ts`):
 
 | Export | Role |
 | --- | --- |
-| `ContextRoomRef` (in `core/storage`) | `{ cloud, id, skills? }` — what the composer sends in `actionArgs.contextRoom`: the room plus the enabled skills' frontmatter, as the clouds store read them when the room was picked |
-| `resolveRoomSkills(ref)` | the shipped list, minus malformed entries; `undefined` when nothing is left. No storage read: the list travels with the request |
+| `ContextRoomRef` (in `core/storage`) | `{ cloud, id, skills? }` — one entry of what the composer sends in `actionArgs.contextRooms`: a connected room plus the enabled skills' frontmatter, as the clouds store read them when the room was picked |
+| `resolveRoomSkills(refs)` | the shipped lists of every room merged into one, each skill tagged with its `cloud` and `roomId`, minus malformed entries and a duplicate id (the first room wins); `undefined` when nothing is left. No storage read: the lists travel with the request |
 | `withSkillsIndex(prompt, skills)` | folds the *skill index* — one `<skill id name>description</skill>` entry per enabled skill, under a framed header — into the round's system-prompt override, after the host's own text |
 | `getSkillsTools(skills)` | the built-in `read_skill` tool (`serverType: "skills"`), offered only while there are enabled skills; the ids are enumerated in its schema |
-| `callSkillsTool(storage, skills, args)` | executes `read_skill`: the body via `getRoomSkill` — hidden (control, zero-width, bidi) characters stripped and capped at `SKILL_BODY_CAP` — or a JSON error string for an unknown id or a host without bodies |
+| `callSkillsTool(storage, skills, args)` | executes `read_skill`: the body via `getRoomSkill` of the skill's own room — hidden (control, zero-width, bidi) characters stripped and capped at `SKILL_BODY_CAP` — or a JSON error string for an unknown id or a host without bodies |
 
 The engine runs this on every path that starts or resumes a round. The
 index and the tool come from the list in `actionArgs`, so a round costs
 no extra host read; only `read_skill` reaches storage, and only when the
-model asks for a body. `useMessages` builds `contextRoom` from the
+model asks for a body. `useMessages` builds `contextRooms` from the
 clouds store's selection, skill list and switches. In server mode
 `read_skill` runs on the host, over the host's own storage.
 

@@ -551,7 +551,7 @@ describe("PromptsEngine import / export", () => {
         {
           id: "p-new",
           name: "New",
-          text: "",
+          text: "body",
           folderId: "f-new",
           createdAt: 1,
           updatedAt: 1,
@@ -732,6 +732,7 @@ describe("PromptsEngine import / export", () => {
         error: {
           field: "name",
           message: "Prompt name already exists in this folder",
+          code: "conflict",
         },
       },
     ]);
@@ -815,5 +816,350 @@ describe("PromptsEngine import / export", () => {
     );
     expect(result.success).toBe(true);
     expect(snapshot().prompts).toHaveLength(2);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Pre-write validation shared by both modes (Bugs 84421 / 84422 / 84424 / 84425)
+  // ---------------------------------------------------------------------------
+
+  const seededLibrary = () => {
+    const folder: PromptFolder = {
+      id: "f-seed",
+      name: "Seed folder",
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const prompts: Prompt[] = [
+      {
+        id: "p-root",
+        name: "Root prompt",
+        text: "root body",
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      {
+        id: "p-in",
+        name: "Folder prompt",
+        text: "folder body",
+        folderId: "f-seed",
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ];
+    return { folders: [folder], prompts };
+  };
+
+  const expectNoWrites = (storage: StorageAdapter) => {
+    expect(storage.prompts.createMany).not.toHaveBeenCalled();
+    expect(storage.prompts.create).not.toHaveBeenCalled();
+    expect(storage.prompts.update).not.toHaveBeenCalled();
+    expect(storage.prompts.delete).not.toHaveBeenCalled();
+    expect(storage.promptFolders.createMany).not.toHaveBeenCalled();
+    expect(storage.promptFolders.create).not.toHaveBeenCalled();
+    expect(storage.promptFolders.delete).not.toHaveBeenCalled();
+  };
+
+  it("merge mode writes nothing when a later prompt has an empty name (Bug 84421)", async () => {
+    const seed = seededLibrary();
+    const { storage, snapshot } = makeStorage(seed);
+    const engine = new PromptsEngine({ storage });
+    const result = await engine.importBundle(
+      {
+        version: 1,
+        folders: [],
+        prompts: [
+          { id: "a", name: "Valid one", text: "t", createdAt: 1, updatedAt: 1 },
+          { id: "b", name: "", text: "t", createdAt: 1, updatedAt: 1 },
+        ],
+      },
+      { mode: "merge" }
+    );
+    expect(result.success).toBe(false);
+    if (result.success) throw new Error("unreachable");
+    expect(result.errors).toEqual([
+      {
+        kind: "prompt",
+        ref: "b",
+        error: { field: "name", message: "Name is required", code: "required" },
+      },
+    ]);
+    expectNoWrites(storage);
+    expect(snapshot()).toEqual(seed);
+  });
+
+  it("merge mode writes nothing when a later prompt has an empty text (Bug 84421)", async () => {
+    const seed = seededLibrary();
+    const { storage, snapshot } = makeStorage(seed);
+    const engine = new PromptsEngine({ storage });
+    const result = await engine.importBundle(
+      {
+        version: 1,
+        folders: [],
+        prompts: [
+          { id: "a", name: "Valid one", text: "t", createdAt: 1, updatedAt: 1 },
+          {
+            id: "b",
+            name: "Empty body",
+            text: "  ",
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ],
+      },
+      { mode: "merge" }
+    );
+    expect(result.success).toBe(false);
+    if (result.success) throw new Error("unreachable");
+    expect(result.errors).toEqual([
+      {
+        kind: "prompt",
+        ref: "Empty body",
+        error: { field: "text", message: "Text is required", code: "required" },
+      },
+    ]);
+    expectNoWrites(storage);
+    expect(snapshot()).toEqual(seed);
+  });
+
+  it.each([
+    ["empty name", { id: "a", name: "", text: "t" }],
+    ["empty text", { id: "a", name: "Autotest", text: "" }],
+  ])(
+    "replace mode keeps the library intact for a bundle with an %s (Bug 84422)",
+    async (_label, bad) => {
+      const seed = seededLibrary();
+      const { storage, snapshot } = makeStorage(seed);
+      const engine = new PromptsEngine({ storage });
+      const result = await engine.importBundle(
+        {
+          version: 1,
+          folders: [],
+          prompts: [{ ...bad, createdAt: 1, updatedAt: 1 }],
+        },
+        { mode: "replace" }
+      );
+      expect(result.success).toBe(false);
+      expectNoWrites(storage);
+      expect(snapshot()).toEqual(seed);
+    }
+  );
+
+  it("replace mode keeps the library intact when a valid entry precedes an invalid one (Bug 84422)", async () => {
+    const seed = seededLibrary();
+    const { storage, snapshot } = makeStorage(seed);
+    const engine = new PromptsEngine({ storage });
+    const result = await engine.importBundle(
+      {
+        version: 1,
+        folders: [
+          { id: "f", name: "Bundle folder", createdAt: 1, updatedAt: 1 },
+        ],
+        prompts: [
+          {
+            id: "a",
+            name: "Valid",
+            text: "t",
+            folderId: "f",
+            createdAt: 1,
+            updatedAt: 1,
+          },
+          { id: "b", name: "", text: "t", createdAt: 1, updatedAt: 1 },
+        ],
+      },
+      { mode: "replace" }
+    );
+    expect(result.success).toBe(false);
+    expectNoWrites(storage);
+    expect(snapshot()).toEqual(seed);
+  });
+
+  it("replace mode restores the previous library when the storage rejects the new prompts (Bug 84422)", async () => {
+    const seed = seededLibrary();
+    const { storage, snapshot } = makeStorage(seed);
+    const engine = new PromptsEngine({ storage });
+    // A server-side rule the engine cannot pre-validate. Only the
+    // first prompt write fails; the restore's own write must succeed.
+    vi.mocked(storage.prompts.createMany).mockRejectedValueOnce(
+      new Error("400 Bad Request")
+    );
+
+    await expect(
+      engine.importBundle(
+        {
+          version: 1,
+          folders: [
+            { id: "f", name: "Bundle folder", createdAt: 1, updatedAt: 1 },
+          ],
+          prompts: [
+            {
+              id: "a",
+              name: "Bundle prompt",
+              text: "t",
+              folderId: "f",
+              createdAt: 1,
+              updatedAt: 1,
+            },
+          ],
+        },
+        { mode: "replace" }
+      )
+    ).rejects.toThrow("400 Bad Request");
+
+    const snap = snapshot();
+    // Ids are re-minted by the storage, so compare by content.
+    expect(snap.folders.map((f) => f.name)).toEqual(["Seed folder"]);
+    const restoredFolder = snap.folders[0];
+    expect(
+      snap.prompts.map((p) => [p.name, p.text, p.folderId ?? null])
+    ).toEqual([
+      ["Root prompt", "root body", null],
+      ["Folder prompt", "folder body", restoredFolder.id],
+    ]);
+    // The half-written bundle folder is gone too.
+    expect(snap.folders.some((f) => f.name === "Bundle folder")).toBe(false);
+  });
+
+  it("replace mode rejects intra-bundle duplicate prompt names in the same folder (Bug 84424)", async () => {
+    const seed = seededLibrary();
+    const { storage, snapshot } = makeStorage(seed);
+    const engine = new PromptsEngine({ storage });
+    const result = await engine.importBundle(
+      {
+        version: 1,
+        folders: [],
+        prompts: [
+          {
+            id: "a",
+            name: "Autotest twin",
+            text: "first",
+            createdAt: 1,
+            updatedAt: 1,
+          },
+          {
+            id: "b",
+            name: "AUTOTEST TWIN",
+            text: "second",
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ],
+      },
+      { mode: "replace" }
+    );
+    expect(result.success).toBe(false);
+    if (result.success) throw new Error("unreachable");
+    expect(result.errors).toEqual([
+      {
+        kind: "prompt",
+        ref: "AUTOTEST TWIN",
+        error: {
+          field: "name",
+          message: "Prompt name already exists in this folder",
+          code: "conflict",
+        },
+      },
+    ]);
+    expectNoWrites(storage);
+    expect(snapshot()).toEqual(seed);
+  });
+
+  it("replace mode still allows the same prompt name in different bundle folders", async () => {
+    const { storage, snapshot } = makeStorage();
+    const engine = new PromptsEngine({ storage });
+    const result = await engine.importBundle(
+      {
+        version: 1,
+        folders: [
+          { id: "f1", name: "One", createdAt: 1, updatedAt: 1 },
+          { id: "f2", name: "Two", createdAt: 1, updatedAt: 1 },
+        ],
+        prompts: [
+          {
+            id: "a",
+            name: "Same",
+            text: "x",
+            folderId: "f1",
+            createdAt: 1,
+            updatedAt: 1,
+          },
+          {
+            id: "b",
+            name: "Same",
+            text: "y",
+            folderId: "f2",
+            createdAt: 1,
+            updatedAt: 1,
+          },
+          { id: "c", name: "Same", text: "z", createdAt: 1, updatedAt: 1 },
+        ],
+      },
+      { mode: "replace" }
+    );
+    expect(result.success).toBe(true);
+    expect(snapshot().prompts).toHaveLength(3);
+  });
+
+  it.each(["merge", "replace"] as const)(
+    "%s mode rejects two new bundle folders with the same name (Bug 84425)",
+    async (mode) => {
+      const seed = seededLibrary();
+      const { storage, snapshot } = makeStorage(seed);
+      const engine = new PromptsEngine({ storage });
+      const result = await engine.importBundle(
+        {
+          version: 1,
+          folders: [
+            { id: "a", name: "Autotest twin", createdAt: 1, updatedAt: 1 },
+            { id: "b", name: "autotest TWIN", createdAt: 1, updatedAt: 1 },
+          ],
+          prompts: [],
+        },
+        { mode }
+      );
+      expect(result.success).toBe(false);
+      if (result.success) throw new Error("unreachable");
+      expect(result.errors).toEqual([
+        {
+          kind: "folder",
+          ref: "autotest TWIN",
+          error: {
+            field: "name",
+            message: "Folder name already exists",
+            code: "conflict",
+          },
+        },
+      ]);
+      expectNoWrites(storage);
+      expect(snapshot()).toEqual(seed);
+    }
+  );
+
+  it("rejects a bundle folder with an empty name in both modes", async () => {
+    for (const mode of ["merge", "replace"] as const) {
+      const { storage } = makeStorage();
+      const engine = new PromptsEngine({ storage });
+      const result = await engine.importBundle(
+        {
+          version: 1,
+          folders: [{ id: "a", name: "   ", createdAt: 1, updatedAt: 1 }],
+          prompts: [],
+        },
+        { mode }
+      );
+      expect(result.success).toBe(false);
+      if (result.success) throw new Error("unreachable");
+      expect(result.errors).toEqual([
+        {
+          kind: "folder",
+          ref: "a",
+          error: {
+            field: "name",
+            message: "Name is required",
+            code: "required",
+          },
+        },
+      ]);
+      expectNoWrites(storage);
+    }
   });
 });

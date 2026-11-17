@@ -241,24 +241,35 @@ enabled.
 async setDisabled(
   serverType: string,
   toolNames: string[],
-  entityId?: string
+  entityId?: string,
+  scope?: ToolPrefsScope
 ): Promise<void>;
 ```
 
 Atomic update of one server's disabled list:
 
-1. Read full disabled map.
+1. Read full disabled map of the requested `scope`.
 2. Replace the entry for `serverType` (or remove the key entirely
    when `toolNames.length === 0`).
-3. Single `storage.toolPrefs.upsertDisabled(next)` call.
+3. Single `storage.toolPrefs.upsertDisabled(next, entityId, scope)` call.
+
+`scope` is `"user"` (the caller's own list, the default) or `"tenant"`
+(the list an administrator sets for everyone; the settings page passes
+it through `McpServersPage`'s `toolPrefsScope` prop). The read and the
+write stay inside that one list, so a tenant write never copies the
+caller's own entries into the tenant list.
 
 ### `getDisabled`
 
 ```ts
-async getDisabled(entityId?: string): Promise<Record<string, string[]>>;
+async getDisabled(
+  entityId?: string,
+  scope?: ToolPrefsScope
+): Promise<Record<string, string[]>>;
 ```
 
-Direct passthrough.
+Direct passthrough. Without a scope the host answers the effective
+list (tenant folded into the user's) when it keeps both.
 
 ### `isToolDisabled`
 

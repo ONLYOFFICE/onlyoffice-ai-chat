@@ -31,6 +31,44 @@ const END_PADDING = {
   text: "pe-[var(--dropdown-item-padding-end-text,16px)]",
 } as const;
 
+// Whether `menu` is a flyout opened from inside `submenu`, at any depth.
+// Flyouts are portaled, so DOM containment can't tell: follow each menu's
+// trigger (Radix labels the content by its trigger's id) back up the chain.
+// A sibling row's flyout never reaches `submenu`, so it doesn't count.
+const isDescendantMenu = (menu: Element, submenu: Element) => {
+  const root = menu.getRootNode() as Document | ShadowRoot;
+  let current: Element | null = menu;
+  while (current && current !== submenu) {
+    const triggerId: string | null = current.getAttribute("aria-labelledby");
+    const trigger: HTMLElement | null = triggerId
+      ? root.getElementById(triggerId)
+      : null;
+    current = trigger?.closest(".dropdown-menu") ?? null;
+  }
+  return current === submenu;
+};
+
+// The open hint popovers of `menu`'s rows. They are portaled as well, so the
+// only link back to their row is the trigger's `aria-describedby`, which
+// Radix points at the content (or a hidden node inside it) while open.
+const openHintsOf = (menu: Element) => {
+  const root = menu.getRootNode() as Document | ShadowRoot;
+  return Array.from(
+    menu.querySelectorAll("[data-slot='tooltip-trigger'][aria-describedby]")
+  ).flatMap((trigger) => {
+    const id = trigger.getAttribute("aria-describedby");
+    const hint = id
+      ? root.getElementById(id)?.closest("[data-slot='tooltip-content']")
+      : null;
+    return hint ? [hint] : [];
+  });
+};
+
+const containsPoint = (el: Element, x: number, y: number) => {
+  const rect = el.getBoundingClientRect();
+  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+};
+
 const DropDownItem = ({
   text,
   icon,
@@ -170,20 +208,30 @@ const DropDownItem = ({
       mouseY >= submenuRect.top &&
       mouseY <= submenuRect.bottom;
 
-    const nestedDropdowns = document.querySelectorAll(".dropdown-menu");
-    const isInsideNestedDropdown = Array.from(nestedDropdowns).some((el) => {
-      if (el === submenuRef.current) return false;
-      if (el.contains(itemRef.current)) return false;
-      const rect = el.getBoundingClientRect();
-      return (
-        mouseX >= rect.left &&
-        mouseX <= rect.right &&
-        mouseY >= rect.top &&
-        mouseY <= rect.bottom
-      );
-    });
+    // Only this row's own deeper flyouts keep it open. Counting every other
+    // menu let a sibling row's flyout hold this one open, so hovering from
+    // Effort onto Permissions left both submenus showing.
+    const submenu = submenuRef.current;
+    const nestedDropdowns = Array.from(
+      document.querySelectorAll(".dropdown-menu")
+    ).filter((el) => el !== submenu && isDescendantMenu(el, submenu));
+    const isInsideNestedDropdown = nestedDropdowns.some((el) =>
+      containsPoint(el, mouseX, mouseY)
+    );
 
-    if (!isInsideItem && !isInsideSubmenu && !isInsideNestedDropdown) {
+    // A row's hint popover (the "i" next to a submenu option) floats outside
+    // the flyout; the pointer has to cross into it to reach its buttons, so
+    // leaving for it must not close the flyout and the hint with it.
+    const isInsideHint = [submenu, ...nestedDropdowns]
+      .flatMap(openHintsOf)
+      .some((el) => containsPoint(el, mouseX, mouseY));
+
+    if (
+      !isInsideItem &&
+      !isInsideSubmenu &&
+      !isInsideNestedDropdown &&
+      !isInsideHint
+    ) {
       setIsSubMenuOpen(false);
       window.removeEventListener("mousemove", handleMouseMove);
       mouseMoveRef.current = null;
@@ -432,7 +480,10 @@ const DropDownItem = ({
             items={subMenu}
             side={submenuSide}
             align={submenuAlign}
-            sideOffset={8}
+            // Above the row the flyout sits flush against it: the hover
+            // tracking closes it the moment the pointer leaves both the row
+            // and the flyout, so a gap there would drop it on the way up.
+            sideOffset={isHorizontalSide ? 8 : 0}
             alignOffset={isHorizontalSide ? -8 : 0}
             open={subMenuIcon ? undefined : isSubMenuOpen}
             // The hover flyout is its own Radix root nested in the parent

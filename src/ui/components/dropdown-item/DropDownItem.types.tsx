@@ -62,7 +62,9 @@ export type DropDownItemProps = {
   variant?: "menu" | "combobox";
 
   /**
-   * How this row presents its `subMenu`. Set automatically by `DropdownMenu`.
+   * How this row presents its `subMenu`. Set automatically by `DropdownMenu`
+   * from its own mode; a value set on the item overrides that mode for this
+   * row alone.
    * - `"flyout"` (default) — the row renders its own nested side flyout.
    * - `"drilldown"` — the row does NOT render a flyout; instead it shows a
    *   drill indicator and calls `onDrill` to ask the parent menu to descend.

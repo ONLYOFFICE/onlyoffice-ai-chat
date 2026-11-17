@@ -221,6 +221,7 @@ describe("createServersStore", () => {
     expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
       "mcp",
       ["a"],
+      undefined,
       undefined
     );
     expect(deps.callbacksManager.emit).toHaveBeenCalledWith(
@@ -245,6 +246,7 @@ describe("createServersStore", () => {
     expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
       "mcp",
       ["b"],
+      undefined,
       undefined
     );
   });
@@ -263,6 +265,7 @@ describe("createServersStore", () => {
     expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
       "web-search",
       ["web_search", "web_crawling"],
+      undefined,
       undefined
     );
     expect(s.getState().disabledTools["web-search"]).toEqual([
@@ -288,6 +291,7 @@ describe("createServersStore", () => {
     expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
       "mcp",
       ["a"],
+      undefined,
       undefined
     );
   });
@@ -314,6 +318,7 @@ describe("createServersStore", () => {
       expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
         "mcp",
         ["a"],
+        undefined,
         undefined
       );
       // Refactor target: do NOT rebuild the whole tool tree on toggle.
@@ -350,6 +355,7 @@ describe("createServersStore", () => {
       expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
         "mcp",
         [],
+        undefined,
         undefined
       );
       expect(deps.api.tools.getDisabled).not.toHaveBeenCalled();
@@ -384,6 +390,7 @@ describe("createServersStore", () => {
       expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
         "mcp",
         ["a", "b"],
+        undefined,
         undefined
       );
 
@@ -417,6 +424,7 @@ describe("createServersStore", () => {
       expect(deps.api.tools.setDisabled).toHaveBeenCalledWith(
         "mcp",
         [],
+        undefined,
         undefined
       );
 
@@ -584,6 +592,314 @@ describe("createServersStore", () => {
       expect(deps.api.preferences.getToolPermissionMode).toHaveBeenCalledTimes(
         1
       );
+    });
+  });
+
+  describe("toolPrefsScope", () => {
+    it("reads and writes the viewer's own list when no scope is set", async () => {
+      const deps = makeDeps({
+        grouped: { mcp: [{ name: "a" }] },
+        disabled: {},
+      });
+      const s = createServersStore(deps);
+      await s.getState().getTools();
+      expect(deps.api.tools.getDisabled).toHaveBeenCalledWith(
+        undefined,
+        undefined
+      );
+      await s.getState().changeToolStatus("mcp", "a", false);
+      expect(deps.api.tools.setDisabled).toHaveBeenLastCalledWith(
+        "mcp",
+        ["a"],
+        undefined,
+        undefined
+      );
+    });
+
+    it("passes the tenant scope to every disabled read and write while set", async () => {
+      const deps = makeDeps({
+        grouped: { mcp: [{ name: "a" }] },
+        disabled: {},
+      });
+      const s = createServersStore(deps);
+      s.getState().setToolPrefsScope("tenant");
+      await s.getState().getTools();
+      expect(deps.api.tools.getDisabled).toHaveBeenLastCalledWith(
+        undefined,
+        "tenant"
+      );
+      await s.getState().changeToolStatus("mcp", "a", false);
+      expect(deps.api.tools.setDisabled).toHaveBeenLastCalledWith(
+        "mcp",
+        ["a"],
+        undefined,
+        "tenant"
+      );
+      await s.getState().changeAllToolStatus("mcp", true);
+      expect(deps.api.tools.setDisabled).toHaveBeenLastCalledWith(
+        "mcp",
+        [],
+        undefined,
+        "tenant"
+      );
+      s.getState().setToolPrefsScope(undefined);
+      await s.getState().changeToolStatus("mcp", "a", true);
+      expect(deps.api.tools.setDisabled).toHaveBeenLastCalledWith(
+        "mcp",
+        [],
+        undefined,
+        undefined
+      );
+    });
+  });
+
+  describe("toolsEntityId", () => {
+    it("lists and toggles the round's scope while set, configures the bundle's", async () => {
+      const deps = makeDeps({
+        grouped: { mcp: [{ name: "a" }] },
+        disabled: {},
+      });
+      const s = createServersStore({ ...deps, getEntityId: () => "room-1" });
+      s.getState().setToolsEntityId("agent-7");
+      await s.getState().initServers();
+      await s.getState().getTools();
+      expect(deps.api.tools.listCustomServers).toHaveBeenLastCalledWith("agent-7");
+      expect(deps.api.tools.listSystemTools).toHaveBeenLastCalledWith("agent-7");
+      expect(deps.api.tools.getDisabled).toHaveBeenLastCalledWith("agent-7", undefined);
+      expect(deps.api.webSearch.isConfigured).toHaveBeenLastCalledWith("agent-7");
+      await s.getState().changeToolStatus("mcp", "a", false);
+      expect(deps.api.tools.setDisabled).toHaveBeenLastCalledWith(
+        "mcp",
+        ["a"],
+        "agent-7",
+        undefined
+      );
+      await s.getState().getConfig();
+      expect(deps.api.tools.listCustomServers).toHaveBeenLastCalledWith("room-1");
+    });
+
+    it("falls back to the bundle's entity when unset", async () => {
+      const deps = makeDeps({
+        grouped: { mcp: [{ name: "a" }] },
+        disabled: {},
+      });
+      const s = createServersStore({ ...deps, getEntityId: () => "room-1" });
+      s.getState().setToolsEntityId("agent-7");
+      s.getState().setToolsEntityId(undefined);
+      await s.getState().getTools();
+      expect(deps.api.tools.getDisabled).toHaveBeenLastCalledWith("room-1", undefined);
+    });
+  });
+
+  describe("ensureServers", () => {
+    it("reads the servers and tools once per tools entity and dedupes concurrent calls", async () => {
+      const deps = makeDeps({ grouped: { mcp: [{ name: "a" }] } });
+      const s = createServersStore(deps);
+      expect(s.getState().serversLoaded).toBe(false);
+
+      await Promise.all([
+        s.getState().ensureServers(),
+        s.getState().ensureServers(),
+      ]);
+      await s.getState().ensureServers();
+
+      expect(deps.api.tools.listCustomServers).toHaveBeenCalledTimes(1);
+      expect(deps.servers.getTools).toHaveBeenCalledTimes(1);
+      expect(deps.api.tools.getDisabled).toHaveBeenCalledTimes(1);
+      expect(s.getState().serversLoaded).toBe(true);
+      expect(s.getState().tools.map((t) => t.name)).toEqual(["a"]);
+    });
+
+    it("reads again after the tools entity changes, not after the same one", async () => {
+      const deps = makeDeps({ grouped: { mcp: [{ name: "a" }] } });
+      const s = createServersStore(deps);
+      await s.getState().ensureServers();
+      expect(deps.api.tools.getDisabled).toHaveBeenLastCalledWith(
+        undefined,
+        undefined
+      );
+
+      // Same entity: nothing to reread.
+      s.getState().setToolsEntityId(undefined);
+      expect(s.getState().serversLoaded).toBe(true);
+      await s.getState().ensureServers();
+      expect(deps.servers.getTools).toHaveBeenCalledTimes(1);
+
+      // Another entity has its own servers and tools.
+      s.getState().setToolsEntityId("agent-7");
+      expect(s.getState().serversLoaded).toBe(false);
+      await s.getState().ensureServers();
+      expect(deps.servers.getTools).toHaveBeenCalledTimes(2);
+      expect(deps.api.tools.listCustomServers).toHaveBeenLastCalledWith(
+        "agent-7"
+      );
+      expect(deps.api.tools.getDisabled).toHaveBeenLastCalledWith(
+        "agent-7",
+        undefined
+      );
+      expect(s.getState().serversLoaded).toBe(true);
+    });
+
+    it("does not mark the read done when the entity changed meanwhile", async () => {
+      const deps = makeDeps();
+      let release!: (v: Record<string, never>) => void;
+      deps.servers.getTools = vi.fn(
+        () =>
+          new Promise<Record<string, never>>((r) => {
+            release = r;
+          })
+      );
+      const s = createServersStore(deps);
+      const pending = s.getState().ensureServers();
+      // Let `initServers` run through to the tool read, which hangs.
+      await new Promise((r) => setTimeout(r, 0));
+      expect(deps.servers.getTools).toHaveBeenCalledTimes(1);
+      s.getState().setToolsEntityId("agent-7");
+      release({});
+      await pending;
+      // The result belongs to the old scope; the new one reads again.
+      expect(s.getState().serversLoaded).toBe(false);
+    });
+
+    it("starts its own read for an entity switched to mid-read", async () => {
+      const deps = makeDeps();
+      let release!: (v: Record<string, never>) => void;
+      // The first entity's tool read hangs; every later one answers at once.
+      deps.servers.getTools = vi
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise<Record<string, never>>((r) => {
+              release = r;
+            })
+        )
+        .mockResolvedValue({});
+      const s = createServersStore(deps);
+      const first = s.getState().ensureServers();
+      await new Promise((r) => setTimeout(r, 0));
+
+      s.getState().setToolsEntityId("agent-7");
+      const second = s.getState().ensureServers();
+      expect(second).not.toBe(first);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(deps.api.tools.listCustomServers).toHaveBeenLastCalledWith(
+        "agent-7"
+      );
+
+      release({});
+      await Promise.all([first, second]);
+      expect(s.getState().serversLoaded).toBe(true);
+      expect(deps.api.tools.getDisabled).toHaveBeenLastCalledWith(
+        "agent-7",
+        undefined
+      );
+    });
+  });
+
+  describe("ensureServers — failed reads", () => {
+    it("leaves the servers unloaded after a failed servers read and retries it", async () => {
+      const deps = makeDeps({ grouped: { mcp: [{ name: "a" }] } });
+      vi.mocked(deps.api.tools.listCustomServers).mockRejectedValueOnce(
+        new Error("offline")
+      );
+      const s = createServersStore(deps);
+
+      await s.getState().ensureServers();
+      expect(s.getState().serversLoaded).toBe(false);
+      expect(deps.callbacksManager.emit).toHaveBeenCalled();
+
+      await s.getState().ensureServers();
+      expect(deps.api.tools.listCustomServers).toHaveBeenCalledTimes(2);
+      expect(deps.servers.startCustomServers).toHaveBeenCalledTimes(1);
+      expect(s.getState().serversLoaded).toBe(true);
+    });
+
+    it("leaves the servers unloaded after a failed tools read and retries it", async () => {
+      const deps = makeDeps({ grouped: { mcp: [{ name: "a" }] } });
+      vi.mocked(deps.api.tools.getDisabled).mockRejectedValueOnce(
+        new Error("offline")
+      );
+      const s = createServersStore(deps);
+
+      await s.getState().ensureServers();
+      expect(s.getState().serversLoaded).toBe(false);
+      expect(s.getState().tools).toEqual([]);
+
+      await s.getState().ensureServers();
+      expect(deps.api.tools.getDisabled).toHaveBeenCalledTimes(2);
+      expect(s.getState().serversLoaded).toBe(true);
+      expect(s.getState().tools.map((t) => t.name)).toEqual(["a"]);
+    });
+  });
+
+  describe("ensureServers — entity switched A→B→A mid-read", () => {
+    // Every servers read hangs until released by hand, in call order.
+    const setup = () => {
+      const deps = makeDeps();
+      const releases: ((v: Record<string, unknown>) => void)[] = [];
+      deps.api.tools.listCustomServers = vi.fn(
+        () =>
+          new Promise<Record<string, unknown>>((r) => {
+            releases.push(r);
+          })
+      ) as unknown as typeof deps.api.tools.listCustomServers;
+      const s = createServersStore(deps);
+      const first = s.getState().ensureServers();
+      s.getState().setToolsEntityId("agent-b");
+      const second = s.getState().ensureServers();
+      s.getState().setToolsEntityId(undefined);
+      const third = s.getState().ensureServers();
+      expect(releases).toHaveLength(3);
+      return { deps, s, releases, first, second, third };
+    };
+    const servers = (name: string) => ({ [name]: { command: "x" } });
+
+    it("marks the servers loaded only once the latest read settles", async () => {
+      const { s, releases, first, second, third } = setup();
+      releases[0](servers("a-old"));
+      releases[1](servers("b"));
+      await Promise.all([first, second]);
+      expect(s.getState().serversLoaded).toBe(false);
+      expect(s.getState().registeredServers).toEqual([]);
+
+      releases[2](servers("a-new"));
+      await third;
+      expect(s.getState().serversLoaded).toBe(true);
+      expect(s.getState().registeredServers).toEqual(["a-new"]);
+    });
+
+    it("keeps the latest answer when an older read settles after it", async () => {
+      const { deps, s, releases, first, second, third } = setup();
+      releases[2](servers("a-new"));
+      await third;
+      releases[1](servers("b"));
+      releases[0](servers("a-old"));
+      await Promise.all([first, second]);
+
+      expect(s.getState().serversLoaded).toBe(true);
+      expect(s.getState().registeredServers).toEqual(["a-new"]);
+      expect(deps.servers.setCustomServers).toHaveBeenCalledTimes(1);
+      expect(deps.servers.setCustomServers).toHaveBeenLastCalledWith({
+        mcpServers: servers("a-new"),
+      });
+    });
+  });
+
+  describe("ensureToolPermissionMode", () => {
+    it("reads the mode once and dedupes concurrent calls", async () => {
+      const deps = makeDeps({ toolPermissionMode: "allow" });
+      const s = createServersStore(deps);
+      expect(s.getState().toolPermissionModeLoaded).toBe(false);
+      await Promise.all([
+        s.getState().ensureToolPermissionMode(),
+        s.getState().ensureToolPermissionMode(),
+      ]);
+      await s.getState().ensureToolPermissionMode();
+      expect(deps.api.preferences.getToolPermissionMode).toHaveBeenCalledTimes(
+        1
+      );
+      expect(s.getState().toolPermissionMode).toBe("allow");
+      expect(s.getState().toolPermissionModeLoaded).toBe(true);
     });
   });
 });

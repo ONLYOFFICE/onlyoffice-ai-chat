@@ -391,6 +391,42 @@ title on the main subject when the message is ambiguous.
 
 ---
 
+## `compactHistory`
+
+```ts
+compactHistory(args: ActionArgs, params: CompactionParams): Promise<CompactionResult | null>;
+
+type CompactionParams = { contextWindow: number; threshold: number; keepRecent: number };
+type CompactionResult = {
+  summary: ThreadMessageLike;      // user role, marker in metadata.custom.compaction
+  messages: ThreadMessageLike[];   // summary + the messages kept verbatim
+  estimatedTokens: number;
+};
+```
+
+The compaction decision of `AIEngine`, as a storage-free action for a
+host that keeps its own history: measure `args.messages` (the history
+the next round would send, without the round's new user message),
+return `null` when it is under `threshold × contextWindow` or has
+nothing to fold, otherwise ask the profile's model for a recap in one
+`sendMessageSync` call and return the summary and the history to send
+instead. The helpers it is built from are exported next to it —
+`splitAtCompaction`, `estimateNextRequestTokens`, `pickCompactable`,
+`isCompactionMessage`, `compactionMetaOf`, `compactionSummaryOf`,
+`buildCompactionMessage`. The persisting side lives in
+[`AIEngine`](../services/ai-engine.md#automatic-compaction).
+
+```ts
+import { compactHistory, splitAtCompaction } from "@onlyoffice/ai-chat/core";
+
+let history = splitAtCompaction(storedMessages);
+const compacted = await compactHistory(
+  { profile, messages: history },
+  { contextWindow: 200_000, threshold: 0.8, keepRecent: 4 }
+);
+if (compacted) history = compacted.messages;
+```
+
 ## How an action runs end-to-end
 
 Take `summarize` as the simplest example:

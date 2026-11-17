@@ -9,6 +9,14 @@ vi.mock("react-i18next", () => ({
 
 const mockUseStores = vi.fn();
 const mockSend = vi.fn();
+let mockDraft = "";
+const mockComposerRuntime = {
+  setText: vi.fn((text: string) => {
+    mockDraft = text;
+  }),
+  send: mockSend,
+  getState: () => ({ text: mockDraft }),
+};
 
 vi.mock("../../../store/context", () => ({
   useStores: () => mockUseStores(),
@@ -39,14 +47,32 @@ vi.mock("@assistant-ui/react", () => ({
         placeholder={props.placeholder as string}
         disabled={props.disabled as boolean}
         aria-label={props["aria-label"] as string}
+        onKeyDown={
+          props.onKeyDown as React.KeyboardEventHandler<HTMLTextAreaElement>
+        }
       />
     ),
   },
-  useComposerRuntime: () => ({ setText: vi.fn(), send: mockSend }),
+  useComposerRuntime: () => mockComposerRuntime,
 }));
 
 vi.mock("../sub-components/ComposerActionRoom", () => ({
-  ComposerActionRoom: () => null,
+  ComposerActionRoom: () => <div data-testid="composer-room-chip" />,
+}));
+vi.mock("../sub-components/ComposerActionKnowledge", () => ({
+  ComposerActionKnowledge: () => null,
+}));
+vi.mock("../sub-components/ComposerActionFolderContext", () => ({
+  ComposerActionFolderContext: () => null,
+}));
+vi.mock("../sub-components/ComposerActionSettings", () => ({
+  ComposerActionSettings: () => null,
+}));
+vi.mock("../sub-components/ComposerActionKnowledgeSettings", () => ({
+  ComposerActionKnowledgeSettings: () => null,
+}));
+vi.mock("../sub-components/ComposerSkillsMenu", () => ({
+  ComposerSkillsMenu: () => null,
 }));
 
 // The real actions open menus and dialogs through portals; React still
@@ -81,6 +107,8 @@ function setupStores(overrides?: {
   hideProfilePicker?: boolean;
   entityId?: string;
   isStreamRunning?: boolean;
+  hideComposerContext?: boolean;
+  composerNotice?: { title: string; blocksSending?: boolean };
 }) {
   const attachmentsState = {
     attachmentFiles: overrides?.attachmentFiles ?? [],
@@ -106,21 +134,93 @@ function setupStores(overrides?: {
     },
     useMessageStore: (selector?: (s: typeof messageState) => unknown) =>
       typeof selector === "function" ? selector(messageState) : messageState,
+    useThreadsStore: { subscribe: () => () => undefined },
     selectCurrentChatProfile: () => overrides?.currentProfile ?? null,
   });
   mockUseWidgetConfig.mockReturnValue({
     hideProfilePicker: overrides?.hideProfilePicker ?? false,
     entityId: overrides?.entityId,
+    hideComposerContext: overrides?.hideComposerContext,
+    composerNotice: overrides?.composerNotice,
   });
 }
 
 import { Composer } from "../sub-components/Composer";
+import {
+  ComposerBridgeProvider,
+  type ComposerBridge,
+} from "../../../providers/ImperativeProvider";
+
+function renderWithBridge(draft: string) {
+  mockDraft = draft;
+  const bridgeRef: { current: ComposerBridge } = {
+    current: { setText: null },
+  };
+  const view = render(
+    <ComposerBridgeProvider bridgeRef={bridgeRef}>
+      <Composer />
+    </ComposerBridgeProvider>
+  );
+  return { bridgeRef, ...view };
+}
+
+describe("Composer bridge insertText", () => {
+  it("fills an empty draft", () => {
+    setupStores({ currentProfile: { id: "1", name: "GPT" } });
+    const { bridgeRef } = renderWithBridge("  ");
+    bridgeRef.current.insertText?.("quote");
+    expect(mockDraft).toBe("quote");
+  });
+
+  it("appends on its own line, keeping what the user typed", () => {
+    setupStores({ currentProfile: { id: "1", name: "GPT" } });
+    const { bridgeRef } = renderWithBridge("Translate:");
+    bridgeRef.current.insertText?.("quote");
+    expect(mockDraft).toBe("Translate:\nquote");
+  });
+
+  it("does not add a second line break", () => {
+    setupStores({ currentProfile: { id: "1", name: "GPT" } });
+    const { bridgeRef } = renderWithBridge("Translate:\n");
+    bridgeRef.current.insertText?.("quote");
+    expect(mockDraft).toBe("Translate:\nquote");
+  });
+
+  it("focuses the input", async () => {
+    setupStores({ currentProfile: { id: "1", name: "GPT" } });
+    const { bridgeRef } = renderWithBridge("");
+    bridgeRef.current.insertText?.("quote");
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(document.activeElement).toBe(screen.getByTestId("composer-input"));
+  });
+
+  it("is cleared when the composer unmounts", () => {
+    setupStores({ currentProfile: { id: "1", name: "GPT" } });
+    const { bridgeRef, unmount } = renderWithBridge("");
+    expect(bridgeRef.current.insertText).toBeTypeOf("function");
+    unmount();
+    expect(bridgeRef.current.insertText).toBeNull();
+    expect(bridgeRef.current.setText).toBeNull();
+  });
+});
 
 describe("Composer", () => {
   it("renders without crash", () => {
     setupStores();
     render(<Composer />);
     expect(screen.getByTestId("composer-root")).toBeInTheDocument();
+  });
+
+  it("shows the connected sources above the input by default", () => {
+    setupStores();
+    render(<Composer />);
+    expect(screen.getByTestId("composer-room-chip")).toBeInTheDocument();
+  });
+
+  it("leaves the connected sources out when the host shows them elsewhere", () => {
+    setupStores({ hideComposerContext: true });
+    render(<Composer />);
+    expect(screen.queryByTestId("composer-room-chip")).toBeNull();
   });
 
   it("renders disclaimer text", () => {
@@ -190,6 +290,30 @@ describe("Composer", () => {
       .getByTestId("composer-root")
       .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it("holds back a send while a composer notice blocks sending", () => {
+    setupStores({
+      attachmentFiles: [{ path: "/doc.pdf", content: "content", type: 1 }],
+      currentProfile: { id: "1", name: "GPT" },
+      composerNotice: { title: "AI paused", blocksSending: true },
+    });
+    render(<Composer />);
+    mockSend.mockClear();
+    const submit = new Event("submit", { bubbles: true, cancelable: true });
+    screen.getByTestId("composer-root").dispatchEvent(submit);
+    expect(submit.defaultPrevented).toBe(true);
+    expect(mockSend).not.toHaveBeenCalled();
+    // Typing stays open; Enter is what is held back.
+    const input = screen.getByTestId("composer-input");
+    expect(input).not.toBeDisabled();
+    const enter = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
   });
 
   it("focuses the input on a click in the composer's own gaps", () => {

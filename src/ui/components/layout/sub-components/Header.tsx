@@ -12,11 +12,12 @@ const Navigation = () => {
 
   const currentPage = useRouter((s) => s.currentPage);
   const setCurrentPage = useRouter((s) => s.setCurrentPage);
+  const openHistory = useRouter((s) => s.openHistory);
   const onSwitchToNewThread = useThreadsStore((s) => s.onSwitchToNewThread);
 
   const settingsActive = isSettingsActive ?? currentPage === "settings";
   const handleSettingsClick = onSettingsClick
-    ? onSettingsClick
+    ? () => onSettingsClick()
     : () => setCurrentPage(currentPage === "settings" ? "chat" : "settings");
 
   return (
@@ -48,9 +49,10 @@ const Navigation = () => {
             iconName="btn-list-search"
             size={24}
             isActive={currentPage === "history"}
-            onClick={() =>
-              setCurrentPage(currentPage === "history" ? "chat" : "history")
-            }
+            onClick={() => {
+              if (currentPage === "history") setCurrentPage("chat");
+              else void openHistory();
+            }}
             data-testid="chat-history-button"
           />
         </TooltipIconButton>

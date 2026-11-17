@@ -273,6 +273,13 @@ deleteByThread(threadId: string): Promise<void>;
 - **`create` assigns `id` and `createdAt`.** Callers pass only the
   message body; storage owns identifier generation and ordering and
   returns the persisted entity.
+- **Store the whole message, `metadata` included.** The engine records
+  the provider's token usage in `metadata.steps[]`, and
+  [automatic compaction](../services/ai-engine.md#automatic-compaction)
+  persists its summary as a user-role message whose only distinguishing
+  mark is `metadata.custom.compaction`. A backend that drops `metadata`
+  loses both: the summary comes back as an ordinary user message and
+  the next round sends the full history again.
 
 ---
 
@@ -534,19 +541,32 @@ a host-tool group id. A tool not in the map is enabled.
 ```ts
 createDisabled(
   disabled: Record<string, string[]>,
-  entityId?: string
+  entityId?: string,
+  scope?: ToolPrefsScope
 ): Promise<void>;                                                    // throws if exists in scope
-readDisabled(entityId?: string): Promise<Record<string, string[]>>;  // {} if unset
+readDisabled(
+  entityId?: string,
+  scope?: ToolPrefsScope
+): Promise<Record<string, string[]>>;                                // {} if unset
 updateDisabled(
   disabled: Record<string, string[]>,
-  entityId?: string
+  entityId?: string,
+  scope?: ToolPrefsScope
 ): Promise<void>;                                                    // throws if missing in scope
 upsertDisabled(
   disabled: Record<string, string[]>,
-  entityId?: string
+  entityId?: string,
+  scope?: ToolPrefsScope
 ): Promise<void>;                                                    // idempotent — used by ToolsEngine
-deleteDisabled(entityId?: string): Promise<void>;                    // future reads return {}
+deleteDisabled(entityId?: string, scope?: ToolPrefsScope): Promise<void>; // future reads return {}
 ```
+
+`scope` (`"user" | "tenant"`, from `shared/tool-prefs-scope.ts`) names
+the list: the caller's own (`"user"`, the default) or the one an
+administrator keeps for everyone (`"tenant"`). A host that stores both
+folds the tenant list into every read made without a scope, so the
+engine's tool filter sees the effective list; a host without a tenant
+list ignores the argument. The always-allow list has no scopes.
 
 ### Auto-approved tools
 

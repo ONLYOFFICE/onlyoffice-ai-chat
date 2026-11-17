@@ -104,8 +104,11 @@ const WebSearch = ({
       // Confirm only a save that changed something: blur mode persists on
       // every blur, and a toast per unchanged blur would be noise.
       if (changed && data) {
+        // Top, not bottom: this form has no composer for the default stack
+        // to sit above, so a bottom toast would float over empty space.
         showToast(t("WebSearchAvailable"), {
           heading: t("WebSearchKeySaved"),
+          position: "top",
         });
       }
     },

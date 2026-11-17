@@ -1,5 +1,6 @@
 import { useComposerRuntime } from "@assistant-ui/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import type { DropDownItemProps } from "../../../components/dropdown-item/DropDownItem.types";
@@ -279,8 +280,32 @@ const DeletePromptDialog = ({ promptId, onClose }: DeletePromptDialogProps) => {
   );
 };
 
-const ComposerActionPrompts = () => {
-  const { DropdownMenu, IconButton, TooltipIconButton } = useComponents();
+/**
+ * What the composer's "+" menu needs to host the saved prompts: one row to
+ * add to its items, and the dialogs that row's actions may open.
+ *
+ * @see useSavedPromptsMenu
+ */
+type SavedPromptsMenu = {
+  /** The "Saved prompts" row, or `null` when there is nothing to list. */
+  item: DropDownItemProps | null;
+  /** Built-in edit / rename / delete dialogs; render them beside the menu. */
+  dialogs: ReactNode;
+};
+
+/**
+ * Builds the "Saved prompts" row of the composer's "+" menu: the user's
+ * prompts and folders, plus the host's `suggestions` as a read-only folder.
+ *
+ * The dialogs are state of the calling component rather than of the menu,
+ * so they outlive the menu closing — render `dialogs` outside it.
+ *
+ * @param closeMenu Closes the menu that hosts the row; every leaf action
+ *   calls it. Keep it stable — the row is rebuilt whenever it changes.
+ * @returns The row (or `null`) and the dialogs to render next to the menu.
+ * @see SavedPromptsMenu
+ */
+const useSavedPromptsMenu = (closeMenu: VoidFunction): SavedPromptsMenu => {
   const { t } = useI18n();
   const { usePromptsStore } = useStores();
   const {
@@ -297,14 +322,12 @@ const ComposerActionPrompts = () => {
   const removeFolder = usePromptsStore((s) => s.removeFolder);
   const removePrompt = usePromptsStore((s) => s.removePrompt);
   const composerRuntime = useComposerRuntime();
-  const [isOpen, setIsOpen] = useState(false);
-  // Closing the outer menu is driven from here (it's rendered controlled).
-  // Flyout submenus are independent Radix roots, so selecting an item inside
-  // one — "Edit", "Delete", a folder pick — only dismisses that inner root;
-  // the outer prompts menu has to be closed explicitly, otherwise it lingers
-  // (and, when a dialog opens on top of the still-open modal menu, stacked
-  // modal layers block outside-click dismissal). Every leaf action calls this.
-  const closeMenu = useCallback(() => setIsOpen(false), []);
+  // Every row here sits in a flyout submenu, and each flyout is its own Radix
+  // root: selecting an item inside one — a prompt, "Edit", a folder pick —
+  // only dismisses that inner root. The host menu has to be closed
+  // explicitly, otherwise it lingers (and, when a dialog opens on top of the
+  // still-open modal menu, stacked modal layers block outside-click
+  // dismissal). Every leaf action calls `closeMenu`.
   const [renamingFolder, setRenamingFolder] = useState<{
     id: string;
     name: string;
@@ -316,22 +339,6 @@ const ComposerActionPrompts = () => {
     name: string;
     text: string;
   } | null>(null);
-
-  const trigger = useMemo(
-    () => (
-      <TooltipIconButton visible={!isOpen} tooltip={t("SavedPrompts")}>
-        <IconButton
-          iconName="btn-prompt"
-          className="text-[var(--prompt-button-color,var(--icon-button-color))] hover:enabled:text-[var(--prompt-button-hover-color,var(--text-normal))]"
-          size={20}
-          isActive={isOpen}
-          isStroke
-          data-testid="prompts-button"
-        />
-      </TooltipIconButton>
-    ),
-    [isOpen, t, IconButton, TooltipIconButton]
-  );
 
   // Appends to the draft rather than replacing it, so saved prompts can be
   // combined with each other and with what the user already typed. The
@@ -533,14 +540,7 @@ const ComposerActionPrompts = () => {
         },
       ];
     },
-    [
-      t,
-      folders,
-      editPrompt,
-      requestEditPrompt,
-      requestDeletePrompt,
-      closeMenu,
-    ]
+    [t, folders, editPrompt, requestEditPrompt, requestDeletePrompt, closeMenu]
   );
 
   const items = useMemo(() => {
@@ -644,23 +644,25 @@ const ComposerActionPrompts = () => {
     t,
   ]);
 
-  if (
-    prompts.length === 0 &&
-    folders.length === 0 &&
-    builtInPrompts.length === 0
-  )
-    return null;
+  // `items` is empty exactly when there are no prompts, folders or
+  // suggestions — and then there is no row to offer.
+  const item = useMemo<DropDownItemProps | null>(
+    () =>
+      items.length === 0
+        ? null
+        : {
+            id: "saved-prompts",
+            "data-testid": "prompts-menu-item",
+            text: t("SavedPrompts"),
+            onClick: () => undefined,
+            subMenu: items,
+            subMenuClassName: "w-[225px]",
+          },
+    [items, t]
+  );
 
-  return (
+  const dialogs = (
     <>
-      <DropdownMenu
-        trigger={trigger}
-        items={items}
-        open={isOpen}
-        onOpenChange={setIsOpen}
-        contentClassName="w-[225px]"
-        data-testid="prompts-menu"
-      />
       {editingPrompt ? (
         <EditPromptDialog
           promptId={editingPrompt.id}
@@ -690,6 +692,9 @@ const ComposerActionPrompts = () => {
       ) : null}
     </>
   );
+
+  return { item, dialogs };
 };
 
-export { ComposerActionPrompts };
+export { useSavedPromptsMenu };
+export type { SavedPromptsMenu };

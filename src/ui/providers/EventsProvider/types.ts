@@ -48,6 +48,18 @@ export interface StreamEndEvent {
 }
 
 /**
+ * Fired when the engine compacted the thread before a round: the older
+ * turns were folded into a summary message, which is now part of the
+ * thread. `message` is that summary (user role, the marker in
+ * `metadata.custom.compaction`).
+ */
+export interface ContextCompactedEvent {
+  threadId: string;
+  messageUID: string;
+  message: ThreadMessageLike;
+}
+
+/**
  * Fired when the provider stream encounters an error and cannot continue.
  */
 export interface StreamErrorEvent {
@@ -65,6 +77,13 @@ export interface StreamErrorEvent {
      */
     code?: string;
   };
+  /**
+   * Provider type of the profile the round ran on (`"onlyoffice"` is the
+   * DocSpace gateway). Lets a host tell its own billing failure — an empty
+   * wallet — from a provider's own credits running out, which share the
+   * `insufficient_funds` code. Absent when no profile was selected.
+   */
+  providerType?: ProviderType;
 }
 
 /**
@@ -193,7 +212,8 @@ export type ModelAssignmentTask =
   | "imageGeneration"
   | "ocr"
   | "vision"
-  | "formAnalysis";
+  | "formAnalysis"
+  | "generateMeta";
 
 /**
  * Fired whenever a profile is bound to or cleared from a task slot.
@@ -312,6 +332,7 @@ export interface ChatCallbacks {
   onStreamEnd?: (data: StreamEndEvent) => void;
   onStreamError?: (data: StreamErrorEvent) => void;
   onStreamStop?: (data: StreamStopEvent) => void;
+  onContextCompacted?: (data: ContextCompactedEvent) => void;
   // Tool calls
   onToolCallPending?: (data: ToolCallPendingEvent) => void;
   onToolCallApproved?: (data: ToolCallApprovedEvent) => void;

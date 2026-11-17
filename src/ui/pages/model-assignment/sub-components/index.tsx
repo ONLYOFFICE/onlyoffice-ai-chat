@@ -30,6 +30,7 @@ const ModelAssignment = ({
   const ocrProfile = useProfilesStore((s) => s.ocrProfile);
   const visionProfile = useProfilesStore((s) => s.visionProfile);
   const formAnalysisProfile = useProfilesStore((s) => s.formAnalysisProfile);
+  const generateMetaProfile = useProfilesStore((s) => s.generateMetaProfile);
   const setDefaultProfile = useProfilesStore((s) => s.setDefaultProfile);
   const setChatProfile = useProfilesStore((s) => s.setChatProfile);
   const setCodeProfile = useProfilesStore((s) => s.setCodeProfile);
@@ -49,6 +50,9 @@ const ModelAssignment = ({
   const setVisionProfile = useProfilesStore((s) => s.setVisionProfile);
   const setFormAnalysisProfile = useProfilesStore(
     (s) => s.setFormAnalysisProfile
+  );
+  const setGenerateMetaProfile = useProfilesStore(
+    (s) => s.setGenerateMetaProfile
   );
 
   const defaultItems = profiles.map((p) => ({
@@ -272,6 +276,22 @@ const ModelAssignment = ({
             value={formAnalysisProfile?.name ?? t("DefaultModel")}
             data-testid="model-assignment-form-analysis-select"
             items={taskItems(setFormAnalysisProfile, CapabilitiesUI.Chat)}
+          />
+        </FieldContainer>
+
+        <FieldContainer
+          data-testid="model-assignment-generate-meta-field"
+          header={t("GenerateMeta")}
+          isHorizontal
+          reserveErrorSpace={false}
+          className="mb-[var(--model-assignment-task-margin-bottom,12px)]"
+          icon="text-analysis-ai"
+        >
+          <ComboBox
+            className="w-full"
+            value={generateMetaProfile?.name ?? t("DefaultModel")}
+            data-testid="model-assignment-generate-meta-select"
+            items={taskItems(setGenerateMetaProfile, CapabilitiesUI.Chat)}
           />
         </FieldContainer>
       </div>

@@ -7,6 +7,7 @@ import type { Profile } from "../../../types";
 import type { StoreKeys } from "../../../config";
 
 vi.mock("../../../capabilities", () => ({
+  CapabilitiesUI: { Chat: 1 },
   inferCapabilities: vi.fn(() => 0xff),
 }));
 
@@ -35,6 +36,9 @@ function makeDeps(initialProfiles: Profile[] = []) {
       delete: vi.fn().mockResolvedValue(undefined),
     },
     assignments: {
+      // A host without `expand=profile` answers the plain id map, which
+      // sends `init` down the legacy three-read path these cases exercise.
+      getAssignedProfiles: vi.fn().mockResolvedValue({}),
       getAllAssignments: vi.fn().mockResolvedValue({}),
       assign: vi.fn().mockResolvedValue(undefined),
       unassign: vi.fn().mockResolvedValue(undefined),
@@ -233,7 +237,13 @@ describe("createProfilesStore", () => {
       .fn()
       .mockResolvedValue({ success: true, profile: p1 });
     const s = createProfilesStore(deps);
-    s.setState({ profiles: [existing], defaultProfile: existing });
+    // "First" is judged by `hasProfiles`, which counts the portal's
+    // profiles even when the catalogue is not loaded.
+    s.setState({
+      profiles: [existing],
+      hasProfiles: true,
+      defaultProfile: existing,
+    });
     await s.getState().addProfile(p1);
     expect(s.getState().defaultProfile).toEqual(existing);
   });
@@ -437,6 +447,11 @@ describe("createProfilesStore", () => {
       "FormAnalysis",
       "1"
     );
+    await s.getState().setGenerateMetaProfile(p);
+    expect(deps.api.assignments.assign).toHaveBeenCalledWith(
+      "GenerateMeta",
+      "1"
+    );
     expect(s.getState().summarizationProfile).toEqual(p);
     expect(s.getState().translationProfile).toBeNull();
     expect(s.getState().textAnalysisProfile).toEqual(p);
@@ -444,6 +459,7 @@ describe("createProfilesStore", () => {
     expect(s.getState().ocrProfile).toEqual(p);
     expect(s.getState().visionProfile).toEqual(p);
     expect(s.getState().formAnalysisProfile).toEqual(p);
+    expect(s.getState().generateMetaProfile).toEqual(p);
   });
 
   it("setSessionChatProfile updates state and emits session scope", () => {
@@ -723,5 +739,270 @@ describe("createProfilesStore", () => {
     deps.emit.mockClear();
     await s.getState().reloadExtendedThinking();
     expect(deps.emit).not.toHaveBeenCalled();
+  });
+
+  describe("init on the expanded assignments", () => {
+    const envelope = (
+      assignments: Record<string, Profile>,
+      totals: { profilesTotal: number; chatProfilesTotal: number }
+    ) => ({ assignments, ...totals });
+
+    it("sets the task profiles and the totals from one read", async () => {
+      const chat = profile("c");
+      const code = profile("k");
+      const deps = makeDeps([chat, code, profile("x")]);
+      deps.api.assignments.getAssignedProfiles = vi.fn().mockResolvedValue(
+        envelope(
+          { Default: chat, Chat: chat, Code: code },
+          { profilesTotal: 3, chatProfilesTotal: 2 }
+        )
+      );
+      const s = createProfilesStore({ ...deps, getEntityId: () => "e-1" });
+      await s.getState().init();
+
+      expect(deps.api.assignments.getAssignedProfiles).toHaveBeenCalledWith(
+        "e-1"
+      );
+      const st = s.getState();
+      expect(st.initialized).toBe(true);
+      expect(st.chatProfile?.id).toBe("c");
+      expect(st.defaultProfile?.id).toBe("c");
+      expect(st.codeProfile?.id).toBe("k");
+      expect(st.summarizationProfile).toBeNull();
+      // Only the assigned profiles are known; the catalogue is not read.
+      expect(st.profiles.map((p) => p.id).sort()).toEqual(["c", "k"]);
+      expect(st.profilesLoaded).toBe(false);
+      expect(st.hasProfiles).toBe(true);
+      expect(st.hasChatProfiles).toBe(true);
+      expect(st.reasoningLevelLoaded).toBe(false);
+      expect(deps.api.profiles.list).not.toHaveBeenCalled();
+      expect(deps.api.preferences.getReasoningLevel).not.toHaveBeenCalled();
+      expect(deps.api.preferences.getDeepMode).not.toHaveBeenCalled();
+      expect(deps.api.assignments.getAllAssignments).not.toHaveBeenCalled();
+    });
+
+    describe("lookups by id after the lazy start", () => {
+      const start = async () => {
+        const chat = profile("c");
+        const other = profile("o");
+        const deps = makeDeps([chat, other]);
+        deps.api.assignments.getAssignedProfiles = vi.fn().mockResolvedValue(
+          envelope(
+            { Default: chat, Chat: chat },
+            { profilesTotal: 2, chatProfilesTotal: 2 }
+          )
+        );
+        const s = createProfilesStore(deps);
+        await s.getState().init();
+        return { deps, s };
+      };
+
+      it("loadProfileById reads the catalogue for a profile the start did not load", async () => {
+        const { deps, s } = await start();
+        expect(s.getState().getProfileById("o")).toBeNull();
+
+        await expect(s.getState().loadProfileById("o")).resolves.toMatchObject(
+          { id: "o" }
+        );
+        expect(deps.api.profiles.list).toHaveBeenCalledTimes(1);
+        expect(s.getState().profilesLoaded).toBe(true);
+      });
+
+      it("loadProfileById does not read the catalogue for a known profile", async () => {
+        const { deps, s } = await start();
+        await expect(s.getState().loadProfileById("c")).resolves.toMatchObject(
+          { id: "c" }
+        );
+        expect(deps.api.profiles.list).not.toHaveBeenCalled();
+      });
+
+      it("loadProfileById answers null and reports a failed catalogue read", async () => {
+        const { deps, s } = await start();
+        deps.api.profiles.list = vi
+          .fn()
+          .mockRejectedValue(new Error("offline"));
+        await expect(s.getState().loadProfileById("o")).resolves.toBeNull();
+        expect(deps.emit).toHaveBeenCalledWith(
+          "onError",
+          expect.objectContaining({ context: "profiles:list" })
+        );
+      });
+
+      it("reloadCurrentChat finds a newly assigned profile the start did not load", async () => {
+        const { deps, s } = await start();
+        deps.api.assignments.getAllAssignments = vi
+          .fn()
+          .mockResolvedValue({ Chat: "o", Default: "c" });
+        await s.getState().reloadCurrentChat();
+        expect(s.getState().chatProfile?.id).toBe("o");
+        expect(s.getState().defaultProfile?.id).toBe("c");
+      });
+
+      it("reloadModelAssignment finds a newly assigned profile the start did not load", async () => {
+        const { deps, s } = await start();
+        deps.api.assignments.getAllAssignments = vi
+          .fn()
+          .mockResolvedValue({ Default: "c", Summarization: "o" });
+        await s.getState().reloadModelAssignment();
+        expect(s.getState().summarizationProfile?.id).toBe("o");
+      });
+    });
+
+    it("reports an empty portal through the totals", async () => {
+      const deps = makeDeps();
+      deps.api.assignments.getAssignedProfiles = vi
+        .fn()
+        .mockResolvedValue(
+          envelope({}, { profilesTotal: 0, chatProfilesTotal: 0 })
+        );
+      const s = createProfilesStore(deps);
+      await s.getState().init();
+      expect(s.getState().initialized).toBe(true);
+      expect(s.getState().hasProfiles).toBe(false);
+      expect(s.getState().hasChatProfiles).toBe(false);
+      expect(deps.api.profiles.list).not.toHaveBeenCalled();
+    });
+
+    it("backfills the capabilities of the assigned profiles", async () => {
+      const broken = profile("1");
+      (broken as unknown as { capabilities: unknown }).capabilities = null;
+      const deps = makeDeps();
+      deps.api.assignments.getAssignedProfiles = vi.fn().mockResolvedValue(
+        envelope({ Chat: broken }, { profilesTotal: 1, chatProfilesTotal: 1 })
+      );
+      const s = createProfilesStore(deps);
+      await s.getState().init();
+      expect(s.getState().chatProfile?.capabilities).toBe(0xff);
+    });
+
+    it("loads the catalogue when no chat model is assigned but some can chat", async () => {
+      const deps = makeDeps([profile("1"), profile("2")]);
+      deps.api.assignments.getAssignedProfiles = vi
+        .fn()
+        .mockResolvedValue(
+          envelope({}, { profilesTotal: 2, chatProfilesTotal: 2 })
+        );
+      const s = createProfilesStore(deps);
+      await s.getState().init();
+      expect(deps.api.profiles.list).toHaveBeenCalledTimes(1);
+      expect(s.getState().profilesLoaded).toBe(true);
+      expect(s.getState().profiles).toHaveLength(2);
+      expect(s.getState().chatProfile).toBeNull();
+      // Still no depth read: a round reads it.
+      expect(deps.api.preferences.getReasoningLevel).not.toHaveBeenCalled();
+    });
+
+    it("keeps a Default assignment as the chat model without the catalogue", async () => {
+      const deps = makeDeps([profile("1")]);
+      deps.api.assignments.getAssignedProfiles = vi.fn().mockResolvedValue(
+        envelope(
+          { Default: profile("1") },
+          { profilesTotal: 1, chatProfilesTotal: 1 }
+        )
+      );
+      const s = createProfilesStore(deps);
+      await s.getState().init();
+      expect(deps.api.profiles.list).not.toHaveBeenCalled();
+      expect(s.getState().defaultProfile?.id).toBe("1");
+    });
+
+    it("falls back to the three legacy reads on the plain id map", async () => {
+      const deps = makeDeps([profile("1")]);
+      deps.api.assignments.getAssignedProfiles = vi
+        .fn()
+        .mockResolvedValue({ Chat: "1" });
+      deps.api.assignments.getAllAssignments = vi
+        .fn()
+        .mockResolvedValue({ Chat: "1" });
+      deps.api.preferences.getReasoningLevel = vi
+        .fn()
+        .mockResolvedValue("high");
+      const s = createProfilesStore({ ...deps, getEntityId: () => "e-2" });
+      await s.getState().init();
+      expect(deps.api.profiles.list).toHaveBeenCalledTimes(1);
+      expect(deps.api.preferences.getReasoningLevel).toHaveBeenCalledTimes(1);
+      expect(deps.api.assignments.getAllAssignments).toHaveBeenCalledWith(
+        "e-2"
+      );
+      const st = s.getState();
+      expect(st.profiles).toEqual([profile("1")]);
+      expect(st.profilesLoaded).toBe(true);
+      expect(st.hasProfiles).toBe(true);
+      expect(st.hasChatProfiles).toBe(true);
+      expect(st.reasoningLevelLoaded).toBe(true);
+      expect(st.reasoningLevel).toBe("high");
+      expect(st.chatProfile?.id).toBe("1");
+    });
+
+    it("ensureProfiles reads the catalogue once and dedupes concurrent calls", async () => {
+      const chat = profile("c", { name: "old" });
+      const fresh = profile("c", { name: "new" });
+      const deps = makeDeps([fresh, profile("2")]);
+      deps.api.assignments.getAssignedProfiles = vi.fn().mockResolvedValue(
+        envelope({ Chat: chat }, { profilesTotal: 2, chatProfilesTotal: 2 })
+      );
+      const s = createProfilesStore(deps);
+      await s.getState().init();
+      expect(deps.api.profiles.list).not.toHaveBeenCalled();
+
+      await Promise.all([
+        s.getState().ensureProfiles(),
+        s.getState().ensureProfiles(),
+      ]);
+      await s.getState().ensureProfiles();
+
+      expect(deps.api.profiles.list).toHaveBeenCalledTimes(1);
+      expect(s.getState().profilesLoaded).toBe(true);
+      expect(s.getState().profiles).toHaveLength(2);
+      // The catalogue is authoritative for the assigned profile too.
+      expect(s.getState().chatProfile?.name).toBe("new");
+    });
+
+    it("ensureReasoningLevel reads the depth once and dedupes concurrent calls", async () => {
+      const deps = makeDeps();
+      deps.api.assignments.getAssignedProfiles = vi
+        .fn()
+        .mockResolvedValue(
+          envelope({}, { profilesTotal: 0, chatProfilesTotal: 0 })
+        );
+      deps.api.preferences.getReasoningLevel = vi
+        .fn()
+        .mockResolvedValue("max");
+      const s = createProfilesStore(deps);
+      await s.getState().init();
+      expect(s.getState().reasoningLevel).toBe("off");
+
+      await Promise.all([
+        s.getState().ensureReasoningLevel(),
+        s.getState().ensureReasoningLevel(),
+      ]);
+      await s.getState().ensureReasoningLevel();
+
+      expect(deps.api.preferences.getReasoningLevel).toHaveBeenCalledTimes(1);
+      expect(s.getState().reasoningLevelLoaded).toBe(true);
+      expect(s.getState().reasoningLevel).toBe("max");
+      expect(s.getState().extendedThinking).toBe(true);
+      // The read depth is what the next off → on toggle restores.
+      await s.getState().toggleExtendedThinking();
+      await s.getState().toggleExtendedThinking();
+      expect(s.getState().reasoningLevel).toBe("max");
+    });
+
+    it("ensureReasoningLevel reports a failed read and keeps the default", async () => {
+      const deps = makeDeps();
+      const failure = new Error("offline");
+      deps.api.preferences.getReasoningLevel = vi
+        .fn()
+        .mockRejectedValue(failure);
+      const s = createProfilesStore(deps);
+      await s.getState().ensureReasoningLevel();
+      expect(deps.emit).toHaveBeenCalledWith("onError", {
+        type: "storage",
+        error: failure,
+        context: "profiles:reasoning",
+      });
+      expect(s.getState().reasoningLevelLoaded).toBe(false);
+      expect(s.getState().reasoningLevel).toBe("off");
+    });
   });
 });

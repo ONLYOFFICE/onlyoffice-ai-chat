@@ -6,6 +6,7 @@ export {
   loadProvider,
   getProviderMetadata,
   getProviderName,
+  getContextWindow,
   getReasoningSupport,
   getSupportedProviderTypes,
   isValidProviderType,
@@ -13,6 +14,7 @@ export {
   unregisterProvider,
 } from "./registry";
 export type { BaseProvider, ProviderMetadata } from "./registry";
+export { contextWindowOf } from "./context-window";
 
 // The catalogue → ReasoningSupport converter, for hosts that rebuild the
 // OpenRouter / ONLYOFFICE model list themselves (the DocSpace server does).

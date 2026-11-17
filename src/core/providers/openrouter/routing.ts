@@ -75,3 +75,16 @@ export function openRouterRoutingFields(
     provider: OPENROUTER_PROVIDER_PREFERENCES,
   };
 }
+
+/**
+ * Whether an OpenRouter route is served by Anthropic — the one vendor
+ * whose models reuse a cached prefix only when the request marks it with
+ * `cache_control`. Every Claude route carries the `anthropic/` vendor
+ * prefix (`anthropic/claude-sonnet-4.5`, `anthropic/claude-opus-5`).
+ *
+ * @param model - OpenRouter route id.
+ * @returns `true` for a Claude route.
+ */
+export function isClaudeRoute(model: string): boolean {
+  return model.toLowerCase().startsWith("anthropic/");
+}
