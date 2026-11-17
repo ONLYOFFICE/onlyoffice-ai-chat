@@ -189,5 +189,10 @@
   "FolderSource": "Pasta",
   "FolderContextHint": "O chat lê os arquivos desta pasta e salva seus resultados nela",
   "ChangeFolder": "Alterar pasta",
-  "ImagePreview": "Pré-visualização da imagem"
+  "ImagePreview": "Pré-visualização da imagem",
+  "Download": "Baixar",
+  "ZoomIn": "Ampliar",
+  "ZoomOut": "Reduzir",
+  "RotateLeft": "Girar para a esquerda",
+  "RotateRight": "Girar para a direita"
 }

@@ -16,10 +16,16 @@ vi.mock("../../../../widget-config", () => ({
 
 vi.mock("../../icon-button", () => ({
   IconButton: (
-    props: React.ComponentProps<"button"> & { iconName: string }
+    props: React.ComponentProps<"button"> & {
+      iconName: string;
+      size?: number;
+      width?: number;
+      height?: number;
+      disableHover?: boolean;
+    }
   ) => {
-    const { iconName, ...rest } = props;
-    void iconName;
+    const { iconName, size, width, height, disableHover, ...rest } = props;
+    void [iconName, size, width, height, disableHover];
     return <button type="button" {...rest} />;
   },
 }));
@@ -28,7 +34,15 @@ import { ImageViewer } from "../index";
 
 const SRC = "data:image/png;base64,abc";
 
-const Harness = ({ onParentClick }: { onParentClick?: () => void }) => {
+const Harness = ({
+  onParentClick,
+  withToolbar,
+  onDownload,
+}: {
+  onParentClick?: () => void;
+  withToolbar?: boolean;
+  onDownload?: () => void;
+}) => {
   const [open, setOpen] = useState(true);
   return (
     <div onClick={onParentClick}>
@@ -38,10 +52,16 @@ const Harness = ({ onParentClick }: { onParentClick?: () => void }) => {
         title="photo.png"
         open={open}
         onOpenChange={setOpen}
+        withToolbar={withToolbar}
+        onDownload={onDownload}
       />
     </div>
   );
 };
+
+const imageTransform = () =>
+  (screen.getByTestId("image-viewer-image") as HTMLImageElement).style
+    .transform;
 
 describe("ImageViewer", () => {
   beforeEach(() => {
@@ -75,7 +95,7 @@ describe("ImageViewer", () => {
   it("closes on a backdrop click without bubbling to the React parent", () => {
     const onParentClick = vi.fn();
     render(<Harness onParentClick={onParentClick} />);
-    fireEvent.click(screen.getByTestId("image-viewer"));
+    fireEvent.click(screen.getByTestId("image-viewer-area"));
     expect(screen.getByTestId("state")).toHaveTextContent("closed");
     expect(onParentClick).not.toHaveBeenCalled();
   });
@@ -96,5 +116,94 @@ describe("ImageViewer", () => {
     mockUseWidgetConfig.mockReturnValue({ isDialogFullscreen: true });
     render(<Harness />);
     expect(screen.getByTestId("image-viewer").className).toContain("absolute");
+  });
+
+  it("has no toolbar unless asked for one", () => {
+    render(<Harness />);
+    expect(screen.queryByTestId("image-viewer-toolbar")).toBeNull();
+  });
+
+  describe("toolbar", () => {
+    it("zooms in and out by steps and shows the level", () => {
+      render(<Harness withToolbar />);
+      const level = screen.getByTestId("image-viewer-zoom-level");
+      expect(level).toHaveTextContent("100%");
+      expect(imageTransform()).toContain("scale(1)");
+
+      fireEvent.click(screen.getByTestId("image-viewer-zoom-in-button"));
+      expect(level).toHaveTextContent("125%");
+      expect(imageTransform()).toContain("scale(1.25)");
+
+      fireEvent.click(screen.getByTestId("image-viewer-zoom-out-button"));
+      fireEvent.click(screen.getByTestId("image-viewer-zoom-out-button"));
+      expect(level).toHaveTextContent("75%");
+    });
+
+    it("disables zoom out at the smallest step and zoom in at the largest", () => {
+      render(<Harness withToolbar />);
+      const zoomOut = screen.getByTestId("image-viewer-zoom-out-button");
+      const zoomIn = screen.getByTestId("image-viewer-zoom-in-button");
+      for (let i = 0; i < 5; i++) fireEvent.click(zoomOut);
+      expect(screen.getByTestId("image-viewer-zoom-level")).toHaveTextContent(
+        "25%"
+      );
+      expect(zoomOut).toBeDisabled();
+      for (let i = 0; i < 12; i++) fireEvent.click(zoomIn);
+      expect(screen.getByTestId("image-viewer-zoom-level")).toHaveTextContent(
+        "500%"
+      );
+      expect(zoomIn).toBeDisabled();
+    });
+
+    it("rotates by quarter turns both ways", () => {
+      render(<Harness withToolbar />);
+      fireEvent.click(screen.getByTestId("image-viewer-rotate-right-button"));
+      expect(imageTransform()).toContain("rotate(90deg)");
+      fireEvent.click(screen.getByTestId("image-viewer-rotate-left-button"));
+      fireEvent.click(screen.getByTestId("image-viewer-rotate-left-button"));
+      expect(imageTransform()).toContain("rotate(-90deg)");
+    });
+
+    it("pans a zoomed picture by dragging without closing the viewer", () => {
+      render(<Harness withToolbar />);
+      fireEvent.click(screen.getByTestId("image-viewer-zoom-in-button"));
+      const image = screen.getByTestId("image-viewer-image");
+      fireEvent.pointerDown(image, { button: 0, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(image, { clientX: 40, clientY: 30 });
+      fireEvent.pointerUp(image, { clientX: 40, clientY: 30 });
+      // A release outside the picture fires its click on the backdrop.
+      fireEvent.click(screen.getByTestId("image-viewer-area"));
+      expect(imageTransform()).toContain("translate(30px, 20px)");
+      expect(screen.getByTestId("state")).toHaveTextContent("open");
+    });
+
+    it("does not pan at the fitted size", () => {
+      render(<Harness withToolbar />);
+      const image = screen.getByTestId("image-viewer-image");
+      fireEvent.pointerDown(image, { button: 0, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(image, { clientX: 40, clientY: 30 });
+      expect(imageTransform()).toContain("translate(0px, 0px)");
+    });
+
+    it("downloads from the toolbar without closing or bubbling", () => {
+      const onDownload = vi.fn();
+      const onParentClick = vi.fn();
+      render(
+        <Harness
+          withToolbar
+          onDownload={onDownload}
+          onParentClick={onParentClick}
+        />
+      );
+      fireEvent.click(screen.getByTestId("image-viewer-download-button"));
+      expect(onDownload).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("state")).toHaveTextContent("open");
+      expect(onParentClick).not.toHaveBeenCalled();
+    });
+
+    it("leaves the download button out without onDownload", () => {
+      render(<Harness withToolbar />);
+      expect(screen.queryByTestId("image-viewer-download-button")).toBeNull();
+    });
   });
 });

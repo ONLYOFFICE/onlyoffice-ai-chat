@@ -9,6 +9,7 @@ import type { TAttachmentFile, TAttachmentRef } from "../../../types";
 import { Icon } from "../icon";
 import { IconButton } from "../icon-button";
 import { ImageViewer } from "../image-viewer";
+import { useHostImageViewer } from "../image-viewer/use-host-image-viewer";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 
 /**
@@ -73,6 +74,7 @@ const FileItem = ({ file, withoutClose }: FileItemProps) => {
   }, [api, ref, cachedBase64]);
   const imageSrc = cachedBase64 ?? fetchedSrc;
   const [viewerOpen, setViewerOpen] = useState(false);
+  const openInHost = useHostImageViewer();
 
   const handleDelete = () => {
     if (ref) {
@@ -124,7 +126,7 @@ const FileItem = ({ file, withoutClose }: FileItemProps) => {
               // A `withoutClose` chip opens the file through the platform on
               // click; the viewer replaces that for an image, not adds to it.
               event.stopPropagation();
-              setViewerOpen(true);
+              if (!openInHost({ src: imageSrc, title })) setViewerOpen(true);
             }}
           >
             <img

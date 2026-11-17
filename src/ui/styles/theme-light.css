@@ -166,6 +166,14 @@
   --image-viewer-close-color: #ffffff;
   --image-viewer-close-hover-background-color: #ffffff26;
   --image-viewer-close-pressed-background-color: #ffffff40;
+  --image-viewer-toolbar-background-color: #555555;
+  --image-viewer-toolbar-hover-background-color: #616161;
+  --image-viewer-toolbar-color: #ffffff;
+  --image-viewer-toolbar-separator-color: #a3a9ae;
+  --generated-image-action-color: #ffffff;
+  --generated-image-action-background-color: #00000099;
+  --generated-image-action-hover-background-color: #000000b3;
+  --generated-image-action-pressed-background-color: #000000cc;
 
   /* field container */
   --field-container-header-color: var(--text-normal);

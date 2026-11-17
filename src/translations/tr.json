@@ -189,5 +189,10 @@
   "FolderSource": "Klasör",
   "FolderContextHint": "Sohbet bu klasördeki dosyaları okur ve sonuçlarını oraya kaydeder",
   "ChangeFolder": "Klasörü değiştir",
-  "ImagePreview": "Görüntü önizlemesi"
+  "ImagePreview": "Görüntü önizlemesi",
+  "Download": "İndir",
+  "ZoomIn": "Yakınlaştır",
+  "ZoomOut": "Uzaklaştır",
+  "RotateLeft": "Sola döndür",
+  "RotateRight": "Sağa döndür"
 }

@@ -189,5 +189,10 @@
   "FolderSource": "Priečinok",
   "FolderContextHint": "Chat číta súbory tohto priečinka a ukladá doň svoje výsledky",
   "ChangeFolder": "Zmeniť priečinok",
-  "ImagePreview": "Náhľad obrázka"
+  "ImagePreview": "Náhľad obrázka",
+  "Download": "Stiahnuť",
+  "ZoomIn": "Priblížiť",
+  "ZoomOut": "Oddialiť",
+  "RotateLeft": "Otočiť doľava",
+  "RotateRight": "Otočiť doprava"
 }

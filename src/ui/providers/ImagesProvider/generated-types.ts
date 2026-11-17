@@ -72,6 +72,12 @@ export type IconName =
   | "tools"
   | "translation"
   | "unknown-format"
+  | "viewer.close"
+  | "viewer.download"
+  | "viewer.rotate-left"
+  | "viewer.rotate-right"
+  | "viewer.zoom-in"
+  | "viewer.zoom-out"
   | "visio"
   | "vision-ai"
   | "xps";

@@ -189,5 +189,10 @@
   "FolderSource": "Папка",
   "FolderContextHint": "Чат чытае файлы гэтай папкі і захоўвае ў ёй свае вынікі",
   "ChangeFolder": "Змяніць папку",
-  "ImagePreview": "Прагляд выявы"
+  "ImagePreview": "Прагляд выявы",
+  "Download": "Спампаваць",
+  "ZoomIn": "Павялічыць",
+  "ZoomOut": "Паменшыць",
+  "RotateLeft": "Павярнуць улева",
+  "RotateRight": "Павярнуць управа"
 }

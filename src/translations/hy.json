@@ -189,5 +189,10 @@
   "FolderSource": "Պանակ",
   "FolderContextHint": "Զրույցը կարդում է այս պանակի ֆայլերը և այնտեղ պահում իր արդյունքները",
   "ChangeFolder": "Փոխել պանակը",
-  "ImagePreview": "Պատկերի նախադիտում"
+  "ImagePreview": "Պատկերի նախադիտում",
+  "Download": "Ներբեռնել",
+  "ZoomIn": "Մեծացնել",
+  "ZoomOut": "Փոքրացնել",
+  "RotateLeft": "Պտտել ձախ",
+  "RotateRight": "Պտտել աջ"
 }

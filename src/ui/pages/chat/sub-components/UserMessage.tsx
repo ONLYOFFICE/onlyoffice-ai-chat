@@ -10,6 +10,7 @@ import { useComponents } from "../../../providers/ComponentsProvider";
 import { Dialog } from "../../../components/dialog";
 import { FileItem } from "../../../components/file-item";
 import { ImageViewer } from "../../../components/image-viewer";
+import { useHostImageViewer } from "../../../components/image-viewer/use-host-image-viewer";
 import { MarkdownText } from "../../../components/markdown";
 import { cn } from "../../../../shared/utils";
 import { usePlatform } from "../../../providers/PlatformProvider";
@@ -512,6 +513,7 @@ const ImagePreview = ({ item }: { item: ImageItem }) => {
 
   const src = item.inline ?? cachedBase64 ?? fetchedSrc;
   const [viewerOpen, setViewerOpen] = useState(false);
+  const openInHost = useHostImageViewer();
 
   if (!src) {
     return (
@@ -528,7 +530,9 @@ const ImagePreview = ({ item }: { item: ImageItem }) => {
         aria-label={item.title || t("ImagePreview")}
         data-testid="user-message-image-button"
         className="block h-[72px] w-[72px] shrink-0 cursor-zoom-in overflow-hidden rounded-[8px] border-none bg-transparent p-0 outline-none"
-        onClick={() => setViewerOpen(true)}
+        onClick={() => {
+          if (!openInHost({ src, title: item.title })) setViewerOpen(true);
+        }}
       >
         <img
           src={src}

@@ -189,5 +189,10 @@
   "FolderSource": "Folder",
   "FolderContextHint": "Obrolan membaca berkas di folder ini dan menyimpan hasilnya di sana",
   "ChangeFolder": "Ubah folder",
-  "ImagePreview": "Pratinjau gambar"
+  "ImagePreview": "Pratinjau gambar",
+  "Download": "Unduh",
+  "ZoomIn": "Perbesar",
+  "ZoomOut": "Perkecil",
+  "RotateLeft": "Putar ke kiri",
+  "RotateRight": "Putar ke kanan"
 }

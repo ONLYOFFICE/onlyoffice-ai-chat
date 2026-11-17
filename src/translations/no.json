@@ -189,5 +189,10 @@
   "FolderSource": "Mappe",
   "FolderContextHint": "Chatten leser filene i denne mappen og lagrer resultatene sine der",
   "ChangeFolder": "Bytt mappe",
-  "ImagePreview": "Forhåndsvisning av bilde"
+  "ImagePreview": "Forhåndsvisning av bilde",
+  "Download": "Last ned",
+  "ZoomIn": "Zoom inn",
+  "ZoomOut": "Zoom ut",
+  "RotateLeft": "Roter mot venstre",
+  "RotateRight": "Roter mot høyre"
 }

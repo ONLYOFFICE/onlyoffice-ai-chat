@@ -157,6 +157,23 @@ export interface PlatformFileOperations {
    */
   getExportFormats?(): ExportFormat[];
 
+  /**
+   * Save a picture shown in the chat — one the AI generated or a tool
+   * returned — when the user clicks its download button, in the chat or
+   * in the full-size viewer.
+   *
+   * `src` is the picture's `img` source: a `data:` URL for generated
+   * pictures, possibly a remote URL for one a provider returned by link.
+   * `defaultName` is a suggested file name whose extension matches the
+   * picture's type (`image-2026-11-17-144832.png`).
+   *
+   * Omit it to let the widget download the file through the browser (an
+   * `<a download>` click), which is enough for a browser embed. Provide it
+   * when the host's WebView ignores browser downloads or when the picture
+   * should go to the host's own storage or "Save As" dialog.
+   */
+  saveImage?(src: string, defaultName: string): Promise<void>;
+
   /** Open a file in the host editor by path */
   openFile?(path: string, name: string): void;
 }

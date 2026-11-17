@@ -189,5 +189,10 @@
   "FolderSource": "فولڈر",
   "FolderContextHint": "چیٹ اس فولڈر کی فائلیں پڑھتی ہے اور اپنے نتائج وہیں محفوظ کرتی ہے",
   "ChangeFolder": "فولڈر تبدیل کریں",
-  "ImagePreview": "تصویر کا پیش منظر"
+  "ImagePreview": "تصویر کا پیش منظر",
+  "Download": "ڈاؤن لوڈ کریں",
+  "ZoomIn": "زوم اِن",
+  "ZoomOut": "زوم آؤٹ",
+  "RotateLeft": "بائیں گھمائیں",
+  "RotateRight": "دائیں گھمائیں"
 }

@@ -189,5 +189,10 @@
   "FolderSource": "Фасцикла",
   "FolderContextHint": "Ћаскање чита датотеке ове фасцикле и тамо чува своје резултате",
   "ChangeFolder": "Промени фасциклу",
-  "ImagePreview": "Преглед слике"
+  "ImagePreview": "Преглед слике",
+  "Download": "Преузми",
+  "ZoomIn": "Увећај",
+  "ZoomOut": "Умањи",
+  "RotateLeft": "Ротирај улево",
+  "RotateRight": "Ротирај удесно"
 }

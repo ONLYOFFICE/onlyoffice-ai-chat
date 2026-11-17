@@ -189,5 +189,10 @@
   "FolderSource": "フォルダー",
   "FolderContextHint": "チャットはこのフォルダーのファイルを読み取り、結果をそこに保存します",
   "ChangeFolder": "フォルダーを変更",
-  "ImagePreview": "画像のプレビュー"
+  "ImagePreview": "画像のプレビュー",
+  "Download": "ダウンロード",
+  "ZoomIn": "拡大",
+  "ZoomOut": "縮小",
+  "RotateLeft": "左に回転",
+  "RotateRight": "右に回転"
 }

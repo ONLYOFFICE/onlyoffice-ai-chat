@@ -149,6 +149,10 @@ export interface ThemeTokens {
   "--file-items-chat-pressed-background-color"?: string;
   "--file-items-color"?: string;
   "--file-items-ext-color"?: string;
+  "--generated-image-action-background-color"?: string;
+  "--generated-image-action-color"?: string;
+  "--generated-image-action-hover-background-color"?: string;
+  "--generated-image-action-pressed-background-color"?: string;
   "--header-background-color"?: string;
   "--header-border-color"?: string;
   "--header-color"?: string;
@@ -176,6 +180,10 @@ export interface ThemeTokens {
   "--image-viewer-close-hover-background-color"?: string;
   "--image-viewer-close-pressed-background-color"?: string;
   "--image-viewer-overlay-background"?: string;
+  "--image-viewer-toolbar-background-color"?: string;
+  "--image-viewer-toolbar-color"?: string;
+  "--image-viewer-toolbar-hover-background-color"?: string;
+  "--image-viewer-toolbar-separator-color"?: string;
   "--input-active-background-color"?: string;
   "--input-active-border-color"?: string;
   "--input-background-color"?: string;

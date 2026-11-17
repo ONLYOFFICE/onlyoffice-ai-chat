@@ -189,5 +189,10 @@
   "FolderSource": "Folder",
   "FolderContextHint": "The chat reads the files of this folder and saves its results there",
   "ChangeFolder": "Change folder",
-  "ImagePreview": "Image preview"
+  "ImagePreview": "Image preview",
+  "Download": "Download",
+  "ZoomIn": "Zoom in",
+  "ZoomOut": "Zoom out",
+  "RotateLeft": "Rotate left",
+  "RotateRight": "Rotate right"
 }

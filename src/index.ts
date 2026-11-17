@@ -551,6 +551,18 @@ export type {
 } from "./ui/providers/ImagesProvider";
 
 // ---------------------------------------------------------------------------
+// Image viewer — for a host that shows chat pictures itself
+// (`WidgetConfig.onOpenImage`)
+// ---------------------------------------------------------------------------
+
+export {
+  ImageViewer,
+  type ImageViewerProps,
+  type ImageViewerRequest,
+} from "./ui/components/image-viewer";
+export { useSaveImage } from "./ui/components/image-viewer/use-save-image";
+
+// ---------------------------------------------------------------------------
 // Events / Callbacks
 // ---------------------------------------------------------------------------
 

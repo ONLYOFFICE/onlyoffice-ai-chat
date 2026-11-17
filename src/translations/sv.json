@@ -189,5 +189,10 @@
   "FolderSource": "Mapp",
   "FolderContextHint": "Chatten läser filerna i den här mappen och sparar sina resultat där",
   "ChangeFolder": "Byt mapp",
-  "ImagePreview": "Förhandsgranskning av bild"
+  "ImagePreview": "Förhandsgranskning av bild",
+  "Download": "Ladda ned",
+  "ZoomIn": "Zooma in",
+  "ZoomOut": "Zooma ut",
+  "RotateLeft": "Rotera åt vänster",
+  "RotateRight": "Rotera åt höger"
 }

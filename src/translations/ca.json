@@ -189,5 +189,10 @@
   "FolderSource": "Carpeta",
   "FolderContextHint": "El xat llegeix els fitxers d'aquesta carpeta i hi desa els resultats",
   "ChangeFolder": "Canvia la carpeta",
-  "ImagePreview": "Previsualització de la imatge"
+  "ImagePreview": "Previsualització de la imatge",
+  "Download": "Baixa",
+  "ZoomIn": "Amplia",
+  "ZoomOut": "Redueix",
+  "RotateLeft": "Gira a l'esquerra",
+  "RotateRight": "Gira a la dreta"
 }
