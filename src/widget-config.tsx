@@ -363,6 +363,17 @@ export interface WidgetConfig {
    */
   assistantActions?: AssistantAction[];
   /**
+   * A logo at the start of every assistant reply, such as the agent the
+   * chat runs on. A string is an image URL; an element (the host's own
+   * logo, a tile with initials) is drawn as is. Either sits in a box of
+   * `--chat-assistant-logo-size` (24px) with `--chat-assistant-logo-radius`
+   * (6px) corners and `--chat-assistant-logo-gap` (10px) before the reply,
+   * and is hidden from assistive technology, as the agent is named
+   * elsewhere. Unset (a chat with no agent, or its default one) → no logo,
+   * and the reply keeps the column's full width.
+   */
+  assistantLogo?: string | React.ReactElement;
+  /**
    * Extra items appended to the composer's "+" menu, in its first group
    * after the built-in file entries (the place for "Add files from …").
    * Each item is an onClick-only entry; toggles and submenus are not

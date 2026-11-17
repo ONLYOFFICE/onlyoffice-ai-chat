@@ -439,6 +439,14 @@
   --chat-assistant-message-actions-gap: 2px;
   --chat-user-message-actions-gap: 2px;
 
+  /* The logo at the start of each reply (`WidgetConfig.assistantLogo`): its
+     box, its corner radius, the gap to the reply and its offset from the top,
+     which centres the default box on the reply's first 28px line. */
+  --chat-assistant-logo-size: 24px;
+  --chat-assistant-logo-radius: 6px;
+  --chat-assistant-logo-gap: 10px;
+  --chat-assistant-logo-offset-top: 2px;
+
   /* Max height of a picture a tool returns (screenshot, chart) under its
      card. Generated images (`generate_image`) keep their own size. */
   --chat-message-tool-call-image-max-height: 300px;
