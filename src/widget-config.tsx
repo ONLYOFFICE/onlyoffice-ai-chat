@@ -5,6 +5,10 @@ import type { SystemPromptOverride } from "./core/actions";
 import type { AssistantAction } from "./ui/pages/chat/assistant-actions";
 import type { ComposerAction } from "./ui/pages/chat/composer-actions";
 import type { ComposerMenuItem } from "./ui/pages/chat/composer-menu-items";
+import type {
+  GeneratedImage,
+  GeneratedImageAction,
+} from "./ui/pages/chat/generated-image-actions";
 import type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
 import type { Suggestion } from "./ui/pages/chat/suggestions";
 import type { ModelFormValues } from "./ui/components/model-config-cards/sub-components/ModelConfigForm";
@@ -384,6 +388,22 @@ export interface WidgetConfig {
    *   A message with attachments and no text still gets a bubble.
    */
   userAttachmentsPlacement?: "above" | "inside";
+  /**
+   * Buttons in the footer of a generated image's card, after the built-in
+   * Download — such as "Save to room…". A picture the `generate_image` tool
+   * returns is drawn in a card whose footer names the file ("<name> ·
+   * generated") and offers Download; each action gets the
+   * {@link GeneratedImage} (its name, `data:` URL, stored ref and path). A
+   * throw or a rejected promise is caught and logged.
+   */
+  generatedImageActions?: GeneratedImageAction[];
+  /**
+   * Replaces the built-in Download of a generated image's card, which saves
+   * the picture through the browser under the card's file name — for a host
+   * whose web view cannot save a `data:` URL, or that downloads the stored
+   * file instead.
+   */
+  onDownloadGeneratedImage?: (image: GeneratedImage) => void | Promise<void>;
   /**
    * Extra items appended to the composer's "+" menu, in its first group
    * after the built-in file entries (the place for "Add files from …").

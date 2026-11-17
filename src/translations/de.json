@@ -193,5 +193,8 @@
   "ManageSkillSets": "Skill-Sets verwalten...",
   "ManageKnowledgeBases": "Wissensdatenbanken verwalten...",
   "ManageDataSources": "Quellen verwalten...",
-  "SkillSetsHint": "Der Assistent wählt einen Skill selbst aus. Wählen Sie einen aus, um ihn ausdrücklich zu verwenden."
+  "SkillSetsHint": "Der Assistent wählt einen Skill selbst aus. Wählen Sie einen aus, um ihn ausdrücklich zu verwenden.",
+  "Download": "Herunterladen",
+  "GeneratedImage": "Generiertes Bild",
+  "GeneratedMark": "generiert"
 }

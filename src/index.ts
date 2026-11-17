@@ -65,6 +65,11 @@ export type {
   ComposerMenuItemAction,
 } from "./ui/pages/chat/composer-menu-items";
 
+export type {
+  GeneratedImage,
+  GeneratedImageAction,
+} from "./ui/pages/chat/generated-image-actions";
+
 export type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
 
 export type { Suggestion } from "./ui/pages/chat/suggestions";

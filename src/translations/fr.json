@@ -193,5 +193,8 @@
   "ManageSkillSets": "Gérer les ensembles de compétences...",
   "ManageKnowledgeBases": "Gérer les bases de connaissances...",
   "ManageDataSources": "Gérer les sources...",
-  "SkillSetsHint": "L'assistant choisit lui-même une compétence. Choisissez-en une pour l'utiliser explicitement."
+  "SkillSetsHint": "L'assistant choisit lui-même une compétence. Choisissez-en une pour l'utiliser explicitement.",
+  "Download": "Télécharger",
+  "GeneratedImage": "Image générée",
+  "GeneratedMark": "générée"
 }

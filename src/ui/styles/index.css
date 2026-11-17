@@ -453,8 +453,14 @@
   --chat-assistant-logo-offset-top: 2px;
 
   /* Max height of a picture a tool returns (screenshot, chart) under its
-     card. Generated images (`generate_image`) keep their own size. */
+     card. Generated images (`generate_image`) have a card of their own. */
   --chat-message-tool-call-image-max-height: 300px;
+
+  /* A generated image's card: its widest, and the most the picture in it
+     may grow in height, which lets a square picture fill the default card
+     (420px less its 12px padding on each side). */
+  --chat-generated-image-card-max-width: 420px;
+  --chat-generated-image-max-height: 396px;
 
   /* Top margin of the chat-history search field (gap below the header). */
   --chat-list-search-margin-top: 8px;

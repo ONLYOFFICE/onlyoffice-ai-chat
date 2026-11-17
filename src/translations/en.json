@@ -193,5 +193,8 @@
   "ManageSkillSets": "Manage skill sets...",
   "ManageKnowledgeBases": "Manage knowledge bases...",
   "ManageDataSources": "Manage sources...",
-  "SkillSetsHint": "The assistant picks a skill itself. Choose one to use it explicitly."
+  "SkillSetsHint": "The assistant picks a skill itself. Choose one to use it explicitly.",
+  "Download": "Download",
+  "GeneratedImage": "Generated image",
+  "GeneratedMark": "generated"
 }

@@ -193,5 +193,8 @@
   "ManageSkillSets": "스킬 세트 관리...",
   "ManageKnowledgeBases": "지식 베이스 관리...",
   "ManageDataSources": "소스 관리...",
-  "SkillSetsHint": "어시스턴트가 스킬을 직접 선택합니다. 명시적으로 사용하려면 스킬을 선택하세요."
+  "SkillSetsHint": "어시스턴트가 스킬을 직접 선택합니다. 명시적으로 사용하려면 스킬을 선택하세요.",
+  "Download": "다운로드",
+  "GeneratedImage": "생성된 이미지",
+  "GeneratedMark": "생성됨"
 }
