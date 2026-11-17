@@ -94,6 +94,7 @@
   "WebSearchEngine": "Web keresőmotor",
   "SelectEngine": "Válassz motorrt",
   "EnableWebSearch": "Engedélyezd a web keresést a beállításokon belül",
+  "SetUpWebSearch": "Webes keresés beállítása...",
   "CheckInfo": "Az AI modell hibázhat. Ellenőrizd a fontos információkat.",
   "Error": "Hiba",
   "UnknownError": "Ismeretlen hiba",

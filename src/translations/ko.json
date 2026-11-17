@@ -94,6 +94,7 @@
   "WebSearchEngine": "웹 검색 엔진",
   "SelectEngine": "엔진 선택",
   "EnableWebSearch": "설정에서 웹 검색 활성화",
+  "SetUpWebSearch": "웹 검색 설정...",
   "CheckInfo": "AI 채팅은 실수를 범할 수 있습니다. 중요 정보를 확인하세요.",
   "Error": "오류",
   "UnknownError": "알 수 없는 오류",

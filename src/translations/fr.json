@@ -94,6 +94,7 @@
   "WebSearchEngine": "Moteur de recherche Web",
   "SelectEngine": "Sélectionner le moteur",
   "EnableWebSearch": "Activer la recherche Web dans les paramètres",
+  "SetUpWebSearch": "Configurer la recherche Web...",
   "CheckInfo": "Le chatbot IA peut faire des erreurs. Vérifiez les informations importantes.",
   "Error": "Erreur",
   "UnknownError": "Erreur inconnue",

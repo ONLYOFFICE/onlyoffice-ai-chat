@@ -538,6 +538,17 @@ describe("SelectModel effort row", () => {
     ]);
     expect(footer().map((i) => i.text)).toEqual(["", "Permissions"]);
   });
+
+  it("shows the current depth next to the model name", () => {
+    render(<SelectModel />);
+    expect(lastComboBoxProps.valueSuffix).toBe("ThinkingLevelMedium");
+  });
+
+  it("shows no depth for a model that cannot think", () => {
+    mockReasoningSupport = { thinks: false, canDisable: false, depths: [] };
+    render(<SelectModel />);
+    expect(lastComboBoxProps.valueSuffix).toBeUndefined();
+  });
 });
 
 describe("SelectModel locked", () => {

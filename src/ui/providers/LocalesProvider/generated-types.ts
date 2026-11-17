@@ -138,6 +138,7 @@ export type TranslationKey =
   | "SelectEngine"
   | "SelectModel"
   | "SelectProvider"
+  | "SetUpWebSearch"
   | "Settings"
   | "Summarization"
   | "TextAnalysis"

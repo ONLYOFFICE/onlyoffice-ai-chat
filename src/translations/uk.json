@@ -94,6 +94,7 @@
   "WebSearchEngine": "Пошукова система",
   "SelectEngine": "Виберіть систему",
   "EnableWebSearch": "Увімкніть web-пошук у налаштуваннях",
+  "SetUpWebSearch": "Налаштувати web-пошук...",
   "CheckInfo": "AI-чат може помилятися. Перевіряйте важливу інформацію.",
   "Error": "Помилка",
   "UnknownError": "Невідома помилка",

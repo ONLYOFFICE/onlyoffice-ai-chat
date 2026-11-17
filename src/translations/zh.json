@@ -94,6 +94,7 @@
   "WebSearchEngine": "网络搜索引擎",
   "SelectEngine": "选择引擎",
   "EnableWebSearch": "在设置中启用网络搜索",
+  "SetUpWebSearch": "设置网络搜索...",
   "CheckInfo": "AI 可能会出错。请核对重要信息。",
   "Error": "错误",
   "UnknownError": "未知错误",

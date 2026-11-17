@@ -94,6 +94,7 @@
   "WebSearchEngine": "Web-Suchmaschine",
   "SelectEngine": "Engine auswählen",
   "EnableWebSearch": "Aktivieren Sie die Websuche in den Einstellungen",
+  "SetUpWebSearch": "Websuche einrichten...",
   "CheckInfo": "KI-Chat kann Fehler machen. Überprüfen Sie wichtige Informationen.",
   "Error": "Fehler",
   "UnknownError": "Unbekannter Fehler",

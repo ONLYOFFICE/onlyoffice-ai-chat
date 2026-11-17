@@ -94,6 +94,7 @@
   "WebSearchEngine": " Web検索エンジン",
   "SelectEngine": "エンジンを選択",
   "EnableWebSearch": "設定でWeb検索を有効にする",
+  "SetUpWebSearch": "Web検索を設定...",
   "CheckInfo": " AIチャットは間違いを犯す可能性があります。重要な情報を確認してください。",
   "Error": "エラー",
   "UnknownError": "不明なエラー",

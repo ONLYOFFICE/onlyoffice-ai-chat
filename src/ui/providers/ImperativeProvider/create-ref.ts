@@ -120,8 +120,8 @@ export function createWidgetRef(
       stores.useRouter.getState().goToChat();
     },
 
-    openSettings() {
-      stores.useRouter.getState().goToSettings();
+    openSettings(tab) {
+      stores.useRouter.getState().goToSettings(tab);
     },
 
     openHistory() {

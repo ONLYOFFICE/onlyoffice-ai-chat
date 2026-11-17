@@ -83,6 +83,45 @@ describe("ComboBox", () => {
     expect(screen.getByText("Option 1")).toBeInTheDocument();
   });
 
+  it("renders the suffix right after the value, which shrinks first", () => {
+    render(
+      <ComboBox
+        value="Option 1"
+        valueSuffix="Low"
+        items={[{ text: "Option 1", onClick: vi.fn() }]}
+      />
+    );
+    const suffix = screen.getByTestId("combo-box-value-suffix");
+    expect(suffix).toHaveTextContent("Low");
+    // Both can truncate, so the trigger never outgrows its container.
+    expect(suffix).toHaveClass("min-w-0", "truncate");
+    expect(suffix).not.toHaveClass("shrink-[9999]");
+    const valueSpan = suffix.previousElementSibling;
+    expect(valueSpan).toHaveTextContent("Option 1");
+    expect(valueSpan).toHaveClass("min-w-0", "truncate", "shrink-[9999]");
+  });
+
+  it("leaves the value's shrink alone without a suffix", () => {
+    render(
+      <ComboBox
+        value="Option 1"
+        items={[{ text: "Option 1", onClick: vi.fn() }]}
+      />
+    );
+    expect(screen.getByText("Option 1")).not.toHaveClass("shrink-[9999]");
+  });
+
+  it("omits the suffix while showing the placeholder", () => {
+    render(
+      <ComboBox
+        placeholder="Select..."
+        valueSuffix="Low"
+        items={[{ text: "Option 1", onClick: vi.fn() }]}
+      />
+    );
+    expect(screen.queryByTestId("combo-box-value-suffix")).toBeNull();
+  });
+
   it("renders arrow icon", () => {
     render(<ComboBox items={[{ text: "A", onClick: vi.fn() }]} />);
     expect(screen.getByTestId("icon")).toHaveTextContent("arrow");
