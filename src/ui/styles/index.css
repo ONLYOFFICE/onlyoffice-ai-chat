@@ -414,6 +414,11 @@
      flattened to 0 in the component; this token is the other three corners. */
   --chat-user-message-border-radius: 16px;
 
+  /* An image attachment inside the bubble (`userAttachmentsPlacement:
+     "inside"`): the preview's width and the most it may grow in height. */
+  --chat-user-message-image-width: 240px;
+  --chat-user-message-image-max-height: 240px;
+
   /* Composer outer wrapper paddings (horizontal inset + bottom gap). */
   --chat-composer-wrapper-padding-x: 12px;
   --chat-composer-wrapper-padding-bottom: 4px;

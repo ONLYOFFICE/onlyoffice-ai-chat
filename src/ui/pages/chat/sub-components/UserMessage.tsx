@@ -361,6 +361,8 @@ export const UserMessage = memo(() => {
   const message = useMessage();
   const { isRTL } = useI18n();
   const { useCloudsStore } = useStores();
+  const { userAttachmentsPlacement } = useWidgetConfig();
+  const attachmentsInside = userAttachmentsPlacement === "inside";
   // The skills of the chat, so a "/name" the user called reads as a skill
   // in the sent message as it did in the draft.
   const roomSkills = useCloudsStore((s) => s.roomSkills);
@@ -375,11 +377,15 @@ export const UserMessage = memo(() => {
 
   const images: ImageItem[] = message.content
     .filter((item) => item.type === "image")
-    .map((item) => parseImageBlock(item.image));
+    .map((item) =>
+      parseImageBlock(item.image, (item as { name?: unknown }).name)
+    );
 
   const files: TAttachmentFile[] = message.content
     .filter((item) => item.type === "file")
     .map((item) => parseFileBlock(item.mimeType, item.data));
+
+  const hasAttachments = images.length > 0 || files.length > 0;
 
   // Attachment-only sends carry a text block with an empty string (see
   // `onNew`) — skip the bubble entirely rather than rendering an empty,
@@ -387,6 +393,10 @@ export const UserMessage = memo(() => {
   const hasText = message.content.some(
     (item) => item.type === "text" && item.text.trim().length > 0
   );
+
+  // Inside the bubble the attachments are part of it, so a message made of
+  // attachments alone keeps its bubble.
+  const hasBubble = hasText || (attachmentsInside && hasAttachments);
 
   return (
     <MessagePrimitive.Root asChild>
@@ -398,7 +408,7 @@ export const UserMessage = memo(() => {
         data-role="user"
         data-testid="user-message"
       >
-        {images.length > 0 || files.length > 0 ? (
+        {hasAttachments && !attachmentsInside ? (
           <div
             data-testid="user-message-attachments"
             className="col-span-full col-start-1 row-start-1 mb-[8px] overflow-x-auto"
@@ -417,7 +427,7 @@ export const UserMessage = memo(() => {
           </div>
         ) : null}
 
-        {hasText ? (
+        {hasBubble ? (
           <div
             data-testid="user-message-content"
             className={cn(
@@ -425,11 +435,42 @@ export const UserMessage = memo(() => {
               isRTL ? "rounded-bl-[0px]" : "rounded-br-[0px]"
             )}
           >
-            <SkillNamesProvider value={skillNames}>
-              <MessagePrimitive.Content
-                components={{ Text: MarkdownText, Image: () => null }}
-              />
-            </SkillNamesProvider>
+            {hasText ? (
+              <SkillNamesProvider value={skillNames}>
+                <MessagePrimitive.Content
+                  components={{ Text: MarkdownText, Image: () => null }}
+                />
+              </SkillNamesProvider>
+            ) : null}
+            {attachmentsInside && hasAttachments ? (
+              <div
+                data-testid="user-message-attachments"
+                data-placement="inside"
+                className={cn(
+                  "flex flex-col items-start gap-[8px]",
+                  hasText && "mt-[8px]"
+                )}
+              >
+                {images.map((img, i) => (
+                  <ImageAttachment
+                    key={img.refId ?? `${img.inline}-${i}`}
+                    item={img}
+                  />
+                ))}
+                {files.length > 0 ? (
+                  <div className="flex max-w-full flex-row flex-wrap gap-[8px]">
+                    {files.map((file, i) => (
+                      <FileItem
+                        key={`${file.path}-${i}`}
+                        file={file}
+                        withoutClose
+                        className={INSIDE_FILE_CHIP_CLASS}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -445,7 +486,12 @@ export const UserMessage = memo(() => {
 // Attachment block parsing (legacy inline + new ref form)
 // ---------------------------------------------------------------------------
 
-type ImageItem = { refId?: string; inline?: string };
+type ImageItem = {
+  refId?: string;
+  inline?: string;
+  /** File name: the ref's title, or the `name` of a legacy inline block. */
+  name?: string;
+};
 
 function parseRefMeta(value: unknown): {
   ref: string;
@@ -495,13 +541,20 @@ function parseFileBlock(mimeType: string, data: string): TAttachmentFile {
   }
 }
 
-function parseImageBlock(image: string): ImageItem {
+function parseImageBlock(image: string, name?: unknown): ImageItem {
   const ref = parseRefMeta(image);
-  if (ref) return { refId: ref.ref };
-  return { inline: image };
+  if (ref) return { refId: ref.ref, name: ref.title || undefined };
+  return {
+    inline: image,
+    name: typeof name === "string" && name ? name : undefined,
+  };
 }
 
-const ImagePreview = ({ item }: { item: ImageItem }) => {
+/**
+ * The picture of an image attachment: inline, from the session cache of a
+ * just-uploaded image, or read once from `storage.attachments`.
+ */
+const useImageSrc = (item: ImageItem): string | null => {
   const { api, useAttachmentsStore } = useStores();
   const cachedBase64 = useAttachmentsStore(selectImageBase64(item.refId));
   const [fetchedSrc, setFetchedSrc] = useState<string | null>(null);
@@ -519,7 +572,54 @@ const ImagePreview = ({ item }: { item: ImageItem }) => {
     };
   }, [api, item.inline, item.refId, cachedBase64]);
 
-  const src = item.inline ?? cachedBase64 ?? fetchedSrc;
+  return item.inline ?? cachedBase64 ?? fetchedSrc;
+};
+
+/**
+ * A file chip inside the bubble stands out from it as on the boards: the
+ * page background and a border, where the chip above the bubble is filled.
+ */
+const INSIDE_FILE_CHIP_CLASS = "border bg-[var(--file-items-background-color)]";
+
+/**
+ * An image inside the bubble (`userAttachmentsPlacement: "inside"`): a
+ * larger preview with its file name under it. The box keeps its size while
+ * the picture loads, so the thread does not jump when it arrives.
+ */
+const ImageAttachment = ({ item }: { item: ImageItem }) => {
+  const src = useImageSrc(item);
+  return (
+    <figure
+      data-testid="user-message-image-attachment"
+      className="m-0 flex max-w-full flex-col gap-[4px]"
+    >
+      {src ? (
+        <img
+          src={src}
+          alt={item.name ?? ""}
+          data-testid="user-message-image"
+          className="block h-auto max-h-[var(--chat-user-message-image-max-height,240px)] w-[var(--chat-user-message-image-width,240px)] max-w-full rounded-[6px] object-cover"
+        />
+      ) : (
+        <div
+          data-testid="user-message-image"
+          className="aspect-[8/5] w-[var(--chat-user-message-image-width,240px)] max-w-full rounded-[6px] bg-[var(--background-tertiary)]"
+        />
+      )}
+      {item.name ? (
+        <figcaption
+          data-testid="user-message-image-name"
+          className="max-w-[var(--chat-user-message-image-width,240px)] truncate text-fs-11 leading-[var(--lh-16)] text-[var(--text-tertiary)]"
+        >
+          {item.name}
+        </figcaption>
+      ) : null}
+    </figure>
+  );
+};
+
+const ImagePreview = ({ item }: { item: ImageItem }) => {
+  const src = useImageSrc(item);
 
   if (!src) {
     return (
