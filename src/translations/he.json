@@ -170,7 +170,6 @@
   "ChangeRooms": "שנה חדרים",
   "DisconnectRooms": "נתק חדרים",
   "DisconnectKnowledgeBases": "נתק מאגרי ידע",
-  "ConnectedSkills": "מיומנויות בצ'אט הזה",
   "NoConnectedSkills": "אין מיומנויות מחוברות לצ'אט הזה",
   "NoMatchingSkills": "אין מיומנויות שתואמות ל“{{query}}”",
   "ChatInterrupted.insufficient_funds": "התשובה נקטעה: לספק הבינה המלאכותית נגמרו הקרדיטים",
@@ -186,5 +185,13 @@
   "HideSummary": "הסתר סיכום",
   "FolderSource": "תיקייה",
   "FolderContextHint": "הצ'אט קורא את הקבצים בתיקייה זו ושומר בה את התוצאות",
-  "ChangeFolder": "שינוי תיקייה"
+  "ChangeFolder": "שינוי תיקייה",
+  "Prompts": "פרומפטים",
+  "SkillSets": "ערכות מיומנויות",
+  "KnowledgeBases": "מאגרי ידע",
+  "DataSources": "מקורות נתונים",
+  "ManageSkillSets": "ניהול ערכות מיומנויות...",
+  "ManageKnowledgeBases": "ניהול מאגרי ידע...",
+  "ManageDataSources": "ניהול מקורות...",
+  "SkillSetsHint": "העוזר בוחר מיומנות בעצמו. בחר מיומנות כדי להשתמש בה במפורש."
 }

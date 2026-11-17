@@ -170,7 +170,6 @@
   "ChangeRooms": "Ndrysho dhomat",
   "DisconnectRooms": "Shkëput dhomat",
   "DisconnectKnowledgeBases": "Shkëput bazat e njohurive",
-  "ConnectedSkills": "Aftësitë në këtë bisedë",
   "NoConnectedSkills": "Asnjë aftësi nuk është lidhur me këtë bisedë",
   "NoMatchingSkills": "Asnjë aftësi nuk përputhet me “{{query}}”",
   "ChatInterrupted.insufficient_funds": "Përgjigjja u ndërpre: ofruesit të IA-së i mbaruan kreditet",
@@ -186,5 +185,13 @@
   "HideSummary": "Fshih përmbledhjen",
   "FolderSource": "Dosje",
   "FolderContextHint": "Biseda lexon skedarët e kësaj dosjeje dhe i ruan rezultatet e saj aty",
-  "ChangeFolder": "Ndrysho dosjen"
+  "ChangeFolder": "Ndrysho dosjen",
+  "Prompts": "Prompt-et",
+  "SkillSets": "Grupet e aftësive",
+  "KnowledgeBases": "Bazat e njohurive",
+  "DataSources": "Burimet e të dhënave",
+  "ManageSkillSets": "Menaxho grupet e aftësive...",
+  "ManageKnowledgeBases": "Menaxho bazat e njohurive...",
+  "ManageDataSources": "Menaxho burimet...",
+  "SkillSetsHint": "Asistenti e zgjedh vetë aftësinë. Zgjidhni një për ta përdorur në mënyrë të qartë."
 }

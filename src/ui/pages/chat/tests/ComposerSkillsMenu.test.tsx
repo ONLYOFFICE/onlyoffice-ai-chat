@@ -6,6 +6,20 @@ import type { ConnectedRoomSkill } from "../../../../core/storage";
 let mockText = "";
 let mockRoomSkills: ConnectedRoomSkill[] = [];
 let mockDisabled: string[] = [];
+let mockSelected: { cloud: string; room: { id: string; name: string } }[] = [];
+let mockPickRooms: (() => void) | undefined;
+let mockHideDisconnect = false;
+type MockSource = { cloud: string; room: { id: string; name: string } };
+let mockKnowledge: MockSource[] = [];
+let mockDataSources: MockSource[] = [];
+let mockPickKnowledge: (() => void) | undefined;
+let mockPickFolder: (() => void) | undefined;
+let mockHideKnowledgePicker = false;
+let mockHideKnowledgeDisconnect = false;
+const mockDeselectKnowledge = vi.fn();
+const mockDeselectFolder = vi.fn();
+const mockDeselect = vi.fn();
+const mockDisconnected = vi.fn();
 const mockPick = vi.fn();
 
 vi.mock("@assistant-ui/react", () => ({
@@ -32,10 +46,35 @@ vi.mock("../../../components/tooltip", () => ({
   ),
 }));
 
+vi.mock("../../../components/icon", () => ({
+  Icon: ({ name }: { name: string }) => <i data-icon={name} />,
+}));
+
+vi.mock("../../../../widget-config", () => ({
+  useWidgetConfig: () => ({
+    onPickContextRooms: mockPickRooms,
+    onDisconnectContextRoom: mockDisconnected,
+    hideContextRoomDisconnect: mockHideDisconnect,
+    onPickKnowledgeRooms: mockPickKnowledge,
+    hideKnowledgePicker: mockHideKnowledgePicker,
+    hideKnowledgeDisconnect: mockHideKnowledgeDisconnect,
+    onPickFolderContext: mockPickFolder,
+  }),
+}));
+
 vi.mock("../../../store/context", () => ({
   useStores: () => ({
     useCloudsStore: (selector: (s: Record<string, unknown>) => unknown) =>
-      selector({ roomSkills: mockRoomSkills, disabledSkillIds: mockDisabled }),
+      selector({
+        roomSkills: mockRoomSkills,
+        disabledSkillIds: mockDisabled,
+        selectedContextFolders: mockSelected,
+        deselectContextFolder: mockDeselect,
+        selectedKnowledgeFolders: mockKnowledge,
+        deselectKnowledgeFolder: mockDeselectKnowledge,
+        selectedFolderContexts: mockDataSources,
+        deselectFolderContext: mockDeselectFolder,
+      }),
   }),
 }));
 
@@ -45,6 +84,10 @@ import {
   filterChatSkills,
   getCalledSkillNames,
   getSlashQuery,
+  groupSkillsBySet,
+  getCalledSkillIds,
+  removeLastSkillCall,
+  removeSkillCall,
   skillCommand,
 } from "../sub-components/ComposerSkillsMenu";
 
@@ -125,16 +168,69 @@ describe("filterChatSkills", () => {
 const input = document.createElement("textarea");
 document.body.appendChild(input);
 const inputRef = { current: input };
-const Menu = () => (
-  <ComposerSkillsMenu onPick={mockPick} inputRef={inputRef} />
-);
+const Menu = () => <ComposerSkillsMenu onPick={mockPick} inputRef={inputRef} />;
+
+describe("removeSkillCall", () => {
+  it("drops every call of the skill and nothing else", () => {
+    expect(removeSkillCall("/a /b /", "a")).toBe("/b /");
+    expect(removeSkillCall("x /a /a y /a", "a")).toBe("x y /a");
+    expect(removeSkillCall("/ab /a.b /", "a.b")).toBe("/ab /");
+    expect(removeSkillCall("and/a b", "a")).toBe("and/a b");
+  });
+});
+
+describe("removeLastSkillCall", () => {
+  it("drops one call, the last, and keeps the others of that name", () => {
+    expect(removeLastSkillCall("/a x /a /", "a")).toBe("/a x /");
+    expect(removeLastSkillCall("/b /", "a")).toBe("/b /");
+  });
+});
+
+describe("getCalledSkillIds", () => {
+  const twin = { ...GOLLUM, id: "9" };
+  it("ticks the picked one of several skills named alike", () => {
+    expect(
+      getCalledSkillIds([GOLLUM, twin, REPORT], new Set(["gollum"]), ["9"])
+    ).toEqual(new Set(["9"]));
+  });
+
+  it("ticks the first one when the name was typed, not picked", () => {
+    expect(
+      getCalledSkillIds([GOLLUM, twin, REPORT], new Set(["gollum"]), [])
+    ).toEqual(new Set(["2"]));
+  });
+});
+
+describe("groupSkillsBySet", () => {
+  it("groups by room, keeping the order the skills come in", () => {
+    const other = { ...GOLLUM, roomId: "11" };
+    const groups = groupSkillsBySet([REPORT, other, { ...REPORT, id: "4" }]);
+    expect(groups.map((g) => [g.roomId, g.skills.length])).toEqual([
+      ["10", 2],
+      ["11", 1],
+    ]);
+  });
+});
 
 describe("ComposerSkillsMenu", () => {
   beforeEach(() => {
     mockText = "";
     mockRoomSkills = [REPORT, GOLLUM];
     mockDisabled = [];
+    mockSelected = [{ cloud: "docspace", room: { id: "10", name: "Sales" } }];
+    mockPickRooms = undefined;
     mockPick.mockClear();
+    mockHideDisconnect = false;
+    mockDeselect.mockClear();
+    mockDisconnected.mockClear();
+    mockKnowledge = [];
+    mockDataSources = [];
+    mockPickKnowledge = undefined;
+    mockPickFolder = undefined;
+    mockHideKnowledgePicker = false;
+    mockHideKnowledgeDisconnect = false;
+    mockDeselectKnowledge.mockClear();
+    mockDeselectFolder.mockClear();
   });
 
   it("renders nothing unless the word being typed starts with a slash", () => {
@@ -143,17 +239,228 @@ describe("ComposerSkillsMenu", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("lists each skill on one line: its name, then its description", () => {
+  it("lists the skills under their skill set, with readable names", () => {
     mockText = "/";
     render(<Menu />);
-    const items = screen.getAllByTestId("composer-skills-menu-item");
-    expect(items).toHaveLength(2);
+    expect(screen.getByTestId("composer-skills-menu-title")).toHaveTextContent(
+      "SkillSets"
+    );
+    expect(screen.getByTestId("composer-skills-menu-hint")).toHaveTextContent(
+      "SkillSetsHint"
+    );
+    expect(screen.getByTestId("composer-skills-menu-set")).toHaveTextContent(
+      "Sales"
+    );
+    const names = screen
+      .getAllByTestId("composer-skills-menu-item-name")
+      .map((item) => item.textContent);
+    expect(names).toEqual(["Sales report", "Gollum"]);
+  });
+
+  it("groups the skills of several rooms and names a set the store forgot by its cloud", () => {
+    mockText = "/";
+    mockRoomSkills = [REPORT, { ...GOLLUM, roomId: "11" }];
+    render(<Menu />);
+    const sets = screen
+      .getAllByTestId("composer-skills-menu-set")
+      .map((item) => item.textContent);
+    expect(sets).toEqual(["Sales", "docspace"]);
+  });
+
+  it("folds a set on a click on its row and takes its skills off the arrows", () => {
+    mockText = "/";
+    mockRoomSkills = [REPORT, { ...GOLLUM, roomId: "11" }];
+    render(<Menu />);
+    fireEvent.click(screen.getAllByTestId("composer-skills-menu-set")[0]);
+    const names = screen
+      .getAllByTestId("composer-skills-menu-item-name")
+      .map((item) => item.textContent);
+    expect(names).toEqual(["Gollum"]);
+    act(() => {
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    expect(mockPick).toHaveBeenCalledWith("/gollum ");
+  });
+
+  it("unfolds every set while a query filters the list", () => {
+    mockText = "/";
+    const { rerender } = render(<Menu />);
+    fireEvent.click(screen.getByTestId("composer-skills-menu-set"));
+    expect(screen.queryByTestId("composer-skills-menu-item")).toBeNull();
+    mockText = "/gol";
+    rerender(<Menu />);
+    expect(screen.getAllByTestId("composer-skills-menu-item")).toHaveLength(1);
+  });
+
+  it("matches the query against the readable name too", () => {
+    mockText = "/sales";
+    render(<Menu />);
+    expect(screen.getAllByTestId("composer-skills-menu-item")).toHaveLength(1);
+  });
+
+  it("offers Manage skill sets only with a host picker, and stays open under it", () => {
+    mockText = "/";
+    const { rerender } = render(<Menu />);
+    expect(screen.queryByTestId("composer-skills-menu-manage")).toBeNull();
+    mockPickRooms = vi.fn();
+    rerender(<Menu />);
+    fireEvent.click(screen.getByTestId("composer-skills-menu-manage"));
+    expect(mockPickRooms).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
+  });
+
+  it("leaves out a sources section with nothing connected and no picker", () => {
+    mockText = "/";
+    render(<Menu />);
+    expect(screen.queryByTestId("composer-skills-menu-knowledge")).toBeNull();
     expect(
-      screen.getAllByTestId("composer-skills-menu-item-name")[0]
-    ).toHaveTextContent(/^sales-report$/);
+      screen.queryByTestId("composer-skills-menu-data-sources")
+    ).toBeNull();
+  });
+
+  it("lists the knowledge bases and disconnects one from its row, staying open", () => {
+    mockText = "/";
+    mockKnowledge = [
+      { cloud: "docspace", room: { id: "20", name: "Handbook" } },
+      { cloud: "docspace", room: { id: "21", name: "Contracts" } },
+    ];
+    render(<Menu />);
+    const rows = screen.getAllByTestId("composer-skills-menu-knowledge-item");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Handbook",
+      "Contracts",
+    ]);
+    const remove = screen.getAllByTestId(
+      "composer-skills-menu-knowledge-remove"
+    )[1];
+    expect(fireEvent.mouseDown(remove)).toBe(false);
+    fireEvent.click(remove);
+    expect(mockDeselectKnowledge).toHaveBeenCalledWith("docspace", "21");
+    expect(mockPick).not.toHaveBeenCalled();
+    expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
+    // No picker: the bases are listed, with no way to add one.
     expect(
-      screen.getAllByTestId("composer-skills-menu-item-description")[0]
-    ).toHaveTextContent("Writes the weekly sales report.");
+      screen.queryByTestId("composer-skills-menu-knowledge-manage")
+    ).toBeNull();
+  });
+
+  it("opens the host's knowledge picker, unless the picker is switched off", () => {
+    mockText = "/";
+    mockPickKnowledge = vi.fn();
+    const { rerender } = render(<Menu />);
+    fireEvent.click(
+      screen.getByTestId("composer-skills-menu-knowledge-manage")
+    );
+    expect(mockPickKnowledge).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
+    mockHideKnowledgePicker = true;
+    rerender(<Menu />);
+    expect(screen.queryByTestId("composer-skills-menu-knowledge")).toBeNull();
+  });
+
+  it("offers no way to disconnect a base the host keeps connected", () => {
+    mockText = "/";
+    mockKnowledge = [
+      { cloud: "docspace", room: { id: "20", name: "Handbook" } },
+    ];
+    mockHideKnowledgeDisconnect = true;
+    render(<Menu />);
+    expect(
+      screen.getByTestId("composer-skills-menu-knowledge-item")
+    ).toHaveTextContent("Handbook");
+    expect(
+      screen.queryByTestId("composer-skills-menu-knowledge-remove")
+    ).toBeNull();
+  });
+
+  it("lists the data sources, disconnects one and opens the host's folder picker", () => {
+    mockText = "/";
+    mockDataSources = [
+      { cloud: "docspace", room: { id: "30", name: "Reports" } },
+    ];
+    mockPickFolder = vi.fn();
+    render(<Menu />);
+    expect(
+      screen.getByTestId("composer-skills-menu-data-sources-item")
+    ).toHaveTextContent("Reports");
+    fireEvent.click(
+      screen.getByTestId("composer-skills-menu-data-sources-remove")
+    );
+    expect(mockDeselectFolder).toHaveBeenCalledWith("docspace", "30");
+    fireEvent.click(
+      screen.getByTestId("composer-skills-menu-data-sources-manage")
+    );
+    expect(mockPickFolder).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no more data sources once the chat holds the limit", () => {
+    mockText = "/";
+    mockDataSources = Array.from({ length: 20 }, (_, i) => ({
+      cloud: "docspace",
+      room: { id: String(100 + i), name: `Folder ${i}` },
+    }));
+    mockPickFolder = vi.fn();
+    render(<Menu />);
+    expect(
+      screen.getAllByTestId("composer-skills-menu-data-sources-item")
+    ).toHaveLength(20);
+    expect(
+      screen.queryByTestId("composer-skills-menu-data-sources-manage")
+    ).toBeNull();
+  });
+
+  it("narrows the sources by the query and hides their picker rows", () => {
+    mockText = "/hand";
+    mockKnowledge = [
+      { cloud: "docspace", room: { id: "20", name: "Handbook" } },
+      { cloud: "docspace", room: { id: "21", name: "Contracts" } },
+    ];
+    mockDataSources = [
+      { cloud: "docspace", room: { id: "30", name: "Reports" } },
+    ];
+    mockPickKnowledge = vi.fn();
+    mockPickFolder = vi.fn();
+    render(<Menu />);
+    expect(
+      screen.getByTestId("composer-skills-menu-knowledge-item")
+    ).toHaveTextContent("Handbook");
+    expect(
+      screen.queryByTestId("composer-skills-menu-knowledge-manage")
+    ).toBeNull();
+    expect(
+      screen.queryByTestId("composer-skills-menu-data-sources")
+    ).toBeNull();
+  });
+
+  it("keeps the sources out of the arrows' walk", () => {
+    mockText = "/";
+    mockKnowledge = [
+      { cloud: "docspace", room: { id: "20", name: "Handbook" } },
+    ];
+    render(<Menu />);
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+  });
+
+  it("disconnects a set from its row, without folding it, and drops its calls", () => {
+    mockText = "/gollum hi /";
+    render(<Menu />);
+    const remove = screen.getByTestId("composer-skills-menu-set-remove");
+    expect(fireEvent.mouseDown(remove)).toBe(false);
+    fireEvent.click(remove);
+    expect(mockDeselect).toHaveBeenCalledWith("docspace", "10");
+    expect(mockDisconnected).toHaveBeenCalledWith("docspace", "10");
+    expect(mockPick).toHaveBeenCalledWith("hi /");
+    expect(screen.getByTestId("composer-skills-menu-set")).toHaveAttribute(
+      "data-folded",
+      "false"
+    );
+  });
+
+  it("offers no way to disconnect a set the host keeps connected", () => {
+    mockText = "/";
+    mockHideDisconnect = true;
+    render(<Menu />);
+    expect(screen.queryByTestId("composer-skills-menu-set-remove")).toBeNull();
   });
 
   it("picks a skill on click, leaving the input focused", () => {
@@ -332,14 +639,54 @@ describe("ComposerSkillsMenu", () => {
     expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
   });
 
-  it("offers a second skill after the first, without the one already called", () => {
+  it("keeps a called skill listed, ticked, and offers the others", () => {
     mockText = "/gollum /";
     render(<Menu />);
-    const names = screen
-      .getAllByTestId("composer-skills-menu-item-name")
-      .map((item) => item.textContent);
-    expect(names).toEqual(["sales-report"]);
-    fireEvent.click(screen.getByTestId("composer-skills-menu-item"));
+    const items = screen.getAllByTestId("composer-skills-menu-item");
+    expect(items.map((item) => item.getAttribute("aria-checked"))).toEqual([
+      "false",
+      "true",
+    ]);
+    expect(
+      screen.getAllByTestId("composer-skills-menu-item-check")
+    ).toHaveLength(1);
+    fireEvent.click(items[0]);
     expect(mockPick).toHaveBeenCalledWith("/gollum /sales-report ");
+  });
+
+  it("takes a called skill out of the draft on a second pick, keeping the query", () => {
+    mockText = "do /gollum /sales-report it /";
+    render(<Menu />);
+    fireEvent.click(screen.getAllByTestId("composer-skills-menu-item")[1]);
+    expect(mockPick).toHaveBeenCalledWith("do /sales-report it /");
+  });
+
+  it("tells skills named alike apart by id: a pick ticks only that one", () => {
+    const twin = { ...GOLLUM, id: "9" };
+    mockRoomSkills = [GOLLUM, twin];
+    mockText = "/";
+    const { rerender } = render(<Menu />);
+    const checked = () =>
+      screen
+        .getAllByTestId("composer-skills-menu-item")
+        .map((item) => item.getAttribute("aria-checked"));
+
+    fireEvent.click(screen.getAllByTestId("composer-skills-menu-item")[1]);
+    expect(mockPick).toHaveBeenLastCalledWith("/gollum ");
+    mockText = "/gollum /";
+    rerender(<Menu />);
+    expect(checked()).toEqual(["false", "true"]);
+
+    // The other one adds a call of its own; taking one out leaves the other.
+    fireEvent.click(screen.getAllByTestId("composer-skills-menu-item")[0]);
+    expect(mockPick).toHaveBeenLastCalledWith("/gollum /gollum ");
+    mockText = "/gollum /gollum /";
+    rerender(<Menu />);
+    expect(checked()).toEqual(["true", "true"]);
+    fireEvent.click(screen.getAllByTestId("composer-skills-menu-item")[1]);
+    expect(mockPick).toHaveBeenLastCalledWith("/gollum /");
+    mockText = "/gollum /";
+    rerender(<Menu />);
+    expect(checked()).toEqual(["true", "false"]);
   });
 });

@@ -15,6 +15,7 @@ import {
   createCloudsStore,
   type CreateCloudsStoreConfig,
 } from "../create-clouds-store";
+import { FOLDER_CONTEXTS_LIMIT } from "../create-clouds-store";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -715,6 +716,69 @@ describe("createCloudsStore - knowledge base", () => {
     store.getState().clearKnowledgeFolder();
     expect(store.getState().selectedKnowledgeFolders).toEqual([]);
     expect(store.getState().selectedContextFolders[0]?.room.id).toBe("12");
+  });
+});
+
+describe("createCloudsStore - several context folders", () => {
+  const docs = { id: "1", name: "Docs" };
+  const reports = { id: "2", name: "Reports", path: "Sales/Reports" };
+
+  it("adds folders in the order picked, and keeps the first as the single folder", () => {
+    const store = makeStore();
+    store.getState().addFolderContext("docspace", docs);
+    store.getState().addFolderContext("docspace", reports);
+    expect(store.getState().selectedFolderContexts.map((f) => f.room.id)).toEqual(["1", "2"]);
+    expect(store.getState().selectedFolderContext?.room.id).toBe("1");
+  });
+
+  it("takes over a new name for a folder picked again, in place", () => {
+    const store = makeStore();
+    store.getState().addFolderContext("docspace", docs);
+    store.getState().addFolderContext("docspace", reports);
+    const before = store.getState().selectedFolderContexts;
+    store.getState().addFolderContext("docspace", docs);
+    expect(store.getState().selectedFolderContexts).toBe(before);
+
+    store.getState().addFolderContext("docspace", { id: "1", name: "Docs 2026" });
+    expect(store.getState().selectedFolderContexts.map((f) => f.room.name)).toEqual([
+      "Docs 2026",
+      "Reports",
+    ]);
+  });
+
+  it("stops at the limit", () => {
+    const store = makeStore();
+    for (let i = 0; i < FOLDER_CONTEXTS_LIMIT + 5; i++) {
+      store.getState().addFolderContext("docspace", { id: String(i), name: `F${i}` });
+    }
+    expect(store.getState().selectedFolderContexts).toHaveLength(FOLDER_CONTEXTS_LIMIT);
+
+    store.getState().selectFolderContexts(
+      "docspace",
+      Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, name: `N${i}` }))
+    );
+    expect(store.getState().selectedFolderContexts).toHaveLength(FOLDER_CONTEXTS_LIMIT);
+  });
+
+  it("replaces the set, once per folder, and removes one or all", () => {
+    const store = makeStore();
+    store.getState().selectFolderContexts("docspace", [docs, reports, docs]);
+    expect(store.getState().selectedFolderContexts.map((f) => f.room.id)).toEqual(["1", "2"]);
+
+    store.getState().deselectFolderContext("docspace", "1");
+    expect(store.getState().selectedFolderContexts.map((f) => f.room.id)).toEqual(["2"]);
+    expect(store.getState().selectedFolderContext?.room.id).toBe("2");
+
+    store.getState().clearFolderContext();
+    expect(store.getState().selectedFolderContexts).toEqual([]);
+    expect(store.getState().selectedFolderContext).toBeNull();
+  });
+
+  it("makes a folder the only one for a host that picks a single folder", () => {
+    const store = makeStore();
+    store.getState().selectFolderContexts("docspace", [docs, reports]);
+    store.getState().selectFolderContext("docspace", reports);
+    expect(store.getState().selectedFolderContexts.map((f) => f.room.id)).toEqual(["2"]);
   });
 });
 

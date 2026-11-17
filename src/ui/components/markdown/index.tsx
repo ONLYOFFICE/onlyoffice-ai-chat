@@ -29,6 +29,8 @@ import logger from "../../../shared/logger";
 import { normalizeLinkDestinations } from "./normalize-links";
 import { normalizeMathDelimiters } from "./normalize-math";
 import { markdownUrlTransform } from "./url-transform";
+import { rehypeSkillRefs, SKILL_TEXT_TAG } from "./skill-refs";
+import { SkillText } from "./SkillRefs";
 
 // Single-dollar inline math is off: model prose is full of money ("$4.60
 // million to $5.1 million") and `remark-math` would hand the span between two
@@ -85,15 +87,21 @@ const LazyMarkdownText = retryableLazy(async () => {
     import("rehype-katex"),
     import("./Markdown.utils").then((m) => m.default),
   ]);
+  // `skill-text` is the element `rehypeSkillRefs` wraps a text in; it is not
+  // an HTML tag, so the components type has no key for it.
+  const components = {
+    ...defaultComponents,
+    [SKILL_TEXT_TAG]: SkillText,
+  } as unknown as typeof defaultComponents;
   return {
     default: () => (
       <MarkdownTextPrimitive
         preprocess={preprocessMarkdown}
         remarkPlugins={[remarkGfm, [remarkMath, remarkMathOptions]]}
-        rehypePlugins={[rehypeKatex]}
+        rehypePlugins={[rehypeKatex, rehypeSkillRefs]}
         urlTransform={markdownUrlTransform}
         className="aui-md"
-        components={defaultComponents}
+        components={components}
       />
     ),
   };

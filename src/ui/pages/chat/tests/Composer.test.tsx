@@ -56,21 +56,10 @@ vi.mock("@assistant-ui/react", () => ({
   useComposerRuntime: () => mockComposerRuntime,
 }));
 
-vi.mock("../sub-components/ComposerActionRoom", () => ({
-  ComposerActionRoom: () => <div data-testid="composer-room-chip" />,
+vi.mock("../sub-components/ComposerInputHighlights", () => ({
+  ComposerInputHighlights: () => null,
 }));
-vi.mock("../sub-components/ComposerActionKnowledge", () => ({
-  ComposerActionKnowledge: () => null,
-}));
-vi.mock("../sub-components/ComposerActionFolderContext", () => ({
-  ComposerActionFolderContext: () => null,
-}));
-vi.mock("../sub-components/ComposerActionSettings", () => ({
-  ComposerActionSettings: () => null,
-}));
-vi.mock("../sub-components/ComposerActionKnowledgeSettings", () => ({
-  ComposerActionKnowledgeSettings: () => null,
-}));
+
 vi.mock("../sub-components/ComposerSkillsMenu", () => ({
   ComposerSkillsMenu: () => null,
 }));
@@ -107,7 +96,6 @@ function setupStores(overrides?: {
   hideProfilePicker?: boolean;
   entityId?: string;
   isStreamRunning?: boolean;
-  hideComposerContext?: boolean;
   composerNotice?: { title: string; blocksSending?: boolean };
 }) {
   const attachmentsState = {
@@ -140,7 +128,6 @@ function setupStores(overrides?: {
   mockUseWidgetConfig.mockReturnValue({
     hideProfilePicker: overrides?.hideProfilePicker ?? false,
     entityId: overrides?.entityId,
-    hideComposerContext: overrides?.hideComposerContext,
     composerNotice: overrides?.composerNotice,
   });
 }
@@ -211,16 +198,12 @@ describe("Composer", () => {
     expect(screen.getByTestId("composer-root")).toBeInTheDocument();
   });
 
-  it("shows the connected sources above the input by default", () => {
+  // Skills, knowledge and data sources are picked in the "+" menu; nothing
+  // sits between the attachments and the input.
+  it("has no sources row above the input", () => {
     setupStores();
     render(<Composer />);
-    expect(screen.getByTestId("composer-room-chip")).toBeInTheDocument();
-  });
-
-  it("leaves the connected sources out when the host shows them elsewhere", () => {
-    setupStores({ hideComposerContext: true });
-    render(<Composer />);
-    expect(screen.queryByTestId("composer-room-chip")).toBeNull();
+    expect(screen.queryByTestId("composer-sources")).toBeNull();
   });
 
   it("renders disclaimer text", () => {

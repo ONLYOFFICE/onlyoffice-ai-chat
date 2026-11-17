@@ -170,7 +170,6 @@
   "ChangeRooms": "Zmień pokoje",
   "DisconnectRooms": "Odłącz pokoje",
   "DisconnectKnowledgeBases": "Odłącz bazy wiedzy",
-  "ConnectedSkills": "Umiejętności w tym czacie",
   "NoConnectedSkills": "Do tego czatu nie podłączono żadnych umiejętności",
   "NoMatchingSkills": "Żadna umiejętność nie pasuje do „{{query}}”",
   "ChatInterrupted.insufficient_funds": "Odpowiedź przerwana: dostawcy AI skończyły się kredyty",
@@ -186,5 +185,13 @@
   "HideSummary": "Ukryj podsumowanie",
   "FolderSource": "Folder",
   "FolderContextHint": "Czat czyta pliki z tego folderu i zapisuje w nim swoje wyniki",
-  "ChangeFolder": "Zmień folder"
+  "ChangeFolder": "Zmień folder",
+  "Prompts": "Monity",
+  "SkillSets": "Zestawy umiejętności",
+  "KnowledgeBases": "Bazy wiedzy",
+  "DataSources": "Źródła danych",
+  "ManageSkillSets": "Zarządzaj zestawami umiejętności...",
+  "ManageKnowledgeBases": "Zarządzaj bazami wiedzy...",
+  "ManageDataSources": "Zarządzaj źródłami...",
+  "SkillSetsHint": "Asystent sam wybiera umiejętność. Wybierz jedną, aby użyć jej wprost."
 }

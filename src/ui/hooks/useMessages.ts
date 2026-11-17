@@ -191,7 +191,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   const selectedKnowledgeFolders = useCloudsStore(
     (s) => s.selectedKnowledgeFolders
   );
-  const selectedFolderContext = useCloudsStore((s) => s.selectedFolderContext);
+  const selectedFolderContexts = useCloudsStore(
+    (s) => s.selectedFolderContexts
+  );
   const roomSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
   // The round's context scope - a connected folder or room where the host
@@ -234,17 +236,19 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         : undefined,
     [selectedKnowledgeFolders]
   );
-  // The connected context folder, the same way: the reference only.
-  const folderContext = useMemo<FolderContextRef | undefined>(
+  // The connected context folders, the same way: the references only. The
+  // first also rides alone, for a host that reads a single folder.
+  const folderContexts = useMemo<FolderContextRef[] | undefined>(
     () =>
-      selectedFolderContext
-        ? {
-            cloud: selectedFolderContext.cloud,
-            id: selectedFolderContext.room.id,
-          }
+      selectedFolderContexts.length > 0
+        ? selectedFolderContexts.map((item) => ({
+            cloud: item.cloud,
+            id: item.room.id,
+          }))
         : undefined,
-    [selectedFolderContext]
+    [selectedFolderContexts]
   );
+  const folderContext = folderContexts?.[0];
 
   // Fields every request that *resumes the same thread* must carry — tool
   // approve/deny and the in-stream auto-continue paths alike. Critically this
@@ -266,6 +270,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         contextRooms,
         knowledgeRooms,
         folderContext,
+        folderContexts,
         signal: ensureAbortSignal(),
       },
     }),
@@ -281,6 +286,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       contextRooms,
       knowledgeRooms,
       folderContext,
+      folderContexts,
       ensureAbortSignal,
     ]
   );
@@ -1223,6 +1229,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         contextRooms,
         knowledgeRooms,
         folderContext,
+        folderContexts,
       },
     });
 
@@ -1488,6 +1495,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           contextRooms,
           knowledgeRooms,
           folderContext,
+          folderContexts,
         },
       });
 
@@ -1505,6 +1513,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       contextRooms,
       knowledgeRooms,
       folderContext,
+      folderContexts,
       threadId,
       truncateMessagesAfter,
       useMessageStore,

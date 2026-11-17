@@ -170,7 +170,6 @@
   "ChangeRooms": "Ubah ruangan",
   "DisconnectRooms": "Putuskan ruangan",
   "DisconnectKnowledgeBases": "Putuskan basis pengetahuan",
-  "ConnectedSkills": "Keterampilan di obrolan ini",
   "NoConnectedSkills": "Tidak ada keterampilan yang terhubung ke obrolan ini",
   "NoMatchingSkills": "Tidak ada keterampilan yang cocok dengan “{{query}}”",
   "ChatInterrupted.insufficient_funds": "Respons terputus: penyedia AI kehabisan kredit",
@@ -186,5 +185,13 @@
   "HideSummary": "Sembunyikan ringkasan",
   "FolderSource": "Folder",
   "FolderContextHint": "Obrolan membaca berkas di folder ini dan menyimpan hasilnya di sana",
-  "ChangeFolder": "Ubah folder"
+  "ChangeFolder": "Ubah folder",
+  "Prompts": "Prompt",
+  "SkillSets": "Set keterampilan",
+  "KnowledgeBases": "Basis pengetahuan",
+  "DataSources": "Sumber data",
+  "ManageSkillSets": "Kelola set keterampilan...",
+  "ManageKnowledgeBases": "Kelola basis pengetahuan...",
+  "ManageDataSources": "Kelola sumber...",
+  "SkillSetsHint": "Asisten memilih keterampilan sendiri. Pilih salah satu untuk menggunakannya secara eksplisit."
 }

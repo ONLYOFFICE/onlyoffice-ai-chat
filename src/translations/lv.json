@@ -170,7 +170,6 @@
   "ChangeRooms": "Mainīt istabas",
   "DisconnectRooms": "Atvienot istabas",
   "DisconnectKnowledgeBases": "Atvienot zināšanu bāzes",
-  "ConnectedSkills": "Prasmes šajā tērzēšanā",
   "NoConnectedSkills": "Šai tērzēšanai nav pievienota neviena prasme",
   "NoMatchingSkills": "Neviena prasme neatbilst “{{query}}”",
   "ChatInterrupted.insufficient_funds": "Atbilde pārtraukta: MI pakalpojumu sniedzējam beigušies kredīti",
@@ -186,5 +185,13 @@
   "HideSummary": "Slēpt kopsavilkumu",
   "FolderSource": "Mape",
   "FolderContextHint": "Tērzēšana lasa šīs mapes failus un saglabā tajā savus rezultātus",
-  "ChangeFolder": "Mainīt mapi"
+  "ChangeFolder": "Mainīt mapi",
+  "Prompts": "Uzvednes",
+  "SkillSets": "Prasmju kopas",
+  "KnowledgeBases": "Zināšanu bāzes",
+  "DataSources": "Datu avoti",
+  "ManageSkillSets": "Pārvaldīt prasmju kopas...",
+  "ManageKnowledgeBases": "Pārvaldīt zināšanu bāzes...",
+  "ManageDataSources": "Pārvaldīt avotus...",
+  "SkillSetsHint": "Asistents prasmi izvēlas pats. Izvēlieties prasmi, lai to izmantotu tieši."
 }

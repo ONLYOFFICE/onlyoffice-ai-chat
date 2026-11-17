@@ -170,7 +170,6 @@
   "ChangeRooms": "Ändra rum",
   "DisconnectRooms": "Koppla från rum",
   "DisconnectKnowledgeBases": "Koppla från kunskapsbaser",
-  "ConnectedSkills": "Färdigheter i den här chatten",
   "NoConnectedSkills": "Inga färdigheter är kopplade till den här chatten",
   "NoMatchingSkills": "Inga färdigheter matchar ”{{query}}”",
   "ChatInterrupted.insufficient_funds": "Svaret avbröts: AI-leverantören har slut på krediter",
@@ -186,5 +185,13 @@
   "HideSummary": "Dölj sammanfattning",
   "FolderSource": "Mapp",
   "FolderContextHint": "Chatten läser filerna i den här mappen och sparar sina resultat där",
-  "ChangeFolder": "Byt mapp"
+  "ChangeFolder": "Byt mapp",
+  "Prompts": "Promptar",
+  "SkillSets": "Färdighetsuppsättningar",
+  "KnowledgeBases": "Kunskapsbaser",
+  "DataSources": "Datakällor",
+  "ManageSkillSets": "Hantera färdighetsuppsättningar...",
+  "ManageKnowledgeBases": "Hantera kunskapsbaser...",
+  "ManageDataSources": "Hantera källor...",
+  "SkillSetsHint": "Assistenten väljer själv en färdighet. Välj en för att använda den uttryckligen."
 }

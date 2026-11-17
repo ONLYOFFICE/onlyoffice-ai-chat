@@ -170,7 +170,6 @@
   "ChangeRooms": "Thay đổi phòng",
   "DisconnectRooms": "Ngắt kết nối phòng",
   "DisconnectKnowledgeBases": "Ngắt kết nối cơ sở kiến thức",
-  "ConnectedSkills": "Kỹ năng trong cuộc trò chuyện này",
   "NoConnectedSkills": "Không có kỹ năng nào được kết nối với cuộc trò chuyện này",
   "NoMatchingSkills": "Không có kỹ năng nào khớp với “{{query}}”",
   "ChatInterrupted.insufficient_funds": "Phản hồi bị gián đoạn: nhà cung cấp AI đã hết tín dụng",
@@ -186,5 +185,13 @@
   "HideSummary": "Ẩn tóm tắt",
   "FolderSource": "Thư mục",
   "FolderContextHint": "Trò chuyện đọc các tệp trong thư mục này và lưu kết quả vào đó",
-  "ChangeFolder": "Đổi thư mục"
+  "ChangeFolder": "Đổi thư mục",
+  "Prompts": "Prompt",
+  "SkillSets": "Bộ kỹ năng",
+  "KnowledgeBases": "Cơ sở tri thức",
+  "DataSources": "Nguồn dữ liệu",
+  "ManageSkillSets": "Quản lý bộ kỹ năng...",
+  "ManageKnowledgeBases": "Quản lý cơ sở tri thức...",
+  "ManageDataSources": "Quản lý nguồn...",
+  "SkillSetsHint": "Trợ lý tự chọn kỹ năng. Hãy chọn một kỹ năng để sử dụng nó một cách rõ ràng."
 }

@@ -312,11 +312,7 @@ export const plainMarkdownComponents = {
     // match too.
     if (match === null && !text.includes("\n")) {
       return (
-        <code
-          dir="ltr"
-          className={cn("italic", className)}
-          {...props}
-        >
+        <code dir="ltr" className={cn("italic", className)} {...props}>
           {children}
         </code>
       );

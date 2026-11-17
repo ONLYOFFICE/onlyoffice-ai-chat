@@ -170,7 +170,6 @@
   "ChangeRooms": "Промени собе",
   "DisconnectRooms": "Одвоји собе",
   "DisconnectKnowledgeBases": "Одвоји базе знања",
-  "ConnectedSkills": "Вештине у овом ћаскању",
   "NoConnectedSkills": "Овом ћаскању није повезана ниједна вештина",
   "NoMatchingSkills": "Ниједна вештина не одговара „{{query}}“",
   "ChatInterrupted.insufficient_funds": "Одговор је прекинут: добављачу вештачке интелигенције су понестали кредити",
@@ -186,5 +185,13 @@
   "HideSummary": "Сакриј резиме",
   "FolderSource": "Фасцикла",
   "FolderContextHint": "Ћаскање чита датотеке ове фасцикле и тамо чува своје резултате",
-  "ChangeFolder": "Промени фасциклу"
+  "ChangeFolder": "Промени фасциклу",
+  "Prompts": "Упити",
+  "SkillSets": "Скупови вештина",
+  "KnowledgeBases": "Базе знања",
+  "DataSources": "Извори података",
+  "ManageSkillSets": "Управљање скуповима вештина...",
+  "ManageKnowledgeBases": "Управљање базама знања...",
+  "ManageDataSources": "Управљање изворима...",
+  "SkillSetsHint": "Асистент сам бира вештину. Изаберите вештину да бисте је изричито користили."
 }

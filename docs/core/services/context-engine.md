@@ -174,34 +174,38 @@ appends the room's agent instruction). The thread stays under
 
 ## A room the host connects itself (`hideContextRoomDisconnect`)
 
-A host may connect a room without the cog: `useCloudsStore.getState()
+A host may connect a room itself: `useCloudsStore.getState()
 .selectContextFolder(cloud, { id, name })` from the store bundle it built
-(headless mode), or from a component inside the widget tree. Without
-`getContextFolders` the cog never appears, so the room button is the only
-sign of the connection — and its *Disconnect room* entry would leave the
-user with no way back. `WidgetConfig.hideContextRoomDisconnect` drops that
-entry: the menu holds the skill switches alone, and a room without skills
-shows nothing at all — an empty `.ai` folder is not worth a button. `clearContextFolder()`
-remains the host's way to disconnect, for example when the user leaves the
-room.
+(headless mode), or from a component inside the widget tree. In the
+built-in Skill sets list of the `+` menu (used while
+`WidgetConfig.composerSkills` is unset) a click on a ticked room
+disconnects it, which would leave the user with no way back.
+`WidgetConfig.hideContextRoomDisconnect` makes that click do nothing.
+`clearContextFolder()` remains the host's way to disconnect, for example
+when the user leaves the room.
 
 ---
 
 ## One cloud, no cloud row (`hideContextClouds`)
 
-The menu mirrors the host's hierarchy: a row per cloud, its rooms one
-level down. A host that is a single cloud to the widget (DocSpace is its
+The built-in Skill sets list of the `+` menu mirrors the host's
+hierarchy: a row per cloud, its rooms one level down, each ticked while
+connected and switched on and off by a click. A host that is a single cloud to the widget (DocSpace is its
 own portal; `getContextFolders` returns one entry) can set
-`WidgetConfig.hideContextClouds` and the rooms are listed at the root
-under the same heading, behind a room glyph rather than the cloud. A pick still calls `selectContextFolder(cloud,
-room)` with the room's own cloud, so the room button, the skills and the
-`checked` mark work exactly as with the cloud rows.
+`WidgetConfig.hideContextClouds` and the rooms are listed at the
+submenu's first level. A pick still calls `selectContextFolder(cloud,
+room)` with the room's own cloud, so the skills and the check mark work
+exactly as with the cloud rows.
 
 ---
 
-## The menu's hint
+## A list the host builds (`composerSkills`)
 
-The context menu is headed "Add room context" with an "i" popover that
-explains what connecting a room does. `WidgetConfig.roomContextHelpUrl`
-adds a *Read more* button to it, opening the host's article in a new
-tab; without the URL the hint is text only.
+A host that wants its own rows — groups of skill sets, a "Manage…" entry,
+rooms the engine does not list — passes `WidgetConfig.composerSkills` (and
+`composerKnowledge`, `composerDataSources` for the other two submenus). The
+widget then shows those rows as they are, up to two levels deep, and
+never reads `getContextFolders` for the menu; the host connects rooms
+through the clouds store and passes `checked` to mark them.
+`WidgetConfig.roomContextHelpUrl` is no longer used: the `+` menu has no
+hint popover.

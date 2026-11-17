@@ -12,9 +12,10 @@ import {
   isSupportedImagePath,
 } from "../../../../shared/attachment-formats";
 import { useStores } from "../../../store/context";
-import { useGatedOpen } from "../../../hooks/useGatedOpen";
 import { useWidgetConfig } from "../../../../widget-config";
 import logger from "../../../../shared/logger";
+import { usePromptsMenu } from "./ComposerActionPrompts";
+import { useSourceMenus } from "./ComposerSourceMenus";
 
 // The engine resolves the web-search tools on the fly per-request, so they
 // never appear in the UI's `servers` aggregator — the composer toggle has
@@ -37,7 +38,7 @@ const ComposerActionAttachment = () => {
   const imageInputRef = React.useRef<HTMLInputElement>(null);
   const platform = usePlatform();
   const { eventBus } = useToolsContext();
-  const { useAttachmentsStore, useServersStore } = useStores();
+  const { useAttachmentsStore, useServersStore, usePromptsStore } = useStores();
 
   const addAttachmentFile = useAttachmentsStore((s) => s.addAttachmentFile);
   const addAttachmentImage = useAttachmentsStore((s) => s.addAttachmentImage);
@@ -49,10 +50,48 @@ const ComposerActionAttachment = () => {
   );
   const changeToolStatus = useServersStore((s) => s.changeToolStatus);
   const ensureServers = useServersStore((s) => s.ensureServers);
-  // The menu shows the web-search toggle: it opens once the servers and
-  // the disabled map are read.
-  const { open: isOpen, onOpenChange: onGatedOpenChange } =
-    useGatedOpen(ensureServers);
+  const ensurePrompts = usePromptsStore((s) => s.ensurePrompts);
+  // The menu opens at once. The reads it needs start on the open and none
+  // holds it shut: the web-search toggle follows the store when the servers
+  // land, and the Prompts row stays disabled until the prompts are read.
+  const promptsLoaded = usePromptsStore((s) => s.promptsLoaded);
+  const [isOpen, setIsOpen] = React.useState(false);
+  const [promptsLoading, setPromptsLoading] = React.useState(false);
+  const mounted = React.useRef(false);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const onOpenChange = React.useCallback(
+    (next: boolean) => {
+      setIsOpen(next);
+      if (!next) return;
+      void ensureServers().catch(() => undefined);
+      if (promptsLoaded) return;
+      setPromptsLoading(true);
+      void ensurePrompts()
+        .catch(() => undefined)
+        .then(() => {
+          if (mounted.current) setPromptsLoading(false);
+        });
+    },
+    [ensureServers, ensurePrompts, promptsLoaded]
+  );
+  // The menu is rendered controlled so a pick inside a flyout can close it:
+  // a flyout submenu is its own Radix root, and selecting a row there
+  // dismisses only that root.
+  const closeMenu = React.useCallback(
+    () => onOpenChange(false),
+    [onOpenChange]
+  );
+  // For the recent-files rows, built in an effect-driven read whose
+  // callback must not depend on the open state.
+  const closeMenuRef = React.useRef(closeMenu);
+  closeMenuRef.current = closeMenu;
+  const prompts = usePromptsMenu(closeMenu, promptsLoading);
+  const sources = useSourceMenus(closeMenu);
   const webSearchEnabled = useServersStore((s) => s.webSearchEnabled);
   const disabledTools = useServersStore((s) => s.disabledTools);
 
@@ -62,8 +101,6 @@ const ComposerActionAttachment = () => {
     WEB_SEARCH_TOOL_NAMES.some((n) => !webSearchDisabledNames.includes(n));
   const { composerActions, addLocalImageEnabled, attachFilesByPath } =
     useWidgetConfig();
-
-  const onOpenChange = onGatedOpenChange;
 
   const selectRecentFile = React.useCallback(
     async (path: string, type: number) => {
@@ -285,7 +322,11 @@ const ComposerActionAttachment = () => {
                     noColor
                   />
                 ),
-                onClick: () => selectRecentFile(file.path, type),
+                onClick: () => {
+                  // The flyout is a Radix root of its own: close the menu.
+                  closeMenuRef.current();
+                  void selectRecentFile(file.path, type);
+                },
               };
             });
           setRecentFiles(items);
@@ -384,8 +425,22 @@ const ComposerActionAttachment = () => {
     }
   }
 
-  if (items.length > 0) {
-    items.push({
+  // The groups of the menu, a separator between each two that have rows:
+  // the files, then what the request is built from (prompts, skills,
+  // knowledge), then the data it reads, then web search.
+  const groups: DropDownItemProps[][] = [
+    items,
+    [prompts.item, sources.skills, sources.knowledge].filter(
+      (row): row is DropDownItemProps => row !== null
+    ),
+    sources.dataSources ? [sources.dataSources] : [],
+  ];
+
+  const menuItems: DropDownItemProps[] = [];
+  for (const group of groups) {
+    if (group.length === 0) continue;
+    menuItems.push(...group);
+    menuItems.push({
       text: "",
       onClick: () => {
         // ignore
@@ -394,7 +449,7 @@ const ComposerActionAttachment = () => {
     });
   }
 
-  items.push({
+  menuItems.push({
     text: t("WebSearch"),
     "data-testid": "attachment-menu-web-search",
     onClick: () => {
@@ -480,10 +535,12 @@ const ComposerActionAttachment = () => {
       />
       <DropdownMenu
         trigger={trigger}
-        items={items}
+        items={menuItems}
+        open={isOpen}
         onOpenChange={onOpenChange}
         data-testid="attachment-menu"
       />
+      {prompts.dialogs}
     </>
   );
 };

@@ -170,7 +170,6 @@
   "ChangeRooms": "Modifier les salles",
   "DisconnectRooms": "Déconnecter les salles",
   "DisconnectKnowledgeBases": "Déconnecter les bases de connaissances",
-  "ConnectedSkills": "Compétences de ce chat",
   "NoConnectedSkills": "Aucune compétence n'est connectée à ce chat",
   "NoMatchingSkills": "Aucune compétence ne correspond à « {{query}} »",
   "ChatInterrupted.insufficient_funds": "Réponse interrompue : le fournisseur d'IA n'a plus de crédits",
@@ -186,5 +185,13 @@
   "HideSummary": "Masquer le résumé",
   "FolderSource": "Dossier",
   "FolderContextHint": "Le chat lit les fichiers de ce dossier et y enregistre ses résultats",
-  "ChangeFolder": "Changer de dossier"
+  "ChangeFolder": "Changer de dossier",
+  "Prompts": "Prompts",
+  "SkillSets": "Ensembles de compétences",
+  "KnowledgeBases": "Bases de connaissances",
+  "DataSources": "Sources de données",
+  "ManageSkillSets": "Gérer les ensembles de compétences...",
+  "ManageKnowledgeBases": "Gérer les bases de connaissances...",
+  "ManageDataSources": "Gérer les sources...",
+  "SkillSetsHint": "L'assistant choisit lui-même une compétence. Choisissez-en une pour l'utiliser explicitement."
 }

@@ -170,7 +170,6 @@
   "ChangeRooms": "Räume ändern",
   "DisconnectRooms": "Räume trennen",
   "DisconnectKnowledgeBases": "Wissensdatenbanken trennen",
-  "ConnectedSkills": "Skills in diesem Chat",
   "NoConnectedSkills": "Mit diesem Chat sind keine Skills verbunden",
   "NoMatchingSkills": "Keine Skills passen zu „{{query}}“",
   "ChatInterrupted.insufficient_funds": "Antwort unterbrochen: Der KI-Anbieter hat kein Guthaben mehr",
@@ -186,5 +185,13 @@
   "HideSummary": "Zusammenfassung ausblenden",
   "FolderSource": "Ordner",
   "FolderContextHint": "Der Chat liest die Dateien dieses Ordners und speichert seine Ergebnisse dort",
-  "ChangeFolder": "Ordner ändern"
+  "ChangeFolder": "Ordner ändern",
+  "Prompts": "Prompts",
+  "SkillSets": "Skill-Sets",
+  "KnowledgeBases": "Wissensdatenbanken",
+  "DataSources": "Datenquellen",
+  "ManageSkillSets": "Skill-Sets verwalten...",
+  "ManageKnowledgeBases": "Wissensdatenbanken verwalten...",
+  "ManageDataSources": "Quellen verwalten...",
+  "SkillSetsHint": "Der Assistent wählt einen Skill selbst aus. Wählen Sie einen aus, um ihn ausdrücklich zu verwenden."
 }

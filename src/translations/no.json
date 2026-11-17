@@ -170,7 +170,6 @@
   "ChangeRooms": "Endre rom",
   "DisconnectRooms": "Koble fra rom",
   "DisconnectKnowledgeBases": "Koble fra kunnskapsbaser",
-  "ConnectedSkills": "Ferdigheter i denne chatten",
   "NoConnectedSkills": "Ingen ferdigheter er koblet til denne chatten",
   "NoMatchingSkills": "Ingen ferdigheter samsvarer med «{{query}}»",
   "ChatInterrupted.insufficient_funds": "Svaret ble avbrutt: AI-leverandøren er tom for kreditter",
@@ -186,5 +185,13 @@
   "HideSummary": "Skjul sammendrag",
   "FolderSource": "Mappe",
   "FolderContextHint": "Chatten leser filene i denne mappen og lagrer resultatene sine der",
-  "ChangeFolder": "Bytt mappe"
+  "ChangeFolder": "Bytt mappe",
+  "Prompts": "Prompter",
+  "SkillSets": "Ferdighetssett",
+  "KnowledgeBases": "Kunnskapsbaser",
+  "DataSources": "Datakilder",
+  "ManageSkillSets": "Administrer ferdighetssett...",
+  "ManageKnowledgeBases": "Administrer kunnskapsbaser...",
+  "ManageDataSources": "Administrer kilder...",
+  "SkillSetsHint": "Assistenten velger selv en ferdighet. Velg en for å bruke den eksplisitt."
 }

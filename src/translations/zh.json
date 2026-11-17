@@ -170,7 +170,6 @@
   "ChangeRooms": "更改房间",
   "DisconnectRooms": "断开房间连接",
   "DisconnectKnowledgeBases": "断开知识库连接",
-  "ConnectedSkills": "此聊天中的技能",
   "NoConnectedSkills": "此聊天未连接任何技能",
   "NoMatchingSkills": "没有与“{{query}}”匹配的技能",
   "ChatInterrupted.insufficient_funds": "回答已中断：AI 提供商的额度已用完",
@@ -186,5 +185,13 @@
   "HideSummary": "隐藏摘要",
   "FolderSource": "文件夹",
   "FolderContextHint": "聊天会读取此文件夹中的文件并将结果保存到该文件夹",
-  "ChangeFolder": "更改文件夹"
+  "ChangeFolder": "更改文件夹",
+  "Prompts": "提示词",
+  "SkillSets": "技能集",
+  "KnowledgeBases": "知识库",
+  "DataSources": "数据源",
+  "ManageSkillSets": "管理技能集...",
+  "ManageKnowledgeBases": "管理知识库...",
+  "ManageDataSources": "管理数据源...",
+  "SkillSetsHint": "助手会自行选择技能。选择一项技能即可明确使用它。"
 }
