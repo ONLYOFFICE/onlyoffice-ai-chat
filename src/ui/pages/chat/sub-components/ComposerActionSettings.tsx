@@ -5,9 +5,11 @@ import type { DropDownItemProps } from "../../../components/dropdown-item/DropDo
 import { useStores } from "../../../store/context";
 import { useWidgetConfig } from "../../../../widget-config";
 import type { ContextFolder } from "../../../../core/storage";
+import { ComposerSourcePill } from "./ComposerSourcePill";
 
 /**
- * The composer's context picker: one row per cloud account the host reports,
+ * The empty Skills slot of the composer's sources row and its picker: one
+ * row per cloud account the host reports,
  * that account's rooms one level down — or, with `hideContextClouds`, the
  * rooms straight at the root. Attachment entries and the web-search
  * switch live in the paperclip menu next door, the reasoning "Effort" picker
@@ -15,15 +17,17 @@ import type { ContextFolder } from "../../../../core/storage";
  * so with no clouds to offer it is not rendered at all.
  */
 const ComposerActionSettings = () => {
-  const { Button, DropdownMenu, HelpButton, IconButton, TooltipIconButton } =
-    useComponents();
-  const { roomContextHelpUrl, hideContextClouds } = useWidgetConfig();
+  const { Button, DropdownMenu, HelpButton, IconButton } = useComponents();
+  const { roomContextHelpUrl, hideContextClouds, onPickContextRooms } =
+    useWidgetConfig();
   const [isOpen, setIsOpen] = React.useState(false);
   const { useCloudsStore } = useStores();
   const { t } = useI18n();
   const contextFolders = useCloudsStore((s) => s.contextFolders);
   const fetchContextFolders = useCloudsStore((s) => s.fetchContextFolders);
-  const selectedContextFolder = useCloudsStore((s) => s.selectedContextFolder);
+  const selectedContextFolders = useCloudsStore(
+    (s) => s.selectedContextFolders
+  );
   const selectContextFolder = useCloudsStore((s) => s.selectContextFolder);
   // The menu is rendered controlled so a room pick can close it: a flyout
   // submenu is its own Radix root, and selecting a row inside it dismisses
@@ -31,29 +35,61 @@ const ComposerActionSettings = () => {
 
   // Read on mount so the row is already there (or already absent) the
   // first time the menu opens, rather than popping in mid-hover.
+  // A host with its own room picker needs no list from the engine.
   React.useEffect(() => {
+    if (onPickContextRooms) return;
     void fetchContextFolders();
-  }, [fetchContextFolders]);
+  }, [fetchContextFolders, onPickContextRooms]);
 
-  // The glyph names the first level of the menu: a cloud where the rows are
-  // accounts, a room where the rooms are listed straight away.
-  const trigger = (
-    <TooltipIconButton tooltip={t("AddRoomContext")} visible={!isOpen}>
-      <IconButton
-        iconName={hideContextClouds ? "btn-room" : "btn-cloud"}
-        size={20}
-        className="cursor-pointer rounded-[4px] outline-none text-[var(--composer-settings-button-color,var(--icon-button-color))] hover:enabled:text-[var(--composer-settings-button-hover-color,var(--text-normal))]"
-        isActive={isOpen}
+  // The host picks the rooms (`onPickContextRooms`): the empty slot opens
+  // its picker, and once rooms are connected their pill's menu does.
+  if (onPickContextRooms) {
+    if (selectedContextFolders.length > 0) return null;
+    return (
+      <ComposerSourcePill
+        kind="skills"
+        label={t("InstructionsSource")}
+        empty
         data-testid="composer-settings-button"
+        onClick={() => onPickContextRooms()}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          onPickContextRooms();
+        }}
       />
-    </TooltipIconButton>
+    );
+  }
+
+  // The Skills slot of the sources row; the menu below lists the rooms
+  // still to connect. Shown empty before the first pick, as a plain "+"
+  // slot next to the connected pills after it.
+  const trigger = (
+    <ComposerSourcePill
+      kind="skills"
+      label={t("InstructionsSource")}
+      empty
+      isOpen={isOpen}
+      data-testid="composer-settings-button"
+    />
   );
 
-  // Nothing to offer, nothing to open: the cog only ever lists clouds.
-  if (contextFolders.length === 0) return null;
+  // Connected rooms show as pills of their own (ComposerActionRoom); the
+  // picker offers the rest. Nothing left to offer, nothing to open.
+  const isConnected = (cloud: string, roomId: string) =>
+    selectedContextFolders.some(
+      (item) => item.cloud === cloud && item.room.id === roomId
+    );
+  const available = contextFolders
+    .map((folder) => ({
+      ...folder,
+      rooms: folder.rooms.filter((room) => !isConnected(folder.cloud, room.id)),
+    }))
+    .filter((folder) => folder.rooms.length > 0);
+  if (available.length === 0) return null;
 
-  // Room ids are only unique within their cloud, so a row's id and the
-  // selected-match carry both halves.
+  // Room ids are only unique within their cloud, so a row's id carries
+  // both halves.
   const roomRow = (
     cloud: string,
     room: ContextFolder["rooms"][number]
@@ -63,10 +99,14 @@ const ComposerActionSettings = () => {
       : `context-room:${room.id}`,
     text: room.name,
     "data-testid": "context-menu-room",
-    icon: <IconButton iconName="btn-room" size={24} disableHover />,
-    checked:
-      selectedContextFolder?.cloud === cloud &&
-      selectedContextFolder.room.id === room.id,
+    icon: (
+      <IconButton
+        iconName="source-skills"
+        size={24}
+        color="var(--chat-source-skills-icon-color)"
+        disableHover
+      />
+    ),
     onClick: () => {
       setIsOpen(false);
       selectContextFolder(cloud, room);
@@ -79,10 +119,10 @@ const ComposerActionSettings = () => {
   // A host that is one cloud to the widget skips that level and lists the
   // rooms at the root.
   const items: DropDownItemProps[] = hideContextClouds
-    ? contextFolders.flatMap((folder) =>
+    ? available.flatMap((folder) =>
         folder.rooms.map((room) => roomRow(folder.cloud, room))
       )
-    : contextFolders.map((folder) => ({
+    : available.map((folder) => ({
         id: `context-cloud:${folder.cloud}`,
         text: folder.cloud,
         "data-testid": "context-menu-cloud",

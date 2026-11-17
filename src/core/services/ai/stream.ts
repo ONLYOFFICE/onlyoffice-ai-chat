@@ -28,6 +28,18 @@ export function hasSendableContent(message: ThreadMessageLike): boolean {
 }
 
 /**
+ * Whether a tool-call part has been answered. A provider opens a call with
+ * no `result` or with `result: ""` (Mistral), so both mean "pending"; the
+ * engine never persists an empty result (see `normalizeToolResult`), so an
+ * answered call can never read as pending again. Every pending/resolved
+ * check goes through here so the helpers cannot disagree.
+ */
+export function isToolCallSettled(part: unknown): boolean {
+  const result = (part as { result?: unknown } | null)?.result;
+  return result !== undefined && result !== null && result !== "";
+}
+
+/**
  * Drop assistant tool-call parts that never got a result — a turn the
  * user stopped while the tool was executing leaves a `tool-call` with no
  * `result` persisted in storage. Sending it as request history produces
@@ -51,7 +63,7 @@ export function stripUnresolvedToolCalls(
           c &&
           typeof c === "object" &&
           (c as { type?: string }).type === "tool-call" &&
-          (c as { result?: unknown }).result === undefined
+          !isToolCallSettled(c)
         )
     );
     return content.length === m.content.length ? m : { ...m, content };
@@ -59,20 +71,99 @@ export function stripUnresolvedToolCalls(
 }
 
 /**
- * Find the first incomplete tool-call (no `result`) in an assistant
- * message's content, or `-1` if none exists. Mirrors the legacy
- * `ChatEngine` behaviour — the model can request several tool calls
- * but the engine resolves them one at a time.
+ * Indices of every incomplete tool-call (no `result`) in an assistant
+ * message's content, in the order the model emitted them. One entry is
+ * the usual case; several means the model called tools in parallel
+ * (`AIEngineDeps.parallelToolCalls`), and the engine settles them all
+ * before the next provider round.
+ *
+ * @param message - The assistant message to scan.
+ * @returns The content indices, empty when nothing is pending.
  */
-function findPendingToolCall(message: ThreadMessageLike): number {
-  if (!Array.isArray(message.content)) return -1;
-  return message.content.findIndex(
-    (c) =>
+export function findPendingToolCalls(message: ThreadMessageLike): number[] {
+  if (!Array.isArray(message.content)) return [];
+  const pending: number[] = [];
+  message.content.forEach((c, idx) => {
+    if (
       c &&
       typeof c === "object" &&
       (c as { type?: string }).type === "tool-call" &&
-      !(c as { result?: unknown }).result
-  );
+      !isToolCallSettled(c)
+    ) {
+      pending.push(idx);
+    }
+  });
+  return pending;
+}
+
+/** One unresolved tool call of a message, with its approval verdict. */
+export type PendingToolCall = {
+  /** Index of the part inside `message.content`. */
+  idx: number;
+  /** `null` when the part carries no name. */
+  toolName: string | null;
+  /** Whether the call may run without asking — see {@link resolveAutoAllow}. */
+  autoAllow: boolean;
+};
+
+/** The scope {@link resolvePendingToolCalls} reads the permission state in. */
+export type PendingToolCallScope = {
+  /** Mirrors {@link ProcessStreamContext.entityId}. */
+  entityId?: string;
+  /** Mirrors {@link ProcessStreamContext.defaultToolPermissionMode}. */
+  defaultToolPermissionMode?: ToolPermissionMode;
+  /** The tools offered this turn; their metadata feeds the verdict. */
+  tools?: ActionArgs["tools"];
+};
+
+/**
+ * List the unresolved tool calls of an assistant message, each with the
+ * verdict of the permission mode. Whether a call skips the dialog is the
+ * mode's call (see {@link resolveAutoAllow}): under "ask" nothing does,
+ * not even a tool pinned to the persisted "always-allow" list; "auto"
+ * lets the list, `requireApproval === false` and read-only /
+ * non-destructive MCP annotations skip it; "allow" runs everything. The
+ * list is keyed per server, so the lookup composes the same
+ * `${serverType}_${toolName}` token the settings routes and the approval
+ * dialog write (DocSpace bug 84009). The permission state is read once
+ * for the whole message.
+ *
+ * @param storage - Storage the permission state is read from.
+ * @param scope - Where to read it and which tools were offered.
+ * @param message - The assistant message to scan.
+ * @returns The pending calls in emission order, empty when none.
+ */
+export async function resolvePendingToolCalls(
+  storage: StorageAdapter,
+  scope: PendingToolCallScope,
+  message: ThreadMessageLike
+): Promise<PendingToolCall[]> {
+  const indices = findPendingToolCalls(message);
+  if (indices.length === 0) return [];
+  const [allowList, mode] = await Promise.all([
+    storage.toolPrefs.readAllowAlways(scope.entityId),
+    readToolPermissionMode(
+      storage,
+      scope.entityId,
+      scope.defaultToolPermissionMode
+    ),
+  ]);
+  return indices.map((idx) => {
+    const toolName = readToolCall(message, idx)?.toolName ?? null;
+    const tool = scope.tools?.find((t) => t.name === toolName);
+    const autoAllow =
+      !!toolName &&
+      resolveAutoAllow(mode, {
+        allowListed: isAllowAlwaysListed(
+          allowList,
+          tool?.serverType,
+          toolName
+        ),
+        requireApproval: tool?.requireApproval,
+        annotations: tool?.annotations,
+      });
+    return { idx, toolName, autoAllow };
+  });
 }
 
 /**
@@ -142,10 +233,24 @@ function mergeResume(
 ): ThreadMessageLike {
   const baseContent = Array.isArray(base.content) ? base.content : [];
   const freshContent = Array.isArray(fresh.content) ? fresh.content : [];
+  // `metadata.steps` is one entry per provider round, so a resumed round
+  // appends its step after the ones the base already carries instead of
+  // replacing them; the rest of the metadata follows the fresh snapshot.
+  const baseSteps = base.metadata?.steps ?? [];
+  const freshSteps = fresh.metadata?.steps ?? [];
+  const metadata =
+    baseSteps.length > 0 || freshSteps.length > 0
+      ? {
+          ...base.metadata,
+          ...fresh.metadata,
+          steps: [...baseSteps, ...freshSteps],
+        }
+      : fresh.metadata;
   return {
     ...fresh,
     role: fresh.role ?? base.role,
     content: [...baseContent, ...freshContent],
+    ...(metadata ? { metadata } : {}),
   } as ThreadMessageLike;
 }
 
@@ -293,48 +398,20 @@ export async function* processStream(
         }
 
         if (final?.role === "assistant" && Array.isArray(final.content)) {
-          const toolIdx = findPendingToolCall(final);
-          if (toolIdx !== -1) {
+          // The first unresolved call is surfaced; with parallel calls the
+          // rest follow one at a time from `resumeChat` as each result
+          // lands, so the consumer handles every round the same way.
+          const [first] = await resolvePendingToolCalls(storage, ctx, final);
+          if (first) {
             await persistFinal(final);
-
-            const toolName = readToolCall(final, toolIdx)?.toolName ?? null;
-            const [allowList, mode] = await Promise.all([
-              storage.toolPrefs.readAllowAlways(ctx.entityId),
-              readToolPermissionMode(
-                storage,
-                ctx.entityId,
-                ctx.defaultToolPermissionMode
-              ),
-            ]);
-            // Whether the call skips the dialog is the permission mode's
-            // call (see `resolveAutoAllow`): under "ask" nothing does, not
-            // even a tool pinned to the persisted "always-allow" list;
-            // "auto" lets the list, `requireApproval === false` and
-            // read-only / non-destructive MCP annotations skip it; "allow"
-            // runs everything. The list is keyed per server, so the
-            // lookup composes the same `${serverType}_${toolName}` token the
-            // settings routes and the approval dialog write (DocSpace bug
-            // 84009).
-            const tool = ctx.tools?.find((t) => t.name === toolName);
-            const autoAllow =
-              !!toolName &&
-              resolveAutoAllow(mode, {
-                allowListed: isAllowAlwaysListed(
-                  allowList,
-                  tool?.serverType,
-                  toolName
-                ),
-                requireApproval: tool?.requireApproval,
-                annotations: tool?.annotations,
-              });
 
             yield {
               type: "tool-call-pending",
               message: withId(final),
-              idx: toolIdx,
+              idx: first.idx,
               messageId,
               threadId,
-              autoAllow,
+              autoAllow: first.autoAllow,
             };
             return;
           }

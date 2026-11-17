@@ -40,6 +40,7 @@ export async function* chat(
     model: args.profile.modelId,
     systemPrompt: baseSystem,
     tools: args.tools ? augmentToolsWithIntent(args.tools) : args.tools,
+    parallelToolCalls: args.parallelToolCalls,
     withReasoning: args.isReasoning,
     reasoningLevel: args.reasoningLevel,
     useResponsesApi: args.profile.useResponsesApi === true,

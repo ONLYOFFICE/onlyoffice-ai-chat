@@ -20,6 +20,8 @@ import { PROMPT_DIALOG_CLASS } from "./ComposerActionPrompts";
 import { useToast } from "../../../components/toast";
 import { useWidgetConfig } from "../../../../widget-config";
 import logger from "../../../../shared/logger";
+import { isCompactionMessage } from "../../../../core/actions/compaction";
+import { CompactionDivider } from "./CompactionDivider";
 
 /**
  * Upper bound for a prompt name derived from the message text. The menu
@@ -358,6 +360,10 @@ const UserActionBar = () => {
 export const UserMessage = memo(() => {
   const message = useMessage();
   const { isRTL } = useI18n();
+
+  // A compaction summary is stored with user role (it is what the model
+  // reads in place of the folded turns) but is not something the user said.
+  if (isCompactionMessage(message)) return <CompactionDivider />;
 
   const images: ImageItem[] = message.content
     .filter((item) => item.type === "image")

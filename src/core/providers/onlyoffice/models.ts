@@ -34,8 +34,11 @@ export const listModels = async (
   return response.data.map((m) => {
     // The SDK types only OpenAI's fields; the route adds OpenRouter's
     // `reasoning` object next to them.
-    const meta = (m as { reasoning?: OpenRouterReasoningMeta | null })
-      .reasoning;
+    const extra = m as {
+      reasoning?: OpenRouterReasoningMeta | null;
+      context_length?: number;
+    };
+    const meta = extra.reasoning;
     return {
       id: m.id,
       name: m.id,
@@ -44,6 +47,9 @@ export const listModels = async (
       reasoningSupport: reasoningSupportFromCatalog(meta, m.id),
       capabilities: defaultCaps,
       ...(typeof m.created === "number" ? { created: m.created } : {}),
+      ...(typeof extra.context_length === "number" && extra.context_length > 0
+        ? { contextWindow: extra.context_length }
+        : {}),
     };
   });
 };

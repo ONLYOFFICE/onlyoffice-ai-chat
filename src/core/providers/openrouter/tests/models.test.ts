@@ -212,6 +212,25 @@ describe("openrouter/models/listModels", () => {
     expect(out[2].reasoningSupport).toBeUndefined();
   });
 
+  it("carries the catalogue's context_length as contextWindow", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [
+          { id: "a", context_length: 200000 },
+          { id: "b", context_length: 0 },
+          { id: "c" },
+        ],
+      }),
+    } as unknown as Response);
+    const out = await listModels({ baseUrl: "https://x", apiKey: "sk" });
+    expect(out.map((m) => m.contextWindow)).toEqual([
+      200000,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it("requests the usage-ranked catalogue without truncating it", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,

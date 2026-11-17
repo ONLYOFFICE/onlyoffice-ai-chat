@@ -5,6 +5,11 @@ import { render, screen } from "@testing-library/react";
 const mockUseStores = vi.fn();
 const mockSend = vi.fn();
 const mockUseComposer = vi.fn();
+let mockComposerNotice: unknown = undefined;
+
+vi.mock("../../../../widget-config", () => ({
+  useWidgetConfig: () => ({ composerNotice: mockComposerNotice }),
+}));
 
 vi.mock("../../../store/context", () => ({
   useStores: () => mockUseStores(),
@@ -181,5 +186,21 @@ describe("ComposerActionSend", () => {
     mockSend.mockClear();
     screen.getByTestId("send-button").click();
     expect(mockSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables send while a composer notice blocks sending, and only then", () => {
+    setupStores({
+      isStreamRunning: false,
+      currentProfile: { id: "1", name: "GPT" },
+      text: "hello",
+    });
+    mockComposerNotice = { title: "AI paused", blocksSending: true };
+    const { unmount } = render(<ComposerActionSend />);
+    expect(screen.getByTestId("send-button")).toBeDisabled();
+    unmount();
+    mockComposerNotice = { title: "Provider out of credits" };
+    render(<ComposerActionSend />);
+    expect(screen.getByTestId("send-button")).not.toBeDisabled();
+    mockComposerNotice = undefined;
   });
 });

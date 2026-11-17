@@ -62,6 +62,7 @@ interface ProviderConstructor {
   getName(): string;
   getBaseUrl(): string;
   getReasoningSupport?(model: string): ReasoningSupport; // optional
+  getContextWindow?(model: string): number | undefined;  // optional
 }
 ```
 
@@ -72,6 +73,7 @@ interface ProviderConstructor {
 | `getName`             | UI labels |
 | `getBaseUrl`          | Form defaults in the profile editor |
 | `getReasoningSupport` | The composer's Extended thinking controls — which depths to offer for the model, whether to show the toggle at all. Optional; omitted means "thinks at every depth, can be switched off". Read synchronously through `getReasoningSupport(type, model)` from the registry. |
+| `getContextWindow`    | The engine's history compaction — the model's context window in tokens. Optional; omitted (every built-in) means the shared id-based table in [`context-window.ts`](../../../src/core/providers/context-window.ts) answers. Read synchronously through `getContextWindow(type, model)` from the registry; `undefined` means "unknown" and the engine uses its configured default. |
 
 Returning `true` from `checkProvider` means "credentials are
 valid". Returning a `TErrorData` (`{ field, message }`) tells the

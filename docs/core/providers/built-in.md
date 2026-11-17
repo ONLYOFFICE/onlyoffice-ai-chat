@@ -314,6 +314,51 @@ Behavioral notes:
 
 ---
 
+## Prompt caching
+
+Every path that can reach Claude marks the request so the model reuses
+its static prefix; the markers are pure additions, so a backend that
+does not know them sees an otherwise unchanged request.
+
+| Provider | What is sent | Where |
+| --- | --- | --- |
+| Anthropic | `cache_control: {type: "ephemeral"}` on the last tool, the `system` prompt (sent as a one-block array) and the last message's last cacheable block — three of the four breakpoints the API allows | [`anthropic/cache-control.ts`](../../../src/core/providers/anthropic/cache-control.ts) |
+| ONLYOFFICE | OpenAI-format markers on the leading `system` message and the last message that can carry one — never a `tool` message, and past an assistant turn with no text (`tool_calls` only), so a tool round keeps the history before it cached. The route fronts Claude | [`cache-control.ts`](../../../src/core/providers/cache-control.ts) |
+| OpenRouter | The same markers, on `anthropic/*` routes only. Every other upstream caches a repeated prefix on its own (OpenAI, DeepSeek, Grok, Gemini 2.5+) or turns a marker into a paid explicit write (Gemini, Qwen, GPT-5.6+), and some reject the block-array `content` the marker needs | [`openrouter/routing.ts`](../../../src/core/providers/openrouter/routing.ts) `isClaudeRoute` |
+| OpenAI | `prompt_cache_key` = the thread id (`ProviderCredentials.sessionId`) on chat completions and the Responses API, so the turns of one thread reach the machine holding the cached prefix. Sent to `api.openai.com` only: an edited base URL, an External profile based on OpenAI and the OpenAI-compatible subclasses do not send it — override `cacheKeyFields` in a subclass whose backend honours it | [`openai/index.ts`](../../../src/core/providers/openai/index.ts) |
+| External | whatever the `basedOn` provider sends (an External profile based on OpenAI sends no `prompt_cache_key`, its base URL is not OpenAI's) | — |
+| Gemini, DeepSeek, Groq, xAI, Zhipu, local servers | nothing — these cache a repeated prefix on their own | — |
+
+A one-shot action (`sendMessageSync`) marks the system prompt only:
+every call of the action shares it, while its message is sent once and a
+cache write of it, billed at a premium, would never be read back. One-shot
+calls carry no tools. The shipped action prompts are far below Claude's
+minimum cacheable size, so the marker only takes effect for a long host
+override.
+
+The chat engine sends its tool list sorted by name, so the cached prefix
+survives a source answering in a different order; a one-shot action sends
+the caller's tools as given.
+
+---
+
+## Context windows
+
+The engine's [automatic compaction](../services/ai-engine.md#automatic-compaction)
+measures a thread against the model's context window. Where it comes
+from, in order:
+
+| Source | Providers |
+| --- | --- |
+| The catalogue's `context_length`, carried as `Model.contextWindow` and copied onto the profile when it is saved | OpenRouter, ONLYOFFICE |
+| The id-based table in [`context-window.ts`](../../../src/core/providers/context-window.ts) — Claude, GPT, Gemini, Grok, DeepSeek, Mistral, GLM, Llama, Qwen, Kimi and the other open models, matched by pattern so `vendor/model` and the bare id land on the same row | every provider, for a profile saved before the field existed or whose catalogue carries no size |
+| `CompactionOptions.defaultContextWindow` (128k unless the host says otherwise) | a model in neither — typically a local server's custom model |
+
+`getContextWindow(type, model)` in the registry answers synchronously; a
+custom provider can override the table with a static `getContextWindow`.
+
+---
+
 ## Extended thinking depth
 
 Every provider receives the same provider-neutral

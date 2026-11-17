@@ -14,7 +14,7 @@ import {
   retryWhenReasoningMandatory,
 } from "../openrouter/reasoning";
 import { sourceMetadataFields } from "../../../shared/source-meta";
-import { withCacheControl } from "./cache-control";
+import { withCacheControl } from "../cache-control";
 import { onlyOfficeInfo } from "./info";
 import { listModels } from "./models";
 
@@ -58,6 +58,11 @@ const sessionHeaderCreds = (
  * heuristics; the caller sees everything the endpoint exposes.
  */
 class OnlyOfficeProvider extends OpenAIProvider {
+  /** The backend accepts `stream_options`; see {@link OpenAIProvider.requestsStreamUsage}. */
+  protected override requestsStreamUsage(): boolean {
+    return true;
+  }
+
   /**
    * Mid-conversation `system` messages are downgraded to `user`, matching
    * the generic OpenAI-compatible provider's safer wire format.
@@ -150,15 +155,14 @@ class OnlyOfficeProvider extends OpenAIProvider {
   }
 
   /**
-   * Same request as the base provider, with Anthropic-style prompt-caching
-   * breakpoints attached to the message list. The ONLYOFFICE route proxies
-   * to Claude, which reuses the static prefix (system prompt + history)
-   * only when the request marks it explicitly.
+   * Same requests as the base provider, with Anthropic-style prompt-caching
+   * breakpoints attached to the message list ({@link withCacheControl}).
+   * The ONLYOFFICE route proxies to Claude, which reuses the static prefix
+   * (system prompt + history) only when the request marks it explicitly.
+   * One-shot actions mark the system prompt alone: each action sends one
+   * static prompt that every call shares, while the message itself is
+   * never resent and a cache write of it would be billed for nothing.
    *
-   * Streaming chat only — one-shot actions (`sendMessageSync`) send a
-   * single request with no follow-up turn to reuse the cache.
-   */
-  /**
    * As on OpenRouter, a route that answers "reasoning is mandatory" to a
    * round sent with reasoning off is retried once at the standard depth —
    * the proxy forwards OpenRouter's verdict one-to-one, catalogue lies
@@ -204,7 +208,12 @@ class OnlyOfficeProvider extends OpenAIProvider {
           getOpenRouterReasoningSupport
         ),
       },
-      (reasoningLevel) => super.getCompletion({ ...params, reasoningLevel })
+      (reasoningLevel) =>
+        super.getCompletion({
+          ...params,
+          reasoningLevel,
+          messages: withCacheControl(params.messages, { lastMessage: false }),
+        })
     );
   }
 

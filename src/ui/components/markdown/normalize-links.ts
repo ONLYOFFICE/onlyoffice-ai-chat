@@ -19,19 +19,17 @@
 // fenced code (``` and ~~~, including one still open mid-stream), indented
 // code, inline code spans and `$$` math. Erring towards "code" is the safe
 // side — a link it skips just stays as the model wrote it.
+//
+// Every pass here is linear in the text. It runs on each streaming re-render
+// and again whenever the thread is opened, over model output a prompt
+// injection can shape, so a backtracking regex or a rescan per `](` lets a
+// crafted reply freeze the tab — every time the chat is reopened.
 
 const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
 const INDENTED_CODE = /^(?: {4}|\t)/;
-// Inline code (a backtick run closed by a run of the same length) and `$$`
-// math, the latter including what `normalizeMathDelimiters` produced.
-const INLINE_PROTECTED = /(`+)[\s\S]*?(?<!`)\1(?!`)|\$\$[\s\S]*?\$\$/g;
 const LOCAL_PATH =
   /^(?:\/|~[\\/]|\.{1,2}[\\/]|[A-Za-z]:[\\/]|\\\\|file:|sandbox:)/i;
 const DRIVE_PATH = /^[A-Za-z]:[\\/]/;
-// A link title after the destination: `(dest "title")` or `(dest 'title')`.
-// A trailing `(…)` is kept as part of the path: `Report (1).epub` is far more
-// common in a file link than a parenthesised title.
-const TITLE = /^([\s\S]*?)(\s+(?:"[^"\n]*"|'[^'\n]*'))$/;
 
 export function normalizeLinkDestinations(text: string): string {
   // Fast path: no inline link at all. Keeps this cheap on every streaming
@@ -101,84 +99,190 @@ function splitBlocks(text: string): Block[] {
 function rewriteProse(prose: string): string {
   let out = "";
   let from = 0;
-  for (const match of prose.matchAll(INLINE_PROTECTED)) {
-    out += rewriteLinks(prose.slice(from, match.index)) + match[0];
-    from = match.index + match[0].length;
+  for (const [start, end] of protectedRanges(prose)) {
+    out += rewriteLinks(prose.slice(from, start)) + prose.slice(start, end);
+    from = end;
   }
   return out + rewriteLinks(prose.slice(from));
 }
 
+type BacktickRun = { start: number; length: number };
+
+/**
+ * The `[start, end)` ranges of the inline code spans and `$$` math in `prose`,
+ * in order — `$$` math including what `normalizeMathDelimiters` produced.
+ *
+ * A code span opens on a backtick run and closes on the next run of exactly
+ * the same length; a run with no such partner is literal text, as in
+ * CommonMark. This was the regex `` (`+)[\s\S]*?(?<!`)\1(?!`) ``, which
+ * retried every shorter opener at every backtick and rescanned to the end
+ * each time: a few thousand stray backticks took seconds. Here each run is
+ * visited once and finds its partner through a per-length cursor.
+ */
+function protectedRanges(prose: string): Array<[number, number]> {
+  const runs: BacktickRun[] = [];
+  for (let i = 0; i < prose.length; ) {
+    if (prose[i] !== "`") {
+      i += 1;
+      continue;
+    }
+    const start = i;
+    while (prose[i] === "`") i += 1;
+    runs.push({ start, length: i - start });
+  }
+
+  const runsByLength = new Map<number, number[]>();
+  runs.forEach((run, index) => {
+    const sameLength = runsByLength.get(run.length);
+    if (sameLength) sameLength.push(index);
+    else runsByLength.set(run.length, [index]);
+  });
+  // Openers are tried in text order, so each length's cursor only moves
+  // forward and the whole search stays linear.
+  const cursors = new Map<number, number>();
+  const closerOf = (index: number): BacktickRun | undefined => {
+    const { length } = runs[index];
+    const sameLength = runsByLength.get(length) ?? [];
+    let cursor = cursors.get(length) ?? 0;
+    while (cursor < sameLength.length && sameLength[cursor] <= index) {
+      cursor += 1;
+    }
+    cursors.set(length, cursor);
+    return runs[sameLength[cursor]];
+  };
+
+  const ranges: Array<[number, number]> = [];
+  let pos = 0;
+  let run = 0;
+  let math = prose.indexOf("$$");
+  for (;;) {
+    while (run < runs.length && runs[run].start < pos) run += 1;
+    if (math !== -1 && math < pos) math = prose.indexOf("$$", pos);
+    const opener = runs[run];
+    if (math !== -1 && (!opener || math < opener.start)) {
+      const close = prose.indexOf("$$", math + 2);
+      // Any later `$$` would have closed this one, so none is left to open.
+      if (close === -1) {
+        math = -1;
+        continue;
+      }
+      ranges.push([math, close + 2]);
+      pos = close + 2;
+      continue;
+    }
+    if (!opener) break;
+    const closer = closerOf(run);
+    if (!closer) {
+      pos = opener.start + opener.length;
+      continue;
+    }
+    pos = closer.start + closer.length;
+    ranges.push([opener.start, pos]);
+  }
+  return ranges;
+}
+
 function rewriteLinks(segment: string): string {
+  if (!segment.includes("](")) return segment;
+  const { linkTextEnds, closingParens } = scanBrackets(segment);
   let out = "";
   let from = 0;
   let open = segment.indexOf("](");
   while (open !== -1) {
     const start = open + 2;
-    const end = closingParen(segment, start);
+    const end = closingParens.get(open + 1) ?? -1;
     // A `](` that closes no link text, or whose destination does not close
     // on its line (it is still streaming in, or is not a link at all), is
     // left as it is — and so are only the characters up to it: links after
     // it are still rewritten.
-    if (end !== -1 && opensLinkText(segment, open)) {
+    if (end !== -1 && linkTextEnds.has(open)) {
       out +=
         segment.slice(from, start) + wrapDestination(segment.slice(start, end));
       from = end;
     }
-    open = segment.indexOf("](", start);
+    // A `](` inside a destination already written out is part of it. Going
+    // back for it wrote that stretch a second time, and made nested
+    // `[a]([a]([a](…)))` quadratic.
+    open = segment.indexOf("](", Math.max(start, from));
   }
   return out + segment.slice(from);
 }
 
 /**
- * Whether the `]` at `close` ends link text: a matching unescaped `[` earlier
- * on the same line, counting nested brackets.
+ * One forward pass over `segment` answering both questions `rewriteLinks`
+ * asks of each `](`. `linkTextEnds` holds every `]` that ends link text — a
+ * matching unescaped `[` earlier on the same line, counting nested brackets.
+ * `closingParens` maps a `(` to the `)` that closes it on the same line,
+ * matching nested pairs so a file named `Report (1).epub` keeps its
+ * parentheses.
+ *
+ * Both used to be walks from each `](` — back to the line start, on to the
+ * line end — so a long line of `](` was quadratic.
  */
-function opensLinkText(segment: string, close: number): boolean {
-  let depth = 0;
-  for (let i = close - 1; i >= 0; i -= 1) {
+function scanBrackets(segment: string): {
+  linkTextEnds: Set<number>;
+  closingParens: Map<number, number>;
+} {
+  const linkTextEnds = new Set<number>();
+  const closingParens = new Map<number, number>();
+  const openParens: number[] = [];
+  let openBrackets = 0;
+  let slashes = 0;
+  for (let i = 0; i < segment.length; i += 1) {
     const ch = segment[i];
-    if (ch === "\n") return false;
-    if (isEscaped(segment, i)) continue;
-    if (ch === "]") depth += 1;
-    else if (ch === "[") {
-      if (depth === 0) return true;
-      depth -= 1;
+    if (ch === "\n") {
+      openParens.length = 0;
+      openBrackets = 0;
+      slashes = 0;
+      continue;
+    }
+    const escaped = slashes % 2 === 1;
+    slashes = ch === "\\" ? slashes + 1 : 0;
+    if (ch === "(") {
+      openParens.push(i);
+    } else if (ch === ")") {
+      const opener = openParens.pop();
+      if (opener !== undefined) closingParens.set(opener, i);
+    } else if (ch === "[" && !escaped) {
+      openBrackets += 1;
+    } else if (ch === "]") {
+      if (openBrackets > 0) linkTextEnds.add(i);
+      // An escaped `]` can still end link text, but it is literal to every
+      // `]` after it, so it matches no `[`.
+      if (openBrackets > 0 && !escaped) openBrackets -= 1;
     }
   }
-  return false;
-}
-
-function isEscaped(segment: string, index: number): boolean {
-  let slashes = 0;
-  for (let i = index - 1; i >= 0 && segment[i] === "\\"; i -= 1) slashes += 1;
-  return slashes % 2 === 1;
+  return { linkTextEnds, closingParens };
 }
 
 /**
- * Index of the `)` that closes a destination starting at `start`, matching
- * nested pairs so a file named `Report (1).epub` keeps its parentheses; -1
- * when the line ends first.
+ * Splits a link title off the end of a destination — `dest "title"` or
+ * `dest 'title'`, the title on one line — into the destination and the
+ * whitespace-led title; `null` when there is none. A trailing `(…)` is kept
+ * as part of the path: `Report (1).epub` is far more common in a file link
+ * than a parenthesised title.
+ *
+ * Not the regex `^([\s\S]*?)(\s+"[^"\n]*")$`: that retries the split at
+ * every character and was quadratic on a long run of spaces.
  */
-function closingParen(segment: string, start: number): number {
-  let depth = 0;
-  for (let i = start; i < segment.length; i += 1) {
-    const ch = segment[i];
-    if (ch === "\n") return -1;
-    if (ch === "(") depth += 1;
-    else if (ch === ")") {
-      if (depth === 0) return i;
-      depth -= 1;
-    }
-  }
-  return -1;
+function splitTitle(destination: string): [string, string] | null {
+  const last = destination.length - 1;
+  const quote = destination[last];
+  if (last < 1 || (quote !== '"' && quote !== "'")) return null;
+  const open = destination.lastIndexOf(quote, last - 1);
+  if (open < 1 || destination.slice(open, last).includes("\n")) return null;
+  let split = open;
+  while (split > 0 && /\s/.test(destination[split - 1])) split -= 1;
+  if (split === open) return null;
+  return [destination.slice(0, split), destination.slice(split)];
 }
 
 function wrapDestination(inner: string): string {
   const trimmed = inner.trim();
   if (trimmed.startsWith("<")) return inner;
-  const titled = TITLE.exec(trimmed);
-  const dest = titled ? titled[1].trim() : trimmed;
-  const title = titled ? titled[2] : "";
+  const titled = splitTitle(trimmed);
+  const dest = titled ? titled[0].trim() : trimmed;
+  const title = titled ? titled[1] : "";
   if (
     !/\s/.test(dest) ||
     !LOCAL_PATH.test(dest) ||
