@@ -603,7 +603,7 @@ const ImageAttachment = ({ item }: { item: ImageItem }) => {
       ) : (
         <div
           data-testid="user-message-image"
-          className="aspect-[8/5] w-[var(--chat-user-message-image-width,240px)] max-w-full rounded-[6px] bg-[var(--background-tertiary)]"
+          className="aspect-[8/5] w-[var(--chat-user-message-image-width,240px)] max-w-full rounded-[6px] bg-[var(--background-normal)]"
         />
       )}
       {item.name ? (
