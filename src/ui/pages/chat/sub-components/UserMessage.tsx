@@ -22,6 +22,10 @@ import { useWidgetConfig } from "../../../../widget-config";
 import logger from "../../../../shared/logger";
 import { isCompactionMessage } from "../../../../core/actions/compaction";
 import { CompactionDivider } from "./CompactionDivider";
+import {
+  HIDDEN_UNTIL_HOVER_CLASS,
+  MESSAGE_HOVER_GROUP_CLASS,
+} from "./message-actions-reveal";
 
 /**
  * Upper bound for a prompt name derived from the message text. The menu
@@ -263,7 +267,12 @@ const UserActionBar = () => {
     <>
       <ActionBarPrimitive.Root
         data-testid="user-message-actions"
-        className="col-start-2 mt-[4px] flex justify-end gap-[var(--chat-user-message-actions-gap,2px)]"
+        // Shown on hover; kept up while the "more" menu is open, since that
+        // menu renders in a portal and the pointer leaves the message for it.
+        className={cn(
+          "col-start-2 mt-[4px] flex justify-end gap-[var(--chat-user-message-actions-gap,2px)]",
+          !isOpen && HIDDEN_UNTIL_HOVER_CLASS
+        )}
       >
         <TooltipIconButton
           tooltip={copied ? t("Copied") : t("CopyToClipboard")}
@@ -392,7 +401,10 @@ export const UserMessage = memo(() => {
     <MessagePrimitive.Root asChild>
       <motion.div
         dir={isRTL ? "rtl" : "ltr"}
-        className="mx-auto grid w-full max-w-[var(--thread-max-width)] auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] gap-y-1 px-[var(--thread-padding-x)] py-[8px] first:pt-[12px] [&:where(>*)]:col-start-2"
+        className={cn(
+          MESSAGE_HOVER_GROUP_CLASS,
+          "mx-auto grid w-full max-w-[var(--thread-max-width)] auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] gap-y-1 px-[var(--thread-padding-x)] py-[8px] first:pt-[12px] [&:where(>*)]:col-start-2"
+        )}
         initial={{ y: 5, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         data-role="user"
