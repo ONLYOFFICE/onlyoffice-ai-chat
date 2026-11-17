@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { useI18n } from "../../providers/LocalesProvider";
 import { useComponents } from "../../providers/ComponentsProvider";
 import { useStores } from "../../store/context";
+import type { SettingsTab } from "../../store";
 import { useWidgetConfig } from "../../../widget-config";
 import logger from "../../../shared/logger";
 import useEnsureProfiles from "../../hooks/useEnsureProfiles";
@@ -27,6 +28,19 @@ interface SettingsProps {
   webSearchSaveMode?: "blur" | "button";
 }
 
+// Keyed by the union, so a tab added to `SettingsTab` fails to compile here
+// until it is listed.
+const SETTINGS_TABS: Record<SettingsTab, true> = {
+  "ai-settings": true,
+  "model-assignment": true,
+  "mcp-servers": true,
+  "web-search": true,
+};
+
+// `Tabs` is a host-overridable primitive that reports plain strings.
+const isSettingsTab = (value: string): value is SettingsTab =>
+  Object.hasOwn(SETTINGS_TABS, value);
+
 const Settings = ({
   hideHeader,
   noPadding,
@@ -50,7 +64,7 @@ const Settings = ({
   const requestedTab = useRouter((s) => s.requestedSettingsTab);
   const requestSettingsTab = useRouter((s) => s.requestSettingsTab);
 
-  const [activeTab, setActiveTab] = useState<string>(
+  const [activeTab, setActiveTab] = useState<SettingsTab>(
     requestedTab ?? "ai-settings"
   );
 
@@ -60,7 +74,7 @@ const Settings = ({
   } as CSSProperties;
 
   const handleTabChange = useCallback(
-    async (next: string) => {
+    async (next: SettingsTab) => {
       const leavingMcp = activeTab === "mcp-servers" && next !== "mcp-servers";
       // Offer the host a chance to confirm discarding unsaved MCP edits.
       if (leavingMcp && mcpConfigDirty && onDiscardMcpChanges) {
@@ -107,7 +121,9 @@ const Settings = ({
         <Tabs
           data-testid="settings"
           value={activeTab}
-          onValueChange={handleTabChange}
+          onValueChange={(value) => {
+            if (isSettingsTab(value)) void handleTabChange(value);
+          }}
           listClassName="[padding-inline:var(--ai-settings-tabs-list-padding)]"
           contentClassName="[padding-inline:var(--ai-settings-tabs-content-padding)] [padding-bottom:var(--ai-settings-tabs-content-padding)]"
           items={[
