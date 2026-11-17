@@ -29,6 +29,7 @@ import { Suggestions } from "./sub-components/Suggestions";
 import { SuggestionsHeader } from "./sub-components/SuggestionsHeader";
 import { OlderMessages } from "./sub-components/OlderMessages";
 import { PreserveScrollOnHide } from "./sub-components/PreserveScrollOnHide";
+import { FollowImageLoads } from "./sub-components/FollowImageLoads";
 import { UserMessage } from "./sub-components/UserMessage";
 import { useChatDropAttachments } from "./useChatDropAttachments";
 
@@ -166,6 +167,10 @@ const ThreadInner = memo(() => {
               {/* Keeps the reading position when a host hides the chat
                   with `display: none` — see `PreserveScrollOnHide`. */}
               <PreserveScrollOnHide viewportRef={viewportRef} />
+
+              {/* Keeps a following reader at the end when a picture loads
+                  and grows the thread — see `FollowImageLoads`. */}
+              <FollowImageLoads viewportRef={viewportRef} />
 
               <ThreadPrimitive.Messages
                 components={{
