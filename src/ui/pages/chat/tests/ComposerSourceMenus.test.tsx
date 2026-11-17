@@ -400,6 +400,15 @@ describe("useSourceMenus", () => {
       expect((await renderMenus()).dataSources).toBeNull();
     });
 
+    it("carries the sliders icon, whatever builds the list", async () => {
+      const builtIn = await renderMenus({ onPickFolderContext: vi.fn() });
+      expect(builtIn.dataSources?.icon).toBe("btn-settings");
+      const fromHost = await renderMenus({
+        composerDataSources: [{ id: "a", text: "Reports" }],
+      });
+      expect(fromHost.dataSources?.icon).toBe("btn-settings");
+    });
+
     it("opens the host's folder picker from the row", async () => {
       const onPickFolderContext = vi.fn();
       const { dataSources } = await renderMenus({ onPickFolderContext });
