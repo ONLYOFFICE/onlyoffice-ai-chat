@@ -29,6 +29,7 @@
 
 ### Fixed
 
+- "Save AI prompt" on a user's message is in sentence case, like "Save AI prompt to folder" under it (also in Indonesian, Turkish and Vietnamese).
 - The title of a conversation started with an attached file arrives with the reply, as for one started with text. The title request was sent the hydrated message, the whole document or picture, so it lost the race with the reply and the thread stayed "New chat" until the next read of the thread list. It is now built from the message text and one `[attached file: <name>]` / `[attached image: <name>]` line per attachment (`toTitleMessage` in `core/actions/attachment-resolution`), and starts before the attachments are read for the chat request.
 - The composer's "+" menu opens at once: the Prompts row, and the built-in Skill sets and Knowledge bases rows, are disabled and open nothing while their data is being read (new `disabled` on a dropdown row), instead of the whole menu waiting.
 - A click on a menu row that opens a flyout (Prompts, Skill sets, Effort, Permissions, "Export to…") opens the flyout instead of closing the whole menu; a recent file picked in its flyout closes the "+" menu.
