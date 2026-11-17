@@ -93,7 +93,6 @@
   "WebSearchDescription": "Vincule un motor de búsqueda web para mejorar los chats de IA con información en tiempo real.",
   "WebSearchEngine": "Motor de búsqueda web",
   "SelectEngine": "Seleccionar motor",
-  "EnableWebSearch": "Habilite la búsqueda web en la configuración",
   "SetUpWebSearch": "Configurar la búsqueda web...",
   "CheckInfo": "El Chat de IA puede cometer errores. Compruebe la información importante.",
   "Error": "Error",

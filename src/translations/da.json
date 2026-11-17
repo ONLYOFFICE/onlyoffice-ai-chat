@@ -93,7 +93,6 @@
   "WebSearchDescription": "Tilknyt en websøgemaskine for at forbedre AI Chat med realtidsoplysninger fra internettet.",
   "WebSearchEngine": "Websøgemaskine",
   "SelectEngine": "Vælg søgemaskine",
-  "EnableWebSearch": "Tillad websøgning i indstillinger",
   "SetUpWebSearch": "Konfigurer websøgning...",
   "CheckInfo": "AI-chat kan begå fejl. Tjek vigtige oplysninger.",
   "Error": "Fejl",

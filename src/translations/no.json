@@ -93,7 +93,6 @@
   "WebSearchDescription": "Koble til et nettsøk for å gi AI Chat tilgang til sanntidsinformasjon fra internett.",
   "WebSearchEngine": "Nettsøkemotor",
   "SelectEngine": "Velg motor",
-  "EnableWebSearch": "Aktiver nettsøk i innstillinger",
   "SetUpWebSearch": "Konfigurer nettsøk...",
   "CheckInfo": "KI-chat kan ta feil. Kontroller viktig informasjon.",
   "Error": "Feil",

@@ -71,7 +71,6 @@ export type TranslationKey =
   | "EditAIPrompt"
   | "EditConfiguration"
   | "Effort"
-  | "EnableWebSearch"
   | "EnterKey"
   | "EnterModelConfigTooltip"
   | "EnterName"
