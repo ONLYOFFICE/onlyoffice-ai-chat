@@ -386,6 +386,34 @@ describe("ComposerActionAttachment", () => {
     expect(menu.getAttribute("data-align")).toBe("start");
   });
 
+  it("draws its rows taller and semibold, and the lists it opens lower", () => {
+    mockSourceMenus = {
+      skills: {
+        id: "skills",
+        text: "SkillSets",
+        subMenu: [
+          { id: "set", text: "Legal", subMenu: [{ id: "s", text: "Summary" }] },
+        ],
+      } as MockRow,
+      knowledge: null,
+      dataSources: null,
+    };
+    render(<ComposerActionAttachment />);
+    expect(
+      screen.getByTestId("dropdown-menu").getAttribute("data-content-class")
+    ).toContain("--composer-menu-item-height");
+    type Row = MockRow & { subMenu?: Row[]; subMenuClassName?: string };
+    const skills = (mockDropdownItems as Row[]).find((r) => r.id === "skills");
+    expect(skills?.subMenuClassName).toContain(
+      "--composer-submenu-item-height"
+    );
+    expect(skills?.subMenu?.[0].subMenuClassName).toContain(
+      "--composer-submenu-item-height"
+    );
+    const webSearch = (mockDropdownItems as Row[]).at(-1);
+    expect(webSearch?.subMenuClassName).toBeUndefined();
+  });
+
   it("keeps the menu non-modal, so a click in the input lands there", () => {
     render(<ComposerActionAttachment />);
     expect(screen.getByTestId("dropdown-menu").getAttribute("data-modal")).toBe(

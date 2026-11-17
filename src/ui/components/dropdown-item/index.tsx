@@ -328,7 +328,7 @@ const DropDownItem = ({
       ref={withTruncateTooltip ? labelRef : undefined}
       dir="auto"
       className={cn(
-        "truncate font-normal text-[var(--drop-down-menu-item-color)]",
+        "truncate [font-weight:var(--dropdown-item-font-weight,400)] text-[var(--drop-down-menu-item-color)]",
         withSpace ? "ms-[var(--dropdown-item-label-space,28px)]" : "",
         isElementIcon
           ? "[.dd-leading:empty+&]:ms-[var(--dropdown-item-label-space,28px)]"

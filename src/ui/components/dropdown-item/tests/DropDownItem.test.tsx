@@ -296,6 +296,13 @@ describe("DropDownItem", () => {
     expect(value.className).toContain("text-[var(--text-secondary)]");
   });
 
+  it("takes the label's weight from a token a menu may set", () => {
+    renderInDropdownContext(<DropDownItem text="Bold" onClick={vi.fn()} />);
+    expect(screen.getByText("Bold").className).toContain(
+      "[font-weight:var(--dropdown-item-font-weight,400)]"
+    );
+  });
+
   it("applies withSpace class when withSpace is true", () => {
     renderInDropdownContext(
       <DropDownItem text="Spaced" onClick={vi.fn()} withSpace />

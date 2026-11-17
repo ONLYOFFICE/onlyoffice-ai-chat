@@ -33,6 +33,33 @@ const hasPath = (
 ): entry is TRecentEntry & { path: string } =>
   typeof entry.path === "string" && entry.path !== "";
 
+// The density of the boards (the `--composer-*` tokens in index.css): the
+// menu's own rows are taller and semibold, the lists it opens a little lower
+// in the regular weight. The ten-row cap is worked out again from the row
+// height of each panel, or the taller rows would scroll the menu.
+const MENU_DENSITY =
+  "[--dropdown-item-height:var(--composer-menu-item-height,36px)] [--dropdown-item-font-weight:var(--composer-menu-item-font-weight,600)] [--dropdown-menu-max-height:calc(10.5*var(--dropdown-item-height)+2*var(--dropdown-menu-padding-y,5px))]";
+const SUBMENU_DENSITY =
+  "[--dropdown-item-height:var(--composer-submenu-item-height,32px)] [--dropdown-menu-max-height:calc(10.5*var(--dropdown-item-height)+2*var(--dropdown-menu-padding-y,5px))]";
+
+/**
+ * The rows with the lists' density on every flyout they open. A flyout is a
+ * panel of its own, portaled apart from the menu, so it takes nothing from
+ * the menu's panel and gets the tokens through its row.
+ */
+const withSubmenuDensity = (rows: DropDownItemProps[]): DropDownItemProps[] =>
+  rows.map((row) =>
+    row.subMenu
+      ? {
+          ...row,
+          subMenu: withSubmenuDensity(row.subMenu),
+          subMenuClassName: row.subMenuClassName
+            ? `${SUBMENU_DENSITY} ${row.subMenuClassName}`
+            : SUBMENU_DENSITY,
+        }
+      : row
+  );
+
 const ComposerActionAttachment = () => {
   const { DropdownMenu, IconButton, TooltipIconButton } = useComponents();
   const imageInputRef = React.useRef<HTMLInputElement>(null);
@@ -535,7 +562,8 @@ const ComposerActionAttachment = () => {
       />
       <DropdownMenu
         trigger={trigger}
-        items={menuItems}
+        items={withSubmenuDensity(menuItems)}
+        contentClassName={MENU_DENSITY}
         open={isOpen}
         onOpenChange={onOpenChange}
         // Always above the composer: picked by the space around the
