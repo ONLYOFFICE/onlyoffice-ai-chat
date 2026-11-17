@@ -72,6 +72,11 @@ export type {
 
 export type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
 
+export type {
+  ToolResultRenderProps,
+  ToolResultRenderer,
+} from "./ui/pages/chat/tool-result-renderers";
+
 export type { Suggestion } from "./ui/pages/chat/suggestions";
 
 // ---------------------------------------------------------------------------

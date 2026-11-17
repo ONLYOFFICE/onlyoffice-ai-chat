@@ -10,6 +10,7 @@ import type {
   GeneratedImageAction,
 } from "./ui/pages/chat/generated-image-actions";
 import type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
+import type { ToolResultRenderer } from "./ui/pages/chat/tool-result-renderers";
 import type { Suggestion } from "./ui/pages/chat/suggestions";
 import type { ModelFormValues } from "./ui/components/model-config-cards/sub-components/ModelConfigForm";
 import type { ChatErrorPayload } from "./core/services";
@@ -404,6 +405,19 @@ export interface WidgetConfig {
    * file instead.
    */
   onDownloadGeneratedImage?: (image: GeneratedImage) => void | Promise<void>;
+  /**
+   * The host's drawing of the result of named tools, such as a card for a
+   * document a tool created that opens it on a click. Keyed by the tool's
+   * name as the model calls it (`docspace_create_file`) or by the bare name
+   * the MCP Servers page lists (`create_file`); the full name wins. The
+   * renderer is drawn under the tool call's row, in place of the pictures
+   * the widget would draw for that result, while the call runs as well as
+   * once it has a result (see {@link ToolResultRenderProps.isRunning}), and
+   * again when the conversation is opened later, from the stored result. It
+   * may draw `null`. One that throws is logged and the widget's own drawing
+   * is shown instead. Keep the record stable between renders.
+   */
+  toolResultRenderers?: Record<string, ToolResultRenderer>;
   /**
    * Extra items appended to the composer's "+" menu, in its first group
    * after the built-in file entries (the place for "Add files from …").

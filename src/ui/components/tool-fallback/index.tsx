@@ -22,7 +22,9 @@ import {
   toImageSrc,
 } from "./result-images";
 import { GeneratedImageCard, generatedImageName } from "./generated-image-card";
+import { ToolRendererBoundary } from "./renderer-boundary";
 import type { GeneratedImage } from "../../pages/chat/generated-image-actions";
+import { useWidgetConfig } from "../../../widget-config";
 
 /** What a stored picture's attachment record gives the card. */
 type StoredImage = { base64: string; title?: string; path?: string };
@@ -60,7 +62,17 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
 
   // "Source" shown in the expanded card — resolved the way the MCP Servers
   // page names its cards (see `useToolCallSource`).
-  const { name, displayName, sourceLabel } = useToolCallSource(toolName);
+  const {
+    type: serverType,
+    name,
+    displayName,
+    sourceLabel,
+  } = useToolCallSource(toolName);
+  const { toolResultRenderers } = useWidgetConfig();
+  // The host's renderer of this tool, by the name the model called or by
+  // the bare one; the full name wins.
+  const HostRenderer =
+    toolResultRenderers?.[toolName] ?? toolResultRenderers?.[name];
 
   const isLoading = result === undefined;
   // MCP-shaped progress the tool reports while it runs, when progress is
@@ -75,6 +87,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
 
   let argsTextFinal = argsText;
   let toolIntent: string | undefined;
+  let argsObject: Record<string, unknown> = {};
   try {
     const parsedArgs = JSON.parse(argsTextFinal);
     // Some providers wrap the real arguments in an `args` envelope.
@@ -84,7 +97,11 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     // carries the model's one-line description of the call. Use it as the
     // label, then strip it so it never leaks into the raw arguments view.
     toolIntent = readToolIntent(inner);
-    argsTextFinal = JSON.stringify(stripToolIntent(inner));
+    const stripped = stripToolIntent(inner);
+    argsTextFinal = JSON.stringify(stripped);
+    if (stripped && typeof stripped === "object" && !Array.isArray(stripped)) {
+      argsObject = stripped;
+    }
 
     webSearchName = argsTextFinal
       ? isWebSearch
@@ -235,6 +252,33 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     ) : isImagePending ? (
       <ImageGeneratingPlaceholder />
     ) : null;
+
+  // A host that draws this tool's result draws it in place of the pictures
+  // above; a renderer that throws falls back to them. The boundary starts
+  // over once the result lands.
+  const resultSlot = HostRenderer ? (
+    <ToolRendererBoundary
+      key={isLoading ? "running" : "done"}
+      toolName={toolName}
+      fallback={imageSlot}
+    >
+      <HostRenderer
+        toolName={toolName}
+        name={name}
+        serverType={serverType}
+        toolCallId={toolCallId}
+        args={argsObject}
+        result={result}
+        parsedResult={parsedResult}
+        isRunning={isLoading}
+        isError={
+          Boolean(parsedResult?.data?.error) || parsedResult?.isError === true
+        }
+      />
+    </ToolRendererBoundary>
+  ) : (
+    imageSlot
+  );
 
   return (
     <div
@@ -452,7 +496,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           )}
         </div>
       ) : null}
-      {imageSlot}
+      {resultSlot}
     </div>
   );
 };
