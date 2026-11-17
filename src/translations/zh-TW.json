@@ -172,7 +172,6 @@
   "ChangeRooms": "變更房間",
   "DisconnectRooms": "中斷房間連接",
   "DisconnectKnowledgeBases": "中斷知識庫連接",
-  "ConnectedSkills": "此聊天中的技能",
   "NoConnectedSkills": "此聊天沒有連接任何技能",
   "NoMatchingSkills": "沒有符合「{{query}}」的技能",
   "ChatInterrupted.insufficient_funds": "回應已中斷：AI 供應商的點數已用完",
@@ -194,5 +193,13 @@
   "ZoomIn": "放大",
   "ZoomOut": "縮小",
   "RotateLeft": "向左旋轉",
-  "RotateRight": "向右旋轉"
+  "RotateRight": "向右旋轉",
+  "Prompts": "提示詞",
+  "SkillSets": "技能集",
+  "KnowledgeBases": "知識庫",
+  "DataSources": "資料來源",
+  "ManageSkillSets": "管理技能集...",
+  "ManageKnowledgeBases": "管理知識庫...",
+  "ManageDataSources": "管理來源...",
+  "SkillSetsHint": "助理會自行選擇技能。選擇一項技能即可明確使用它。"
 }

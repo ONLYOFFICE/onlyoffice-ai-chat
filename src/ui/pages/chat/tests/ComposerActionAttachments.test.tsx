@@ -32,10 +32,36 @@ const mockLoggerError = vi.fn();
 const mockGoToSettings = vi.fn();
 const mockRequestSettingsTab = vi.fn();
 const mockOnSettingsClick = vi.fn();
-const mockEnsureServers = vi.fn(() => Promise.resolve());
-const mockEnsurePrompts = vi.fn(() => Promise.resolve());
 
 let mockServers: Record<string, { name: string; enabled: boolean }[]> = {};
+const mockEnsureServers = vi.fn(() => Promise.resolve());
+const mockEnsurePrompts = vi.fn(() => Promise.resolve());
+type MockRow = { id?: string; text: string; isSeparator?: boolean };
+let mockPromptsItem: MockRow | null = null;
+let mockSourceMenus: {
+  skills: MockRow | null;
+  knowledge: MockRow | null;
+  dataSources: MockRow | null;
+} = { skills: null, knowledge: null, dataSources: null };
+let mockMenuClose: (() => void) | undefined;
+let mockPromptsLoading = false;
+let mockPromptsLoaded = false;
+
+// The Prompts row and the source rows have tests of their own; here they
+// are stand-ins, so the menu's grouping and closing can be checked.
+vi.mock("../sub-components/ComposerActionPrompts", () => ({
+  usePromptsMenu: (closeMenu: () => void, loading: boolean) => {
+    mockMenuClose = closeMenu;
+    mockPromptsLoading = loading;
+    return {
+      item: mockPromptsItem,
+      dialogs: <div data-testid="prompts-dialogs" />,
+    };
+  },
+}));
+vi.mock("../sub-components/ComposerSourceMenus", () => ({
+  useSourceMenus: () => mockSourceMenus,
+}));
 let mockWebSearchEnabled = false;
 let mockGetWebSearchEnabled = () => false;
 let mockExtendedThinking = false;
@@ -73,22 +99,25 @@ vi.mock("../../../store/context", () => ({
     useServersStore: (selector?: (s: unknown) => unknown) => {
       const state = {
         servers: mockServers,
+        ensureServers: mockEnsureServers,
         changeToolStatus: mockChangeToolStatus,
         webSearchEnabled: mockWebSearchEnabled,
         getWebSearchEnabled: mockGetWebSearchEnabled,
         disabledTools: {} as Record<string, string[]>,
-        ensureServers: mockEnsureServers,
       };
-      return typeof selector === "function" ? selector(state) : state;
-    },
-    usePromptsStore: (selector?: (s: unknown) => unknown) => {
-      const state = { ensurePrompts: mockEnsurePrompts };
       return typeof selector === "function" ? selector(state) : state;
     },
     useRouter: (selector?: (s: unknown) => unknown) => {
       const state = {
         goToSettings: mockGoToSettings,
         requestSettingsTab: mockRequestSettingsTab,
+      };
+      return typeof selector === "function" ? selector(state) : state;
+    },
+    usePromptsStore: (selector?: (s: unknown) => unknown) => {
+      const state = {
+        ensurePrompts: mockEnsurePrompts,
+        promptsLoaded: mockPromptsLoaded,
       };
       return typeof selector === "function" ? selector(state) : state;
     },
@@ -135,22 +164,6 @@ vi.mock("../../../../widget-config", () => ({
       ? mockOnSettingsClick
       : undefined,
   }),
-}));
-
-// The saved prompts have their own suite; here only where their row lands
-// and that the menu hands them a working `closeMenu`.
-let mockSavedPromptsItem: unknown = null;
-let mockSavedPromptsCloseMenu: VoidFunction | undefined;
-vi.mock("../sub-components/ComposerActionPrompts", () => ({
-  useSavedPromptsMenu: (closeMenu: VoidFunction) => {
-    mockSavedPromptsCloseMenu = closeMenu;
-    return {
-      item: mockSavedPromptsItem,
-      dialogs: mockSavedPromptsItem ? (
-        <div data-testid="saved-prompts-dialogs" />
-      ) : null,
-    };
-  },
 }));
 
 let mockDropdownItems: unknown[] = [];
@@ -272,89 +285,95 @@ describe("ComposerActionAttachment", () => {
     mockComposerActions = undefined;
     mockAddLocalImageEnabled = false;
     mockAttachFilesByPath = false;
+    mockPromptsItem = null;
+    mockSourceMenus = { skills: null, knowledge: null, dataSources: null };
+    mockMenuClose = undefined;
+    mockPromptsLoading = false;
+    mockPromptsLoaded = false;
     mockOnSettingsClickEnabled = false;
-    mockSavedPromptsItem = null;
-    mockSavedPromptsCloseMenu = undefined;
     mockEnsureServers.mockImplementation(() => Promise.resolve());
     mockEnsurePrompts.mockImplementation(() => Promise.resolve());
   });
 
-  describe("saved prompts", () => {
-    const savedPromptsRow = {
-      id: "saved-prompts",
-      text: "SavedPrompts",
-      onClick: () => undefined,
-      subMenu: [{ text: "Prompt", onClick: () => undefined }],
-    };
+  describe("menu groups", () => {
+    const texts = () =>
+      (mockDropdownItems as MockRow[]).map((row) =>
+        row.isSeparator ? "|" : row.text
+      );
 
-    it("omits the row when there are no saved prompts", () => {
-      render(<ComposerActionAttachment />);
-      const items = mockDropdownItems as { text: string }[];
-      expect(items.map((i) => i.text)).toEqual(["SetUpWebSearch"]);
-      expect(screen.queryByTestId("saved-prompts-dialogs")).toBeNull();
-    });
-
-    it("places the row above the separator, after the host actions", () => {
-      mockSavedPromptsItem = savedPromptsRow;
+    it("puts the files first, then prompts, skills and knowledge, then data sources, then web search", () => {
       mockComposerActions = [
-        { id: "host", text: "Host action", onClick: vi.fn() },
+        { id: "storage", text: "Add files from storage", onClick: vi.fn() },
       ];
+      mockPromptsItem = { id: "prompts", text: "Prompts" };
+      mockSourceMenus = {
+        skills: { id: "skills", text: "SkillSets" },
+        knowledge: { id: "knowledge", text: "KnowledgeBases" },
+        dataSources: { id: "data-sources", text: "DataSources" },
+      };
       render(<ComposerActionAttachment />);
-      const items = mockDropdownItems as {
-        text: string;
-        isSeparator?: boolean;
-      }[];
-      expect(items.map((i) => (i.isSeparator ? "---" : i.text))).toEqual([
-        "Host action",
-        "SavedPrompts",
-        "---",
+      expect(texts()).toEqual([
+        "Add files from storage",
+        "|",
+        "Prompts",
+        "SkillSets",
+        "KnowledgeBases",
+        "|",
+        "DataSources",
+        "|",
         "SetUpWebSearch",
       ]);
     });
 
-    it("renders the prompts dialogs beside the menu", () => {
-      mockSavedPromptsItem = savedPromptsRow;
+    it("leaves out an empty group and its separator", () => {
+      mockSourceMenus = {
+        skills: { id: "skills", text: "SkillSets" },
+        knowledge: null,
+        dataSources: null,
+      };
       render(<ComposerActionAttachment />);
-      expect(screen.getByTestId("saved-prompts-dialogs")).toBeInTheDocument();
+      expect(texts()).toEqual(["SkillSets", "|", "SetUpWebSearch"]);
     });
 
-    it("lets a prompt action close the controlled menu", async () => {
-      mockSavedPromptsItem = savedPromptsRow;
+    it("renders the prompt dialogs next to the menu", () => {
       render(<ComposerActionAttachment />);
-      const menu = screen.getByTestId("dropdown-menu");
-      // The menu is gated on its reads, so the open lands a tick later.
-      await act(async () => {
-        mockOnOpenChange?.(true);
-        await new Promise((r) => setTimeout(r, 0));
-      });
-      expect(menu.getAttribute("data-open")).toBe("true");
-      act(() => mockSavedPromptsCloseMenu?.());
-      expect(menu.getAttribute("data-open")).toBe("false");
+      expect(screen.getByTestId("prompts-dialogs")).toBeInTheDocument();
     });
 
-    it("opens only once the servers and the saved prompts are read", async () => {
-      mockSavedPromptsItem = savedPromptsRow;
-      let releasePrompts!: () => void;
+    it("opens at once and keeps the Prompts row disabled until the prompts are read", async () => {
+      // Reads that never settle must not keep the menu shut.
+      mockEnsureServers.mockImplementation(() => new Promise<void>(() => {}));
+      let release!: () => void;
       mockEnsurePrompts.mockImplementation(
         () =>
           new Promise<void>((r) => {
-            releasePrompts = r;
+            release = r;
           })
       );
       render(<ComposerActionAttachment />);
-      const menu = screen.getByTestId("dropdown-menu");
-      await act(async () => {
-        mockOnOpenChange?.(true);
-        await new Promise((r) => setTimeout(r, 0));
-      });
+      const menu = () =>
+        screen.getByTestId("dropdown-menu").getAttribute("data-open");
+      act(() => mockOnOpenChange?.(true));
+      expect(menu()).toBe("true");
       expect(mockEnsureServers).toHaveBeenCalledTimes(1);
       expect(mockEnsurePrompts).toHaveBeenCalledTimes(1);
-      expect(menu.getAttribute("data-open")).toBe("false");
+      expect(mockPromptsLoading).toBe(true);
       await act(async () => {
-        releasePrompts();
+        release();
         await new Promise((r) => setTimeout(r, 0));
       });
-      expect(menu.getAttribute("data-open")).toBe("true");
+      expect(mockPromptsLoading).toBe(false);
+      // A pick inside a flyout closes the whole menu through this.
+      act(() => mockMenuClose?.());
+      expect(menu()).toBe("false");
+    });
+
+    it("does not read the prompts again once they are loaded", () => {
+      mockPromptsLoaded = true;
+      render(<ComposerActionAttachment />);
+      act(() => mockOnOpenChange?.(true));
+      expect(mockEnsurePrompts).not.toHaveBeenCalled();
+      expect(mockPromptsLoading).toBe(false);
     });
   });
 
@@ -766,8 +785,21 @@ describe("ComposerActionAttachment", () => {
       const recentItem = items.find((i) => i.text === "RecentFiles")!;
 
       await act(async () => {
+        mockOnOpenChange?.(true);
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(
+        screen.getByTestId("dropdown-menu").getAttribute("data-open")
+      ).toBe("true");
+
+      await act(async () => {
         recentItem.subMenu![0].onClick();
       });
+      // The recent files sit in a flyout, a Radix root of its own: the pick
+      // closes the whole menu.
+      expect(
+        screen.getByTestId("dropdown-menu").getAttribute("data-open")
+      ).toBe("false");
 
       await waitFor(() => {
         expect(mockConvertFileToText).toHaveBeenCalledWith(

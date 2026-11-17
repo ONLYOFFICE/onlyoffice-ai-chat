@@ -172,7 +172,6 @@
   "ChangeRooms": "ルームを変更",
   "DisconnectRooms": "ルームの接続を解除",
   "DisconnectKnowledgeBases": "ナレッジベースの接続を解除",
-  "ConnectedSkills": "このチャットのスキル",
   "NoConnectedSkills": "このチャットに接続されているスキルはありません",
   "NoMatchingSkills": "「{{query}}」に一致するスキルはありません",
   "ChatInterrupted.insufficient_funds": "応答が中断されました: AI プロバイダーのクレジットが不足しています",
@@ -194,5 +193,13 @@
   "ZoomIn": "拡大",
   "ZoomOut": "縮小",
   "RotateLeft": "左に回転",
-  "RotateRight": "右に回転"
+  "RotateRight": "右に回転",
+  "Prompts": "プロンプト",
+  "SkillSets": "スキルセット",
+  "KnowledgeBases": "ナレッジベース",
+  "DataSources": "データソース",
+  "ManageSkillSets": "スキルセットを管理...",
+  "ManageKnowledgeBases": "ナレッジベースを管理...",
+  "ManageDataSources": "ソースを管理...",
+  "SkillSetsHint": "アシスタントはスキルを自動で選択します。明示的に使用するにはスキルを選択してください。"
 }

@@ -172,7 +172,6 @@
   "ChangeRooms": "Vaihda huoneet",
   "DisconnectRooms": "Katkaise huoneiden yhteys",
   "DisconnectKnowledgeBases": "Katkaise tietokantojen yhteys",
-  "ConnectedSkills": "Tämän keskustelun taidot",
   "NoConnectedSkills": "Tähän keskusteluun ei ole liitetty taitoja",
   "NoMatchingSkills": "Mikään taito ei vastaa hakua ”{{query}}”",
   "ChatInterrupted.insufficient_funds": "Vastaus keskeytyi: tekoälypalveluntarjoajan krediitit loppuivat",
@@ -194,5 +193,13 @@
   "ZoomIn": "Lähennä",
   "ZoomOut": "Loitonna",
   "RotateLeft": "Kierrä vasemmalle",
-  "RotateRight": "Kierrä oikealle"
+  "RotateRight": "Kierrä oikealle",
+  "Prompts": "Kehotteet",
+  "SkillSets": "Taitokokoelmat",
+  "KnowledgeBases": "Tietopankit",
+  "DataSources": "Tietolähteet",
+  "ManageSkillSets": "Hallitse taitokokoelmia...",
+  "ManageKnowledgeBases": "Hallitse tietopankkeja...",
+  "ManageDataSources": "Hallitse lähteitä...",
+  "SkillSetsHint": "Avustaja valitsee taidon itse. Valitse taito käyttääksesi sitä nimenomaisesti."
 }

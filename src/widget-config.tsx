@@ -4,6 +4,7 @@ import { setVerboseExport } from "./utils";
 import type { SystemPromptOverride } from "./core/actions";
 import type { AssistantAction } from "./ui/pages/chat/assistant-actions";
 import type { ComposerAction } from "./ui/pages/chat/composer-actions";
+import type { ComposerMenuItem } from "./ui/pages/chat/composer-menu-items";
 import type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
 import type { Suggestion } from "./ui/pages/chat/suggestions";
 import type { ModelFormValues } from "./ui/components/model-config-cards/sub-components/ModelConfigForm";
@@ -63,86 +64,110 @@ export interface WidgetConfig {
    */
   contextRoomScopesRounds?: boolean;
   /**
-   * Drop the "Disconnect room" entry from the connected room's menu. For a
-   * host that connects the room itself (DocSpace connects the room the user
-   * is in) and offers no cog to pick another, disconnecting would leave no
-   * way back. With it on, a room without skills shows nothing at all: an
-   * empty skills folder is not worth a button.
+   * Keep the built-in Skill sets list (used while
+   * {@link WidgetConfig.composerSkills} is unset) from disconnecting a room:
+   * a click on a ticked room does nothing. For a host that connects the room
+   * itself and offers no way to pick another, disconnecting would leave no
+   * way back.
    */
   hideContextRoomDisconnect?: boolean;
   /**
-   * Skip the cloud level of the context menu: the rooms of every cloud are
-   * listed at the root, each still carrying its cloud when picked. For a
-   * host that is one cloud to the widget (DocSpace is its own portal) the
-   * account row would be a step with a single choice.
+   * Skip the cloud level of the built-in Skill sets list: the rooms of every
+   * cloud are listed at its first level, each still carrying its cloud when
+   * picked. For a host that is one cloud to the widget the account row
+   * would be a step with a single choice.
    */
   hideContextClouds?: boolean;
   /**
-   * Leave the connected sources out of the composer: no chips for the
-   * skills room, the knowledge base and the context folder above the input,
-   * and no buttons to pick a room in the action row. For a host that shows
-   * and manages those sources somewhere else on the screen (DocSpace's AI
-   * project view lists them in a column beside the chat). The sources stay
-   * connected and still reach every round; only their controls move out.
+   * Leave the sources out of the composer's "+" menu: no Skill sets,
+   * Knowledge bases or Data sources rows. For a host that shows and manages
+   * those sources somewhere else on the screen (DocSpace's AI project view
+   * lists them in a column beside the chat). The sources stay connected and
+   * still reach every round; only their controls move out.
    */
   hideComposerContext?: boolean;
   /**
-   * Leave the knowledge base picker out of the composer: no empty Knowledge
-   * slot, and no "Change rooms" in a connected base's menu. For a host whose
-   * knowledge search is switched off (DocSpace with vectorization disabled):
-   * a base picked earlier keeps its pill and can be disconnected, but no new
-   * one can be picked.
+   * Leave the knowledge base picker out of the built-in Knowledge bases list
+   * (used while {@link WidgetConfig.composerKnowledge} is unset): no rooms to
+   * connect and no "Change rooms". For a host whose knowledge search is
+   * switched off: a base picked earlier is still listed and can be
+   * disconnected, but no new one can be picked.
    */
   hideKnowledgePicker?: boolean;
   /**
-   * Opens the host's folder picker for the composer's Folder slot. Set →
-   * the slot shows as an empty "Folder" pill until a folder is connected
-   * (the host calls the clouds store's `selectFolderContext` with the pick).
-   * Omitted → no Folder slot; a connected folder still shows its pill.
+   * Keep the composer's slash menu from disconnecting a knowledge base: its
+   * Knowledge bases section lists the connected bases without a bin. For a
+   * host that keeps the bases somewhere of its own (DocSpace saves them
+   * with an AI project), where a base dropped from the chat alone would
+   * come back.
+   */
+  hideKnowledgeDisconnect?: boolean;
+  /**
+   * Opens the host's folder picker from the built-in Data sources list (used
+   * while {@link WidgetConfig.composerDataSources} is unset): the row itself
+   * while no folder is connected, "Change folder" once one is. The host
+   * calls the clouds store's `selectFolderContext` with the pick. Omitted →
+   * no Data sources row until a folder is connected.
+   *
+   * The composer's slash menu opens it too, from "Manage sources" in its
+   * Data sources section, whatever builds the "+" menu's list; a host that
+   * connects several folders answers with `addFolderContext` there.
    */
   onPickFolderContext?: () => void;
   /**
-   * Opens the connected context folder in the host, from the folder pill's
-   * menu (its first row, labelled with the folder's path, or its name when
-   * there is no path). Omitted → the menu offers no way to open it.
+   * Opens the connected context folder in the host, from its row in the
+   * built-in Data sources list. Omitted → the row is only a label.
    */
   onOpenFolderContext?: (
     cloud: string,
     folder: { id: string; name: string; path?: string }
   ) => void;
   /**
-   * Opens the host's room picker for the composer's Instructions (skills)
-   * slot. Set → the empty slot opens it instead of the engine's room list,
-   * and the connected rooms' menu offers "Change rooms"; the host calls the
-   * clouds store's `selectContextFolders` with the pick. Omitted → the
-   * engine's list (`getContextFolders`).
+   * Opens the host's room picker from the built-in Skill sets list (used
+   * while {@link WidgetConfig.composerSkills} is unset), instead of the
+   * engine's room list: the Skill sets row itself while no room is
+   * connected, "Change rooms" below the connected ones after that. The host
+   * calls the clouds store's `selectContextFolders` with the pick. Omitted →
+   * the engine's list (`getContextFolders`).
    */
   onPickContextRooms?: () => void;
   /**
-   * Opens a connected context room in the host, from the rows of the
-   * rooms' menu. Omitted → the rows only list the rooms.
+   * Called once the user has disconnected a skill set from its row in the
+   * composer's slash menu, after the clouds store dropped the room. For a
+   * host that keeps the connected rooms somewhere of its own (DocSpace
+   * saves them with an AI project) and has to take the room out there too.
+   */
+  onDisconnectContextRoom?: (cloud: string, roomId: string) => void;
+  /**
+   * Opens a connected context room in the host, from its row in the
+   * built-in Skill sets list of a host with its own picker. Omitted → the
+   * rows only list the rooms.
    */
   onOpenContextRoom?: (
     cloud: string,
     room: { id: string; name: string }
   ) => void;
   /**
-   * Opens the host's room picker for the composer's Knowledge slot, as
-   * `onPickContextRooms` does for the skills: the empty slot opens it, the
-   * connected bases' menu offers "Change rooms"; the host calls the clouds
-   * store's `selectKnowledgeFolders` with the pick. Omitted → the engine's
-   * list (`getKnowledgeFolders`).
+   * Opens the host's room picker from the built-in Knowledge bases list, as
+   * {@link WidgetConfig.onPickContextRooms} does for the skills; the host
+   * calls the clouds store's `selectKnowledgeFolders` with the pick.
+   * Omitted → the engine's list (`getKnowledgeFolders`).
+   *
+   * The composer's slash menu opens it too, from "Manage knowledge bases"
+   * in its Knowledge bases section.
    */
   onPickKnowledgeRooms?: () => void;
-  /** Opens a connected knowledge base in the host, from the bases' menu. */
+  /**
+   * Opens a connected knowledge base in the host, from its row in the
+   * built-in Knowledge bases list of a host with its own picker.
+   */
   onOpenKnowledgeRoom?: (
     cloud: string,
     room: { id: string; name: string }
   ) => void;
   /**
-   * Where the "Read more" button in the context menu's hint points: the
-   * host's article on connecting a room as chat context. Omitted → the
-   * hint has no button, only its text.
+   * @deprecated The composer no longer shows the room picker's hint, so
+   * nothing links to this article; kept so existing configs still compile.
    */
   roomContextHelpUrl?: string;
   /**
@@ -341,11 +366,43 @@ export interface WidgetConfig {
    */
   assistantActions?: AssistantAction[];
   /**
-   * Extra items appended to the composer's "+" (attachments) dropdown,
-   * rendered above the built-in Web Search / Extended Thinking block. Each
-   * item is an onClick-only entry; toggles and submenus are not supported.
+   * Extra items appended to the composer's "+" menu, in its first group
+   * after the built-in file entries (the place for "Add files from …").
+   * Each item is an onClick-only entry; toggles and submenus are not
+   * supported.
    */
   composerActions?: ComposerAction[];
+  /**
+   * The rows of the "+" menu's Skill sets submenu, built by the host — up
+   * to two levels: a row with `items` opens a second level. `[]` drops the
+   * Skill sets row. Unset → the widget builds the list itself: the rooms of
+   * the engine's `getContextFolders` (per cloud, unless
+   * {@link WidgetConfig.hideContextClouds}), ticked while connected and
+   * switched on and off by a click — or, with
+   * {@link WidgetConfig.onPickContextRooms}, the connected rooms and a
+   * "Change rooms" row that opens the host's picker.
+   */
+  composerSkills?: ComposerMenuItem[];
+  /**
+   * The rows of the "+" menu's Knowledge bases submenu, built by the host,
+   * as {@link WidgetConfig.composerSkills} does for the skills. Unset → the
+   * widget lists the engine's `getKnowledgeFolders` rooms (or, with
+   * {@link WidgetConfig.onPickKnowledgeRooms}, the connected bases and
+   * "Change rooms").
+   */
+  composerKnowledge?: ComposerMenuItem[];
+  /**
+   * The rows of the "+" menu's Data sources submenu, built by the host, as
+   * {@link WidgetConfig.composerSkills} does for the skills. Unset → the
+   * widget offers the context folders: the connected ones (opened through
+   * {@link WidgetConfig.onOpenFolderContext}), "Change folder" and
+   * "Disconnect folder" — or, with none connected, a Data sources row that
+   * opens {@link WidgetConfig.onPickFolderContext}. A chat takes up to
+   * `FOLDER_CONTEXTS_LIMIT` folders and rooms (the clouds store's
+   * `addFolderContext` / `selectFolderContexts` / `deselectFolderContext`);
+   * every round carries them as `actionArgs.folderContexts`.
+   */
+  composerDataSources?: ComposerMenuItem[];
   /**
    * Extra items appended to the composer's model (profile) picker dropdown,
    * rendered after a separator below the profile list. Each entry is either

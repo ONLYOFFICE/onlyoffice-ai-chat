@@ -89,6 +89,7 @@ const DropDownItem = ({
   subMenuIcon,
   subMenuIconSize,
   checked,
+  disabled,
   tooltipText,
   withTruncateTooltip,
   withSpace,
@@ -148,6 +149,14 @@ const DropDownItem = ({
     if (isDrill && subMenu && !subMenuIcon) {
       e.preventDefault();
       onDrill?.();
+      return;
+    }
+    // Flyout: a click (or Enter) on such a row opens its flyout, as hovering
+    // does, and must not select the row — Radix would close the whole menu
+    // the row sits in.
+    if (subMenu && !subMenuIcon) {
+      e.preventDefault();
+      handleMouseEnter();
       return;
     }
     onClick(e);
@@ -366,6 +375,7 @@ const DropDownItem = ({
           ? "bg-[var(--drop-down-menu-item-active-color)] text-[var(--drop-down-menu-item-active-color)]"
           : ""
       )}
+      disabled={disabled}
       onSelect={withToggle ? (e) => e.preventDefault() : onSelect}
       onClick={withToggle ? handleToggleClick : handleRowClick}
       onMouseEnter={!isDrill && !subMenuIcon ? handleMouseEnter : undefined}

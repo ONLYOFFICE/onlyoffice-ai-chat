@@ -90,11 +90,11 @@ describe("MarkdownText", () => {
     );
   });
 
-  it("wires math plugins (gfm + math remark, katex rehype)", async () => {
+  it("wires math plugins (gfm + math remark, katex rehype) and the skill refs", async () => {
     render(<MarkdownText />);
     const el = await screen.findByTestId("markdown-text-primitive");
     expect(el).toHaveAttribute("data-remark-count", "2");
-    expect(el).toHaveAttribute("data-rehype-count", "1");
+    expect(el).toHaveAttribute("data-rehype-count", "2");
   });
 });
 

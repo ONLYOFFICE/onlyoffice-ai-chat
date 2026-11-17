@@ -22,6 +22,11 @@ export type DropDownItemProps = {
   "data-testid"?: string;
   isActive?: boolean;
   isSeparator?: boolean;
+  /**
+   * The row is shown dimmed and takes no pointer or keyboard selection —
+   * for a row whose data is still being read.
+   */
+  disabled?: boolean;
 
   withToggle?: boolean;
   toggleChecked?: boolean;

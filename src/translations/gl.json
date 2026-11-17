@@ -172,7 +172,6 @@
   "ChangeRooms": "Cambiar salas",
   "DisconnectRooms": "Desconectar salas",
   "DisconnectKnowledgeBases": "Desconectar bases de coñecemento",
-  "ConnectedSkills": "Habilidades deste chat",
   "NoConnectedSkills": "Non hai ningunha habilidade conectada a este chat",
   "NoMatchingSkills": "Ningunha habilidade coincide con «{{query}}»",
   "ChatInterrupted.insufficient_funds": "Resposta interrompida: o provedor de IA quedou sen créditos",
@@ -194,5 +193,13 @@
   "ZoomIn": "Ampliar",
   "ZoomOut": "Reducir",
   "RotateLeft": "Xirar á esquerda",
-  "RotateRight": "Xirar á dereita"
+  "RotateRight": "Xirar á dereita",
+  "Prompts": "Indicacións",
+  "SkillSets": "Conxuntos de habilidades",
+  "KnowledgeBases": "Bases de coñecemento",
+  "DataSources": "Fontes de datos",
+  "ManageSkillSets": "Xestionar conxuntos de habilidades...",
+  "ManageKnowledgeBases": "Xestionar bases de coñecemento...",
+  "ManageDataSources": "Xestionar fontes...",
+  "SkillSetsHint": "O asistente escolle unha habilidade por si mesmo. Escolla unha para usala explicitamente."
 }

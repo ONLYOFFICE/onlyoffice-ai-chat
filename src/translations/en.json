@@ -172,7 +172,6 @@
   "ChangeRooms": "Change rooms",
   "DisconnectRooms": "Disconnect rooms",
   "DisconnectKnowledgeBases": "Disconnect knowledge bases",
-  "ConnectedSkills": "Skills in this chat",
   "NoConnectedSkills": "No skills are connected to this chat",
   "NoMatchingSkills": "No skills match “{{query}}”",
   "ChatInterrupted.insufficient_funds": "Response interrupted: the AI provider ran out of credits",
@@ -194,5 +193,13 @@
   "ZoomIn": "Zoom in",
   "ZoomOut": "Zoom out",
   "RotateLeft": "Rotate left",
-  "RotateRight": "Rotate right"
+  "RotateRight": "Rotate right",
+  "Prompts": "Prompts",
+  "SkillSets": "Skill sets",
+  "KnowledgeBases": "Knowledge bases",
+  "DataSources": "Data sources",
+  "ManageSkillSets": "Manage skill sets...",
+  "ManageKnowledgeBases": "Manage knowledge bases...",
+  "ManageDataSources": "Manage sources...",
+  "SkillSetsHint": "The assistant picks a skill itself. Choose one to use it explicitly."
 }

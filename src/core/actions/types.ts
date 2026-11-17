@@ -84,6 +84,13 @@ export type ActionArgs = {
    */
   folderContext?: import("../storage").FolderContextRef;
   /**
+   * The folders and rooms connected as the chat's context in the composer,
+   * several at once. Not consumed by the engine: the host reads them off the
+   * request and tells the model which they are. `folderContext` stays the
+   * first of them, for a host that reads one.
+   */
+  folderContexts?: import("../storage").FolderContextRef[];
+  /**
    * Thread the round belongs to. Threaded into
    * {@link ProviderCredentials.sessionId} by {@link providerFor}, which
    * turns it into an `x-session-id` header on the ONLYOFFICE provider.

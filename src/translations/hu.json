@@ -172,7 +172,6 @@
   "ChangeRooms": "Szobák módosítása",
   "DisconnectRooms": "Szobák leválasztása",
   "DisconnectKnowledgeBases": "Tudásbázisok leválasztása",
-  "ConnectedSkills": "A csevegés képességei",
   "NoConnectedSkills": "Ehhez a csevegéshez nincs képesség csatlakoztatva",
   "NoMatchingSkills": "Egy képesség sem felel meg ennek: „{{query}}”",
   "ChatInterrupted.insufficient_funds": "A válasz megszakadt: az MI-szolgáltató kreditjei elfogytak",
@@ -194,5 +193,13 @@
   "ZoomIn": "Nagyítás",
   "ZoomOut": "Kicsinyítés",
   "RotateLeft": "Forgatás balra",
-  "RotateRight": "Forgatás jobbra"
+  "RotateRight": "Forgatás jobbra",
+  "Prompts": "Promptok",
+  "SkillSets": "Készségcsomagok",
+  "KnowledgeBases": "Tudásbázisok",
+  "DataSources": "Adatforrások",
+  "ManageSkillSets": "Készségcsomagok kezelése...",
+  "ManageKnowledgeBases": "Tudásbázisok kezelése...",
+  "ManageDataSources": "Források kezelése...",
+  "SkillSetsHint": "Az asszisztens maga választ készséget. Válasszon egyet, ha kifejezetten azt szeretné használni."
 }

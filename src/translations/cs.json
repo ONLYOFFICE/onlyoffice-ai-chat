@@ -172,7 +172,6 @@
   "ChangeRooms": "Změnit místnosti",
   "DisconnectRooms": "Odpojit místnosti",
   "DisconnectKnowledgeBases": "Odpojit znalostní báze",
-  "ConnectedSkills": "Dovednosti v tomto chatu",
   "NoConnectedSkills": "K tomuto chatu nejsou připojeny žádné dovednosti",
   "NoMatchingSkills": "Žádné dovednosti neodpovídají „{{query}}“",
   "ChatInterrupted.insufficient_funds": "Odpověď přerušena: poskytovateli AI došly kredity",
@@ -194,5 +193,13 @@
   "ZoomIn": "Přiblížit",
   "ZoomOut": "Oddálit",
   "RotateLeft": "Otočit doleva",
-  "RotateRight": "Otočit doprava"
+  "RotateRight": "Otočit doprava",
+  "Prompts": "Výzvy",
+  "SkillSets": "Sady dovedností",
+  "KnowledgeBases": "Znalostní báze",
+  "DataSources": "Zdroje dat",
+  "ManageSkillSets": "Spravovat sady dovedností...",
+  "ManageKnowledgeBases": "Spravovat znalostní báze...",
+  "ManageDataSources": "Spravovat zdroje...",
+  "SkillSetsHint": "Asistent si dovednost vybírá sám. Vyberte dovednost, chcete-li ji použít výslovně."
 }

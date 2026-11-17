@@ -29,6 +29,8 @@ vi.mock("../../../store/context", () => ({
       };
       return typeof selector === "function" ? selector(state) : state;
     },
+    useCloudsStore: (selector: (s: unknown) => unknown) =>
+      selector({ roomSkills: [] }),
     useAttachmentsStore: (selector?: (s: unknown) => unknown) => {
       const state = {
         attachmentFiles: [],

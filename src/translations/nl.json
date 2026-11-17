@@ -172,7 +172,6 @@
   "ChangeRooms": "Kamers wijzigen",
   "DisconnectRooms": "Kamers ontkoppelen",
   "DisconnectKnowledgeBases": "Kennisbanken ontkoppelen",
-  "ConnectedSkills": "Vaardigheden in deze chat",
   "NoConnectedSkills": "Er zijn geen vaardigheden aan deze chat gekoppeld",
   "NoMatchingSkills": "Geen vaardigheden komen overeen met ‘{{query}}’",
   "ChatInterrupted.insufficient_funds": "Antwoord onderbroken: de AI-provider heeft geen tegoed meer",
@@ -194,5 +193,13 @@
   "ZoomIn": "Inzoomen",
   "ZoomOut": "Uitzoomen",
   "RotateLeft": "Linksom draaien",
-  "RotateRight": "Rechtsom draaien"
+  "RotateRight": "Rechtsom draaien",
+  "Prompts": "Prompts",
+  "SkillSets": "Vaardighedensets",
+  "KnowledgeBases": "Kennisbanken",
+  "DataSources": "Gegevensbronnen",
+  "ManageSkillSets": "Vaardighedensets beheren...",
+  "ManageKnowledgeBases": "Kennisbanken beheren...",
+  "ManageDataSources": "Bronnen beheren...",
+  "SkillSetsHint": "De assistent kiest zelf een vaardigheid. Kies er een om deze expliciet te gebruiken."
 }

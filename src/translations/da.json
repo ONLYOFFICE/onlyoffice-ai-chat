@@ -172,7 +172,6 @@
   "ChangeRooms": "Skift rum",
   "DisconnectRooms": "Frakobl rum",
   "DisconnectKnowledgeBases": "Frakobl vidensbaser",
-  "ConnectedSkills": "Færdigheder i denne chat",
   "NoConnectedSkills": "Der er ingen færdigheder tilknyttet denne chat",
   "NoMatchingSkills": "Ingen færdigheder matcher “{{query}}”",
   "ChatInterrupted.insufficient_funds": "Svaret blev afbrudt: AI-udbyderen er løbet tør for kreditter",
@@ -194,5 +193,13 @@
   "ZoomIn": "Zoom ind",
   "ZoomOut": "Zoom ud",
   "RotateLeft": "Rotér til venstre",
-  "RotateRight": "Rotér til højre"
+  "RotateRight": "Rotér til højre",
+  "Prompts": "Prompts",
+  "SkillSets": "Færdighedssæt",
+  "KnowledgeBases": "Vidensbaser",
+  "DataSources": "Datakilder",
+  "ManageSkillSets": "Administrer færdighedssæt...",
+  "ManageKnowledgeBases": "Administrer vidensbaser...",
+  "ManageDataSources": "Administrer kilder...",
+  "SkillSetsHint": "Assistenten vælger selv en færdighed. Vælg en for at bruge den udtrykkeligt."
 }

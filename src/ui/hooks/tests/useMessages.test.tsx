@@ -37,6 +37,10 @@ const stores = {
       cloud: string;
       room: { id: string; name: string };
     } | null,
+    // The list the hook reads; the tests set the single folder above.
+    get selectedFolderContexts() {
+      return this.selectedFolderContext ? [this.selectedFolderContext] : [];
+    },
     roomSkills: [] as {
       id: string;
       name: string;
@@ -1949,6 +1953,10 @@ describe("useMessages.regenerate", () => {
       cloud: "nct2.onlyoffice.com",
       id: "f7",
     });
+    // Every connected folder rides along, the single one as their first.
+    expect(arg.actionArgs.folderContexts).toEqual([
+      { cloud: "nct2.onlyoffice.com", id: "f7" },
+    ]);
     expect(arg.actionArgs.contextRooms?.[0]?.id).toBe("r1");
   });
 
