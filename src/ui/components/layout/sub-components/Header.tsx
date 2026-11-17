@@ -2,6 +2,7 @@ import { useI18n } from "../../../providers/LocalesProvider";
 import { useStores } from "../../../store/context";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import { useWidgetConfig } from "../../../../widget-config";
+import { useOpenSettings } from "../../../hooks/useOpenSettings";
 
 const Navigation = () => {
   const { IconButton, TooltipIconButton } = useComponents();
@@ -15,10 +16,15 @@ const Navigation = () => {
   const openHistory = useRouter((s) => s.openHistory);
   const onSwitchToNewThread = useThreadsStore((s) => s.onSwitchToNewThread);
 
+  const openSettings = useOpenSettings();
+
   const settingsActive = isSettingsActive ?? currentPage === "settings";
-  const handleSettingsClick = onSettingsClick
-    ? () => onSettingsClick()
-    : () => setCurrentPage(currentPage === "settings" ? "chat" : "settings");
+  // The button toggles the widget's own settings page; a host's settings
+  // live outside the router, so a click always goes to the host.
+  const handleSettingsClick = () => {
+    if (!onSettingsClick && currentPage === "settings") setCurrentPage("chat");
+    else openSettings();
+  };
 
   return (
     <nav

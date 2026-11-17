@@ -185,7 +185,7 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
     }));
 
     profileItems.push({
-      text: t("AddModelEllipsis"),
+      text: t("AddModelMenuItem"),
       id: "add-model",
       "data-testid": "model-selector-add-model",
       icon: <IconButton iconName="btn-zoomup" size={24} disableHover />,

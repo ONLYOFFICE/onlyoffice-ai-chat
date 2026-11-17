@@ -39,7 +39,21 @@ export interface RouterStoreState {
    */
   openHistory: () => Promise<void>;
   goToChat: () => void;
+  /**
+   * Opens the settings page.
+   *
+   * @param tab - Tab to open it on; omitted, the page opens on its default.
+   * @see RouterStoreState.requestedSettingsTab
+   */
   goToSettings: (tab?: SettingsTab) => void;
+  /**
+   * Sets {@link RouterStoreState.requestedSettingsTab} without navigating.
+   * Used when a host's `onSettingsClick` owns the navigation: a
+   * `<Settings />` the host renders on the same stores still opens on the
+   * requested tab. The settings page calls it with `null` once applied.
+   *
+   * @param tab - Tab to request, or `null` to drop a pending request.
+   */
   requestSettingsTab: (tab: SettingsTab | null) => void;
   goToInitialSetup: () => void;
 }

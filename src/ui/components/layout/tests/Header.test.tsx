@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 const mockSetCurrentPage = vi.fn();
+const mockGoToSettings = vi.fn();
+const mockRequestSettingsTab = vi.fn();
 const mockOpenHistory = vi.fn().mockResolvedValue(undefined);
 const mockOnSwitchToNewThread = vi.fn();
 const mockUseWidgetConfig = vi.fn();
@@ -25,6 +27,8 @@ vi.mock("../../../store/context", () => ({
       const state = {
         currentPage: "chat" as string,
         setCurrentPage: mockSetCurrentPage,
+        goToSettings: mockGoToSettings,
+        requestSettingsTab: mockRequestSettingsTab,
         openHistory: mockOpenHistory,
       };
       return selector ? selector(state) : state;
@@ -80,6 +84,9 @@ import { Navigation } from "../sub-components/Header";
 
 describe("Navigation (Header)", () => {
   beforeEach(() => {
+    // The page-specific tests spy on useStores with a router that lacks
+    // the settings actions; restore it so they don't leak into later tests.
+    vi.restoreAllMocks();
     vi.clearAllMocks();
     mockUseWidgetConfig.mockReturnValue({});
   });
@@ -115,7 +122,8 @@ describe("Navigation (Header)", () => {
   it("clicking settings toggles to settings page", () => {
     render(<Navigation />);
     fireEvent.click(screen.getByTestId("settings-button"));
-    expect(mockSetCurrentPage).toHaveBeenCalledWith("settings");
+    // No tab: the settings page opens on its default.
+    expect(mockGoToSettings).toHaveBeenCalledWith(undefined);
   });
 
   it("clicking chat history opens the history through the router", () => {
@@ -184,6 +192,10 @@ describe("Navigation (Header)", () => {
     fireEvent.click(screen.getByTestId("settings-button"));
     expect(handler).toHaveBeenCalledTimes(1);
     expect(mockSetCurrentPage).not.toHaveBeenCalled();
+    expect(mockGoToSettings).not.toHaveBeenCalled();
+    // The header asks for no tab, so a request left pending earlier (e.g.
+    // by "Set up Web search...") is dropped instead of redirecting this open.
+    expect(mockRequestSettingsTab).toHaveBeenCalledWith(null);
   });
 
   it("uses isSettingsActive override to force the active state", () => {

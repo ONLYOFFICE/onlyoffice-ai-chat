@@ -161,7 +161,7 @@ describe("SelectModel", () => {
     render(<SelectModel />);
     const box = screen.getByTestId("combo-box");
     // Chat Model (0x01 & 0x01 !== 0) + No Cap Model (no capabilities) +
-    // "Add model…" = 3
+    // "Add model..." = 3
     expect(box.getAttribute("data-item-count")).toBe("3");
   });
 
@@ -254,7 +254,7 @@ describe("SelectModel profilePickerActions", () => {
     ]);
     expect(items).toHaveLength(4);
     expect(items[0].text).toBe("GPT-4");
-    expect(items[1].text).toBe("AddModelEllipsis");
+    expect(items[1].text).toBe("AddModelMenuItem");
     expect(items[2].isSeparator).toBe(true);
     expect(items[3].text).toBe("Manage models");
   });
@@ -487,7 +487,7 @@ describe("SelectModel effort row", () => {
     expect(items().map((i) => i.text)).toEqual([
       "GPT",
       "Claude",
-      "AddModelEllipsis",
+      "AddModelMenuItem",
     ]);
     expect(footer().map((i) => i.text)).toEqual(["", "Effort", "Permissions"]);
     expect(footer()[0].isSeparator).toBe(true);
@@ -514,7 +514,7 @@ describe("SelectModel effort row", () => {
     expect(items().map((i) => i.text)).toEqual([
       "GPT",
       "Claude",
-      "AddModelEllipsis",
+      "AddModelMenuItem",
       "",
       "Agent A",
       "Agent B",
@@ -534,7 +534,7 @@ describe("SelectModel effort row", () => {
     expect(items().map((i) => i.text)).toEqual([
       "GPT",
       "Claude",
-      "AddModelEllipsis",
+      "AddModelMenuItem",
     ]);
     expect(footer().map((i) => i.text)).toEqual(["", "Permissions"]);
   });
@@ -688,7 +688,7 @@ describe("SelectModel permissions row", () => {
 
 describe("SelectModel add model", () => {
   const items = () => lastComboBoxProps.items as DropDownItemProps[];
-  const addRow = () => items().find((i) => i.text === "AddModelEllipsis")!;
+  const addRow = () => items().find((i) => i.text === "AddModelMenuItem")!;
 
   beforeEach(() => {
     mockSetSessionChatProfile.mockClear();
@@ -819,6 +819,6 @@ describe("SelectModel add model", () => {
 
   it("is not offered when the picker is locked", () => {
     render(<SelectModel locked />);
-    expect(items().some((i) => i.text === "AddModelEllipsis")).toBe(false);
+    expect(items().some((i) => i.text === "AddModelMenuItem")).toBe(false);
   });
 });

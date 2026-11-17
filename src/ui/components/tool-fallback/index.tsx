@@ -8,6 +8,7 @@ import {
   readToolIntent,
   stripToolIntent,
 } from "../../../shared/tool-intent";
+import { cn } from "../../../shared/utils";
 import { Icon } from "../icon";
 import { LoadingDots } from "../loading-dots";
 import { IconButton } from "../icon-button";
@@ -210,7 +211,10 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     >
       <div
         data-testid="tool-call-header"
-        className={`flex items-center gap-[10px] ${isLoading && !crawlUrl ? "" : "cursor-pointer"}`}
+        className={cn(
+          "flex items-center gap-[10px]",
+          (!isLoading || crawlUrl) && "cursor-pointer"
+        )}
         onClick={() => {
           if (crawlUrl) {
             openExternalUrl(crawlUrl);

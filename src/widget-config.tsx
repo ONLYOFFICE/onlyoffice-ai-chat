@@ -612,7 +612,7 @@ export interface WidgetConfig {
    */
   onOpenCustomProvider?: () => void;
   /**
-   * Host-owned flow behind the composer model picker's "Add model…" row.
+   * Host-owned flow behind the composer model picker's "Add model..." row.
    * When provided, the row calls this instead of opening the built-in
    * "Connect AI Model" dialog — for hosts whose widget frame is too small
    * to hold it and that show the form in a window of their own. Resolve

@@ -25,9 +25,14 @@ import { MarkdownContent, MarkdownText } from "../../../components/markdown";
 import { ToolFallback } from "../../../components/tool-fallback";
 import { GeneratedImagePart } from "../../../components/generated-image";
 import {
+  cn,
   convertMessagesToMd,
   getMessageTitleFromMd,
 } from "../../../../shared/utils";
+import {
+  HIDDEN_UNTIL_HOVER_CLASS,
+  MESSAGE_HOVER_GROUP_CLASS,
+} from "./message-actions-reveal";
 import { getMessageText, removeSpecialCharacter } from "../../../../utils";
 import logger from "../../../../shared/logger";
 import { useStores } from "../../../store/context";
@@ -609,7 +614,12 @@ const AssistantActionBar = () => {
     <ActionBarPrimitive.Root
       hidden={isStreamRunning || hasUnresolvedToolCall}
       data-testid="assistant-message-actions"
-      className="col-span-2 col-start-2 row-start-2 mt-[4px] flex h-fit items-center self-start gap-[var(--chat-assistant-message-actions-gap,2px)]"
+      // The latest reply keeps its actions on screen; earlier ones show them
+      // on hover only, so a long thread isn't a column of icon rows.
+      className={cn(
+        "col-span-2 col-start-2 row-start-2 mt-[4px] flex h-fit items-center self-start gap-[var(--chat-assistant-message-actions-gap,2px)]",
+        !message.isLast && HIDDEN_UNTIL_HOVER_CLASS
+      )}
     >
       {platform.copyToClipboard ? (
         <PlatformCopyButton text={getMessageText(message)} />
@@ -695,7 +705,10 @@ export const AssistantMessage = memo(() => {
   return (
     <MessagePrimitive.Root asChild>
       <motion.div
-        className="relative mx-auto grid w-full max-w-[var(--thread-max-width)] grid-cols-[auto_auto_1fr] grid-rows-[auto_auto] content-start px-[var(--thread-padding-x)] py-[8px]"
+        className={cn(
+          MESSAGE_HOVER_GROUP_CLASS,
+          "relative mx-auto grid w-full max-w-[var(--thread-max-width)] grid-cols-[auto_auto_1fr] grid-rows-[auto_auto] content-start px-[var(--thread-padding-x)] py-[8px]"
+        )}
         initial={{ y: 5, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         data-role="assistant"
