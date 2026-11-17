@@ -14,6 +14,7 @@ import {
 import { useStores } from "../../../store/context";
 import { useWidgetConfig } from "../../../../widget-config";
 import logger from "../../../../shared/logger";
+import { useSavedPromptsMenu } from "./ComposerActionPrompts";
 
 // The engine resolves the web-search tools on the fly per-request, so they
 // never appear in the UI's `servers` aggregator — the composer toggle has
@@ -67,6 +68,11 @@ const ComposerActionAttachment = () => {
   const onOpenChange = (open: boolean) => {
     setIsOpen(open);
   };
+
+  // The menu is rendered controlled so a pick inside a flyout submenu (the
+  // saved prompts) can close it — see `useSavedPromptsMenu`.
+  const closeMenu = React.useCallback(() => setIsOpen(false), []);
+  const savedPrompts = useSavedPromptsMenu(closeMenu);
 
   const selectRecentFile = React.useCallback(
     async (path: string, type: number) => {
@@ -387,6 +393,10 @@ const ComposerActionAttachment = () => {
     }
   }
 
+  if (savedPrompts.item) {
+    items.push(savedPrompts.item);
+  }
+
   if (items.length > 0) {
     items.push({
       text: "",
@@ -506,9 +516,11 @@ const ComposerActionAttachment = () => {
       <DropdownMenu
         trigger={trigger}
         items={items}
+        open={isOpen}
         onOpenChange={onOpenChange}
         data-testid="attachment-menu"
       />
+      {savedPrompts.dialogs}
     </>
   );
 };

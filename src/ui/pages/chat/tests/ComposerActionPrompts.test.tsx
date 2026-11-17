@@ -236,10 +236,38 @@ vi.mock("../../../../shared/utils", () => ({
   cn: (...args: unknown[]) => args.filter(Boolean).join(" "),
 }));
 
-import { ComposerActionPrompts } from "../sub-components/ComposerActionPrompts";
+import { useCallback, useState } from "react";
+import { useSavedPromptsMenu } from "../sub-components/ComposerActionPrompts";
+import { DropdownMenu } from "../../../components/dropdown";
 import { WidgetConfigProvider } from "../../../../widget-config";
+import type { DropDownItemProps } from "../../../components/dropdown-item/DropDownItem.types";
 
-describe("ComposerActionPrompts", () => {
+let mockMenuItem: DropDownItemProps | null = null;
+
+// Hosts the row the way the composer's "+" menu does: a controlled menu the
+// row's leaf actions close, and the dialogs rendered beside it. The mocked
+// menu receives the row's submenu, so `mockDropdownItems` is the prompts list.
+const PromptsMenuHarness = () => {
+  const [open, setOpen] = useState(false);
+  const closeMenu = useCallback(() => setOpen(false), []);
+  const { item, dialogs } = useSavedPromptsMenu(closeMenu);
+  mockMenuItem = item;
+  return (
+    <>
+      {item ? (
+        <DropdownMenu
+          trigger={null}
+          items={item.subMenu ?? []}
+          open={open}
+          onOpenChange={setOpen}
+        />
+      ) : null}
+      {dialogs}
+    </>
+  );
+};
+
+describe("useSavedPromptsMenu", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockPrompts = [];
@@ -247,6 +275,7 @@ describe("ComposerActionPrompts", () => {
     mockDraft = "";
     mockDropdownItems = [];
     mockOnOpenChange = undefined;
+    mockMenuItem = null;
   });
 
   // Drive the controlled menu open the way Radix would (via onOpenChange), so
@@ -255,8 +284,9 @@ describe("ComposerActionPrompts", () => {
   const isMenuOpen = () =>
     screen.getByTestId("dropdown-menu").getAttribute("data-open") === "true";
 
-  it("returns null when no prompts and no folders", () => {
-    const { container } = render(<ComposerActionPrompts />);
+  it("offers no row when there are no prompts and no folders", () => {
+    const { container } = render(<PromptsMenuHarness />);
+    expect(mockMenuItem).toBeNull();
     expect(container.innerHTML).toBe("");
   });
 
@@ -264,21 +294,23 @@ describe("ComposerActionPrompts", () => {
     mockPrompts = [
       { id: "1", name: "My Prompt", text: "Hello", folderId: null },
     ];
-    render(<ComposerActionPrompts />);
+    render(<PromptsMenuHarness />);
     expect(screen.getByTestId("dropdown-menu")).toBeInTheDocument();
   });
 
   it("renders dropdown when only folders exist", () => {
     mockFolders = [{ id: "f1", name: "Folder 1" }];
-    render(<ComposerActionPrompts />);
+    render(<PromptsMenuHarness />);
     expect(screen.getByTestId("dropdown-menu")).toBeInTheDocument();
   });
 
-  it("renders trigger with SavedPrompts tooltip", () => {
+  it("exposes a SavedPrompts row with a stable id and the prompts as its submenu", () => {
     mockPrompts = [{ id: "1", name: "Prompt", text: "text", folderId: null }];
-    render(<ComposerActionPrompts />);
-    const tooltip = screen.getByTestId("tooltip-btn");
-    expect(tooltip.getAttribute("data-tooltip")).toBe("SavedPrompts");
+    render(<PromptsMenuHarness />);
+    expect(mockMenuItem?.text).toBe("SavedPrompts");
+    // Drill-down addresses the row by id, so it must not fall back to index.
+    expect(mockMenuItem?.id).toBe("saved-prompts");
+    expect(mockMenuItem?.subMenu).toBe(mockDropdownItems);
   });
 
   it("renders items for each root prompt", () => {
@@ -286,7 +318,7 @@ describe("ComposerActionPrompts", () => {
       { id: "1", name: "Prompt A", text: "text A", folderId: null },
       { id: "2", name: "Prompt B", text: "text B", folderId: null },
     ];
-    render(<ComposerActionPrompts />);
+    render(<PromptsMenuHarness />);
     expect(mockDropdownItems).toHaveLength(2);
     const items = mockDropdownItems as { text: string }[];
     expect(items[0].text).toBe("Prompt A");
@@ -298,7 +330,7 @@ describe("ComposerActionPrompts", () => {
       { id: "1", name: "Prompt A", text: "text A", folderId: null },
     ];
     mockFolders = [{ id: "f1", name: "Folder 1" }];
-    render(<ComposerActionPrompts />);
+    render(<PromptsMenuHarness />);
     // 1 prompt + 1 separator + 1 folder = 3
     expect(mockDropdownItems).toHaveLength(3);
   });
@@ -308,7 +340,7 @@ describe("ComposerActionPrompts", () => {
       { id: "1", name: "Prompt A", text: "text A", folderId: "f1" },
     ];
     mockFolders = [{ id: "f1", name: "Folder 1" }];
-    render(<ComposerActionPrompts />);
+    render(<PromptsMenuHarness />);
     // 0 root prompts + 0 separator + 1 folder = 1
     expect(mockDropdownItems).toHaveLength(1);
   });
@@ -322,7 +354,7 @@ describe("ComposerActionPrompts", () => {
       { id: "2", name: "Prompt B", text: "text B", folderId: "f1" },
     ];
     mockFolders = [{ id: "f1", name: "Folder 1" }];
-    render(<ComposerActionPrompts />);
+    render(<PromptsMenuHarness />);
     const items = mockDropdownItems as {
       id?: string;
       isSeparator?: boolean;
@@ -351,7 +383,7 @@ describe("ComposerActionPrompts", () => {
       mockPrompts = [
         { id: "1", name: "My Prompt", text: "Apply this text", folderId: null },
       ];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       openMenu();
       expect(isMenuOpen()).toBe(true);
       const items = mockDropdownItems as {
@@ -368,7 +400,7 @@ describe("ComposerActionPrompts", () => {
         { id: "1", name: "Plan", text: "Make a plan", folderId: null },
       ];
       mockDraft = "Presentation on security basics.";
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as { onClick: () => void }[];
       act(() => items[0].onClick());
       expect(mockSetText).toHaveBeenCalledWith(
@@ -381,7 +413,7 @@ describe("ComposerActionPrompts", () => {
         { id: "1", name: "Plan", text: "Make a plan", folderId: null },
       ];
       mockDraft = "Presentation on security basics.\n";
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as { onClick: () => void }[];
       act(() => items[0].onClick());
       expect(mockSetText).toHaveBeenCalledWith(
@@ -394,7 +426,7 @@ describe("ComposerActionPrompts", () => {
         { id: "1", name: "Plan", text: "Make a plan", folderId: null },
       ];
       mockDraft = "  \n ";
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as { onClick: () => void }[];
       act(() => items[0].onClick());
       expect(mockSetText).toHaveBeenCalledWith("Make a plan");
@@ -402,7 +434,7 @@ describe("ComposerActionPrompts", () => {
 
     it("prompt has context menu with Edit, Delete, and separator", () => {
       mockPrompts = [{ id: "1", name: "Prompt", text: "text", folderId: null }];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as {
         text: string;
         subMenu?: { text: string }[];
@@ -417,7 +449,7 @@ describe("ComposerActionPrompts", () => {
     it("prompt context menu includes MoveToFolder when folders exist", () => {
       mockPrompts = [{ id: "1", name: "Prompt", text: "text", folderId: null }];
       mockFolders = [{ id: "f1", name: "Folder 1" }];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as {
         text: string;
         subMenu?: { text: string; subMenu?: { text: string }[] }[];
@@ -435,7 +467,7 @@ describe("ComposerActionPrompts", () => {
         { id: "f1", name: "Folder 1" },
         { id: "f2", name: "Folder 2" },
       ];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       // This prompt is in a folder, so it shows in the folder's subMenu
       type SubMenuItem = {
         text: string;
@@ -464,7 +496,7 @@ describe("ComposerActionPrompts", () => {
     it("MoveToFolder onClick moves prompt to folder", () => {
       mockPrompts = [{ id: "1", name: "Prompt", text: "text", folderId: null }];
       mockFolders = [{ id: "f1", name: "Folder 1" }];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as {
         text: string;
         subMenu?: {
@@ -482,7 +514,7 @@ describe("ComposerActionPrompts", () => {
     it("MoveToFolder 'SavedPrompts' moves prompt to root", () => {
       mockPrompts = [{ id: "1", name: "Prompt", text: "text", folderId: "f1" }];
       mockFolders = [{ id: "f1", name: "Folder 1" }];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as {
         text: string;
         subMenu?: {
@@ -509,7 +541,7 @@ describe("ComposerActionPrompts", () => {
 
     it("Delete onClick confirms first instead of removing", () => {
       mockPrompts = [{ id: "1", name: "Prompt", text: "text", folderId: null }];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as {
         text: string;
         subMenu?: { text: string; onClick: () => void }[];
@@ -526,7 +558,7 @@ describe("ComposerActionPrompts", () => {
   describe("closes the menu on leaf actions", () => {
     it("closes when a prompt is edited (built-in dialog path)", () => {
       mockPrompts = [{ id: "p1", name: "P", text: "T", folderId: null }];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       openMenu();
       expect(isMenuOpen()).toBe(true);
       const items = mockDropdownItems as {
@@ -541,7 +573,7 @@ describe("ComposerActionPrompts", () => {
 
     it("closes when a prompt is deleted", () => {
       mockPrompts = [{ id: "p1", name: "P", text: "T", folderId: null }];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       openMenu();
       const items = mockDropdownItems as {
         subMenu?: { text: string; onClick: () => void }[];
@@ -553,7 +585,7 @@ describe("ComposerActionPrompts", () => {
 
     it("closes when a folder is renamed (built-in dialog path)", () => {
       mockFolders = [{ id: "f1", name: "My Folder" }];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       openMenu();
       const items = mockDropdownItems as {
         text: string;
@@ -576,7 +608,7 @@ describe("ComposerActionPrompts", () => {
   describe("folder items", () => {
     it("renders folder with rename and delete actions in subMenu", () => {
       mockFolders = [{ id: "f1", name: "Folder 1" }];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as {
         text: string;
         subMenu?: { text: string }[];
@@ -592,7 +624,7 @@ describe("ComposerActionPrompts", () => {
         { id: "1", name: "Folder Prompt", text: "text", folderId: "f1" },
       ];
       mockFolders = [{ id: "f1", name: "Folder 1" }];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as {
         text: string;
         subMenu?: { text: string }[];
@@ -612,7 +644,7 @@ describe("ComposerActionPrompts", () => {
       mockPrompts = [
         { id: "p1", name: "Test Prompt", text: "Test text", folderId: null },
       ];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as {
         text: string;
         subMenu?: { text: string; onClick: () => void }[];
@@ -721,7 +753,7 @@ describe("ComposerActionPrompts", () => {
   describe("RenameFolderDialog", () => {
     function openRenameDialog() {
       mockFolders = [{ id: "f1", name: "My Folder" }];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as {
         text: string;
         subMenu?: { text: string; onClick: () => void }[];
@@ -794,7 +826,7 @@ describe("ComposerActionPrompts", () => {
   describe("DeleteFolderDialog", () => {
     function openDeleteDialog() {
       mockFolders = [{ id: "f1", name: "My Folder" }];
-      render(<ComposerActionPrompts />);
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as {
         text: string;
         subMenu?: { text: string; onClick: () => void }[];
@@ -846,8 +878,10 @@ describe("ComposerActionPrompts", () => {
 
   describe("DeletePromptDialog", () => {
     function openDeleteDialog() {
-      mockPrompts = [{ id: "p1", name: "My Prompt", text: "t", folderId: null }];
-      render(<ComposerActionPrompts />);
+      mockPrompts = [
+        { id: "p1", name: "My Prompt", text: "t", folderId: null },
+      ];
+      render(<PromptsMenuHarness />);
       const items = mockDropdownItems as {
         text: string;
         subMenu?: { text: string; onClick: () => void }[];
@@ -902,10 +936,12 @@ describe("ComposerActionPrompts", () => {
     const renderWithHandler = (
       onDeletePrompt: (name: string, id: string) => boolean | Promise<boolean>
     ) => {
-      mockPrompts = [{ id: "p1", name: "My Prompt", text: "t", folderId: null }];
+      mockPrompts = [
+        { id: "p1", name: "My Prompt", text: "t", folderId: null },
+      ];
       render(
         <WidgetConfigProvider config={{ onDeletePrompt }}>
-          <ComposerActionPrompts />
+          <PromptsMenuHarness />
         </WidgetConfigProvider>
       );
       const items = mockDropdownItems as {
@@ -954,7 +990,7 @@ describe("ComposerActionPrompts", () => {
     ) =>
       render(
         <WidgetConfigProvider config={{ suggestions }}>
-          <ComposerActionPrompts />
+          <PromptsMenuHarness />
         </WidgetConfigProvider>
       );
 

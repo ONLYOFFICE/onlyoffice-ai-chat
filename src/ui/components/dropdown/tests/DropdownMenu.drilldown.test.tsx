@@ -201,7 +201,7 @@ describe("DropdownMenu drill-down", () => {
   });
 
   it("resets to the root level when a controlled close happens outside Radix", () => {
-    // ComposerActionPrompts closes the menu by flipping the controlled `open`
+    // The composer's "+" menu closes itself by flipping the controlled `open`
     // prop from a leaf action; Radix never calls onOpenChange for that, so the
     // reset has to hang off the actual close.
     const { rerender } = renderMenu();
