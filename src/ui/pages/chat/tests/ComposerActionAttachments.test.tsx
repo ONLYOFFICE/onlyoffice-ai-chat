@@ -160,11 +160,19 @@ vi.mock("../../../components/dropdown", () => ({
     items,
     open,
     onOpenChange,
+    side,
+    align,
+    modal,
+    contentClassName,
   }: {
     trigger: React.ReactNode;
     items: unknown[];
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
+    side?: string;
+    align?: string;
+    modal?: boolean;
+    contentClassName?: string;
   }) => {
     mockDropdownItems = items;
     mockOnOpenChange = onOpenChange;
@@ -173,6 +181,10 @@ vi.mock("../../../components/dropdown", () => ({
         data-testid="dropdown-menu"
         data-item-count={items.length}
         data-open={String(open)}
+        data-side={side}
+        data-align={align}
+        data-modal={String(modal)}
+        data-content-class={contentClassName}
       >
         {trigger}
       </div>
@@ -365,6 +377,13 @@ describe("ComposerActionAttachment", () => {
   it("renders the dropdown trigger", () => {
     render(<ComposerActionAttachment />);
     expect(screen.getByTestId("dropdown-menu")).toBeInTheDocument();
+  });
+
+  it("opens the menu above the composer, at its start", () => {
+    render(<ComposerActionAttachment />);
+    const menu = screen.getByTestId("dropdown-menu");
+    expect(menu.getAttribute("data-side")).toBe("top");
+    expect(menu.getAttribute("data-align")).toBe("start");
   });
 
   it("renders the attachment button with tooltip", () => {

@@ -538,6 +538,11 @@ const ComposerActionAttachment = () => {
         items={menuItems}
         open={isOpen}
         onOpenChange={onOpenChange}
+        // Always above the composer: picked by the space around the
+        // trigger, the menu dropped onto the input whenever the composer
+        // sat in the upper half of the screen (an empty or fullscreen chat).
+        side="top"
+        align="start"
         data-testid="attachment-menu"
       />
       {prompts.dialogs}
