@@ -147,12 +147,16 @@ vi.mock("../../dropdown", () => ({
     dropdownRef,
     modal,
     open,
+    content,
+    maxWidth,
   }: {
     trigger: React.ReactNode;
     items: { text: string }[];
     dropdownRef?: React.MutableRefObject<HTMLDivElement | null>;
     modal?: boolean;
     open?: boolean;
+    content?: React.ReactNode;
+    maxWidth?: string;
   }) => {
     const localRef = React.useRef<HTMLDivElement>(null);
     React.useEffect(() => {
@@ -166,9 +170,11 @@ vi.mock("../../dropdown", () => ({
         ref={localRef}
         data-modal={String(modal)}
         data-open={String(open)}
+        data-max-width={maxWidth}
       >
         {trigger}
         <span data-testid="submenu-count">{items.length}</span>
+        {content}
       </div>
     );
   },
@@ -586,6 +592,35 @@ describe("DropDownItem", () => {
         "pe-[var(--dropdown-item-padding-end-control,8px)]"
       );
     });
+  });
+
+  it("opens a level the caller draws as it opens rows", () => {
+    renderInDropdownContext(
+      <DropDownItem
+        text="Skill sets"
+        onClick={vi.fn()}
+        subMenuContent={<div data-testid="own-level">Skill list</div>}
+        subMenuMaxWidth="320px"
+      />
+    );
+    expect(screen.getByTestId("own-level")).toBeInTheDocument();
+    expect(screen.getByTestId("submenu")).toHaveAttribute(
+      "data-max-width",
+      "320px"
+    );
+    // A click on the row opens its flyout, as for rows, and selects nothing.
+    const onClick = vi.fn();
+    lastSelectEvent = null;
+    renderInDropdownContext(
+      <DropDownItem
+        text="Other"
+        onClick={onClick}
+        subMenuContent={<div>Level</div>}
+      />
+    );
+    fireEvent.click(screen.getByText("Other"));
+    expect(onClick).not.toHaveBeenCalled();
+    expect((lastSelectEvent as Event | null)?.defaultPrevented).toBe(true);
   });
 
   it("draws a link-toned row's label and icon in the link colour", () => {

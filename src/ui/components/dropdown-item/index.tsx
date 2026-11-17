@@ -90,8 +90,10 @@ const DropDownItem = ({
   trailingAction,
   tone = "default",
   subMenu,
+  subMenuContent,
   subMenuClassName,
   subMenuMaxHeight,
+  subMenuMaxWidth,
   subMenuIcon,
   subMenuIconSize,
   checked,
@@ -142,6 +144,8 @@ const DropDownItem = ({
     );
 
   const isDrill = navigation === "drilldown";
+  // A level of rows, or one the caller draws (`subMenuContent`).
+  const opensLevel = Boolean(subMenu || subMenuContent);
 
   const onSelect = (e: Event) => {
     if (withToggle) {
@@ -152,7 +156,7 @@ const DropDownItem = ({
     // Drill-down: a folder row (has subMenu, no explicit "more" icon) descends
     // in place instead of running a leaf action; keep the menu open. A
     // subMenuIcon row keeps its own leaf onClick and drills via the icon only.
-    if (isDrill && subMenu && !subMenuIcon) {
+    if (isDrill && opensLevel && !subMenuIcon) {
       e.preventDefault();
       onDrill?.();
       return;
@@ -160,7 +164,7 @@ const DropDownItem = ({
     // Flyout: a click (or Enter) on such a row opens its flyout, as hovering
     // does, and must not select the row — Radix would close the whole menu
     // the row sits in.
-    if (subMenu && !subMenuIcon) {
+    if (opensLevel && !subMenuIcon) {
       e.preventDefault();
       handleMouseEnter();
       return;
@@ -254,7 +258,7 @@ const DropDownItem = ({
   };
 
   const handleMouseEnter = () => {
-    if (isSubMenuOpen || !subMenu) return;
+    if (isSubMenuOpen || !opensLevel) return;
     if (!itemRef.current) return;
 
     const rect = itemRef.current.getBoundingClientRect();
@@ -298,7 +302,7 @@ const DropDownItem = ({
     trailingIcon ||
     trailingText ||
     trailingAction ||
-    subMenu ||
+    opensLevel ||
     checked ||
     (withToggle && onToggleChange) ||
     withAbout
@@ -383,7 +387,7 @@ const DropDownItem = ({
         "outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 focus-visible:ring-0 border-0",
         "hover:bg-[var(--drop-down-menu-item-hover-color)] hover:text-[var(--drop-down-menu-item-hover-color)]",
         "data-[disabled]:opacity-50 data-[disabled]:pointer-events-none",
-        isActive || (subMenu && isSubMenuOpen)
+        isActive || (opensLevel && isSubMenuOpen)
           ? "bg-[var(--drop-down-menu-item-active-color)] text-[var(--drop-down-menu-item-active-color)]"
           : ""
       )}
@@ -446,7 +450,7 @@ const DropDownItem = ({
         ) : null}
       </div>
 
-      {subMenu && isDrill ? (
+      {opensLevel && isDrill ? (
         subMenuIcon ? (
           // "More"-style row: reveal on row hover/focus, click drills in.
           // stopPropagation so the row's own onSelect (leaf action) doesn't
@@ -479,7 +483,7 @@ const DropDownItem = ({
         )
       ) : null}
 
-      {subMenu && !isDrill ? (
+      {opensLevel && !isDrill ? (
         <div
           onClick={subMenuIcon ? (e) => e.stopPropagation() : undefined}
           // The "more" trigger only reveals on row hover/focus (or while its
@@ -504,7 +508,8 @@ const DropDownItem = ({
                 data-testid={`${dataTestId}-submenu-button`}
               />
             }
-            items={subMenu}
+            items={subMenu ?? []}
+            content={subMenuContent}
             side={submenuSide}
             align={submenuAlign}
             // Above the row the flyout sits flush against it: the hover
@@ -522,6 +527,7 @@ const DropDownItem = ({
             modal={subMenuIcon ? undefined : false}
             contentClassName={subMenuClassName}
             maxHeight={subMenuMaxHeight}
+            maxWidth={subMenuMaxWidth}
             dropdownRef={submenuRef}
             data-testid={`${dataTestId}-submenu`}
           />

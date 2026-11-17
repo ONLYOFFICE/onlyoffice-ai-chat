@@ -57,6 +57,13 @@ export type DropDownItemProps = {
   toggleDisabled?: boolean;
 
   subMenu?: DropDownItemProps[];
+  /**
+   * A level the caller draws instead of `subMenu` rows - a list with its
+   * own caption, groups and controls. The row opens it as it would a
+   * `subMenu` (a flyout, or a drilled-in level); what happens inside is the
+   * content's own: a click there neither selects a row nor closes the menu.
+   */
+  subMenuContent?: React.ReactNode;
   subMenuClassName?: string;
   /**
    * Height cap for this row's `subMenu` only, replacing the menu's default
@@ -66,6 +73,12 @@ export type DropDownItemProps = {
    * levels keep the default.
    */
   subMenuMaxHeight?: number | string;
+  /**
+   * Width cap for this row's level only, replacing the default
+   * `min(--dropdown-menu-max-width, available width)` - for a
+   * `subMenuContent` that is wider than a list of rows.
+   */
+  subMenuMaxWidth?: number | string;
   subMenuIcon?: string;
   subMenuIconSize?: number;
 
