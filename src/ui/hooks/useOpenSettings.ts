@@ -10,7 +10,10 @@ import type { SettingsTab } from "../store";
  * another window), so it gets the call with the tab as its argument. The tab
  * is also left in the router for a `<Settings />` the host renders on the
  * same stores; if nothing consumes it, the next router navigation drops it.
- * Without the callback, the router opens the widget's own settings page.
+ * The host's open never navigates the router, so an open without a tab
+ * drops a pending request itself — otherwise a tab asked for earlier and
+ * never consumed would redirect this plain open. Without the callback, the
+ * router opens the widget's own settings page.
  *
  * @returns A function that opens the settings, on `tab` when given.
  * @see RouterStoreState.requestSettingsTab
@@ -27,7 +30,7 @@ const useOpenSettings = () => {
         goToSettings(tab);
         return;
       }
-      if (tab) requestSettingsTab(tab);
+      requestSettingsTab(tab ?? null);
       onSettingsClick(tab);
     },
     [onSettingsClick, goToSettings, requestSettingsTab]

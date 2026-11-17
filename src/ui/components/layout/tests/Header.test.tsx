@@ -84,6 +84,9 @@ import { Navigation } from "../sub-components/Header";
 
 describe("Navigation (Header)", () => {
   beforeEach(() => {
+    // The page-specific tests spy on useStores with a router that lacks
+    // the settings actions; restore it so they don't leak into later tests.
+    vi.restoreAllMocks();
     vi.clearAllMocks();
     mockUseWidgetConfig.mockReturnValue({});
   });
@@ -190,8 +193,9 @@ describe("Navigation (Header)", () => {
     expect(handler).toHaveBeenCalledTimes(1);
     expect(mockSetCurrentPage).not.toHaveBeenCalled();
     expect(mockGoToSettings).not.toHaveBeenCalled();
-    // The header asks for no tab, so no request is left in the router.
-    expect(mockRequestSettingsTab).not.toHaveBeenCalled();
+    // The header asks for no tab, so a request left pending earlier (e.g.
+    // by "Set up Web search...") is dropped instead of redirecting this open.
+    expect(mockRequestSettingsTab).toHaveBeenCalledWith(null);
   });
 
   it("uses isSettingsActive override to force the active state", () => {
