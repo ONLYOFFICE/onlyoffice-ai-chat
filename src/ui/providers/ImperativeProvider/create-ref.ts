@@ -5,6 +5,7 @@ import type { ChatEventBus } from "../EventsProvider";
 import type { Profile } from "../../../types";
 import type { ComposerBridge } from "./composer-bridge";
 import type { AIChatWidgetRef } from "./types";
+import logger from "../../../shared/logger";
 
 /**
  * Mutable holder for hook-derived callbacks that the imperative ref delegates to.
@@ -125,7 +126,7 @@ export function createWidgetRef(
     },
 
     openHistory() {
-      stores.useRouter.getState().setCurrentPage("history");
+      void stores.useRouter.getState().openHistory();
     },
 
     getCurrentPage() {
@@ -139,12 +140,15 @@ export function createWidgetRef(
     },
 
     setChatProfile(profileId) {
-      const profile = stores.useProfilesStore
-        .getState()
-        .getProfileById(profileId);
-      if (profile) {
-        stores.useProfilesStore.getState().setChatProfile(profile);
-      }
+      // The profile may not be among the assigned ones the chat starts on.
+      const profiles = stores.useProfilesStore.getState();
+      void profiles.loadProfileById(profileId).then((profile) => {
+        if (!profile) return;
+        return stores.useProfilesStore
+          .getState()
+          .setChatProfile(profile)
+          .catch((e) => logger.error("Failed to set the chat profile:", e));
+      });
     },
 
     getCurrentProfile() {

@@ -12,6 +12,7 @@ import {
   isSupportedImagePath,
 } from "../../../../shared/attachment-formats";
 import { useStores } from "../../../store/context";
+import { useGatedOpen } from "../../../hooks/useGatedOpen";
 import { useWidgetConfig } from "../../../../widget-config";
 import logger from "../../../../shared/logger";
 import { useSavedPromptsMenu } from "./ComposerActionPrompts";
@@ -34,11 +35,11 @@ const hasPath = (
 
 const ComposerActionAttachment = () => {
   const { DropdownMenu, IconButton, TooltipIconButton } = useComponents();
-  const [isOpen, setIsOpen] = React.useState(false);
   const imageInputRef = React.useRef<HTMLInputElement>(null);
   const platform = usePlatform();
   const { eventBus } = useToolsContext();
-  const { useAttachmentsStore, useServersStore, useRouter } = useStores();
+  const { useAttachmentsStore, useServersStore, usePromptsStore, useRouter } =
+    useStores();
   const goToSettings = useRouter((s) => s.goToSettings);
   const requestSettingsTab = useRouter((s) => s.requestSettingsTab);
 
@@ -51,6 +52,8 @@ const ComposerActionAttachment = () => {
     (s) => s.failPendingAttachments
   );
   const changeToolStatus = useServersStore((s) => s.changeToolStatus);
+  const ensureServers = useServersStore((s) => s.ensureServers);
+  const ensurePrompts = usePromptsStore((s) => s.ensurePrompts);
   const webSearchEnabled = useServersStore((s) => s.webSearchEnabled);
   const disabledTools = useServersStore((s) => s.disabledTools);
 
@@ -65,13 +68,20 @@ const ComposerActionAttachment = () => {
     onSettingsClick,
   } = useWidgetConfig();
 
-  const onOpenChange = (open: boolean) => {
-    setIsOpen(open);
-  };
+  // The menu shows the web-search toggle and the saved prompts: it opens
+  // once the servers, the disabled map and the saved prompts are read.
+  const ensureMenu = React.useCallback(
+    () => Promise.all([ensureServers(), ensurePrompts()]),
+    [ensureServers, ensurePrompts]
+  );
+  const { open: isOpen, onOpenChange } = useGatedOpen(ensureMenu);
 
   // The menu is rendered controlled so a pick inside a flyout submenu (the
   // saved prompts) can close it — see `useSavedPromptsMenu`.
-  const closeMenu = React.useCallback(() => setIsOpen(false), []);
+  const closeMenu = React.useCallback(
+    () => onOpenChange(false),
+    [onOpenChange]
+  );
   const savedPrompts = useSavedPromptsMenu(closeMenu);
 
   const selectRecentFile = React.useCallback(

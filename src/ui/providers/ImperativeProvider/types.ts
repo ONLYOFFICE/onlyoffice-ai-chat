@@ -97,10 +97,13 @@ export interface AIChatWidgetRef {
 
   // --- Profiles ---
 
-  /** Get all profiles. */
+  /**
+   * Get the profiles loaded so far: the assigned ones until the catalogue
+   * is read (the model picker, the settings pages or `updateProfiles()`).
+   */
   getProfiles(): Profile[];
 
-  /** Set the active chat profile by ID. */
+  /** Set the active chat profile by ID, reading the catalogue if needed. */
   setChatProfile(profileId: string): void;
 
   /** Get the currently active chat profile, or `null`. */

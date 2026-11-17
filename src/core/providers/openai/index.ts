@@ -71,6 +71,21 @@ type OpenAIImageSize =
  */
 const summaryUnsupported = new Set<string>();
 
+/** Host of {@link openaiInfo.baseUrl}; the genuine endpoint. */
+const OPENAI_HOST = new URL(openaiInfo.baseUrl).hostname;
+
+/**
+ * Whether `baseUrl` is OpenAI's own API host — the only endpoint that
+ * gets OpenAI-specific request fields. Anything unparsable is "no".
+ */
+const isOpenAIHost = (baseUrl: string): boolean => {
+  try {
+    return new URL(baseUrl).hostname === OPENAI_HOST;
+  } catch {
+    return false;
+  }
+};
+
 /** A 400 naming `reasoning.summary` — the field, not the request, is the problem. */
 const isSummaryRejection = (error: unknown): boolean => {
   const e = error as { status?: unknown; message?: unknown } | null;
@@ -147,13 +162,51 @@ class OpenAIProvider extends AbstractBaseProvider {
     return {};
   }
 
+  /**
+   * `prompt_cache_key` for the requests this provider sends — chat
+   * completions and the Responses API alike. OpenAI caches a prompt prefix
+   * on its own, but steers a request towards the machine holding that
+   * cache by this key; without it the turns of one thread may land on
+   * different machines and miss. The thread id
+   * ({@link ProviderCredentials.sessionId}) is the key, so one conversation
+   * stays warm.
+   *
+   * Sent to OpenAI's own host only. The field is OpenAI's, and the other
+   * endpoints this class can be pointed at — a profile with an edited base
+   * URL (Azure, a corporate proxy), an External profile whose backend is
+   * whatever the portal configured, the OpenAI-compatible subclasses —
+   * range from ignoring an unknown field to rejecting the request. A
+   * subclass whose backend honours it overrides this.
+   */
+  protected cacheKeyFields(): Record<string, unknown> {
+    if (!this.creds.sessionId || !isOpenAIHost(this.creds.baseUrl)) return {};
+    return { prompt_cache_key: this.creds.sessionId };
+  }
+
+  /**
+   * Whether a streaming chat-completions request asks for the trailing usage
+   * chunk (`stream_options: { include_usage: true }`). Without it the token
+   * counts never reach a streaming reply, and compaction falls back to its
+   * own estimate.
+   *
+   * On for OpenAI's own host only, for the same reason as
+   * {@link cacheKeyFields}: `stream_options` is OpenAI's field, and an
+   * edited base URL (an older Azure api-version, a corporate proxy) or a
+   * local server may reject the request over it. A subclass whose backend
+   * accepts it overrides this.
+   */
+  protected requestsStreamUsage(): boolean {
+    return isOpenAIHost(this.creds.baseUrl);
+  }
+
   async *sendMessage(args: SendMessageArgs): AsyncGenerator<SendMessageResult> {
     if (args.useResponsesApi) {
       yield* this.sendMessageResponses(args);
       return;
     }
 
-    const { messages, model, systemPrompt, tools, signal } = args;
+    const { messages, model, systemPrompt, tools, parallelToolCalls, signal } =
+      args;
     const reasoningLevel = resolveReasoningLevel(args);
 
     try {
@@ -164,6 +217,7 @@ class OpenAIProvider extends AbstractBaseProvider {
         ],
         model,
         tools: convertTools(tools ?? []),
+        parallelToolCalls,
         reasoningLevel,
         signal,
       });
@@ -191,7 +245,8 @@ class OpenAIProvider extends AbstractBaseProvider {
   protected async *sendMessageResponses(
     args: SendMessageArgs
   ): AsyncGenerator<SendMessageResult> {
-    const { messages, model, systemPrompt, tools, signal } = args;
+    const { messages, model, systemPrompt, tools, parallelToolCalls, signal } =
+      args;
     const reasoningLevel = resolveReasoningLevel(args);
 
     try {
@@ -204,14 +259,16 @@ class OpenAIProvider extends AbstractBaseProvider {
             instructions: systemPrompt,
             input,
             tools: responsesTools.length > 0 ? responsesTools : undefined,
-            // Force one tool call per turn. Only valid when tools are present.
+            // One call per turn unless the engine asked for parallel calls.
+            // Only valid when tools are present.
             ...(responsesTools.length > 0
-              ? { parallel_tool_calls: false }
+              ? { parallel_tool_calls: parallelToolCalls === true }
               : {}),
             ...this.reasoningResponsesFields(model, reasoningLevel, {
               summary,
             }),
             stream: true,
+            ...this.cacheKeyFields(),
             ...this.extraBody(model),
           } as OpenAI.Responses.ResponseCreateParamsStreaming,
           { signal }
@@ -302,6 +359,8 @@ class OpenAIProvider extends AbstractBaseProvider {
     messages: OpenAI.Chat.ChatCompletionMessageParam[];
     model: string;
     tools: OpenAI.Chat.ChatCompletionTool[];
+    /** Mirrors {@link SendMessageArgs.parallelToolCalls}. */
+    parallelToolCalls?: boolean;
     reasoningLevel: ReasoningLevel;
     signal?: AbortSignal;
   }) {
@@ -310,10 +369,19 @@ class OpenAIProvider extends AbstractBaseProvider {
         messages: params.messages,
         model: params.model,
         tools: params.tools.length > 0 ? params.tools : undefined,
-        // Force one tool call per turn. Only valid when tools are present.
-        ...(params.tools.length > 0 ? { parallel_tool_calls: false } : {}),
+        // One call per turn unless the engine asked for parallel calls.
+        // Only valid when tools are present.
+        ...(params.tools.length > 0
+          ? { parallel_tool_calls: params.parallelToolCalls === true }
+          : {}),
         stream: true,
+        // The backend appends the usage counts as one trailing chunk after
+        // `finish_reason`; see `requestsStreamUsage`.
+        ...(this.requestsStreamUsage()
+          ? { stream_options: { include_usage: true } }
+          : {}),
         ...this.reasoningRequestFields(params.model, params.reasoningLevel),
+        ...this.cacheKeyFields(),
         ...this.extraBody(params.model),
       } as OpenAI.Chat.ChatCompletionCreateParamsStreaming,
       { signal: params.signal }
@@ -372,6 +440,7 @@ class OpenAIProvider extends AbstractBaseProvider {
           // the summary tokens would be billed and discarded.
           ...this.reasoningResponsesFields(model, reasoningLevel),
           stream: false,
+          ...this.cacheKeyFields(),
           ...this.extraBody(model),
         } as OpenAI.Responses.ResponseCreateParamsNonStreaming,
         { signal }
@@ -409,6 +478,7 @@ class OpenAIProvider extends AbstractBaseProvider {
         messages: params.messages,
         ...this.reasoningRequestFields(params.model, params.reasoningLevel),
         stream: false,
+        ...this.cacheKeyFields(),
         ...this.extraBody(params.model),
       } as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming,
       { signal: params.signal }

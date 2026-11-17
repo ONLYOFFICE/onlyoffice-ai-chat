@@ -60,6 +60,21 @@ vi.mock("../sub-components/ComposerAction", () => ({
 vi.mock("../sub-components/ComposerActionRoom", () => ({
   ComposerActionRoom: () => null,
 }));
+vi.mock("../sub-components/ComposerActionKnowledge", () => ({
+  ComposerActionKnowledge: () => null,
+}));
+vi.mock("../sub-components/ComposerActionFolderContext", () => ({
+  ComposerActionFolderContext: () => null,
+}));
+vi.mock("../sub-components/ComposerActionSettings", () => ({
+  ComposerActionSettings: () => null,
+}));
+vi.mock("../sub-components/ComposerActionKnowledgeSettings", () => ({
+  ComposerActionKnowledgeSettings: () => null,
+}));
+vi.mock("../sub-components/ComposerSkillsMenu", () => ({
+  ComposerSkillsMenu: () => null,
+}));
 
 vi.mock("../../../components/file-item", () => ({
   FileItem: () => <div data-testid="file-item" />,

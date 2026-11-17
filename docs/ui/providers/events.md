@@ -39,7 +39,7 @@ const callbacks: ChatCallbacks = {
 Errors thrown from a callback are silently swallowed by
 `CallbacksManager` so they never break internal flow.
 
-### Messages (6)
+### Messages (7)
 
 | Callback | Event | Trigger |
 | --- | --- | --- |
@@ -49,6 +49,7 @@ Errors thrown from a callback are silently swallowed by
 | `onStreamEnd` | `StreamEndEvent` | Stream completes successfully |
 | `onStreamError` | `StreamErrorEvent` | Stream error — `error.code` carries the machine-readable `ChatErrorPayload` code (branch on it, not on `error.message`) |
 | `onStreamStop` | `StreamStopEvent` | User cancels stream |
+| `onContextCompacted` | `ContextCompactedEvent` | The engine folded the older turns into a summary before the round — `message` is the stored summary |
 
 ### Tool calls (5)
 

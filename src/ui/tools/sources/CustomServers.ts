@@ -1,6 +1,23 @@
 import type { ChatEventBus } from "../../providers/EventsProvider";
 import logger from "../../../shared/logger";
 import { serializeMcpToolResult } from "../../../shared/mcp-result";
+import {
+  MCP_ACCEPT,
+  MCP_CLIENT_CAPABILITIES,
+  MCP_PROTOCOL_VERSION,
+  MCP_PROTOCOL_VERSION_HEADER,
+  MCP_SESSION_ID_HEADER,
+  negotiatedProtocolVersion,
+} from "../../../shared/mcp-protocol";
+import {
+  parseJsonRpcText,
+  readJsonRpcResponse,
+} from "../../../shared/mcp-stream";
+import {
+  readProgressNotification,
+  type ProgressCallback,
+  type ToolCallOptions,
+} from "../../../shared/tool-progress";
 import type { PlatformAdapter } from "../../providers/PlatformProvider/types";
 import type { TMCPItem, TProcess } from "../../../types";
 
@@ -15,6 +32,12 @@ type THttpServer = {
    * stateless servers.
    */
   sessionId?: string;
+  /**
+   * Protocol revision the server answered `initialize` with. Streamable
+   * HTTP requires it in `MCP-Protocol-Version` on every later request;
+   * unset until the handshake, so `initialize` itself goes without it.
+   */
+  protocolVersion?: string;
 };
 
 const getParams = (config: Record<string, unknown>) => {
@@ -66,6 +89,13 @@ const commandForLog = (config: Record<string, unknown>) => ({
   argCount: Array.isArray(config.args) ? config.args.length : 0,
 });
 
+// How long a stdio tool call may stay silent before it is given up. A
+// progress notification restarts the wait (MCP lets a client reset the
+// timeout on progress), but never past the overall ceiling below, which MCP
+// asks clients to keep regardless of progress.
+const STDIO_CALL_TIMEOUT_MS = 30000;
+const STDIO_CALL_MAX_TIMEOUT_MS = 10 * 60 * 1000;
+
 const isHttpServer = (config: Record<string, unknown>): boolean => {
   return typeof config.url === "string";
 };
@@ -78,38 +108,6 @@ const isHttpServer = (config: Record<string, unknown>): boolean => {
 // not this runtime's servers to run.
 const isStartable = (config: Record<string, unknown>): boolean => {
   return isHttpServer(config) || typeof config.command === "string";
-};
-
-/**
- * Parse SSE-formatted response text to extract JSON-RPC messages.
- * SSE format: "event: message\ndata: {...json...}\n\n"
- */
-const parseSSEResponse = (text: string): unknown[] => {
-  const results: unknown[] = [];
-  const lines = text.split("\n");
-
-  for (const line of lines) {
-    if (line.startsWith("data: ")) {
-      const jsonStr = line.slice(6); // Remove "data: " prefix
-      try {
-        const parsed = JSON.parse(jsonStr);
-        results.push(parsed);
-      } catch {
-        // Skip non-JSON data lines
-      }
-    }
-  }
-
-  // If no SSE format found, try parsing the whole text as JSON
-  if (results.length === 0 && text.trim()) {
-    try {
-      results.push(JSON.parse(text));
-    } catch {
-      // Not valid JSON either
-    }
-  }
-
-  return results;
 };
 
 /**
@@ -232,6 +230,12 @@ class CustomServers {
     { resolve: (value: unknown) => void; reject: (reason: unknown) => void }
   >;
   /**
+   * Progress listeners of running stdio tool calls, by the
+   * `progressToken` the call carried (its request id). Fed by
+   * `notifications/progress`; removed when the call settles.
+   */
+  private progressListeners: Map<string, ProgressCallback>;
+  /**
    * Unterminated tail of a stdio server's stdout, per server. The host
    * hands chunks over as the pipe delivers them, so a message may arrive
    * split across two `onprocess` calls or share one call with its
@@ -258,6 +262,7 @@ class CustomServers {
     this.instructions = {};
     this.stoppedCustomServers = [];
     this._pendingRequests = new Map();
+    this.progressListeners = new Map();
     this.stdoutBuffers = {};
     this.toolsRefresh = {};
     this.requestCounter = 0;
@@ -290,11 +295,23 @@ class CustomServers {
    * the header is simply omitted.
    */
   private httpHeaders = (server: THttpServer): Record<string, string> => {
+    // A configured `accept` in any letter case would be sent next to ours
+    // and merged by fetch; Streamable HTTP fixes its value, so ours wins.
+    const configured = Object.fromEntries(
+      Object.entries(server.headers ?? {}).filter(
+        ([name]) => name.toLowerCase() !== "accept"
+      )
+    );
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
-      ...server.headers,
+      ...configured,
+      // Streamable HTTP: a POST must accept both a JSON body and a stream.
+      Accept: MCP_ACCEPT,
     };
-    if (server.sessionId) headers["Mcp-Session-Id"] = server.sessionId;
+    if (server.sessionId) headers[MCP_SESSION_ID_HEADER] = server.sessionId;
+    if (server.protocolVersion) {
+      headers[MCP_PROTOCOL_VERSION_HEADER] = server.protocolVersion;
+    }
     return headers;
   };
 
@@ -304,6 +321,39 @@ class CustomServers {
    * servers issue no session id (nothing to close), and a server that does
    * not support client-initiated termination answers `405` — both are fine.
    */
+  /** Whether the client supports the revision an `initialize` answer names. */
+  private supportsRevisionOf = (msg: JsonRpcMessage): boolean => {
+    try {
+      negotiatedProtocolVersion(msg.result);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /**
+   * `notifications/initialized` over HTTP, which MCP requires after every
+   * successful `initialize` (the stdio path sends it in `sendInitialized`).
+   * Best-effort: a server answers it with `202` and no body.
+   */
+  private sendHttpInitialized = async (server: THttpServer): Promise<void> => {
+    try {
+      await this.platformFetch(server.url, {
+        method: "POST",
+        headers: this.httpHeaders(server),
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          method: "notifications/initialized",
+        }),
+      });
+    } catch (error) {
+      logger.info("[mcp] notifications/initialized failed (best-effort)", {
+        url: urlForLog(server.url),
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
   private closeHttpSession = async (server: THttpServer): Promise<void> => {
     if (!server.sessionId) return;
     try {
@@ -311,7 +361,10 @@ class CustomServers {
         method: "DELETE",
         headers: {
           ...server.headers,
-          "Mcp-Session-Id": server.sessionId,
+          [MCP_SESSION_ID_HEADER]: server.sessionId,
+          ...(server.protocolVersion
+            ? { [MCP_PROTOCOL_VERSION_HEADER]: server.protocolVersion }
+            : {}),
         },
       });
     } catch (error) {
@@ -493,6 +546,14 @@ class CustomServers {
         type,
         error: msg.error,
       });
+    } else if (jsonId === `init-${type}` && !this.supportsRevisionOf(msg)) {
+      // MCP asks a client to drop a server whose revision it does not
+      // support; the server stays not ready.
+      logger.warn("[mcp] unsupported protocol version", {
+        type,
+        protocolVersion: (msg.result as { protocolVersion?: unknown })
+          ?.protocolVersion,
+      });
     } else if (jsonId === `init-${type}`) {
       this.captureInstructions(type, msg.result);
       this.captureCapabilities(type, msg.result);
@@ -575,10 +636,12 @@ class CustomServers {
   };
 
   /**
-   * Notifications the server pushes on its own. Only the tools catalog is
+   * Notifications the server pushes on its own. The tools catalog is
    * acted on: `list_changed` carries no payload, it just marks the list
-   * stale, so the reaction is a fresh `tools/list`. Prompts and resources
-   * are not consumed by the widget, so their `list_changed` is only logged.
+   * stale, so the reaction is a fresh `tools/list`. `progress` goes to the
+   * running call that asked for it (see `callToolFromStdioMCP`). Prompts
+   * and resources are not consumed by the widget, so their `list_changed`
+   * is only logged.
    */
   private handleNotification = (
     type: string,
@@ -591,10 +654,22 @@ class CustomServers {
         this.scheduleToolsRefresh(type);
         break;
       }
+      case "notifications/progress": {
+        const token = (params as { progressToken?: unknown } | undefined)
+          ?.progressToken;
+        const listener =
+          token === undefined
+            ? undefined
+            : this.progressListeners.get(String(token));
+        const progress = listener
+          ? readProgressNotification(params, token as string | number)
+          : undefined;
+        if (listener && progress) listener(progress);
+        break;
+      }
       case "notifications/prompts/list_changed":
       case "notifications/resources/list_changed":
       case "notifications/resources/updated":
-      case "notifications/progress":
       case "notifications/message": {
         logger.debug("[mcp] notification ignored", { type, method, params });
         break;
@@ -1077,10 +1152,8 @@ class CustomServers {
         id: `init-${type}`,
         method: "initialize",
         params: {
-          protocolVersion: "2024-11-05",
-          capabilities: {
-            tools: {},
-          },
+          protocolVersion: MCP_PROTOCOL_VERSION,
+          capabilities: MCP_CLIENT_CAPABILITIES,
           clientInfo,
         },
       };
@@ -1097,13 +1170,13 @@ class CustomServers {
 
       // Capture the session id for stateful (Streamable HTTP) servers so
       // later requests echo it and teardown can close the session.
-      const sessionId = response.headers?.get?.("Mcp-Session-Id");
+      const sessionId = response.headers?.get?.(MCP_SESSION_ID_HEADER);
       if (sessionId) {
         server.sessionId = sessionId;
       }
 
       const text = await response.text();
-      const results = parseSSEResponse(text);
+      const results = parseJsonRpcText(text);
 
       for (const result of results) {
         this.onProcess(type, 0, JSON.stringify(result));
@@ -1112,8 +1185,18 @@ class CustomServers {
           jsonrpc?: string;
           id?: string;
           result?: unknown;
+          error?: { code: number; message: string };
         };
         if (msg.jsonrpc === "2.0" && msg.id?.includes(`init-${type}`)) {
+          // A refused handshake is not one, and a revision the client does
+          // not support ends it: MCP asks the client to drop that server.
+          if (msg.error) {
+            throw new Error(
+              `initialize refused (${msg.error.code}): ${msg.error.message}`
+            );
+          }
+          server.protocolVersion = negotiatedProtocolVersion(msg.result);
+          await this.sendHttpInitialized(server);
           this.captureInstructions(type, msg.result);
           this.initedCustomServers[type] = true;
           this.stoppedCustomServers = this.stoppedCustomServers.filter(
@@ -1176,10 +1259,8 @@ class CustomServers {
           id: `init-${type}`,
           method: "initialize",
           params: {
-            protocolVersion: "2024-11-05",
-            capabilities: {
-              tools: {},
-            },
+            protocolVersion: MCP_PROTOCOL_VERSION,
+            capabilities: MCP_CLIENT_CAPABILITIES,
             clientInfo,
           },
         };
@@ -1222,7 +1303,7 @@ class CustomServers {
       }
 
       const text = await response.text();
-      const results = parseSSEResponse(text);
+      const results = parseJsonRpcText(text);
 
       for (const result of results) {
         this.onProcess(type, 0, JSON.stringify(result));
@@ -1265,21 +1346,23 @@ class CustomServers {
   callToolFromMCP = async (
     serverType: string,
     toolName: string,
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    options?: ToolCallOptions
   ): Promise<unknown> => {
     // Check if it's an HTTP server
     if (this.httpServers[serverType]) {
-      return this.callToolFromHttpMCP(serverType, toolName, args);
+      return this.callToolFromHttpMCP(serverType, toolName, args, options);
     }
 
     // Otherwise use stdio
-    return this.callToolFromStdioMCP(serverType, toolName, args);
+    return this.callToolFromStdioMCP(serverType, toolName, args, options);
   };
 
   callToolFromHttpMCP = async (
     serverType: string,
     toolName: string,
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    options?: ToolCallOptions
   ): Promise<unknown> => {
     const server = this.httpServers[serverType];
 
@@ -1296,13 +1379,18 @@ class CustomServers {
     }
 
     try {
+      // Unique per call: MCP never reuses a request id in a session, and the
+      // id doubles as the progress token, unique among active requests.
+      const id = `call-${serverType}-${toolName}-${this.nextRequestId()}`;
+      const onprogress = options?.onprogress;
       const request = {
         jsonrpc: "2.0",
-        id: `call-${serverType}-${toolName}-${Date.now()}`,
+        id,
         method: "tools/call",
         params: {
           name: toolName,
           arguments: args,
+          ...(onprogress ? { _meta: { progressToken: id } } : {}),
         },
       };
 
@@ -1316,8 +1404,19 @@ class CustomServers {
         throw new Error(`HTTP ${response.status}`);
       }
 
-      const text = await response.text();
-      const results = parseSSEResponse(text);
+      // With a listener the SSE stream is read as it arrives, so the
+      // server's progress shows while the tool still runs.
+      const results = await readJsonRpcResponse(
+        response,
+        onprogress
+          ? (message) => {
+              const msg = message as { method?: unknown; params?: unknown };
+              if (msg.method !== "notifications/progress") return;
+              const progress = readProgressNotification(msg.params, id);
+              if (progress) onprogress(progress);
+            }
+          : undefined
+      );
 
       for (const result of results) {
         this.onProcess(serverType, 0, JSON.stringify(result));
@@ -1349,7 +1448,8 @@ class CustomServers {
   callToolFromStdioMCP = async (
     serverType: string,
     toolName: string,
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    options?: ToolCallOptions
   ): Promise<unknown> => {
     const process = this.customServersProcesses[serverType];
 
@@ -1367,6 +1467,7 @@ class CustomServers {
 
     const requestId = `call-${serverType}-${toolName}-${Date.now()}-${crypto.randomUUID()}`;
 
+    const onprogress = options?.onprogress;
     const request = {
       jsonrpc: "2.0",
       id: requestId,
@@ -1374,6 +1475,7 @@ class CustomServers {
       params: {
         name: toolName,
         arguments: args,
+        ...(onprogress ? { _meta: { progressToken: requestId } } : {}),
       },
     };
 
@@ -1381,25 +1483,59 @@ class CustomServers {
     const requestMessage = `${requestBody}\n`;
 
     return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
+      const started = Date.now();
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      // Past the wait the call is given up as MCP asks of a timed-out
+      // request: the server is told with `notifications/cancelled`, and the
+      // caller stops waiting.
+      const giveUp = () => {
         this._pendingRequests.delete(requestId);
+        this.progressListeners.delete(requestId);
+        this.writeStdio(serverType, {
+          jsonrpc: "2.0",
+          method: "notifications/cancelled",
+          params: { requestId, reason: "Request timed out" },
+        });
         reject(
           new Error(`Timeout waiting for tool response from ${serverType}`)
         );
-      }, 30000);
+      };
+      const arm = () => {
+        clearTimeout(timeout);
+        const left = STDIO_CALL_MAX_TIMEOUT_MS - (Date.now() - started);
+        timeout = setTimeout(giveUp, Math.min(STDIO_CALL_TIMEOUT_MS, left));
+      };
+      arm();
+
+      if (onprogress) {
+        this.progressListeners.set(requestId, (progress) => {
+          arm();
+          onprogress(progress);
+        });
+      }
 
       this._pendingRequests.set(requestId, {
         resolve: (value) => {
           clearTimeout(timeout);
+          this.progressListeners.delete(requestId);
           resolve(value);
         },
         reject: (reason) => {
           clearTimeout(timeout);
+          this.progressListeners.delete(requestId);
           reject(reason);
         },
       });
 
-      process.stdin(requestMessage);
+      try {
+        process.stdin(requestMessage);
+      } catch (error) {
+        // Never sent, so nothing to cancel: just drop the call.
+        this._pendingRequests.delete(requestId);
+        clearTimeout(timeout);
+        this.progressListeners.delete(requestId);
+        reject(error);
+      }
     });
   };
 

@@ -12,6 +12,12 @@ vi.mock("../sub-components/ComposerActionSettings", () => ({
   ComposerActionSettings: () => <div data-testid="composer-action-settings" />,
 }));
 
+vi.mock("../sub-components/ComposerActionKnowledgeSettings", () => ({
+  ComposerActionKnowledgeSettings: () => (
+    <div data-testid="composer-action-knowledge-settings" />
+  ),
+}));
+
 vi.mock("../sub-components/ComposerActionSend", () => ({
   ComposerActionSend: () => <div data-testid="composer-action-send" />,
 }));
@@ -58,10 +64,14 @@ describe("ComposerAction", () => {
     expect(
       screen.getByTestId("composer-action-attachment")
     ).toBeInTheDocument();
-    expect(screen.getByTestId("composer-action-settings")).toBeInTheDocument();
     // Saved prompts live in the "+" menu, not as a button of their own.
     expect(screen.queryByTestId("prompts-button")).toBeNull();
-    // The connected room lives at the top of the composer box, not here.
+    // The room pickers and the connected rooms live in the sources row at
+    // the top of the composer box, not here.
+    expect(screen.queryByTestId("composer-action-settings")).toBeNull();
+    expect(
+      screen.queryByTestId("composer-action-knowledge-settings")
+    ).toBeNull();
     expect(screen.queryByTestId("composer-room-button")).toBeNull();
     expect(screen.getByTestId("composer-action-send")).toBeInTheDocument();
   });
@@ -73,14 +83,10 @@ describe("ComposerAction", () => {
     expect(root.className).toContain("flex-col");
   });
 
-  it("groups attachment and settings on the left", () => {
+  it("keeps the attachment button alone on the left", () => {
     render(<ComposerAction />);
     const attachment = screen.getByTestId("composer-action-attachment");
-    const settings = screen.getByTestId("composer-action-settings");
-    expect(settings.parentElement).toBe(attachment.parentElement);
-    expect(attachment.nextElementSibling).toBe(settings);
-    // The cloud cog closes the left group.
-    expect(settings.nextElementSibling).toBeNull();
+    expect(attachment.nextElementSibling).toBeNull();
   });
 
   it("places send button in a separate container", () => {

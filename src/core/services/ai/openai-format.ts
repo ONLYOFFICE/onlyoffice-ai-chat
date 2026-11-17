@@ -179,9 +179,13 @@ export async function* toOpenAIChatCompletionStream(
   });
 
   for await (const event of events) {
+    // Bookkeeping of the thread, not of the completion: a chat.completion
+    // stream has no place for them, and the summary message of a
+    // compaction is history the next request sends, not a delta.
     if (
       event.type === "user-message-stored" ||
-      event.type === "thread-title"
+      event.type === "thread-title" ||
+      event.type === "context-compacted"
     ) {
       continue;
     }

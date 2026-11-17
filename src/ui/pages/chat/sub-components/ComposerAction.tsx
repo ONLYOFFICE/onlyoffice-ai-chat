@@ -1,7 +1,6 @@
 import { useWidgetConfig } from "../../../../widget-config";
 import { ComposerActionAttachment } from "./ComposerActionAttachments";
 import { ComposerActionSend } from "./ComposerActionSend";
-import { ComposerActionSettings } from "./ComposerActionSettings";
 import { SelectModel } from "./ComposerActionSelectModel";
 
 const ComposerAction = () => {
@@ -26,7 +25,6 @@ const ComposerAction = () => {
       <div className="relative flex items-center justify-between gap-[8px] min-h-[var(--chat-input-actions-height,24px)]">
         <div className="flex items-center gap-[var(--action-gap,4px)] flex-row">
           <ComposerActionAttachment />
-          <ComposerActionSettings />
         </div>
 
         <div className="flex items-center gap-[4px] flex-row min-w-0">

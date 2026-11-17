@@ -40,11 +40,17 @@ export type ComboBoxProps = {
    * `comboBoxArrowIcon` widget config and then to the bundled `"arrow"`.
    */
   arrowIcon?: string;
+  /** See `DropdownMenuProps.navigation`. */
+  navigation?: "flyout" | "drilldown";
   /**
    * Test hook for the trigger; the panel gets `<id>-menu` and the search field
    * `<id>-search-input`. Defaults to `"combo-box"`.
    */
   "data-testid"?: string;
+  /** Controlled open state; the combo box keeps its own when left out. */
+  open?: boolean;
+  /** Fired when the trigger asks to open or the panel to close. */
+  onOpenChange?: (open: boolean) => void;
 };
 
 const ComboBox = ({
@@ -63,9 +69,13 @@ const ComboBox = ({
   contentClassName,
   maxWidth,
   arrowIcon,
+  navigation,
   "data-testid": dataTestId = "combo-box",
+  open,
+  onOpenChange,
 }: ComboBoxProps) => {
-  const [isOpen, setIsOpen] = React.useState(false);
+  const [ownOpen, setOwnOpen] = React.useState(false);
+  const isOpen = open ?? ownOpen;
   const [searchQuery, setSearchQuery] = React.useState("");
   const { comboBoxArrowIcon } = useWidgetConfig();
   // Explicit prop wins (e.g. the model selector passes its own icon), then
@@ -75,7 +85,8 @@ const ComboBox = ({
 
   const handleOpenChange = (next: boolean) => {
     if (!next) setSearchQuery("");
-    setIsOpen(next);
+    if (open === undefined) setOwnOpen(next);
+    onOpenChange?.(next);
   };
 
   const visibleItems =
@@ -107,6 +118,7 @@ const ComboBox = ({
 
   return (
     <DropdownMenu
+      open={isOpen}
       onOpenChange={handleOpenChange}
       trigger={
         <div
@@ -189,6 +201,7 @@ const ComboBox = ({
       items={visibleItems}
       footerItems={footerItems}
       variant="combobox"
+      navigation={navigation}
       // Radix menus are modal by default, which parks `pointer-events: none`
       // on the body while the panel is open. Comboboxes sit side by side (the
       // model assignment rows, the model config form), and there a click on

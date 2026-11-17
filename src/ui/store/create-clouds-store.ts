@@ -1,6 +1,10 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type { AppContext } from "../../app-context";
-import type { ContextFolder, ContextRoom, RoomSkill } from "../../core/storage";
+import type {
+  ConnectedRoomSkill,
+  ContextFolder,
+  ContextRoom,
+} from "../../core/storage";
 import type { ServerAPI } from "../providers/ApiProvider";
 import logger from "../../shared/logger";
 import type {
@@ -29,18 +33,28 @@ export interface CloudsStoreState {
    * the cloud it came from — `null` until one is chosen. Session state
    * only: it is not persisted and resets with the widget.
    */
-  selectedContextFolder: SelectedContextFolder | null;
-  /**
-   * Pick a room and read its skills once. Re-picking the connected room is
-   * a no-op — its skills and switches survive; only a new name is taken
-   * over, so a room renamed while connected shows its current name. A
-   * different room starts the skill list over with a fresh
-   * `fetchRoomSkills`. A host that wants the list re-read later (the room
-   * changed on its side) calls `fetchRoomSkills` itself; nothing in the
-   * widget polls.
-   */
+  /** The rooms connected as context (skills), in the order they were picked. */
+  selectedContextFolders: SelectedContextFolder[];
+  /** Connect one more room; re-picking a connected one only takes over a new name. */
   selectContextFolder: (cloud: string, room: ContextRoom) => void;
+  /** Replace the whole set of connected rooms. */
+  selectContextFolders: (cloud: string, rooms: ContextRoom[]) => void;
+  /** Disconnect one room; its skills and switches go with it. */
+  deselectContextFolder: (cloud: string, roomId: string) => void;
+  /** Disconnect every room. */
   clearContextFolder: () => void;
+  knowledgeFolders: ContextFolder[];
+  fetchKnowledgeFolders: () => Promise<void>;
+  /** The rooms connected as knowledge bases, in the order they were picked. */
+  selectedKnowledgeFolders: SelectedContextFolder[];
+  selectKnowledgeFolder: (cloud: string, room: ContextRoom) => void;
+  selectKnowledgeFolders: (cloud: string, rooms: ContextRoom[]) => void;
+  deselectKnowledgeFolder: (cloud: string, roomId: string) => void;
+  clearKnowledgeFolder: () => void;
+  selectedFolderContext: SelectedContextFolder | null;
+  /** Connect a folder; re-picking the connected one only takes over a new name. */
+  selectFolderContext: (cloud: string, folder: ContextRoom) => void;
+  clearFolderContext: () => void;
   /**
    * Skills of the connected room, as `StorageAdapter.getRoomSkills` last
    * returned them (via `ContextEngine`). Read once when the room is picked
@@ -48,7 +62,8 @@ export interface CloudsStoreState {
    * Empty while no room is connected, until fetched, when the host has no
    * such method, or when the read failed.
    */
-  roomSkills: RoomSkill[];
+  /** The skills of every connected room, each tagged with its room. */
+  roomSkills: ConnectedRoomSkill[];
   fetchRoomSkills: () => Promise<void>;
   /**
    * Skills the user switched off for this session. Everything not listed
@@ -78,6 +93,11 @@ export function createCloudsStore({
   ctx,
   api,
 }: CreateCloudsStoreConfig): UseBoundStore<StoreApi<CloudsStoreState>> {
+  // Serial number of the latest skills read: an earlier read that lands
+  // after a later one is dropped, so a read over fewer rooms never
+  // overwrites the complete one.
+  let skillsReadSeq = 0;
+
   return create<CloudsStoreState>()((set, get) => ({
     cloudProviders: [],
     externalOnlyofficeConfig: ctx.onlyofficeConfig,
@@ -126,60 +146,175 @@ export function createCloudsStore({
         set({ contextFolders: [] });
       }
     },
-    selectedContextFolder: null,
+    selectedContextFolders: [],
     selectContextFolder: (cloud, room) => {
-      const current = get().selectedContextFolder;
-      if (current?.cloud === cloud && current.room.id === room.id) {
-        if (current.room.name !== room.name) {
-          set({ selectedContextFolder: { cloud, room } });
+      const current = get().selectedContextFolders;
+      const index = current.findIndex(
+        (item) => item.cloud === cloud && item.room.id === room.id
+      );
+      if (index >= 0) {
+        if (current[index].room.name !== room.name) {
+          const next = current.slice();
+          next[index] = { cloud, room };
+          set({ selectedContextFolders: next });
         }
         return;
       }
+      set({ selectedContextFolders: [...current, { cloud, room }] });
+      void get().fetchRoomSkills();
+    },
+    selectContextFolders: (cloud, rooms) => {
+      const current = get().selectedContextFolders;
+      const next = rooms.map((room) => ({ cloud, room }));
+      const same =
+        current.length === next.length &&
+        current.every(
+          (item, i) =>
+            item.cloud === next[i].cloud &&
+            item.room.id === next[i].room.id &&
+            item.room.name === next[i].room.name
+        );
+      if (same) return;
+      if (next.length === 0) {
+        get().clearContextFolder();
+        return;
+      }
+      const kept = new Set(next.map((item) => `${item.cloud}:${item.room.id}`));
       set({
-        selectedContextFolder: { cloud, room },
-        roomSkills: [],
-        disabledSkillIds: [],
+        selectedContextFolders: next,
+        roomSkills: get().roomSkills.filter((skill) =>
+          kept.has(`${skill.cloud}:${skill.roomId}`)
+        ),
       });
       void get().fetchRoomSkills();
     },
+    deselectContextFolder: (cloud, roomId) => {
+      const current = get().selectedContextFolders;
+      const next = current.filter(
+        (item) => !(item.cloud === cloud && item.room.id === roomId)
+      );
+      if (next.length === current.length) return;
+      if (next.length === 0) {
+        get().clearContextFolder();
+        return;
+      }
+      const roomSkills = get().roomSkills.filter(
+        (skill) => !(skill.cloud === cloud && skill.roomId === roomId)
+      );
+      const ids = new Set(roomSkills.map((skill) => skill.id));
+      set({
+        selectedContextFolders: next,
+        roomSkills,
+        disabledSkillIds: get().disabledSkillIds.filter((id) => ids.has(id)),
+      });
+    },
     clearContextFolder: () => {
       set({
-        selectedContextFolder: null,
+        selectedContextFolders: [],
         roomSkills: [],
         disabledSkillIds: [],
       });
     },
+    knowledgeFolders: [],
+    fetchKnowledgeFolders: async () => {
+      try {
+        const folders = await api.context.getKnowledgeFolders();
+        set({
+          knowledgeFolders: folders.filter((f) => f.rooms.length > 0),
+        });
+      } catch (error) {
+        logger.error("[clouds-store] getKnowledgeFolders failed", error);
+        set({ knowledgeFolders: [] });
+      }
+    },
+    selectedKnowledgeFolders: [],
+    selectKnowledgeFolder: (cloud, room) => {
+      const current = get().selectedKnowledgeFolders;
+      const index = current.findIndex(
+        (item) => item.cloud === cloud && item.room.id === room.id
+      );
+      if (index >= 0) {
+        if (current[index].room.name !== room.name) {
+          const next = current.slice();
+          next[index] = { cloud, room };
+          set({ selectedKnowledgeFolders: next });
+        }
+        return;
+      }
+      set({ selectedKnowledgeFolders: [...current, { cloud, room }] });
+    },
+    selectKnowledgeFolders: (cloud, rooms) => {
+      set({ selectedKnowledgeFolders: rooms.map((room) => ({ cloud, room })) });
+    },
+    deselectKnowledgeFolder: (cloud, roomId) => {
+      set({
+        selectedKnowledgeFolders: get().selectedKnowledgeFolders.filter(
+          (item) => !(item.cloud === cloud && item.room.id === roomId)
+        ),
+      });
+    },
+    clearKnowledgeFolder: () => {
+      set({ selectedKnowledgeFolders: [] });
+    },
+    selectedFolderContext: null,
+    selectFolderContext: (cloud, folder) => {
+      const current = get().selectedFolderContext;
+      // The same folder picked again keeps its reference unless its name or
+      // path changed (renamed, moved, or a fuller read than the first pick).
+      if (
+        current?.cloud === cloud &&
+        current.room.id === folder.id &&
+        current.room.name === folder.name &&
+        current.room.path === folder.path
+      ) {
+        return;
+      }
+      set({ selectedFolderContext: { cloud, room: folder } });
+    },
+    clearFolderContext: () => {
+      set({ selectedFolderContext: null });
+    },
     roomSkills: [],
+    // Reads every connected room, then keeps only the answers whose room is
+    // still connected: a room disconnected mid-read contributes nothing. Only
+    // the latest read applies: one started earlier may cover fewer rooms.
     fetchRoomSkills: async () => {
-      const selected = get().selectedContextFolder;
-      if (!selected) {
+      const seq = ++skillsReadSeq;
+      const selected = get().selectedContextFolders;
+      if (selected.length === 0) {
         set({ roomSkills: [] });
         return;
       }
-      try {
-        const skills = await api.context.getRoomSkills(
-          selected.cloud,
-          selected.room.id
-        );
-        // The user may have switched rooms while the read was in flight;
-        // a late answer for the old room must not land on the new one.
-        const current = get().selectedContextFolder;
-        if (
-          current?.cloud !== selected.cloud ||
-          current.room.id !== selected.room.id
-        ) {
-          return;
-        }
-        // A switch for a skill the host no longer lists has nothing to hold.
-        const ids = new Set(skills.map((skill) => skill.id));
-        set({
-          roomSkills: skills,
-          disabledSkillIds: get().disabledSkillIds.filter((id) => ids.has(id)),
-        });
-      } catch (error) {
-        logger.error("[clouds-store] getRoomSkills failed", error);
-        set({ roomSkills: [] });
-      }
+      const answers = await Promise.all(
+        selected.map(async (item) => {
+          try {
+            const skills = await api.context.getRoomSkills(
+              item.cloud,
+              item.room.id
+            );
+            return skills.map((skill) => ({
+              ...skill,
+              cloud: item.cloud,
+              roomId: item.room.id,
+            }));
+          } catch (error) {
+            logger.error("[clouds-store] getRoomSkills failed", error);
+            return [] as ConnectedRoomSkill[];
+          }
+        })
+      );
+      if (seq !== skillsReadSeq) return;
+      const still = new Set(
+        get().selectedContextFolders.map((item) => `${item.cloud}:${item.room.id}`)
+      );
+      const roomSkills = answers
+        .flat()
+        .filter((skill) => still.has(`${skill.cloud}:${skill.roomId}`));
+      const ids = new Set(roomSkills.map((skill) => skill.id));
+      set({
+        roomSkills,
+        disabledSkillIds: get().disabledSkillIds.filter((id) => ids.has(id)),
+      });
     },
     disabledSkillIds: [],
     setSkillEnabled: (skillId, enabled) => {

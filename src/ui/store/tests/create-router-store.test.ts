@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createRouterStore } from "../create-router-store";
 
 describe("createRouterStore", () => {
@@ -96,6 +96,42 @@ describe("createRouterStore", () => {
       const store = createRouterStore();
       store.getState().goToInitialSetup();
       expect(store.getState().currentPage).toBe("initial-setup");
+    });
+  });
+
+  describe("openHistory", () => {
+    it("waits for beforeHistory before showing the page", async () => {
+      let release!: () => void;
+      const beforeHistory = vi.fn(
+        () =>
+          new Promise<void>((r) => {
+            release = r;
+          })
+      );
+      const store = createRouterStore({ beforeHistory });
+
+      const opening = store.getState().openHistory();
+      expect(beforeHistory).toHaveBeenCalledTimes(1);
+      await Promise.resolve();
+      // Nothing is drawn half-empty: the page holds until the read is done.
+      expect(store.getState().currentPage).toBe("chat");
+
+      release();
+      await opening;
+      expect(store.getState().currentPage).toBe("history");
+    });
+
+    it("still opens when the read fails", async () => {
+      const beforeHistory = vi.fn().mockRejectedValue(new Error("offline"));
+      const store = createRouterStore({ beforeHistory });
+      await expect(store.getState().openHistory()).rejects.toThrow("offline");
+      expect(store.getState().currentPage).toBe("history");
+    });
+
+    it("opens at once without a beforeHistory hook", async () => {
+      const store = createRouterStore();
+      await store.getState().openHistory();
+      expect(store.getState().currentPage).toBe("history");
     });
   });
 });

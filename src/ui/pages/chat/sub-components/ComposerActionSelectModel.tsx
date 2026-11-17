@@ -12,6 +12,7 @@ import type { ProfilePickerAction } from "../profile-picker-actions";
 import type { Profile } from "../../../../types";
 import { useEffortMenuItem } from "./effort-menu";
 import { usePermissionsMenuItem } from "./permissions-menu";
+import { useGatedOpen } from "../../../hooks/useGatedOpen";
 
 const SEPARATOR: DropDownItemProps = {
   text: "",
@@ -43,9 +44,35 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
     modelSelectorArrowIcon,
     profilePickerReadOnly,
     onAddModel,
+    onProfilePickerOpen,
   } = useWidgetConfig();
-  const { useProfilesStore, selectCurrentChatProfile } = useStores();
+  const { useProfilesStore, useServersStore, selectCurrentChatProfile } =
+    useStores();
   const profiles = useProfilesStore((s) => s.profiles);
+  const ensureProfiles = useProfilesStore((s) => s.ensureProfiles);
+  const ensureReasoningLevel = useProfilesStore((s) => s.ensureReasoningLevel);
+  const ensureToolPermissionMode = useServersStore(
+    (s) => s.ensureToolPermissionMode
+  );
+  // The menu opens once what it lists is there: the catalogue, the depth
+  // of the Effort row, the mode of the Permissions row and the host's
+  // own entries.
+  const ensureMenu = React.useCallback(
+    () =>
+      Promise.all([
+        ensureProfiles(),
+        ensureReasoningLevel(),
+        ensureToolPermissionMode(),
+        Promise.resolve(onProfilePickerOpen?.()),
+      ]),
+    [
+      ensureProfiles,
+      ensureReasoningLevel,
+      ensureToolPermissionMode,
+      onProfilePickerOpen,
+    ]
+  );
+  const gated = useGatedOpen(ensureMenu);
   const setSessionChatProfile = useProfilesStore(
     (s) => s.setSessionChatProfile
   );
@@ -219,8 +246,17 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
   // separator: however many profiles there are, only they scroll and the
   // two rows stay in view. With nothing above them (locked, no profile yet)
   // the separator would separate nothing, so it goes too.
+  //
+  // Effort and Permissions are pick-one-of-few settings: a hover flyout
+  // reads like any native menu, and where the pane is too narrow for a side
+  // flyout it opens above the row, so it never leaves the pane. Drill-down
+  // would trade the whole list away for a five-row choice. Only these rows
+  // are forced: the host's `profilePickerActions` submenus above keep
+  // `WidgetConfig.dropdownNavigation`.
   const footerItems = React.useMemo<DropDownItemProps[]>(() => {
-    const rows = effortItem ? [effortItem, permissionsItem] : [permissionsItem];
+    const rows = (
+      effortItem ? [effortItem, permissionsItem] : [permissionsItem]
+    ).map((row) => ({ ...row, navigation: "flyout" as const }));
     return items.length > 0 ? [SEPARATOR, ...rows] : rows;
   }, [effortItem, permissionsItem, items]);
 
@@ -257,6 +293,8 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
         maxWidth="min(var(--dropdown-model-selector-max-width), var(--radix-dropdown-menu-content-available-width))"
         className="h-[22px] ps-[4px] pe-0 rounded-[4px] hover:bg-[var(--icon-button-hover-background-color)] aria-expanded:bg-[var(--icon-button-hover-background-color)] text-[length:var(--chat-model-selector-font-size,var(--fs-12,12px))]"
         arrowIcon={modelSelectorArrowIcon ?? "arrow"}
+        open={gated.open}
+        onOpenChange={gated.onOpenChange}
         data-testid="model-selector"
       />
       {isAddModelOpen && (

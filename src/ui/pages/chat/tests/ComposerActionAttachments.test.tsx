@@ -32,6 +32,8 @@ const mockLoggerError = vi.fn();
 const mockGoToSettings = vi.fn();
 const mockRequestSettingsTab = vi.fn();
 const mockOnSettingsClick = vi.fn();
+const mockEnsureServers = vi.fn(() => Promise.resolve());
+const mockEnsurePrompts = vi.fn(() => Promise.resolve());
 
 let mockServers: Record<string, { name: string; enabled: boolean }[]> = {};
 let mockWebSearchEnabled = false;
@@ -75,7 +77,12 @@ vi.mock("../../../store/context", () => ({
         webSearchEnabled: mockWebSearchEnabled,
         getWebSearchEnabled: mockGetWebSearchEnabled,
         disabledTools: {} as Record<string, string[]>,
+        ensureServers: mockEnsureServers,
       };
+      return typeof selector === "function" ? selector(state) : state;
+    },
+    usePromptsStore: (selector?: (s: unknown) => unknown) => {
+      const state = { ensurePrompts: mockEnsurePrompts };
       return typeof selector === "function" ? selector(state) : state;
     },
     useRouter: (selector?: (s: unknown) => unknown) => {
@@ -268,6 +275,8 @@ describe("ComposerActionAttachment", () => {
     mockOnSettingsClickEnabled = false;
     mockSavedPromptsItem = null;
     mockSavedPromptsCloseMenu = undefined;
+    mockEnsureServers.mockImplementation(() => Promise.resolve());
+    mockEnsurePrompts.mockImplementation(() => Promise.resolve());
   });
 
   describe("saved prompts", () => {
@@ -309,14 +318,43 @@ describe("ComposerActionAttachment", () => {
       expect(screen.getByTestId("saved-prompts-dialogs")).toBeInTheDocument();
     });
 
-    it("lets a prompt action close the controlled menu", () => {
+    it("lets a prompt action close the controlled menu", async () => {
       mockSavedPromptsItem = savedPromptsRow;
       render(<ComposerActionAttachment />);
       const menu = screen.getByTestId("dropdown-menu");
-      act(() => mockOnOpenChange?.(true));
+      // The menu is gated on its reads, so the open lands a tick later.
+      await act(async () => {
+        mockOnOpenChange?.(true);
+        await new Promise((r) => setTimeout(r, 0));
+      });
       expect(menu.getAttribute("data-open")).toBe("true");
       act(() => mockSavedPromptsCloseMenu?.());
       expect(menu.getAttribute("data-open")).toBe("false");
+    });
+
+    it("opens only once the servers and the saved prompts are read", async () => {
+      mockSavedPromptsItem = savedPromptsRow;
+      let releasePrompts!: () => void;
+      mockEnsurePrompts.mockImplementation(
+        () =>
+          new Promise<void>((r) => {
+            releasePrompts = r;
+          })
+      );
+      render(<ComposerActionAttachment />);
+      const menu = screen.getByTestId("dropdown-menu");
+      await act(async () => {
+        mockOnOpenChange?.(true);
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(mockEnsureServers).toHaveBeenCalledTimes(1);
+      expect(mockEnsurePrompts).toHaveBeenCalledTimes(1);
+      expect(menu.getAttribute("data-open")).toBe("false");
+      await act(async () => {
+        releasePrompts();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(menu.getAttribute("data-open")).toBe("true");
     });
   });
 

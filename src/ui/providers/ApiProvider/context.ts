@@ -18,6 +18,8 @@ export function createContextApi(
   return {
     getContextFolders: () =>
       callRoute(config, "context", "getContextFolders", [], engines),
+    getKnowledgeFolders: () =>
+      callRoute(config, "context", "getKnowledgeFolders", [], engines),
     getRoomSkills: (cloud, roomId) =>
       callRoute(config, "context", "getRoomSkills", [cloud, roomId], engines),
     getRoomSkill: (cloud, roomId, skillId) =>

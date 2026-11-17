@@ -69,6 +69,20 @@ type AIEngineDeps = {
    * caller-supplied `actionArgs.source` is ignored.
    */
   resolveSource?: SourceResolver; // (scope: { entityId?, threadId? }) => SourceMeta | undefined
+
+  /**
+   * Automatic history compaction — see "Automatic compaction" below.
+   * Off unless `enabled` is true. Static or lazy.
+   */
+  compaction?: CompactionOptions | (() => CompactionOptions);
+};
+
+type CompactionOptions = {
+  enabled?: boolean;              // default true; false turns it off
+  threshold?: number;             // share of the window, default 0.8
+  keepRecent?: number;            // newest messages kept verbatim, default 4
+  defaultContextWindow?: number;  // for a model nobody knows, default 128000
+  profileId?: string;             // who writes the summary, default the thread's profile
 };
 ```
 
@@ -135,6 +149,13 @@ type ChatEvent =
       threadId: string;
       title: string;
       profileId?: string;
+    }
+  | {
+      /** The thread was compacted before this round; `message` is the stored summary. */
+      type: "context-compacted";
+      threadId: string;
+      message: ThreadMessageLike;
+      messageId: string;
     };
 ```
 
@@ -152,7 +173,10 @@ consumer side, around this generator.
    or the resolved ID is missing from `storage.profiles`.
 2. **Bootstrap thread.**
    - With `threadId`: read `storage.messages.readByThread(threadId)`
-     for prior history; persist the new user message.
+     for prior history, cut at the newest compaction summary if there
+     is one (`splitAtCompaction`); persist the new user message; then,
+     unless `compaction.enabled` is `false`, measure the history and compact it
+     when it is past the threshold — see "Automatic compaction".
    - Without: create a placeholder thread `"New chat"` with a
      fresh id, persist the user message, **yield**
      `thread-title` immediately so the UI can show the placeholder,
@@ -616,6 +640,74 @@ function resolveSystemPrompt(defaultPrompt, override) {
 
 ---
 
+## Automatic compaction
+
+A long thread eventually fills the model's context window. The engine
+(unless `compaction.enabled` is `false`) folds the older part of the thread
+into a summary before the round that would overflow, and keeps sending
+the summary in place of what it covers.
+
+**Measure.** The size of the request about to be sent is the usage the
+provider reported for the last round (`metadata.steps[].usage` on the
+newest assistant message, prompt plus completion) plus a length-based
+estimate of what came after it; without a reported usage — a local
+server, a backend that sends none — it is a pure estimate (about four
+characters per token, a flat figure per attachment). A usage reported
+before the summary in front of it was made is not trusted: it measured
+the history the summary has since replaced.
+
+**Window.** `profile.contextWindow`, which the profile editor copies
+from the catalogue (OpenRouter and the ONLYOFFICE route report
+`context_length`); else the id-based table
+([`core/providers/context-window.ts`](../../../src/core/providers/context-window.ts),
+`getContextWindow(type, model)`); else `defaultContextWindow`.
+
+**Fold.** Past `threshold × window`, everything but the newest
+`keepRecent` messages — extended back to the nearest user turn where
+there is one, so a tool round stays with the question that started it —
+is sent to the
+profile's model (or `profileId`'s) in one `sendMessageSync` call with
+the [compaction prompt](../../../src/core/actions/compaction/prompt.ts),
+as text: tool rounds the way the fallback tool protocol writes them,
+attachments as a placeholder. The round's own user message is never
+folded. An earlier summary at the front of the history is folded into
+the new one.
+
+**Store.** The recap is persisted as an ordinary message of the thread —
+user role, text content, and the marker in `metadata.custom.compaction`
+(`coversUntil`: the id of the last covered message; `coveredCount`,
+`estimatedTokens`, `contextWindow`, `compactedAt`). It lands after the
+user message of the round, so a host's storage needs no new column: the
+message is the record. The engine yields `context-compacted` with the
+stored message, then streams the reply. The UI appends the message and
+draws it as a divider ("Earlier messages were compacted", with the recap
+behind a toggle).
+
+**Send.** From then on every full-history read — `sendWithStream`,
+`regenerateStream`, a tool-call resume — sends the newest summary first
+and then the messages after `coversUntil`, older summaries left out. A
+regenerate deletes the tail after the re-rolled user message as before,
+except a summary that covers only turns before it, which survives; a
+rewind past a summary's covered stretch drops it. Both `sendWithStream`
+and `regenerateStream` run the measure, so a thread that outgrew its
+summary is compacted again.
+
+**Failure.** A summary request that fails, or a storage write that
+errors, is logged and the round goes ahead on the full history — the
+outcome without compaction. The prompt cache of the provider misses once
+after a compaction, since the prefix changed.
+
+It is on by default. `<AIChatWidget compaction={false} />` switches it off
+for the widget's in-process engine (`compaction={{ threshold: 0.7 }}` for
+the knobs).
+
+A headless host that keeps its own history (no `AIEngine`) can run the
+same decision through
+[`compactHistory`](../actions/actions.md#compacthistory) from
+`core/actions`, which is storage-free.
+
+---
+
 ## Internal helpers
 
 The engine's three public methods are intentionally short — most of
@@ -630,6 +722,7 @@ when reading or extending the engine.
 | [`stream.ts`](../../../src/core/services/ai/stream.ts)                          | `processStream`, `persistTerminal`     | Drive a `SendMessageResult` stream end-to-end into `ChatEvent`s. Persist deltas + terminal message; emit `tool-call-pending` with `autoAllow` set from the permission mode, `storage.toolPrefs` and the tool's `requireApproval`. |
 | [`tool-call.ts`](../../../src/core/services/ai/tool-call.ts)                    | `ToolCallPart`, `readToolCall`, `readToolCallArgs`, `replaceContentPart`, `patchToolCallArgs`, `patchToolCallResult`, `resumeChat` | Tool-call message-part helpers + `resumeChat` (persists result, resumes a fresh `processStream` merged into the same assistant bubble). |
 | [`tools.ts`](../../../src/core/services/ai/tools.ts)                            | `ToolContext`, `buildToolContext`, `executeAdapterTool`, `resolveToolSource`, `mergeToolsByName` | Tool-list aggregation and adapter-tool dispatch. Used by `sendWithStream` / `approveToolCall` / `denyToolCall`. |
+| [`compaction.ts`](../../../src/core/services/ai/compaction.ts)                  | `DEFAULT_COMPACTION`, `resolveCompactionOptions`, `resolveContextWindow`, `compactThread` | The compaction decision of one round: resolve the options and the window, run `compactHistory`, persist the summary, build the `context-compacted` event. |
 | [`sources/image-generation.ts`](../../../src/core/services/ai/sources/image-generation.ts) | `getImageGenerationTools`, `callImageGenerationTool`, `IMAGE_GENERATION_TYPE` | Built-in image-generation source — `getTools` gated by an explicit `ActionType.ImageGeneration` assignment; `callTool` resolves the profile + provider at call time. |
 | [`actions.ts`](../../../src/core/services/ai/actions.ts)                        | `runSync`, `drainToFinal`, `SYNC_ACTIONS` | Sync-action registry keyed by `ActionType`; helper that drains a stream to its terminal message. |
 | [`custom.ts`](../../../src/core/services/ai/custom.ts)                          | `runCustomStream`, `runCustomOnce`     | Build `CustomArgs` against the `Default` profile (resolved via `AssignmentsEngine`) and dispatch `custom` / `customSync`. |
@@ -654,6 +747,7 @@ to share instances.
 | -------------------------------------------------------- | ------------------------------------------------------------ |
 | `sendWithStream`, new thread                             | `threads.create("New chat", profileId)`, `messages.create` (user) |
 | `sendWithStream`, existing thread                        | `threads.appendUserMessage` (touches thread + persists user) |
+| `sendWithStream` / `regenerateStream`, compaction        | `messages.create` (the summary, after the user message)      |
 | `sendWithStream`, first delta                            | `messages.create` (assistant placeholder)                    |
 | `sendWithStream`, subsequent deltas / terminal           | `messages.update` (assistant)                                |
 | `sendWithStream`, new thread, after stream ends          | `threads.update(threadId, generatedTitle)`                   |

@@ -11,6 +11,18 @@ const marks = (message: unknown): boolean[] =>
 const EPHEMERAL = { type: "ephemeral" };
 
 describe("withCacheControl", () => {
+  it("marks the system message alone when the last-message breakpoint is off", () => {
+    const out = withCacheControl(
+      [
+        { role: "system", content: "rules" },
+        { role: "user", content: "one" },
+      ] as ChatCompletionMessageParam[],
+      { lastMessage: false }
+    );
+    expect(marks(out[0])).toEqual([true]);
+    expect(out[1]).toEqual({ role: "user", content: "one" });
+  });
+
   it("marks the leading system message and the final message", () => {
     const out = withCacheControl([
       { role: "system", content: "rules" },
@@ -150,6 +162,58 @@ describe("withCacheControl", () => {
     ] as ChatCompletionMessageParam[]);
 
     expect(out[0]).toEqual({ role: "assistant", content: "" });
+  });
+
+  it("walks back past an assistant turn that only issued tool calls", () => {
+    // The converter leaves `content: ""` next to `tool_calls`; the
+    // breakpoint lands on the user turn that started the round instead,
+    // so the history before the tool round is still cached.
+    const out = withCacheControl([
+      { role: "system", content: "rules" },
+      { role: "user", content: "run it" },
+      {
+        role: "assistant",
+        content: "",
+        tool_calls: [
+          {
+            id: "call_1",
+            type: "function",
+            function: { name: "t", arguments: "{}" },
+          },
+        ],
+      },
+      { role: "tool", tool_call_id: "call_1", content: "ok" },
+    ] as ChatCompletionMessageParam[]);
+
+    expect(marks(out[0])).toEqual([true]);
+    expect(marks(out[1])).toEqual([true]);
+    expect(out[2]).toEqual({
+      role: "assistant",
+      content: "",
+      tool_calls: [
+        {
+          id: "call_1",
+          type: "function",
+          function: { name: "t", arguments: "{}" },
+        },
+      ],
+    });
+    expect(out[3]).toEqual({ role: "tool", tool_call_id: "call_1", content: "ok" });
+  });
+
+  it("walks back past a trailing image-only message", () => {
+    const out = withCacheControl([
+      { role: "user", content: "look" },
+      {
+        role: "user",
+        content: [
+          { type: "image_url", image_url: { url: "data:image/png;base64,x" } },
+        ],
+      },
+    ] as unknown as ChatCompletionMessageParam[]);
+
+    expect(marks(out[0])).toEqual([true]);
+    expect(marks(out[1])).toEqual([false]);
   });
 
   it("does not mutate the input array or its messages", () => {

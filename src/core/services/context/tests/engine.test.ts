@@ -88,9 +88,14 @@ describe("ContextEngine", () => {
     it("declares a GET route per engine method, room skills keyed by cloud + roomId", () => {
       expect(Object.keys(DEFAULT_CONTEXT_ROUTES).sort()).toEqual([
         "getContextFolders",
+        "getKnowledgeFolders",
         "getRoomSkill",
         "getRoomSkills",
       ]);
+      expect(DEFAULT_CONTEXT_ROUTES.getKnowledgeFolders).toEqual({
+        method: "GET",
+        path: "context/get-knowledge-folders",
+      });
       expect(DEFAULT_CONTEXT_ROUTES.getRoomSkill).toEqual({
         method: "GET",
         path: "context/get-room-skill",

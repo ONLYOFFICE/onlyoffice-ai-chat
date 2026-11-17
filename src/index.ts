@@ -44,6 +44,7 @@ export {
   type ChatErrorAction,
   type ChatErrorContext,
   type ChatErrorOverride,
+  type ComposerNotice,
   type ToolCallApproveContext,
   type PromptDraft,
   type PromptFolderInfo,
@@ -110,8 +111,10 @@ export {
   loadProvider,
   getProviderMetadata,
   getProviderName,
+  getContextWindow,
   getReasoningSupport,
   reasoningSupportFromCatalog,
+  contextWindowOf,
   getSupportedProviderTypes,
   isValidProviderType,
   registerProvider,
@@ -135,6 +138,7 @@ export {
   ContextEngine,
   DEFAULT_AI_ROUTES,
   DEFAULT_ASSIGNMENTS_ROUTES,
+  DEFAULT_COMPACTION,
   DEFAULT_CONTEXT_ROUTES,
   READ_SKILL_TOOL,
   SKILLS_TYPE,
@@ -155,6 +159,7 @@ export {
   composeToolsAdapters,
   defaultCanServe,
   meetsRequirements,
+  resolveCompactionOptions,
   toChatError,
   toOpenAIChatCompletionStream,
 } from "./core/services";
@@ -162,6 +167,7 @@ export type {
   AIEngineDeps,
   AIEngineMethod,
   ApproveToolCallInput,
+  CompactionOptions,
   AssignmentMutationResult,
   AssignmentsEngineDeps,
   AssignmentsEngineMethod,
@@ -291,6 +297,13 @@ export {
 // ---------------------------------------------------------------------------
 
 export type { ToolsAdapter } from "./core/tools-adapter";
+export {
+  readToolProgress,
+  type Progress,
+  type ProgressCallback,
+  type ToolCallOptions,
+  type ToolProgressArtifact,
+} from "./shared/tool-progress";
 
 // ---------------------------------------------------------------------------
 // Storage (core adapter contract — concrete implementations are host-supplied)
@@ -311,6 +324,7 @@ export type {
   PromptFoldersStorage,
   PromptsStorage,
   RoomSkill,
+  ConnectedRoomSkill,
   ContextRoomRef,
   StorageAdapter,
   ThreadsCursor,
@@ -564,6 +578,7 @@ export type {
   StreamErrorEvent,
   StreamStartEvent,
   StreamStopEvent,
+  ContextCompactedEvent,
   ThreadsUpdateKind,
   ThreadsUpdatedEvent,
   ToolCallApprovedEvent,
