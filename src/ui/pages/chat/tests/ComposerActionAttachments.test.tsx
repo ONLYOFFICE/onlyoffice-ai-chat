@@ -386,6 +386,13 @@ describe("ComposerActionAttachment", () => {
     expect(menu.getAttribute("data-align")).toBe("start");
   });
 
+  it("keeps the menu non-modal, so a click in the input lands there", () => {
+    render(<ComposerActionAttachment />);
+    expect(screen.getByTestId("dropdown-menu").getAttribute("data-modal")).toBe(
+      "false"
+    );
+  });
+
   it("renders the attachment button with tooltip", () => {
     render(<ComposerActionAttachment />);
     const tooltip = screen.getByTestId("tooltip-btn");

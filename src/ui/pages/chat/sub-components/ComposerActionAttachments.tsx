@@ -543,6 +543,12 @@ const ComposerActionAttachment = () => {
         // sat in the upper half of the screen (an empty or fullscreen chat).
         side="top"
         align="start"
+        // Not modal: a click in the input while the menu is open (after an
+        // Escape that only reached a hover flyout, say) closes the menu and
+        // lands in the input, which keeps the focus. As a modal the menu
+        // swallowed that click and handed the focus back to its trigger, so
+        // the text typed next went nowhere.
+        modal={false}
         data-testid="attachment-menu"
       />
       {prompts.dialogs}
