@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
 import { useStores } from "../../../store/context";
 import type { Profile, ProviderType } from "../../../../types";
+import { cn } from "../../../../shared/utils";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import { useWidgetConfig } from "../../../../widget-config";
 import { useModelForm } from "../hooks/useModelForm";
@@ -205,69 +206,52 @@ export const AddModelCard = ({
     </div>
   );
 
-  if (variant === "dialog") {
+  const form = (
+    <ModelConfigForm
+      values={values}
+      onChange={handleChange}
+      models={models}
+      errors={errors}
+      isHorizontal={isHorizontal}
+      isOnlyofficeAISetupIncomplete={isOnlyofficeAISetupIncomplete}
+      importAction={importAction}
+    />
+  );
+
+  if (variant === "card") {
     return (
-      <div
-        data-testid="add-model-card"
-        className="flex flex-col gap-[var(--add-model-card-gap,8px)] pb-[var(--add-model-dialog-padding-bottom,24px)]"
-      >
-        <ModelConfigForm
-          values={values}
-          onChange={handleChange}
-          models={models}
-          errors={errors}
-          isHorizontal={isHorizontal}
-          isOnlyofficeAISetupIncomplete={isOnlyofficeAISetupIncomplete}
-          importAction={importAction}
-        />
+      <ModelCardShell data-testid="add-model-card">
+        <h3 className="select-none font-bold text-[length:var(--add-model-card-title-font-size-card,var(--fs-12,12px))] text-[var(--text-normal)] mb-[var(--add-model-card-title-margin-bottom,8px)] [text-align:var(--add-model-card-title-align-card,start)]">
+          {t("ConnectAIModel")}
+        </h3>
+
+        {form}
 
         {footer}
-      </div>
+      </ModelCardShell>
     );
   }
 
-  if (variant === "standalone") {
-    return (
-      <div
-        data-testid="add-model-card"
-        className="flex flex-col gap-[var(--add-model-card-gap,8px)]"
-      >
+  // `standalone` and `dialog` share the unframed layout; the dialog's own
+  // header carries the title, so only `standalone` draws one.
+  return (
+    <div
+      data-testid="add-model-card"
+      className={cn(
+        "flex flex-col gap-[var(--add-model-card-gap,8px)]",
+        variant === "dialog" &&
+          "pb-[var(--add-model-dialog-padding-bottom,24px)]"
+      )}
+    >
+      {variant === "standalone" && (
         <h3 className="select-none text-[length:var(--add-model-card-title-font-size-standalone,var(--fs-13,13px))] font-bold leading-[var(--lh-16)] text-[var(--text-normal)] [text-align:var(--add-model-card-title-align-standalone,start)]">
           {t("ConnectAIModelToEnableChat")}
         </h3>
+      )}
 
-        <ModelConfigForm
-          values={values}
-          onChange={handleChange}
-          models={models}
-          errors={errors}
-          isHorizontal={isHorizontal}
-          isOnlyofficeAISetupIncomplete={isOnlyofficeAISetupIncomplete}
-          importAction={importAction}
-        />
-
-        {footer}
-      </div>
-    );
-  }
-
-  return (
-    <ModelCardShell data-testid="add-model-card">
-      <h3 className="select-none font-bold text-[length:var(--add-model-card-title-font-size-card,var(--fs-12,12px))] text-[var(--text-normal)] mb-[var(--add-model-card-title-margin-bottom,8px)] [text-align:var(--add-model-card-title-align-card,start)]">
-        {t("ConnectAIModel")}
-      </h3>
-
-      <ModelConfigForm
-        values={values}
-        onChange={handleChange}
-        models={models}
-        errors={errors}
-        isHorizontal={isHorizontal}
-        isOnlyofficeAISetupIncomplete={isOnlyofficeAISetupIncomplete}
-        importAction={importAction}
-      />
+      {form}
 
       {footer}
-    </ModelCardShell>
+    </div>
   );
 };
