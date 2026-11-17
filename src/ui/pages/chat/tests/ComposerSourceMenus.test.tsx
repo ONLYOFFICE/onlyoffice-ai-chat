@@ -152,6 +152,71 @@ describe("useSourceMenus", () => {
       expect(mockLoggerError).toHaveBeenCalled();
     });
 
+    it("hands a row's trailing action to the dropdown, keeping the menu open", async () => {
+      const onRemove = vi.fn();
+      const onOpen = vi.fn();
+      const { dataSources } = await renderMenus({
+        composerDataSources: [
+          {
+            id: "a",
+            text: "Reports",
+            onClick: onOpen,
+            trailingAction: {
+              icon: "btn-remove",
+              label: "Remove Reports",
+              onClick: onRemove,
+            },
+          },
+        ],
+      });
+      const row = dataSources?.subMenu?.[0];
+      expect(row?.trailingAction).toMatchObject({
+        icon: "btn-remove",
+        label: "Remove Reports",
+        "data-testid": "attachment-menu-data-sources-item-action",
+      });
+      act(() => row?.trailingAction?.onClick());
+      await flush();
+      expect(onRemove).toHaveBeenCalledTimes(1);
+      expect(onOpen).not.toHaveBeenCalled();
+      expect(closeMenu).not.toHaveBeenCalled();
+    });
+
+    it("logs a trailing action that fails", async () => {
+      const { knowledge } = await renderMenus({
+        composerKnowledge: [
+          {
+            id: "a",
+            text: "Wiki",
+            trailingAction: {
+              icon: "btn-remove",
+              label: "Remove Wiki",
+              onClick: () => Promise.reject(new Error("x")),
+            },
+          },
+        ],
+      });
+      act(() => knowledge?.subMenu?.[0].trailingAction?.onClick());
+      await flush();
+      expect(mockLoggerError).toHaveBeenCalled();
+    });
+
+    it("passes the link tone of a Manage row", async () => {
+      const onManage = vi.fn();
+      const { skills } = await renderMenus({
+        composerSkills: [
+          { id: "a", text: "Legal" },
+          { id: "manage", text: "Manage", tone: "link", onClick: onManage },
+        ],
+      });
+      expect(skills?.subMenu?.[0].tone).toBeUndefined();
+      expect(skills?.subMenu?.[1].tone).toBe("link");
+      click(skills?.subMenu?.[1]);
+      await flush();
+      expect(closeMenu).toHaveBeenCalledTimes(1);
+      expect(onManage).toHaveBeenCalledTimes(1);
+    });
+
     it("opens a second level and stops there", async () => {
       const leaf = vi.fn();
       const { skills } = await renderMenus({

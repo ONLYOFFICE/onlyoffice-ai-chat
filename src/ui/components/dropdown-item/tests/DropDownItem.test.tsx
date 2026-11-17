@@ -72,11 +72,17 @@ vi.mock("../../icon-button", () => ({
   IconButton: ({
     iconName,
     onClick,
+    color,
   }: {
     iconName: string;
     onClick?: () => void;
+    color?: string;
   }) => (
-    <button data-testid={`icon-btn-${iconName}`} onClick={onClick}>
+    <button
+      data-testid={`icon-btn-${iconName}`}
+      data-color={color}
+      onClick={onClick}
+    >
       {iconName}
     </button>
   ),
@@ -526,6 +532,90 @@ describe("DropDownItem", () => {
     // Our mock Item calls onSelect -> which calls onClick(e) for non-toggle items
     fireEvent.click(item!);
     expect(onClick).toHaveBeenCalled();
+  });
+
+  describe("trailing action", () => {
+    const action = (onClick = vi.fn()) => ({
+      icon: "btn-remove",
+      label: "Remove Reports",
+      onClick,
+    });
+
+    it("draws a labelled control at the row's end", () => {
+      renderInDropdownContext(
+        <DropDownItem
+          text="Reports"
+          onClick={vi.fn()}
+          trailingAction={action()}
+          data-testid="row"
+        />
+      );
+      const control = screen.getByTestId("row-action");
+      expect(control).toHaveAttribute("aria-label", "Remove Reports");
+      expect(control).toHaveAttribute("title", "Remove Reports");
+      expect(control).toHaveTextContent("btn-remove");
+    });
+
+    it("runs only its own handler: the row is not selected and the menu stays open", () => {
+      const onClick = vi.fn();
+      const onAction = vi.fn();
+      lastSelectEvent = null;
+      renderInDropdownContext(
+        <DropDownItem
+          text="Reports"
+          onClick={onClick}
+          trailingAction={{ ...action(onAction), "data-testid": "remove" }}
+        />
+      );
+      fireEvent.click(screen.getByTestId("remove"));
+      expect(onAction).toHaveBeenCalledTimes(1);
+      expect(onClick).not.toHaveBeenCalled();
+      expect(lastSelectEvent).toBeNull();
+    });
+
+    it("tightens the row's end edge like any trailing control", () => {
+      renderInDropdownContext(
+        <DropDownItem
+          text="Reports"
+          onClick={vi.fn()}
+          trailingAction={action()}
+        />
+      );
+      const item = screen.getByText("Reports").closest("[role='menuitem']");
+      expect(item?.className).toContain(
+        "pe-[var(--dropdown-item-padding-end-control,8px)]"
+      );
+    });
+  });
+
+  it("draws a link-toned row's label and icon in the link colour", () => {
+    renderInDropdownContext(
+      <DropDownItem
+        text="Manage sources..."
+        icon="btn-gear"
+        tone="link"
+        onClick={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Manage sources...").className).toContain(
+      "text-[var(--drop-down-menu-item-link-color,var(--text-link))]"
+    );
+    expect(screen.getByTestId("icon-btn-btn-gear")).toHaveAttribute(
+      "data-color",
+      "var(--drop-down-menu-item-link-color,var(--text-link))"
+    );
+  });
+
+  it("keeps a plain row in the item colour", () => {
+    renderInDropdownContext(
+      <DropDownItem text="Plain" icon="btn-gear" onClick={vi.fn()} />
+    );
+    expect(screen.getByText("Plain").className).toContain(
+      "text-[var(--drop-down-menu-item-color)]"
+    );
+    expect(screen.getByTestId("icon-btn-btn-gear")).not.toHaveAttribute(
+      "data-color"
+    );
   });
 
   it("prevents default and stops propagation on toggle select", () => {

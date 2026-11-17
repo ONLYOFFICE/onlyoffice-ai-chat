@@ -59,13 +59,24 @@ const toRows = (
         ? toRows(item.items, section, depth + 1, closeMenu)
         : [];
     const opensLevel = children.length > 0;
+    const action = item.trailingAction;
     return {
       id: `${section}:${item.id}`,
       text: item.text,
       icon: item.icon,
       checked: item.checked,
+      tone: item.tone,
       withTruncateTooltip: true,
       "data-testid": `attachment-menu-${section}-item`,
+      // The control keeps the menu open: the host drops the row itself.
+      trailingAction: action
+        ? {
+            icon: action.icon,
+            label: action.label,
+            "data-testid": `attachment-menu-${section}-item-action`,
+            onClick: () => run(action.onClick),
+          }
+        : undefined,
       onClick: opensLevel
         ? () => undefined
         : () => {

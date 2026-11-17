@@ -5,6 +5,7 @@ import { cn } from "../../../shared/utils";
 import { useTheme } from "../../providers/ThemeProvider/context";
 import { DropdownMenu } from "../dropdown";
 import { HelpButton } from "../help-button";
+import { Icon } from "../icon";
 import { IconButton } from "../icon-button";
 import { ToggleButton } from "../toggle-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
@@ -13,6 +14,9 @@ import { useWidgetConfig } from "../../../widget-config";
 import type { DropDownItemProps } from "./DropDownItem.types";
 
 const SUBMENU_WIDTH = 300;
+
+// The colour of a `tone: "link"` row's label and icon.
+const LINK_COLOR = "var(--drop-down-menu-item-link-color,var(--text-link))";
 const SUBMENU_MARGIN = 8;
 
 // Horizontal padding per row layout, as overridable CSS tokens (see
@@ -83,6 +87,8 @@ const DropDownItem = ({
   trailingIcon,
   trailingIconSize = 16,
   trailingText,
+  trailingAction,
+  tone = "default",
   subMenu,
   subMenuClassName,
   subMenuMaxHeight,
@@ -291,6 +297,7 @@ const DropDownItem = ({
   const hasTrailingControl = Boolean(
     trailingIcon ||
     trailingText ||
+    trailingAction ||
     subMenu ||
     checked ||
     (withToggle && onToggleChange) ||
@@ -323,12 +330,17 @@ const DropDownItem = ({
 
   const paddingClass = cn(START_PADDING[startKind], END_PADDING[endKind]);
 
+  const isLink = tone === "link";
+
   const labelText = (
     <span
       ref={withTruncateTooltip ? labelRef : undefined}
       dir="auto"
       className={cn(
-        "truncate [font-weight:var(--dropdown-item-font-weight,400)] text-[var(--drop-down-menu-item-color)]",
+        "truncate [font-weight:var(--dropdown-item-font-weight,400)]",
+        isLink
+          ? "text-[var(--drop-down-menu-item-link-color,var(--text-link))]"
+          : "text-[var(--drop-down-menu-item-color)]",
         withSpace ? "ms-[var(--dropdown-item-label-space,28px)]" : "",
         isElementIcon
           ? "[.dd-leading:empty+&]:ms-[var(--dropdown-item-label-space,28px)]"
@@ -393,7 +405,12 @@ const DropDownItem = ({
             so it produces no box (no stray gap) and matches `:empty`. */}
         <span className="dd-leading contents">
           {icon && typeof icon === "string" ? (
-            <IconButton iconName={icon} size={iconSize} disableHover />
+            <IconButton
+              iconName={icon}
+              size={iconSize}
+              disableHover
+              color={isLink ? LINK_COLOR : undefined}
+            />
           ) : (
             (icon ?? null)
           )}
@@ -512,6 +529,29 @@ const DropDownItem = ({
       ) : null}
       {checked ? (
         <IconButton iconName="checked" size={24} disableHover isStroke />
+      ) : null}
+      {trailingAction ? (
+        <button
+          type="button"
+          aria-label={trailingAction.label}
+          title={trailingAction.label}
+          data-testid={trailingAction["data-testid"] ?? `${dataTestId}-action`}
+          className="flex size-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] outline-none hover:text-[var(--drop-down-menu-item-color)] [&_svg_path]:fill-current [&_svg_path[stroke]]:fill-none [&_svg_path[stroke]]:stroke-current"
+          // The row is a Radix item: a click that reached it would run the
+          // row and close the menu. Default-prevented and stopped here, the
+          // click is the control's alone.
+          onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            trailingAction.onClick();
+          }}
+        >
+          {typeof trailingAction.icon === "string" ? (
+            <Icon name={trailingAction.icon} size={16} noColor />
+          ) : (
+            trailingAction.icon
+          )}
+        </button>
       ) : null}
       {withToggle && onToggleChange ? (
         <div onClick={(e) => e.stopPropagation()}>

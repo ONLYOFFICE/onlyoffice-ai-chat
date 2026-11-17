@@ -13,6 +13,7 @@
 - `GenerateMeta` action type: a new assignment slot for metadata generation, shown on the Model Assignment page under "Override for tasks" and requiring the `Chat` capability. The server-side enum has to carry the same member before a binding can be saved.
 - Tool-prefs scopes: `setDisabled` / `getDisabled` and the `ToolPrefsStorage` disabled quartet take an optional `scope` (`"user"`, the default, or `"tenant"`), and `McpServersPage` takes a `toolPrefsScope` prop. A host that renders the page in its administrator settings passes `"tenant"` so a switched-off tool is off for every user; the composer's web-search toggle stays on the viewer's own list. A host without a tenant list ignores the scope (Bug 84381).
 - The context slot is a Folder pill: empty, it says what the folder does for the chat; connected, it shows the folder's name with its path in the tooltip and a menu that opens the folder in the host (new `WidgetConfig.onOpenFolderContext`), picks another one or disconnects it. A context folder may carry its `path`.
+- A row of a host list in the composer's "+" menu (`ComposerMenuItem`) takes a `trailingAction` (`ComposerMenuItemAction`: `icon`, `label`, `onClick`), a control at the row's end such as the bin that disconnects a source: it runs only its own handler, not the row's, and keeps the menu open. `tone: "link"` draws a row's text and icon in the link colour, for the "Manage ..." row that ends a list. The dropdown row (`DropDownItemProps`) takes the same `trailingAction` and `tone`.
 
 ### Changed
 

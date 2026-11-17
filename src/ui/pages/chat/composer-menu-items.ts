@@ -22,8 +22,29 @@ export interface ComposerMenuItem {
   checked?: boolean;
   /** Runs on a click on a leaf row; the whole "+" menu closes first. */
   onClick?: () => void | Promise<void>;
+  /**
+   * A control at the end of the row - the bin that disconnects a listed
+   * source. Using it runs only its own `onClick`: the row's does not run
+   * and the menu stays open, so the host drops the row and passes the list
+   * in again.
+   */
+  trailingAction?: ComposerMenuItemAction;
+  /**
+   * `"link"` draws the row's text and icon in the link colour - the
+   * "Manage ..." row that ends a list. It is clicked as any other row.
+   */
+  tone?: "default" | "link";
   /** Second-level rows; when set and not empty, the row opens them. */
   items?: ComposerMenuItem[];
   /** A divider line between groups of rows; the other fields are ignored. */
   isSeparator?: boolean;
+}
+
+/** The control at the end of a {@link ComposerMenuItem}. */
+export interface ComposerMenuItemAction {
+  /** An icon name of the widget (`"btn-remove"` for a bin) or the host's element. */
+  icon: IconName | (string & {}) | ReactNode;
+  /** What the control does ("Remove Company policies"): its accessible name and tooltip. */
+  label: string;
+  onClick: () => void | Promise<void>;
 }
