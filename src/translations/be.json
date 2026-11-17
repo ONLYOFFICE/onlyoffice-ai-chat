@@ -172,7 +172,6 @@
   "ChangeRooms": "Змяніць пакоі",
   "DisconnectRooms": "Адключыць пакоі",
   "DisconnectKnowledgeBases": "Адключыць базы ведаў",
-  "ConnectedSkills": "Навыкі ў гэтым чаце",
   "NoConnectedSkills": "Да гэтага чата не падключана ніводнага навыку",
   "NoMatchingSkills": "Няма навыкаў, якія адпавядаюць «{{query}}»",
   "ChatInterrupted.insufficient_funds": "Адказ перапынены: у пастаўшчыка ШІ скончыліся крэдыты",
@@ -188,5 +187,13 @@
   "HideSummary": "Схаваць змест",
   "FolderSource": "Папка",
   "FolderContextHint": "Чат чытае файлы гэтай папкі і захоўвае ў ёй свае вынікі",
-  "ChangeFolder": "Змяніць папку"
+  "ChangeFolder": "Змяніць папку",
+  "Prompts": "Запыты",
+  "SkillSets": "Наборы навыкаў",
+  "KnowledgeBases": "Базы ведаў",
+  "DataSources": "Крыніцы даных",
+  "ManageSkillSets": "Кіраванне наборамі навыкаў...",
+  "ManageKnowledgeBases": "Кіраванне базамі ведаў...",
+  "ManageDataSources": "Кіраванне крыніцамі...",
+  "SkillSetsHint": "Асістэнт сам выбірае навык. Выберыце навык, каб выкарыстаць яго яўна."
 }

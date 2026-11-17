@@ -281,31 +281,21 @@ const DeletePromptDialog = ({ promptId, onClose }: DeletePromptDialogProps) => {
 };
 
 /**
- * What the composer's "+" menu needs to host the saved prompts: one row to
- * add to its items, and the dialogs that row's actions may open.
+ * The "+" menu's Prompts row: the saved prompts at its first level, then the
+ * prompt folders and the host's built-in prompts as submenus. A prompt row
+ * appends its text to the draft; its "…" opens Edit / Move to folder /
+ * Delete, a folder's submenu ends with Rename / Delete. `item` is `null`
+ * while there is nothing to list, and a disabled row with no submenu while
+ * `loading` (the prompts read is in flight). `dialogs` holds the built-in edit, rename
+ * and delete windows and must be rendered next to the menu.
  *
- * @see useSavedPromptsMenu
+ * `closeMenu` closes the whole "+" menu: a flyout submenu is a Radix root of
+ * its own, and a pick inside one dismisses only that root.
  */
-type SavedPromptsMenu = {
-  /** The "Saved prompts" row, or `null` when there is nothing to list. */
-  item: DropDownItemProps | null;
-  /** Built-in edit / rename / delete dialogs; render them beside the menu. */
-  dialogs: ReactNode;
-};
-
-/**
- * Builds the "Saved prompts" row of the composer's "+" menu: the user's
- * prompts and folders, plus the host's `suggestions` as a read-only folder.
- *
- * The dialogs are state of the calling component rather than of the menu,
- * so they outlive the menu closing — render `dialogs` outside it.
- *
- * @param closeMenu Closes the menu that hosts the row; every leaf action
- *   calls it. Keep it stable — the row is rebuilt whenever it changes.
- * @returns The row (or `null`) and the dialogs to render next to the menu.
- * @see SavedPromptsMenu
- */
-const useSavedPromptsMenu = (closeMenu: VoidFunction): SavedPromptsMenu => {
+const usePromptsMenu = (
+  closeMenu: () => void,
+  loading = false
+): { item: DropDownItemProps | null; dialogs: ReactNode } => {
   const { t } = useI18n();
   const { usePromptsStore } = useStores();
   const {
@@ -322,12 +312,9 @@ const useSavedPromptsMenu = (closeMenu: VoidFunction): SavedPromptsMenu => {
   const removeFolder = usePromptsStore((s) => s.removeFolder);
   const removePrompt = usePromptsStore((s) => s.removePrompt);
   const composerRuntime = useComposerRuntime();
-  // Every row here sits in a flyout submenu, and each flyout is its own Radix
-  // root: selecting an item inside one — a prompt, "Edit", a folder pick —
-  // only dismisses that inner root. The host menu has to be closed
-  // explicitly, otherwise it lingers (and, when a dialog opens on top of the
-  // still-open modal menu, stacked modal layers block outside-click
-  // dismissal). Every leaf action calls `closeMenu`.
+  // Every leaf action closes the "+" menu explicitly: selecting a row inside
+  // a flyout only dismisses that inner root, and a dialog opened on top of
+  // the still-open modal menu would be blocked by its stacked layers.
   const [renamingFolder, setRenamingFolder] = useState<{
     id: string;
     name: string;
@@ -644,22 +631,19 @@ const useSavedPromptsMenu = (closeMenu: VoidFunction): SavedPromptsMenu => {
     t,
   ]);
 
-  // `items` is empty exactly when there are no prompts, folders or
-  // suggestions — and then there is no row to offer.
-  const item = useMemo<DropDownItemProps | null>(
-    () =>
-      items.length === 0
-        ? null
-        : {
-            id: "saved-prompts",
-            "data-testid": "prompts-menu-item",
-            text: t("SavedPrompts"),
-            onClick: () => undefined,
-            subMenu: items,
-            subMenuClassName: "w-[225px]",
-          },
-    [items, t]
-  );
+  const item = useMemo<DropDownItemProps | null>(() => {
+    const row = {
+      id: "prompts",
+      text: t("Prompts"),
+      icon: "btn-prompt",
+      "data-testid": "attachment-menu-prompts",
+      onClick: () => undefined,
+    };
+    if (loading) return { ...row, disabled: true };
+    return items.length === 0
+      ? null
+      : { ...row, subMenu: items, subMenuClassName: "w-[225px]" };
+  }, [items, loading, t]);
 
   const dialogs = (
     <>
@@ -696,5 +680,4 @@ const useSavedPromptsMenu = (closeMenu: VoidFunction): SavedPromptsMenu => {
   return { item, dialogs };
 };
 
-export { useSavedPromptsMenu };
-export type { SavedPromptsMenu };
+export { usePromptsMenu };

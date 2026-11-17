@@ -172,7 +172,6 @@
   "ChangeRooms": "تغيير الغرف",
   "DisconnectRooms": "فصل الغرف",
   "DisconnectKnowledgeBases": "فصل قواعد المعرفة",
-  "ConnectedSkills": "المهارات في هذه الدردشة",
   "NoConnectedSkills": "لا توجد مهارات متصلة بهذه الدردشة",
   "NoMatchingSkills": "لا توجد مهارات تطابق “{{query}}”",
   "ChatInterrupted.insufficient_funds": "توقفت الاستجابة: نفدت أرصدة مزوّد الذكاء الاصطناعي",
@@ -188,5 +187,13 @@
   "HideSummary": "إخفاء الملخص",
   "FolderSource": "المجلد",
   "FolderContextHint": "تقرأ الدردشة ملفات هذا المجلد وتحفظ نتائجها فيه",
-  "ChangeFolder": "تغيير المجلد"
+  "ChangeFolder": "تغيير المجلد",
+  "Prompts": "الموجّهات",
+  "SkillSets": "مجموعات المهارات",
+  "KnowledgeBases": "قواعد المعرفة",
+  "DataSources": "مصادر البيانات",
+  "ManageSkillSets": "إدارة مجموعات المهارات...",
+  "ManageKnowledgeBases": "إدارة قواعد المعرفة...",
+  "ManageDataSources": "إدارة المصادر...",
+  "SkillSetsHint": "يختار المساعد المهارة بنفسه. اختر مهارة لاستخدامها بشكل صريح."
 }

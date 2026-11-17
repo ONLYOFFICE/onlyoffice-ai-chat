@@ -14,6 +14,26 @@ import type {
   WebSearchProviderId,
 } from "../../types";
 
+/** The most folders and rooms a chat can have connected as its context. */
+export const FOLDER_CONTEXTS_LIMIT = 20;
+
+const sameFolder = (
+  item: SelectedContextFolder | undefined,
+  cloud: string,
+  folder: ContextRoom
+) =>
+  !!item &&
+  item.cloud === cloud &&
+  item.room.id === folder.id &&
+  item.room.name === folder.name &&
+  item.room.path === folder.path;
+
+// The list and the single folder an older host reads move together.
+const folderContextsState = (list: SelectedContextFolder[]) => ({
+  selectedFolderContexts: list,
+  selectedFolderContext: list[0] ?? null,
+});
+
 export interface CloudsStoreState {
   cloudProviders: TCloudProvider[];
   externalOnlyofficeConfig?: TOnlyOfficeConfig;
@@ -51,9 +71,24 @@ export interface CloudsStoreState {
   selectKnowledgeFolders: (cloud: string, rooms: ContextRoom[]) => void;
   deselectKnowledgeFolder: (cloud: string, roomId: string) => void;
   clearKnowledgeFolder: () => void;
+  /**
+   * The folders and rooms connected as the chat's context, in the order
+   * they were picked - any folder of the cloud, up to
+   * {@link FOLDER_CONTEXTS_LIMIT}. Every round carries them as
+   * `actionArgs.folderContexts`; the host tells the model which they are.
+   */
+  selectedFolderContexts: SelectedContextFolder[];
+  /** The first of {@link selectedFolderContexts}, or `null`: the one folder an older host reads. */
   selectedFolderContext: SelectedContextFolder | null;
-  /** Connect a folder; re-picking the connected one only takes over a new name. */
+  /** Connect one more folder; re-picking a connected one only takes over a new name or path. Ignored at the limit. */
+  addFolderContext: (cloud: string, folder: ContextRoom) => void;
+  /** Replace the whole set of context folders (cut at the limit). */
+  selectFolderContexts: (cloud: string, folders: ContextRoom[]) => void;
+  /** Disconnect one context folder. */
+  deselectFolderContext: (cloud: string, folderId: string) => void;
+  /** Make this folder the only context folder; re-picking it only takes over a new name or path. */
   selectFolderContext: (cloud: string, folder: ContextRoom) => void;
+  /** Disconnect every context folder. */
   clearFolderContext: () => void;
   /**
    * Skills of the connected room, as `StorageAdapter.getRoomSkills` last
@@ -256,23 +291,58 @@ export function createCloudsStore({
     clearKnowledgeFolder: () => {
       set({ selectedKnowledgeFolders: [] });
     },
+    selectedFolderContexts: [],
     selectedFolderContext: null,
-    selectFolderContext: (cloud, folder) => {
-      const current = get().selectedFolderContext;
-      // The same folder picked again keeps its reference unless its name or
-      // path changed (renamed, moved, or a fuller read than the first pick).
-      if (
-        current?.cloud === cloud &&
-        current.room.id === folder.id &&
-        current.room.name === folder.name &&
-        current.room.path === folder.path
-      ) {
+    addFolderContext: (cloud, folder) => {
+      const current = get().selectedFolderContexts;
+      const index = current.findIndex(
+        (item) => item.cloud === cloud && item.room.id === folder.id
+      );
+      if (index === -1) {
+        if (current.length >= FOLDER_CONTEXTS_LIMIT) return;
+        set(folderContextsState([...current, { cloud, room: folder }]));
         return;
       }
-      set({ selectedFolderContext: { cloud, room: folder } });
+      // The same folder picked again keeps its place and its reference
+      // unless its name or path changed (renamed, moved, or a fuller read
+      // than the first pick).
+      if (sameFolder(current[index], cloud, folder)) return;
+      const next = current.slice();
+      next[index] = { cloud, room: folder };
+      set(folderContextsState(next));
+    },
+    selectFolderContexts: (cloud, folders) => {
+      const seen = new Set<string>();
+      const next: SelectedContextFolder[] = [];
+      const current = get().selectedFolderContexts;
+      for (const folder of folders) {
+        if (seen.has(folder.id) || next.length >= FOLDER_CONTEXTS_LIMIT)
+          continue;
+        seen.add(folder.id);
+        const kept = current.find((item) => sameFolder(item, cloud, folder));
+        next.push(kept ?? { cloud, room: folder });
+      }
+      if (
+        next.length === current.length &&
+        next.every((item, i) => item === current[i])
+      )
+        return;
+      set(folderContextsState(next));
+    },
+    deselectFolderContext: (cloud, folderId) => {
+      const current = get().selectedFolderContexts;
+      const next = current.filter(
+        (item) => !(item.cloud === cloud && item.room.id === folderId)
+      );
+      if (next.length !== current.length) set(folderContextsState(next));
+    },
+    selectFolderContext: (cloud, folder) => {
+      const current = get().selectedFolderContexts;
+      if (current.length === 1 && sameFolder(current[0], cloud, folder)) return;
+      set(folderContextsState([{ cloud, room: folder }]));
     },
     clearFolderContext: () => {
-      set({ selectedFolderContext: null });
+      if (get().selectedFolderContexts.length > 0) set(folderContextsState([]));
     },
     roomSkills: [],
     // Reads every connected room, then keeps only the answers whose room is

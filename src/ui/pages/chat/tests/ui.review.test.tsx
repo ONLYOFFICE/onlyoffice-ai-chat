@@ -149,6 +149,7 @@ const stores = vi.hoisted(() => ({
     selectedContextFolders: [] as unknown[],
     selectedKnowledgeFolders: [] as unknown[],
     selectedFolderContext: null as unknown,
+    selectedFolderContexts: [] as unknown[],
     roomSkills: [] as unknown[],
     disabledSkillIds: [] as string[],
   },

@@ -172,7 +172,6 @@
   "ChangeRooms": "Change rooms",
   "DisconnectRooms": "Disconnect rooms",
   "DisconnectKnowledgeBases": "Disconnect knowledge bases",
-  "ConnectedSkills": "Skills in this chat",
   "NoConnectedSkills": "No skills are connected to this chat",
   "NoMatchingSkills": "No skills match “{{query}}”",
   "ChatInterrupted.insufficient_funds": "Response interrupted: the AI provider ran out of credits",
@@ -188,5 +187,13 @@
   "HideSummary": "Hide summary",
   "FolderSource": "Folder",
   "FolderContextHint": "The chat reads the files of this folder and saves its results there",
-  "ChangeFolder": "Change folder"
+  "ChangeFolder": "Change folder",
+  "Prompts": "Prompts",
+  "SkillSets": "Skill sets",
+  "KnowledgeBases": "Knowledge bases",
+  "DataSources": "Data sources",
+  "ManageSkillSets": "Manage skill sets...",
+  "ManageKnowledgeBases": "Manage knowledge bases...",
+  "ManageDataSources": "Manage sources...",
+  "SkillSetsHint": "The assistant picks a skill itself. Choose one to use it explicitly."
 }

@@ -172,7 +172,6 @@
   "ChangeRooms": "Canviar sales",
   "DisconnectRooms": "Desconnectar sales",
   "DisconnectKnowledgeBases": "Desconnectar bases de coneixement",
-  "ConnectedSkills": "Habilitats d'aquest xat",
   "NoConnectedSkills": "No hi ha cap habilitat connectada a aquest xat",
   "NoMatchingSkills": "Cap habilitat no coincideix amb «{{query}}»",
   "ChatInterrupted.insufficient_funds": "Resposta interrompuda: el proveïdor d'IA s'ha quedat sense crèdits",
@@ -188,5 +187,13 @@
   "HideSummary": "Amaga el resum",
   "FolderSource": "Carpeta",
   "FolderContextHint": "El xat llegeix els fitxers d'aquesta carpeta i hi desa els resultats",
-  "ChangeFolder": "Canvia la carpeta"
+  "ChangeFolder": "Canvia la carpeta",
+  "Prompts": "Missatges",
+  "SkillSets": "Conjunts d'habilitats",
+  "KnowledgeBases": "Bases de coneixement",
+  "DataSources": "Fonts de dades",
+  "ManageSkillSets": "Gestionar conjunts d'habilitats...",
+  "ManageKnowledgeBases": "Gestionar bases de coneixement...",
+  "ManageDataSources": "Gestionar fonts...",
+  "SkillSetsHint": "L'assistent tria una habilitat per si mateix. Trieu-ne una per utilitzar-la explícitament."
 }

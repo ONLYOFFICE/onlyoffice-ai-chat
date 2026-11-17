@@ -172,7 +172,6 @@
   "ChangeRooms": "Promijeni sobe",
   "DisconnectRooms": "Odspoji sobe",
   "DisconnectKnowledgeBases": "Odspoji baze znanja",
-  "ConnectedSkills": "Vještine u ovom chatu",
   "NoConnectedSkills": "Ovom chatu nisu povezane nikakve vještine",
   "NoMatchingSkills": "Nijedna vještina ne odgovara „{{query}}”",
   "ChatInterrupted.insufficient_funds": "Odgovor je prekinut: pružatelju umjetne inteligencije ponestalo je kredita",
@@ -188,5 +187,13 @@
   "HideSummary": "Sakrij sažetak",
   "FolderSource": "Mapa",
   "FolderContextHint": "Chat čita datoteke ove mape i u nju sprema svoje rezultate",
-  "ChangeFolder": "Promijeni mapu"
+  "ChangeFolder": "Promijeni mapu",
+  "Prompts": "Upiti",
+  "SkillSets": "Skupovi vještina",
+  "KnowledgeBases": "Baze znanja",
+  "DataSources": "Izvori podataka",
+  "ManageSkillSets": "Upravljanje skupovima vještina...",
+  "ManageKnowledgeBases": "Upravljanje bazama znanja...",
+  "ManageDataSources": "Upravljanje izvorima...",
+  "SkillSetsHint": "Asistent sam odabire vještinu. Odaberite vještinu da biste je izričito upotrijebili."
 }

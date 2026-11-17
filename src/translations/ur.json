@@ -172,7 +172,6 @@
   "ChangeRooms": "کمرے تبدیل کریں",
   "DisconnectRooms": "کمرے منقطع کریں",
   "DisconnectKnowledgeBases": "علمی ذخائر منقطع کریں",
-  "ConnectedSkills": "اس چیٹ کی مہارتیں",
   "NoConnectedSkills": "اس چیٹ سے کوئی مہارت منسلک نہیں ہے",
   "NoMatchingSkills": "“{{query}}” سے مماثل کوئی مہارت نہیں ہے",
   "ChatInterrupted.insufficient_funds": "جواب رک گیا: AI فراہم کنندہ کے کریڈٹ ختم ہو گئے",
@@ -188,5 +187,13 @@
   "HideSummary": "خلاصہ چھپائیں",
   "FolderSource": "فولڈر",
   "FolderContextHint": "چیٹ اس فولڈر کی فائلیں پڑھتی ہے اور اپنے نتائج وہیں محفوظ کرتی ہے",
-  "ChangeFolder": "فولڈر تبدیل کریں"
+  "ChangeFolder": "فولڈر تبدیل کریں",
+  "Prompts": "Prompts",
+  "SkillSets": "مہارتوں کے سیٹ",
+  "KnowledgeBases": "نالج بیسز",
+  "DataSources": "ڈیٹا کے ذرائع",
+  "ManageSkillSets": "مہارتوں کے سیٹس کا انتظام کریں...",
+  "ManageKnowledgeBases": "نالج بیسز کا انتظام کریں...",
+  "ManageDataSources": "ذرائع کا انتظام کریں...",
+  "SkillSetsHint": "اسسٹنٹ خود مہارت منتخب کرتا ہے۔ اسے واضح طور پر استعمال کرنے کے لیے ایک منتخب کریں۔"
 }

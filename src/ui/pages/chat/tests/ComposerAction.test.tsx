@@ -8,16 +8,6 @@ vi.mock("../sub-components/ComposerActionAttachments", () => ({
   ),
 }));
 
-vi.mock("../sub-components/ComposerActionSettings", () => ({
-  ComposerActionSettings: () => <div data-testid="composer-action-settings" />,
-}));
-
-vi.mock("../sub-components/ComposerActionKnowledgeSettings", () => ({
-  ComposerActionKnowledgeSettings: () => (
-    <div data-testid="composer-action-knowledge-settings" />
-  ),
-}));
-
 vi.mock("../sub-components/ComposerActionSend", () => ({
   ComposerActionSend: () => <div data-testid="composer-action-send" />,
 }));
@@ -59,20 +49,14 @@ describe("ComposerAction", () => {
     setupWidgetConfig();
   });
 
-  it("renders the composer action sub-components", () => {
+  it('renders the "+" menu, the model picker and send', () => {
     render(<ComposerAction />);
     expect(
       screen.getByTestId("composer-action-attachment")
     ).toBeInTheDocument();
-    // Saved prompts live in the "+" menu, not as a button of their own.
-    expect(screen.queryByTestId("prompts-button")).toBeNull();
-    // The room pickers and the connected rooms live in the sources row at
-    // the top of the composer box, not here.
-    expect(screen.queryByTestId("composer-action-settings")).toBeNull();
     expect(
-      screen.queryByTestId("composer-action-knowledge-settings")
-    ).toBeNull();
-    expect(screen.queryByTestId("composer-room-button")).toBeNull();
+      screen.getByTestId("composer-action-select-model")
+    ).toBeInTheDocument();
     expect(screen.getByTestId("composer-action-send")).toBeInTheDocument();
   });
 
@@ -83,9 +67,12 @@ describe("ComposerAction", () => {
     expect(root.className).toContain("flex-col");
   });
 
-  it("keeps the attachment button alone on the left", () => {
+  // Prompts, skills, knowledge and data sources live in the "+" menu: it is
+  // the only control on the left.
+  it('keeps the "+" menu alone on the left', () => {
     render(<ComposerAction />);
     const attachment = screen.getByTestId("composer-action-attachment");
+    expect(attachment.previousElementSibling).toBeNull();
     expect(attachment.nextElementSibling).toBeNull();
   });
 
