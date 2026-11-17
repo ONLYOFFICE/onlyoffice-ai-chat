@@ -13,6 +13,7 @@ import {
 } from "../../../../shared/attachment-formats";
 import { useStores } from "../../../store/context";
 import { useWidgetConfig } from "../../../../widget-config";
+import { useOpenSettings } from "../../../hooks/useOpenSettings";
 import logger from "../../../../shared/logger";
 import { usePromptsMenu } from "./ComposerActionPrompts";
 import { useSourceMenus } from "./ComposerSourceMenus";
@@ -38,10 +39,8 @@ const ComposerActionAttachment = () => {
   const imageInputRef = React.useRef<HTMLInputElement>(null);
   const platform = usePlatform();
   const { eventBus } = useToolsContext();
-  const { useAttachmentsStore, useServersStore, usePromptsStore, useRouter } =
-    useStores();
-  const goToSettings = useRouter((s) => s.goToSettings);
-  const requestSettingsTab = useRouter((s) => s.requestSettingsTab);
+  const { useAttachmentsStore, useServersStore, usePromptsStore } = useStores();
+  const openSettings = useOpenSettings();
 
   const addAttachmentFile = useAttachmentsStore((s) => s.addAttachmentFile);
   const addAttachmentImage = useAttachmentsStore((s) => s.addAttachmentImage);
@@ -102,12 +101,8 @@ const ComposerActionAttachment = () => {
   const webSearchActive =
     webSearchEnabled &&
     WEB_SEARCH_TOOL_NAMES.some((n) => !webSearchDisabledNames.includes(n));
-  const {
-    composerActions,
-    addLocalImageEnabled,
-    attachFilesByPath,
-    onSettingsClick,
-  } = useWidgetConfig();
+  const { composerActions, addLocalImageEnabled, attachFilesByPath } =
+    useWidgetConfig();
 
   const selectRecentFile = React.useCallback(
     async (path: string, type: number) => {
@@ -483,19 +478,7 @@ const ComposerActionAttachment = () => {
       text: t("SetUpWebSearch"),
       "data-testid": "attachment-menu-set-up-web-search",
       icon: webSearchIcon,
-      onClick: () => {
-        // A host that owns the settings click gets the tab as an argument
-        // (its settings may live in another window), and the request is
-        // also left in the router for a `<Settings />` rendered inside the
-        // same stores. If nothing consumes it, the next router navigation
-        // drops it.
-        if (onSettingsClick) {
-          requestSettingsTab("web-search");
-          onSettingsClick("web-search");
-        } else {
-          goToSettings("web-search");
-        }
-      },
+      onClick: () => openSettings("web-search"),
     });
   }
 
