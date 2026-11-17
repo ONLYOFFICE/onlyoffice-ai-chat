@@ -19,6 +19,7 @@ import {
   redactResultImages,
   toImageSrc,
 } from "./result-images";
+import { openExternalUrl, toExternalUrl } from "./external-url";
 
 const TOOL_CALL_COLOR = "var(--chat-message-tool-call-name-color)";
 // The header row (tool glyph + intent + chevron) reads as a muted aside, not
@@ -78,6 +79,11 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     // first in the schema) is usually complete long before the rest.
     toolIntent = readPartialToolIntent(argsText);
   }
+
+  // The crawled page the header links to. The URL is model-chosen, so a
+  // non-http(s) one (or one still streaming) leaves the card a plain,
+  // expandable tool call instead of a link.
+  const crawlUrl = isWebCrawling ? toExternalUrl(webSearchName) : null;
 
   let parsedResult = result;
   try {
@@ -206,10 +212,10 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     >
       <div
         data-testid="tool-call-header"
-        className={`flex items-center gap-[10px] ${isLoading && !isWebCrawling ? "" : "cursor-pointer"}`}
+        className={`flex items-center gap-[10px] ${isLoading && !crawlUrl ? "" : "cursor-pointer"}`}
         onClick={() => {
-          if (isWebCrawling) {
-            window.open(webSearchName, "_blank");
+          if (crawlUrl) {
+            openExternalUrl(crawlUrl);
             return;
           }
 
@@ -244,7 +250,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
               to the chevron below. */}
           {isLoading ? <LoadingDots /> : null}
         </span>
-        {isWebCrawling ? (
+        {crawlUrl ? (
           <Icon name="btn-external" size={16} color={INTENT_COLOR} isStroke />
         ) : isLoading ? null : (
           <span className={isRTL && isCollapsed ? "rotate-180" : ""}>
@@ -337,7 +343,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
                                 key={item.id}
                                 data-testid="tool-call-web-search-result"
                                 className="group h-[36px] px-[8px] rounded-[4px] flex flex-row items-center justify-between cursor-pointer hover:bg-[var(--drop-down-menu-item-hover-color)] transition-colors"
-                                onClick={() => window.open(item.url, "_blank")}
+                                onClick={() => openExternalUrl(item.url)}
                               >
                                 <div className="flex flex-row items-center gap-[8px] min-w-0 flex-1">
                                   <IconButton
