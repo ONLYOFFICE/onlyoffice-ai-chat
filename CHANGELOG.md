@@ -29,6 +29,7 @@
 
 ### Fixed
 
+- Open only absolute `http(s)` URLs from tool cards. The `web_crawling` header and the `web_search` result rows handed whatever URL the model or the search backend supplied to `window.open`, so a prompt-injected `javascript:` URL ran in the host origin and a `file:` or custom scheme reached the desktop shell. Any other scheme, or a relative target, is now ignored — the crawling header stays a plain expandable tool call — and the new tab opens without `window.opener`.
 - The composer's "+" menu opens at once: the Prompts row, and the built-in Skill sets and Knowledge bases rows, are disabled and open nothing while their data is being read (new `disabled` on a dropdown row), instead of the whole menu waiting.
 - A click on a menu row that opens a flyout (Prompts, Skill sets, Effort, Permissions, "Export to…") opens the flyout instead of closing the whole menu; a recent file picked in its flyout closes the "+" menu.
 - Compaction counts the tool results that close the last reply. The reported usage predates them, so one large `read_file` result never triggered a compaction and the next request overflowed.
