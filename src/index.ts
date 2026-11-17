@@ -320,6 +320,7 @@ export type {
   AttachmentsStorage,
   ContextFolder,
   ContextRoom,
+  ContextRoomKind,
   McpServerConfig,
   McpServersStorage,
   MessagesCursor,

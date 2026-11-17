@@ -26,7 +26,8 @@ const sameFolder = (
   item.cloud === cloud &&
   item.room.id === folder.id &&
   item.room.name === folder.name &&
-  item.room.path === folder.path;
+  item.room.path === folder.path &&
+  item.room.kind === folder.kind;
 
 // The list and the single folder an older host reads move together.
 const folderContextsState = (list: SelectedContextFolder[]) => ({
@@ -80,7 +81,11 @@ export interface CloudsStoreState {
   selectedFolderContexts: SelectedContextFolder[];
   /** The first of {@link selectedFolderContexts}, or `null`: the one folder an older host reads. */
   selectedFolderContext: SelectedContextFolder | null;
-  /** Connect one more folder; re-picking a connected one only takes over a new name or path. Ignored at the limit. */
+  /**
+   * Connect one more folder or room; re-picking a connected one only takes
+   * over a new name, path or kind. Ignored at the limit. A host that tells
+   * rooms from folders passes `kind`, which the composer draws.
+   */
   addFolderContext: (cloud: string, folder: ContextRoom) => void;
   /** Replace the whole set of context folders (cut at the limit). */
   selectFolderContexts: (cloud: string, folders: ContextRoom[]) => void;
@@ -304,8 +309,8 @@ export function createCloudsStore({
         return;
       }
       // The same folder picked again keeps its place and its reference
-      // unless its name or path changed (renamed, moved, or a fuller read
-      // than the first pick).
+      // unless its name, path or kind changed (renamed, moved, or a fuller
+      // read than the first pick).
       if (sameFolder(current[index], cloud, folder)) return;
       const next = current.slice();
       next[index] = { cloud, room: folder };

@@ -9,7 +9,10 @@ let mockDisabled: string[] = [];
 let mockSelected: { cloud: string; room: { id: string; name: string } }[] = [];
 let mockPickRooms: (() => void) | undefined;
 let mockHideDisconnect = false;
-type MockSource = { cloud: string; room: { id: string; name: string } };
+type MockSource = {
+  cloud: string;
+  room: { id: string; name: string; kind?: "room" | "folder" };
+};
 let mockKnowledge: MockSource[] = [];
 let mockDataSources: MockSource[] = [];
 let mockPickKnowledge: (() => void) | undefined;
@@ -407,6 +410,36 @@ describe("ComposerSkillsMenu", () => {
       screen.getByTestId("composer-skills-menu-data-sources-manage")
     );
     expect(mockPickFolder).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws a room among the data sources as a room, and a folder or an entry of no kind as a folder", () => {
+    mockText = "/";
+    mockDataSources = [
+      { cloud: "docspace", room: { id: "11", name: "11", kind: "room" } },
+      {
+        cloud: "docspace",
+        room: { id: "30", name: "Reports", kind: "folder" },
+      },
+      { cloud: "docspace", room: { id: "31", name: "Old" } },
+    ];
+    render(<Menu />);
+    const rows = screen.getAllByTestId(
+      "composer-skills-menu-data-sources-item"
+    );
+    expect(
+      rows.map((row) =>
+        row.querySelector("[data-icon]")?.getAttribute("data-icon")
+      )
+    ).toEqual(["btn-room", "source-context", "source-context"]);
+    expect(
+      screen
+        .getAllByTestId("composer-skills-menu-data-sources-remove")
+        .map((button) => button.getAttribute("aria-label"))
+    ).toEqual([
+      "DisconnectRoom: 11",
+      "DisconnectFolderContext: Reports",
+      "DisconnectFolderContext: Old",
+    ]);
   });
 
   it("offers no more data sources once the chat holds the limit", () => {

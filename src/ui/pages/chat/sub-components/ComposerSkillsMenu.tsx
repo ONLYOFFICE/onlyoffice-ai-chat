@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, RefObject } from "react";
 import type { ConnectedRoomSkill } from "../../../../core/storage";
 import { Icon } from "../../../components/icon";
+import type { IconName } from "../../../providers/ImagesProvider";
 import { skillLabel } from "../../../components/markdown/skill-refs";
 import { Tooltip, TooltipTrigger } from "../../../components/tooltip";
 import { useComponents } from "../../../providers/ComponentsProvider";
@@ -172,13 +173,23 @@ const REMOVE_BUTTON =
   "flex size-[20px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] hover:text-[var(--drop-down-menu-item-color)] [&_svg_path]:fill-current";
 const MANAGE_ROW = `${ROW_BOX} ${ROW_TEXT} w-full border-0 bg-transparent ps-[var(--chat-skills-menu-padding-x,12px)] text-start text-[var(--chat-skill-ref-color,var(--text-link))] hover:bg-[var(--drop-down-menu-item-hover-color)]`;
 
-/** A connected knowledge base or data source, as the menu lists it. */
-type SourceRow = { key: string; name: string; onRemove?: () => void };
+/**
+ * A connected knowledge base or data source, as the menu lists it. A row
+ * may carry its own icon and remove label (a room among folders); without
+ * them it takes the section's.
+ */
+type SourceRow = {
+  key: string;
+  name: string;
+  icon?: IconName;
+  removeLabel?: string;
+  onRemove?: () => void;
+};
 
 type SourcesSectionProps = {
   kind: "knowledge" | "data-sources";
   title: string;
-  icon: "source-knowledge" | "source-context";
+  icon: IconName;
   rows: SourceRow[];
   removeLabel: string;
   manageLabel: string;
@@ -226,7 +237,7 @@ const SourcesSection = ({
         onMouseDown={keepFocus}
       >
         <Icon
-          name={icon}
+          name={row.icon ?? icon}
           size={16}
           color="var(--icon-gray-secondary)"
           className="shrink-0"
@@ -238,8 +249,8 @@ const SourcesSection = ({
           <button
             type="button"
             data-testid={`composer-skills-menu-${kind}-remove`}
-            aria-label={`${removeLabel}: ${row.name}`}
-            title={removeLabel}
+            aria-label={`${row.removeLabel ?? removeLabel}: ${row.name}`}
+            title={row.removeLabel ?? removeLabel}
             className={REMOVE_BUTTON}
             onMouseDown={keepFocus}
             onClick={row.onRemove}
@@ -559,11 +570,16 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
     }));
   const manageKnowledge =
     hideKnowledgePicker || needle !== "" ? undefined : onPickKnowledgeRooms;
+  // A room is drawn and worded as a room; a folder, and an entry that does
+  // not say what it is, as a folder.
   const dataSourceRows: SourceRow[] = selectedFolderContexts
     .filter((item) => matches(item.room.name))
     .map((item) => ({
       key: `${item.cloud}:${item.room.id}`,
       name: item.room.name,
+      ...(item.room.kind === "room"
+        ? { icon: "btn-room" as const, removeLabel: t("DisconnectRoom") }
+        : {}),
       onRemove: () => deselectFolderContext(item.cloud, item.room.id),
     }));
   const manageDataSources =
