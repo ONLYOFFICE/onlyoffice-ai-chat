@@ -574,9 +574,11 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
   let optionIndex = 0;
 
   return (
+    // Sized as on the boards: the whole list shows (the cap only keeps a long
+    // one on the screen), and it stands off the input by a gap.
     <div
       data-testid="composer-skills-menu"
-      className="absolute start-[var(--chat-composer-wrapper-padding-x,12px)] bottom-full z-10 mb-[4px] flex max-h-[var(--chat-skills-menu-max-height,360px)] w-[min(var(--chat-skills-menu-width,320px),calc(100%-2*var(--chat-composer-wrapper-padding-x,12px)))] flex-col overflow-hidden rounded-[var(--chat-skills-menu-border-radius,6px)] border border-[var(--drop-down-menu-border-color)] bg-[var(--drop-down-menu-background-color)] py-[var(--chat-skills-menu-padding-y,8px)] shadow-[var(--drop-down-menu-shadow)]"
+      className="absolute start-[var(--chat-composer-wrapper-padding-x,12px)] bottom-full z-10 mb-[var(--chat-skills-menu-gap,10px)] flex max-h-[var(--chat-skills-menu-max-height,min(560px,60vh))] w-[min(var(--chat-skills-menu-width,320px),calc(100%-2*var(--chat-composer-wrapper-padding-x,12px)))] flex-col overflow-hidden rounded-[var(--chat-skills-menu-border-radius,6px)] border border-[var(--drop-down-menu-border-color)] bg-[var(--drop-down-menu-background-color)] py-[var(--chat-skills-menu-padding-y,8px)] shadow-[var(--drop-down-menu-shadow)]"
     >
       <p
         data-testid="composer-skills-menu-title"

@@ -599,6 +599,17 @@ describe("ComposerSkillsMenu", () => {
     expect(menu.querySelector('[class*="--text-tertiary"]')).toBeNull();
   });
 
+  it("stands off the input and grows with the list, as on the boards", () => {
+    mockText = "/";
+    render(<Menu />);
+    const { className } = screen.getByTestId("composer-skills-menu");
+    expect(className).toContain("mb-[var(--chat-skills-menu-gap,10px)]");
+    expect(className).toContain(
+      "max-h-[var(--chat-skills-menu-max-height,min(560px,60vh))]"
+    );
+    expect(className).toContain("w-[min(var(--chat-skills-menu-width,320px)");
+  });
+
   it("shows a skill's description in its tooltip", () => {
     mockText = "/";
     mockRoomSkills = [
