@@ -11,10 +11,14 @@
  */
 
 /**
- * The normalised `http(s)` URL for `value`, or `null` when it is not a
- * string, not an absolute URL, or uses any other scheme.
+ * Normalises a tool-supplied value to an openable `http(s)` URL.
+ *
+ * @param value - Candidate URL, typically read from tool arguments or a
+ *   tool result, so of any type.
+ * @returns The normalised absolute URL, or `null` when `value` is not a
+ *   string, not an absolute URL, or uses any other scheme.
  */
-export function toExternalUrl(value: unknown): string | null {
+function toExternalUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   let url: URL;
   try {
@@ -28,12 +32,16 @@ export function toExternalUrl(value: unknown): string | null {
 }
 
 /**
- * Open `value` in a new tab when {@link toExternalUrl} accepts it. Returns
- * whether a tab was requested.
+ * Opens a tool-supplied URL in a new tab, without `window.opener`.
+ *
+ * @param value - Candidate URL; checked with {@link toExternalUrl}.
+ * @returns Whether a tab was requested — `false` when the URL was rejected.
  */
-export function openExternalUrl(value: unknown): boolean {
+function openExternalUrl(value: unknown): boolean {
   const url = toExternalUrl(value);
   if (url === null) return false;
   window.open(url, "_blank", "noopener,noreferrer");
   return true;
 }
+
+export { openExternalUrl, toExternalUrl };
