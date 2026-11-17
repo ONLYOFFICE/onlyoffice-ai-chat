@@ -63,6 +63,9 @@ vi.mock("../sub-components/ComposerInputHighlights", () => ({
 
 vi.mock("../sub-components/ComposerSkillsMenu", () => ({
   ComposerSkillsMenu: () => null,
+  SkillPicksProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
 }));
 
 vi.mock("../../../components/file-item", () => ({

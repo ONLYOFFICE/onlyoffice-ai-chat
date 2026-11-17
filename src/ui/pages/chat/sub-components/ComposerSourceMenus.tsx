@@ -6,9 +6,17 @@ import { useWidgetConfig } from "../../../../widget-config";
 import type { ContextFolder, ContextRoom } from "../../../../core/storage";
 import type { ComposerMenuItem } from "../composer-menu-items";
 import logger from "../../../../shared/logger";
+import { ComposerSkillsList } from "./ComposerSkillsMenu";
 
 /** How deep a host list may go below its section row. */
 const MAX_DEPTH = 2;
+
+// The skill list's flyout takes the slash menu's width and height, bound by
+// the room Radix measured beside the menu.
+const SKILL_LIST_MAX_WIDTH =
+  "min(var(--chat-skills-menu-width,320px),var(--radix-dropdown-menu-content-available-width))";
+const SKILL_LIST_MAX_HEIGHT =
+  "min(var(--chat-skills-menu-max-height,min(560px,60vh)),var(--radix-dropdown-menu-content-available-height))";
 
 type Section = "skills" | "knowledge" | "data-sources";
 
@@ -96,7 +104,8 @@ const sameRoom = (a: RoomRef, cloud: string, roomId: string) =>
  * The "+" menu's Skill sets, Knowledge bases and Data sources rows. Each one
  * lists what the host passes in `composerSkills` / `composerKnowledge` /
  * `composerDataSources`; while a list is unset the widget builds it from the
- * clouds store, as the composer's source pills used to. A row is `null` when
+ * clouds store, as the composer's source pills used to. With
+ * `composerSkillList` Skill sets opens the slash menu's skill list instead. A row is `null` when
  * it has nothing to offer, and all three are while `hideComposerContext` is
  * on.
  *
@@ -108,6 +117,8 @@ const useSourceMenus = (closeMenu: () => void) => {
   const {
     hideComposerContext,
     composerSkills,
+    composerSkillList,
+    onManageSkillSets,
     composerKnowledge,
     composerDataSources,
     hideContextClouds,
@@ -151,7 +162,10 @@ const useSourceMenus = (closeMenu: () => void) => {
   // there (or already absent) the first time the menu opens. A host with its
   // own list or picker needs no read.
   const skillsFromEngine =
-    !hideComposerContext && !composerSkills && !onPickContextRooms;
+    !hideComposerContext &&
+    !composerSkillList &&
+    !composerSkills &&
+    !onPickContextRooms;
   const knowledgeFromEngine =
     !hideComposerContext &&
     !composerKnowledge &&
@@ -335,7 +349,35 @@ const useSourceMenus = (closeMenu: () => void) => {
   const skillsText = t("SkillSets");
   const skillsIcon = "source-skills";
   let skills: DropDownItemProps | null;
-  if (composerSkills) {
+  if (composerSkillList) {
+    // The slash menu's list, as a level of its own; "Manage skill sets..."
+    // closes the menu before it opens the host's picker or form.
+    const onManage = onManageSkillSets ?? onPickContextRooms;
+    skills =
+      selectedContextFolders.length > 0 || onManage
+        ? {
+            id: "skills",
+            text: skillsText,
+            icon: skillsIcon,
+            "data-testid": "attachment-menu-skills",
+            onClick: () => undefined,
+            subMenuContent: (
+              <ComposerSkillsList
+                onManage={
+                  onManage
+                    ? () => {
+                        closeMenu();
+                        onManage();
+                      }
+                    : undefined
+                }
+              />
+            ),
+            subMenuMaxWidth: SKILL_LIST_MAX_WIDTH,
+            subMenuMaxHeight: SKILL_LIST_MAX_HEIGHT,
+          }
+        : null;
+  } else if (composerSkills) {
     skills = sectionRow(
       "skills",
       skillsText,

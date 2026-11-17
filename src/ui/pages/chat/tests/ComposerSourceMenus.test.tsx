@@ -309,6 +309,56 @@ describe("useSourceMenus", () => {
     });
   });
 
+  describe("the shared skill list", () => {
+    const sales = { cloud: "docspace", room: { id: "10", name: "Sales" } };
+    type ListProps = { onManage?: () => void };
+    const listProps = (row: DropDownItemProps | null) =>
+      (row?.subMenuContent as { props: ListProps } | undefined)?.props;
+
+    it("opens the slash menu's list instead of the host's rows, and reads nothing", async () => {
+      mockClouds.selectedContextFolders = [sales];
+      const { skills } = await renderMenus({
+        composerSkillList: true,
+        composerSkills: [{ id: "a", text: "Ignored" }],
+      });
+      expect(skills?.text).toBe("SkillSets");
+      expect(skills?.subMenu).toBeUndefined();
+      expect(
+        (skills?.subMenuContent as { type?: { name?: string } }).type?.name
+      ).toBe("ComposerSkillsList");
+      expect(skills?.subMenuMaxWidth).toContain("--chat-skills-menu-width");
+      expect(mockFetchContextFolders).not.toHaveBeenCalled();
+      expect(listProps(skills)?.onManage).toBeUndefined();
+    });
+
+    it("closes the menu before Manage skill sets opens the host's form, else its picker", async () => {
+      const onManageSkillSets = vi.fn();
+      const onPickContextRooms = vi.fn();
+      const own = await renderMenus({
+        composerSkillList: true,
+        onManageSkillSets,
+        onPickContextRooms,
+      });
+      listProps(own.skills)?.onManage?.();
+      expect(closeMenu).toHaveBeenCalledTimes(1);
+      expect(onManageSkillSets).toHaveBeenCalledTimes(1);
+      expect(onPickContextRooms).not.toHaveBeenCalled();
+
+      const picker = await renderMenus({
+        composerSkillList: true,
+        onPickContextRooms,
+      });
+      listProps(picker.skills)?.onManage?.();
+      expect(onPickContextRooms).toHaveBeenCalledTimes(1);
+    });
+
+    it("has no row with no set connected and nothing to connect one", async () => {
+      expect(
+        (await renderMenus({ composerSkillList: true })).skills
+      ).toBeNull();
+    });
+  });
+
   describe("built-in Skill sets", () => {
     const legal = { id: "1", name: "Legal" };
     const sales = { id: "2", name: "Sales" };

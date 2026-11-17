@@ -11,7 +11,7 @@ import { useWidgetConfig } from "../../../../widget-config";
 import { useChatPasteAttachments } from "../useChatPasteAttachments";
 import { ComposerAction } from "./ComposerAction";
 import { ComposerInputHighlights } from "./ComposerInputHighlights";
-import { ComposerSkillsMenu } from "./ComposerSkillsMenu";
+import { ComposerSkillsMenu, SkillPicksProvider } from "./ComposerSkillsMenu";
 
 // Coarse-pointer devices (phones, tablets) must not autofocus the input:
 // focusing on mount pops the virtual keyboard over the chat before the user
@@ -21,7 +21,7 @@ const HAS_COARSE_POINTER =
   typeof window !== "undefined" &&
   !!window.matchMedia?.("(pointer: coarse)").matches;
 
-const Composer = () => {
+const ComposerBody = () => {
   const {
     useAttachmentsStore,
     useProfilesStore,
@@ -334,5 +334,12 @@ const Composer = () => {
     </div>
   );
 };
+
+// The slash menu and the "+" menu's skill list tick the same skills.
+const Composer = () => (
+  <SkillPicksProvider>
+    <ComposerBody />
+  </SkillPicksProvider>
+);
 
 export { Composer };

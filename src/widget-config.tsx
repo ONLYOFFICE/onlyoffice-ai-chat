@@ -370,6 +370,29 @@ export interface WidgetConfig {
    */
   composerSkills?: ComposerMenuItem[];
   /**
+   * Make the "+" menu's Skill sets entry open the slash menu's skill list
+   * instead of rows: the "Skill sets" caption and its hint, every connected
+   * skill set as a group that folds (a set with no skill as an empty one)
+   * with its skills, a bin per set that disconnects it (not with
+   * {@link WidgetConfig.hideContextRoomDisconnect}; the host hears of it
+   * through {@link WidgetConfig.onDisconnectContextRoom}) and "Manage skill
+   * sets..." in the link colour. A click on a skill adds its call to the
+   * end of the draft, or takes out a call the draft already has, and the
+   * menu stays open on the tick; the slash menu ticks the same skill.
+   * {@link WidgetConfig.composerSkills} is then ignored. The entry is left
+   * out while no set is connected and nothing can connect one.
+   */
+  composerSkillList?: boolean;
+  /**
+   * What "Manage skill sets..." of the "+" menu's skill list
+   * ({@link WidgetConfig.composerSkillList}) opens, where it differs from
+   * the slash menu's - DocSpace opens an agent's edit form there for those
+   * who may change the agent. The menu closes first. Omitted →
+   * {@link WidgetConfig.onPickContextRooms}; with neither, there is no such
+   * row.
+   */
+  onManageSkillSets?: () => void;
+  /**
    * The rows of the "+" menu's Knowledge bases submenu, built by the host,
    * as {@link WidgetConfig.composerSkills} does for the skills. Unset → the
    * widget lists the engine's `getKnowledgeFolders` rooms (or, with

@@ -62,6 +62,9 @@ vi.mock("../sub-components/ComposerInputHighlights", () => ({
 
 vi.mock("../sub-components/ComposerSkillsMenu", () => ({
   ComposerSkillsMenu: () => null,
+  SkillPicksProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
 }));
 
 // The real actions open menus and dialogs through portals; React still
