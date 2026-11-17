@@ -209,6 +209,69 @@ export function collectRefIds(messages: ThreadMessageLike[]): string[] {
 }
 
 /**
+ * The user's message as the title request sees it: its text, followed by
+ * one `[attached file: <name>]` line per attachment, with nothing read from
+ * storage. A title needs only what the message is about; hydrating it
+ * shipped a whole document (or image) to the title model, which made the
+ * request of a conversation started with a file so slow that it lost the
+ * race with the reply and the thread stayed "New chat" until the next read
+ * of the thread list.
+ *
+ * Both the persisted ref blocks and the legacy inline blocks are named;
+ * any other part (a tool call, a data block) is left out.
+ */
+export function toTitleMessage(msg: ThreadMessageLike): ThreadMessageLike {
+  const content = msg.content;
+  if (typeof content === "string" || !Array.isArray(content)) return msg;
+
+  const texts: string[] = [];
+  const names: string[] = [];
+  for (const part of content) {
+    if (!part || typeof part !== "object") continue;
+    const p = part as {
+      type?: string;
+      text?: unknown;
+      name?: unknown;
+      mimeType?: unknown;
+    };
+    if (p.type === "text") {
+      if (typeof p.text === "string" && p.text.trim()) texts.push(p.text);
+      continue;
+    }
+    if (p.type !== "file" && p.type !== "image") continue;
+    const meta = extractRefFromPart(part);
+    names.push(
+      `[attached ${p.type}: ${meta?.title ?? inlineAttachmentName(p) ?? p.type}]`
+    );
+  }
+
+  const text = [...texts, ...names].join("\n");
+  return {
+    ...msg,
+    content: [{ type: "text", text }],
+  };
+}
+
+/** Name of a legacy inline block: an image's `name`, a file's path. */
+function inlineAttachmentName(part: {
+  type?: string;
+  name?: unknown;
+  mimeType?: unknown;
+}): string | null {
+  if (typeof part.name === "string" && part.name.trim()) return part.name;
+  if (part.type !== "file" || typeof part.mimeType !== "string") return null;
+  try {
+    const parsed = JSON.parse(part.mimeType) as { path?: unknown };
+    if (typeof parsed?.path === "string" && parsed.path.trim()) {
+      return parsed.path.split(/[\\/]/).pop() || parsed.path;
+    }
+  } catch {
+    /* a plain MIME type names nothing */
+  }
+  return null;
+}
+
+/**
  * Persisted MCP tool result carrying image refs — see
  * `persistGeneratedImage`. Returns the parsed envelope and the refs it
  * holds, or `null` when the part is not a tool-call with such a result.
