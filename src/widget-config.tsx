@@ -11,6 +11,7 @@ import type { ModelFormValues } from "./ui/components/model-config-cards/sub-com
 import type { ChatErrorPayload } from "./core/services";
 import type { Profile, Thread } from "./types";
 import type { ProviderType } from "./shared/provider-type";
+import type { ThreadSourceList } from "./ui/store/create-clouds-store";
 
 export interface WidgetConfig {
   /**
@@ -100,6 +101,16 @@ export interface WidgetConfig {
    * come back.
    */
   hideKnowledgeDisconnect?: boolean;
+  /**
+   * The source lists the host sets itself for every conversation - DocSpace
+   * sets an agent's skill sets and knowledge bases while the chat runs on
+   * one. Where the stores remember each conversation's sources
+   * (`CreateStoresConfig.threadSources`), a conversation opened again does
+   * not bring back its own copy of these lists; the others come back as it
+   * left them. Handed to the clouds store's `hostOwnedSources` by the chat
+   * page.
+   */
+  hostOwnedSources?: ThreadSourceList[];
   /**
    * Opens the host's folder picker from the built-in Data sources list (used
    * while {@link WidgetConfig.composerDataSources} is unset): the row itself

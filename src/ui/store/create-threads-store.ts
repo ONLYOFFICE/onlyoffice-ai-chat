@@ -149,6 +149,8 @@ export function createThreadsStore(deps: {
   callbacksManager: CallbacksManager;
   /** Lazy global pagination switch — mirrors `WidgetConfig.enablePagination`. */
   getPagination?: () => boolean;
+  /** Told of a deleted thread, once storage has dropped it. */
+  onThreadDeleted?: (threadId: string) => void;
 }): UseBoundStore<StoreApi<ThreadsStoreState>> {
   const {
     api,
@@ -158,6 +160,7 @@ export function createThreadsStore(deps: {
     useAttachmentsStore,
     callbacksManager,
     getPagination,
+    onThreadDeleted,
   } = deps;
   const paginated = () => getPagination?.() ?? false;
 
@@ -577,6 +580,7 @@ export function createThreadsStore(deps: {
           state.searchResults?.filter((t) => t.threadId !== id) ?? null,
       }));
       await api.threads.delete(id);
+      onThreadDeleted?.(id);
       callbacksManager.emit("onThreadsUpdated", {
         kind: "deleted",
         threadId: id,

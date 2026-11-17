@@ -221,6 +221,14 @@ export interface AIChatWidgetProps {
    */
   enablePagination?: boolean;
   /**
+   * Remember the sources connected to each conversation (skill sets,
+   * knowledge bases, data sources) in `settings`, and bring them back when
+   * it is opened again, after a page reload too (default false). An object
+   * keeps the records of one user (`scope`) apart from another's. See
+   * `CreateStoresConfig.threadSources`.
+   */
+  persistThreadSources?: boolean | { scope: string };
+  /**
    * Live progress of running tools (default false): the MCP-shaped
    * progress a tool reports while it works is drawn under its card until
    * the result arrives. Switches it on for the in-process engine
@@ -387,7 +395,7 @@ export const AIChatWidget = React.forwardRef<
   (
     {
       storage,
-      settings: _settings,
+      settings,
       platform,
       locale,
       translations,
@@ -426,6 +434,7 @@ export const AIChatWidget = React.forwardRef<
       forceProxy,
       disableBuiltinImageTool,
       enablePagination,
+      persistThreadSources,
       toolProgress,
       parallelToolCalls,
       compaction,
@@ -543,6 +552,18 @@ export const AIChatWidget = React.forwardRef<
         debugExport,
       ]
     );
+
+    // The scope, not the prop: a literal object must not rebuild the stores.
+    // `null` keeps no memory, `""` keeps it without a scope.
+    const threadSourcesScope = !persistThreadSources
+      ? null
+      : typeof persistThreadSources === "object"
+        ? persistThreadSources.scope
+        : "";
+    // The memory reads `settings` through a ref: a host that passes a new
+    // adapter object on every render must not rebuild the stores.
+    const settingsRef = useRef(settings);
+    settingsRef.current = settings;
 
     // Build AppContext + engines + ServerAPI for this widget instance
     const { ctx, stores, engines, serverApiConfig } = useMemo(() => {
@@ -664,6 +685,19 @@ export const AIChatWidget = React.forwardRef<
         api,
         entityId,
         ...(enablePagination ? { enablePagination: true } : {}),
+        ...(threadSourcesScope !== null
+          ? {
+              threadSources: {
+                storage: {
+                  get: (key: string) => settingsRef.current.get(key),
+                  set: (key: string, value: string) =>
+                    settingsRef.current.set(key, value),
+                  remove: (key: string) => settingsRef.current.remove(key),
+                },
+                scope: threadSourcesScope || undefined,
+              },
+            }
+          : {}),
       });
 
       return { ctx, stores, engines, serverApiConfig };
@@ -681,6 +715,7 @@ export const AIChatWidget = React.forwardRef<
       forceProxy,
       disableBuiltinImageTool,
       enablePagination,
+      threadSourcesScope,
       toolProgress,
       parallelToolCalls,
       compaction,

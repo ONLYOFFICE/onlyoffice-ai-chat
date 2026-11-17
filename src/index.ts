@@ -364,6 +364,9 @@ export type {
   Stores,
   ThemeStoreState,
   ThreadsStoreState,
+  ThreadSourceList,
+  ThreadSources,
+  ThreadSourcesConfig,
   TPendingAttachment,
 } from "./ui/store";
 export { FOLDER_CONTEXTS_LIMIT } from "./ui/store/create-clouds-store";

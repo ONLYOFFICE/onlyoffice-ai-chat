@@ -29,6 +29,12 @@ const sameFolder = (
   item.room.path === folder.path &&
   item.room.kind === folder.kind;
 
+// The same entries in the same order: a restore that changes nothing keeps
+// the lists the components hold.
+const sameList = (a: SelectedContextFolder[], b: SelectedContextFolder[]) =>
+  a.length === b.length &&
+  a.every((item, i) => sameFolder(item, b[i].cloud, b[i].room));
+
 // The list and the single folder an older host reads move together.
 const folderContextsState = (list: SelectedContextFolder[]) => ({
   selectedFolderContexts: list,
@@ -111,12 +117,41 @@ export interface CloudsStoreState {
    */
   disabledSkillIds: string[];
   setSkillEnabled: (skillId: string, enabled: boolean) => void;
+  /**
+   * Puts back the sources a conversation was left with: each list given
+   * replaces the connected one, a list left out stays as it is. The data
+   * sources are cut at {@link FOLDER_CONTEXTS_LIMIT}; the skills of
+   * restored skill sets are read again. Used by the per-conversation
+   * memory (`CreateStoresConfig.threadSources`); a host may call it too.
+   */
+  restoreSources: (sources: Partial<ThreadSources>) => void;
+  /**
+   * The lists the host sets itself for every conversation - DocSpace sets
+   * an agent's skill sets and knowledge bases. A conversation opened again
+   * does not bring back its own copy of them; the other lists come back as
+   * the conversation left them. Empty by default; set through
+   * `WidgetConfig.hostOwnedSources`, or by a host with
+   * {@link setHostOwnedSources}.
+   */
+  hostOwnedSources: ThreadSourceList[];
+  setHostOwnedSources: (lists: ThreadSourceList[]) => void;
 }
 
 export interface SelectedContextFolder {
   cloud: string;
   room: ContextRoom;
 }
+
+/** The three lists of sources a conversation is connected to. */
+export type ThreadSourceList = "skillSets" | "knowledgeBases" | "dataSources";
+
+/**
+ * The sources of one conversation, list by list: the skill sets
+ * (`selectedContextFolders`), the knowledge bases
+ * (`selectedKnowledgeFolders`) and the data sources
+ * (`selectedFolderContexts`).
+ */
+export type ThreadSources = Record<ThreadSourceList, SelectedContextFolder[]>;
 
 export interface CreateCloudsStoreConfig {
   ctx: AppContext;
@@ -396,6 +431,50 @@ export function createCloudsStore({
       const { disabledSkillIds } = get();
       const without = disabledSkillIds.filter((id) => id !== skillId);
       set({ disabledSkillIds: enabled ? without : [...without, skillId] });
+    },
+    restoreSources: ({ skillSets, knowledgeBases, dataSources }) => {
+      const state = get();
+      const next: Partial<CloudsStoreState> = {};
+      if (skillSets && !sameList(state.selectedContextFolders, skillSets)) {
+        // The skills of a set that stays are kept until the read below
+        // replaces them, so its rows do not blink.
+        const kept = new Set(
+          skillSets.map((item) => `${item.cloud}:${item.room.id}`)
+        );
+        const roomSkills = state.roomSkills.filter((skill) =>
+          kept.has(`${skill.cloud}:${skill.roomId}`)
+        );
+        const ids = new Set(roomSkills.map((skill) => skill.id));
+        next.selectedContextFolders = skillSets;
+        next.roomSkills = roomSkills;
+        next.disabledSkillIds = state.disabledSkillIds.filter((id) =>
+          ids.has(id)
+        );
+      }
+      if (
+        knowledgeBases &&
+        !sameList(state.selectedKnowledgeFolders, knowledgeBases)
+      ) {
+        next.selectedKnowledgeFolders = knowledgeBases;
+      }
+      if (dataSources) {
+        const list = dataSources.slice(0, FOLDER_CONTEXTS_LIMIT);
+        if (!sameList(state.selectedFolderContexts, list))
+          Object.assign(next, folderContextsState(list));
+      }
+      if (Object.keys(next).length === 0) return;
+      set(next);
+      if (next.selectedContextFolders) void get().fetchRoomSkills();
+    },
+    hostOwnedSources: [],
+    setHostOwnedSources: (lists) => {
+      const current = get().hostOwnedSources;
+      if (
+        current.length === lists.length &&
+        current.every((list) => lists.includes(list))
+      )
+        return;
+      set({ hostOwnedSources: [...lists] });
     },
   }));
 }

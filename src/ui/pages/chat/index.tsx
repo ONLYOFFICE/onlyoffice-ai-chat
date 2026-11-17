@@ -17,6 +17,7 @@ import { useMessages, useSanitizedCopy } from "../../hooks";
 import useEnsureProfiles from "../../hooks/useEnsureProfiles";
 import useEnsureTools from "../../hooks/useEnsureTools";
 import useRoundContextEntityId from "../../hooks/useRoundContextEntityId";
+import useHostOwnedSources from "../../hooks/useHostOwnedSources";
 import { ManageToolDialog } from "../../components/manage-tool-dialog";
 import { Icon } from "../../components/icon";
 import { AssistantMessage } from "./sub-components/AssistantMessage";
@@ -262,6 +263,7 @@ const Thread = () => {
   // attachments menu or the first round asks for them.
   useEnsureProfiles();
   useEnsureTools({ toolsEntityId: useRoundContextEntityId(), lazy: true });
+  useHostOwnedSources();
   const messages = useMessageStore((s) => s.messages);
   const stopMessage = useMessageStore((s) => s.stopMessage);
   // `isStreamRunning` spans the whole round (request → stream → tool calls);
