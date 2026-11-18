@@ -439,6 +439,16 @@
      Defaults to the --fs-10 step of the type scale. */
   --chat-composer-disclaimer-font-size: var(--fs-10);
 
+  /* The clarifying-question panel shown in place of the composer:
+     `--ask-user-question-padding` is its inner padding, `-gap` the space
+     between the question header, the answer rows and the buttons (and
+     between a row's indicator and label), `-input-height` the height of
+     the "Other" answer field. Its text colour lives in the theme files
+     (`--ask-user-question-color`). */
+  --ask-user-question-padding: 16px;
+  --ask-user-question-gap: 12px;
+  --ask-user-question-input-height: 40px;
+
   /* Font size of the composer model-selector combo-box (its trigger label and
      the dropdown rows, which inherit it). Defaults to the --fs-12 step of the
      type scale, i.e. the widget's base size. */

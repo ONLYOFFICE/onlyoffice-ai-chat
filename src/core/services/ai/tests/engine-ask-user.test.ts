@@ -9,10 +9,10 @@ import type { StorageAdapter } from "../../../storage";
 import { AIEngine } from "../engine";
 import type { TMCPItem } from "../../../../shared/mcp-item";
 import {
-  ASK_USER_PROMPT_SECTION,
   ASK_USER_TOOL,
   ASK_USER_TOOL_DEFINITION,
 } from "../../../../shared/ask-user";
+import { ASK_USER_PROMPT_SECTION } from "../../../actions/chat/ask-user-prompt";
 
 const sendMessageMock = vi.fn();
 const sendMessageSyncMock = vi.fn();

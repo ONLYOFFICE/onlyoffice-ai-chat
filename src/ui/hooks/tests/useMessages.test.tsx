@@ -2366,7 +2366,14 @@ describe("useMessages ask_user_question", () => {
       } as never);
     });
     expect(stores.serversState.setPendingQuestion).toHaveBeenCalledWith(
-      expect.objectContaining({ threadId: "t1", messageId: "m1", idx: 0 })
+      expect.objectContaining({
+        threadId: "t1",
+        messageId: "m1",
+        idx: 0,
+        toolCallId: "c1",
+        // Read off the call once, when the round pauses.
+        questions: [{ question: "Copy?", options: [], multiSelect: false }],
+      })
     );
     expect(stores.serversState.setManageToolData).not.toHaveBeenCalled();
     expect(servers.callTools).not.toHaveBeenCalled();
@@ -2379,13 +2386,13 @@ describe("useMessages ask_user_question", () => {
       threadId: "t1",
       messageId: "m1",
       idx: 0,
+      toolCallId: "c1",
+      questions: [
+        { question: "Which document?", options: [], multiSelect: false },
+        { question: "Copy?", options: [], multiSelect: false },
+      ],
       message: { role: "assistant", content: [] },
     };
-    readToolCallMock.mockReturnValue({
-      type: "tool-call",
-      toolName: ASK_USER_TOOL,
-      args: { questions: ["Which document?", "Copy?"] },
-    });
     apiAi.approveToolCall.mockReturnValue(arr([]));
     const { result } = renderHook(() => useMessages({ isReady: true }));
     await act(async () => {
@@ -2425,6 +2432,8 @@ describe("useMessages ask_user_question", () => {
       threadId: "t1",
       messageId: "m1",
       idx: 0,
+      toolCallId: "c1",
+      questions: [],
       message: { role: "assistant", content: [] },
     };
     apiAi.approveToolCall.mockReturnValue(arr([]));
@@ -2451,6 +2460,8 @@ describe("useMessages ask_user_question", () => {
       threadId: "t1",
       messageId: "m1",
       idx: 0,
+      toolCallId: "c1",
+      questions: [],
       message: { role: "assistant", content: [] },
     };
     apiAi.sendWithStream.mockReturnValue(arr([]));

@@ -190,15 +190,53 @@ writes), pass them through `actionArgs.tools` — those surface as
 `ai.approveToolCall({ ..., result })` / `ai.denyToolCall(...)`.
 
 The chat UI uses this to ask clarifying questions. It sends the
-built-in `ask_user_question` tool (`ASK_USER_TOOL_DEFINITION` in
-`src/shared/ask-user.ts`) with every round. Instead of running anything,
-it shows up to 4 multiple-choice questions in a panel in place of the
-composer (the call itself renders nothing in the thread) and
-resumes with `ai.approveToolCall({ ..., result: { answers: [...] } })`.
+built-in `ask_user_question` tool (`ASK_USER_TOOL_DEFINITION`) with every
+round. Instead of running anything, it shows up to 4 multiple-choice
+questions in a panel in place of the composer (the call itself renders
+nothing in the thread) and resumes with
+`ai.approveToolCall({ ..., result: { answers: [...] } })`.
 While the tool is in the round, the chat action also appends a short rule
-to the system prompt (`ASK_USER_PROMPT_SECTION`) telling the model to ask
+to the system prompt (`ASK_USER_PROMPT_SECTION` in
+`src/core/actions/chat/ask-user-prompt.ts`) telling the model to ask
 through the tool rather than in its reply — even under a host `replace`
-prompt. Because it travels as a caller-supplied tool, it works with every
+prompt.
+
+A headless consumer can offer the same tool with the helpers exported
+from the package root:
+
+```ts
+import {
+  ASK_USER_TOOL_DEFINITION,
+  buildAskUserResult,
+  isAskUserTool,
+  readAskUserQuestionsFromCall,
+} from "@onlyoffice/ai-chat";
+
+// Send it with the round's tools…
+const actionArgs = { tools: [...myTools, ASK_USER_TOOL_DEFINITION] };
+
+// …and on `tool-call-pending` for it, ask your user and resume.
+if (event.type === "tool-call-pending") {
+  const content = Array.isArray(event.message.content) ? event.message.content : [];
+  const part = content[event.idx];
+  if (part?.type === "tool-call" && isAskUserTool(part.toolName)) {
+    const questions = readAskUserQuestionsFromCall(part.args, part.argsText) ?? [];
+    const answers = await askMyUser(questions); // string[] per question, or null
+    const resumed = ai.approveToolCall({
+      threadId: event.threadId,
+      messageId: event.messageId,
+      idx: event.idx,
+      actionArgs,
+      result: buildAskUserResult(questions, answers),
+    });
+    // …consume `resumed` like the first stream.
+  }
+}
+```
+
+`buildAskUserResult(questions, null)` builds the "closed without
+answering" result, which tells the model not to ask the same questions
+again. Because it travels as a caller-supplied tool, it works with every
 provider — natively, or through the text tool protocol for profiles with
 `canUseTool: false` — and the engine pauses on it like on any other
 caller tool. A headless consumer that does not render the questions just

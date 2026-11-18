@@ -7,6 +7,10 @@ export interface ThemeTokens {
   "--ai-provider-item-color"?: string;
   "--ai-provider-item-description-color"?: string;
   "--ai-provider-item-shadow"?: string;
+  "--ask-user-question-color"?: string;
+  "--ask-user-question-gap"?: string;
+  "--ask-user-question-input-height"?: string;
+  "--ask-user-question-padding"?: string;
   "--aui-font-base"?: string;
   "--aui-font-scale"?: string;
   "--background-accent-button"?: string;

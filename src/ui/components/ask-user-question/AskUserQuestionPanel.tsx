@@ -1,8 +1,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { readToolCall } from "../../../core/services/ai/tool-call";
-import type { AskUserQuestion } from "../../../shared/ask-user";
-import { readAskUserQuestionsFromCall } from "../../../shared/ask-user";
+import type { AskUserAnswers, AskUserQuestion } from "../../../shared/ask-user";
 import { cn } from "../../../shared/utils";
 import { useComponents } from "../../providers/ComponentsProvider";
 import { useI18n } from "../../providers/LocalesProvider";
@@ -31,6 +29,74 @@ const answerOf = (choice: Choice): string[] => {
   return typed ? [...choice.picked, typed] : choice.picked;
 };
 
+type QuestionRowProps = {
+  label: string;
+  isChecked: boolean;
+  /** Checkbox look and role when true, radio otherwise. */
+  isMultiSelect: boolean;
+  isDisabled: boolean;
+  onSelect: () => void;
+  testId: string;
+  /** Shown under the label — the "Other" row's text field. */
+  children?: ReactNode;
+};
+
+/**
+ * One answer row, for every option and for "Other" alike: the radio /
+ * checkbox only shows the state, the label button carries the role and the
+ * focus. The indicator column is a click target too, but stays out of the
+ * tab order and the accessibility tree — both render a native input, so it
+ * is `inert`, which also lets its clicks fall through to the wrapper.
+ * `children` go under the label; the indicator stays on the label's first
+ * line so revealing the field does not move it.
+ */
+const QuestionRow = ({
+  label,
+  isChecked,
+  isMultiSelect,
+  isDisabled,
+  onSelect,
+  testId,
+  children,
+}: QuestionRowProps) => {
+  const { RadioButton, Checkbox } = useComponents();
+
+  return (
+    <div className="flex w-full items-start gap-[var(--ask-user-question-gap)] py-[6px]">
+      <span
+        aria-hidden
+        onClick={isDisabled ? undefined : onSelect}
+        className={cn(
+          "flex min-h-[24px] shrink-0 items-center",
+          !isDisabled && "cursor-pointer"
+        )}
+      >
+        <span inert className="flex">
+          {isMultiSelect ? (
+            <Checkbox checked={isChecked} />
+          ) : (
+            <RadioButton checked={isChecked} />
+          )}
+        </span>
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-[8px]">
+        <button
+          type="button"
+          role={isMultiSelect ? "checkbox" : "radio"}
+          aria-checked={isChecked}
+          disabled={isDisabled}
+          data-testid={testId}
+          onClick={onSelect}
+          className="w-full break-words rounded-[4px] text-start leading-[24px] text-[var(--ask-user-question-color)] enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--input-active-border-color)]"
+        >
+          {label}
+        </button>
+        {children}
+      </div>
+    </div>
+  );
+};
+
 type QuestionStepsProps = {
   questions: AskUserQuestion[];
   answerQuestion: AnswerQuestion;
@@ -47,7 +113,7 @@ type QuestionStepsProps = {
  */
 const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
   const { t, isRTL } = useI18n();
-  const { Button, IconButton, RadioButton, Checkbox } = useComponents();
+  const { Button, IconButton } = useComponents();
 
   const [step, setStep] = useState(0);
   const [choices, setChoices] = useState<Record<number, Choice>>({});
@@ -82,7 +148,7 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
     update({ isOther: !choice.isOther });
   };
 
-  const submit = (answers: string[][] | null) => {
+  const submit = (answers: AskUserAnswers | null) => {
     if (isSubmitted) return;
     setIsSubmitted(true);
     answerQuestion(answers);
@@ -101,55 +167,6 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
     if (!isFirst) setStep(step - 1);
   };
 
-  // Same row for every option and for "Other": the radio / checkbox only
-  // shows the state, the label button carries the role and the focus. The
-  // indicator column is a click target too, but stays out of the tab order
-  // and the accessibility tree — both render a native input, so it is
-  // `inert`, which also lets its clicks fall through to the wrapper.
-  // `extra` (the "Other" field) goes under the label; the indicator stays on
-  // the label's first line so revealing the field does not move it.
-  const renderRow = (
-    key: string,
-    label: string,
-    isChecked: boolean,
-    onSelect: () => void,
-    testId: string,
-    extra?: ReactNode
-  ) => (
-    <div key={key} className="flex w-full items-start gap-[12px] py-[6px]">
-      <span
-        aria-hidden
-        onClick={isSubmitted ? undefined : onSelect}
-        className={cn(
-          "flex min-h-[24px] shrink-0 items-center",
-          !isSubmitted && "cursor-pointer"
-        )}
-      >
-        <span inert className="flex">
-          {current.multiSelect ? (
-            <Checkbox checked={isChecked} />
-          ) : (
-            <RadioButton checked={isChecked} />
-          )}
-        </span>
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-[8px]">
-        <button
-          type="button"
-          role={current.multiSelect ? "checkbox" : "radio"}
-          aria-checked={isChecked}
-          disabled={isSubmitted}
-          data-testid={testId}
-          onClick={onSelect}
-          className="w-full break-words rounded-[4px] text-start leading-[24px] text-[var(--tool-fallback-color)] enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--input-active-border-color)]"
-        >
-          {label}
-        </button>
-        {extra}
-      </div>
-    </div>
-  );
-
   // The previous-item glyph points left; mirrored for the other direction.
   const prevFlip = isRTL ? "rotate-180" : undefined;
   const nextFlip = isRTL ? undefined : "rotate-180";
@@ -157,18 +174,18 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
   return (
     <div
       data-testid="ask-user-question-panel"
-      className="flex w-full flex-col gap-[12px] rounded-[4px] border border-[var(--border-divider)] bg-[var(--layout-background-color)] p-[16px] text-[var(--tool-fallback-color)]"
+      className="flex w-full flex-col gap-[var(--ask-user-question-gap)] rounded-[4px] border border-[var(--border-divider)] bg-[var(--layout-background-color)] p-[var(--ask-user-question-padding)] text-[var(--ask-user-question-color)]"
     >
       {/* The question is the header; the step arrows and Close sit at the
           end, level with its first line when it wraps. */}
       <div className="flex items-start gap-[16px]">
         <p
           data-testid="ask-user-question-text"
-          className="min-w-0 flex-1 break-words font-bold leading-[24px] text-[var(--tool-fallback-color)]"
+          className="min-w-0 flex-1 break-words font-bold leading-[24px] text-[var(--ask-user-question-color)]"
         >
           {current.question}
         </p>
-        <div className="flex shrink-0 items-center gap-[12px]">
+        <div className="flex shrink-0 items-center gap-[var(--ask-user-question-gap)]">
           {questions.length > 1 ? (
             <div className="flex items-center gap-[4px]">
               <IconButton
@@ -183,7 +200,7 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
               />
               <span
                 data-testid="ask-user-question-progress"
-                className="whitespace-nowrap tabular-nums text-[var(--tool-fallback-color)]"
+                className="whitespace-nowrap tabular-nums text-[var(--ask-user-question-color)]"
               >
                 {step + 1}/{questions.length}
               </span>
@@ -215,24 +232,30 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
         aria-label={current.question}
         className="flex flex-col gap-[4px]"
       >
-        {current.options.map((option) =>
-          renderRow(
-            option.label,
-            option.description
-              ? `${option.label}: ${option.description}`
-              : option.label,
-            choice.picked.includes(option.label),
-            () => pick(option.label),
-            "ask-user-question-option"
-          )
-        )}
-        {renderRow(
-          "__other",
-          t("QuestionOther"),
-          choice.isOther,
-          toggleOther,
-          "ask-user-question-other-option",
-          choice.isOther ? (
+        {current.options.map((option) => (
+          <QuestionRow
+            key={option.label}
+            label={
+              option.description
+                ? `${option.label}: ${option.description}`
+                : option.label
+            }
+            isChecked={choice.picked.includes(option.label)}
+            isMultiSelect={current.multiSelect}
+            isDisabled={isSubmitted}
+            onSelect={() => pick(option.label)}
+            testId="ask-user-question-option"
+          />
+        ))}
+        <QuestionRow
+          label={t("QuestionOther")}
+          isChecked={choice.isOther}
+          isMultiSelect={current.multiSelect}
+          isDisabled={isSubmitted}
+          onSelect={toggleOther}
+          testId="ask-user-question-other-option"
+        >
+          {choice.isOther ? (
             <input
               // Remounted per step so the field never shows the previous
               // question's text while the state catches up.
@@ -251,10 +274,10 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
                   goNext();
                 }
               }}
-              className="box-border h-[40px] w-full min-w-0 rounded-[4px] border border-[var(--border-divider)] bg-transparent px-[12px] text-[var(--tool-fallback-color)] outline-none select-text placeholder:text-[var(--text-tertiary)] focus:border-[var(--input-active-border-color)]"
+              className="box-border h-[var(--ask-user-question-input-height)] w-full min-w-0 rounded-[4px] border border-[var(--border-divider)] bg-transparent px-[12px] text-[var(--ask-user-question-color)] outline-none select-text placeholder:text-[var(--text-tertiary)] focus:border-[var(--input-active-border-color)]"
             />
-          ) : undefined
-        )}
+          ) : null}
+        </QuestionRow>
       </div>
 
       <div className="flex items-center justify-end gap-[8px]">
@@ -292,11 +315,10 @@ const usePendingQuestions = () => {
 
   if (!pending || !answerQuestion) return null;
   if (pending.threadId !== currentThreadId) return null;
+  if (pending.questions.length === 0) return null;
 
-  const call = readToolCall(pending.message, pending.idx);
-  const questions = readAskUserQuestionsFromCall(call?.args, call?.argsText);
-  if (!call || !questions) return null;
-  return { toolCallId: call.toolCallId, questions, answerQuestion };
+  const { toolCallId, questions } = pending;
+  return { toolCallId, questions, answerQuestion };
 };
 
 /**

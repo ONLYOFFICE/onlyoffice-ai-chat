@@ -11,6 +11,7 @@ import {
   type ToolPermissionMode,
 } from "../../shared/tool-permission-mode";
 import type { ToolPrefsScope } from "../../shared/tool-prefs-scope";
+import type { AskUserQuestion } from "../../shared/ask-user";
 import logger from "../../shared/logger";
 import { isRouteUnavailable } from "../providers/ApiProvider/fetcher";
 import { reportStoreError } from "./report-error";
@@ -82,15 +83,24 @@ export interface ServersStoreState {
   };
   /**
    * The `ask_user_question` call the round is paused on, waiting for the
-   * user to answer the question card in the thread. Same shape as
-   * {@link ServersStoreState.manageToolData} — the answer resumes the stream
-   * through `approveToolCall` with the answer as the result.
+   * user to answer the question panel shown in place of the composer. Same
+   * shape as {@link ServersStoreState.manageToolData} — the answer resumes
+   * the stream through `approveToolCall` with the answer as the result —
+   * plus the call's questions, read once when the round pauses so the
+   * panel and the answer path work from the same list.
    */
   pendingQuestion?: {
     threadId: string;
     message: ThreadMessageLike;
     idx: number;
     messageId: string;
+    /**
+     * The call's id, or `<messageId>:<idx>` when the model gave none — the
+     * panel keys on it so every call starts from a clean slate.
+     */
+    toolCallId: string;
+    /** Empty when the call carries no usable question; nothing is shown. */
+    questions: AskUserQuestion[];
   };
   setPendingQuestion: (data: ServersStoreState["pendingQuestion"]) => void;
   /**

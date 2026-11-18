@@ -34,6 +34,7 @@ import {
   isAskUserTool,
   readAskUserQuestionsFromCall,
 } from "../../shared/ask-user";
+import type { AskUserAnswers } from "../../shared/ask-user";
 
 type UseMessagesProps = {
   isReady: boolean;
@@ -198,6 +199,13 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     disableAskUserTool,
   } = useWidgetConfig();
   const setPendingQuestion = useServersStore((s) => s.setPendingQuestion);
+  // A new round, typed or regenerated, supersedes an unanswered question:
+  // the engine drops the unresolved call from the history it sends.
+  const dropPendingQuestion = useCallback(() => {
+    if (useServersStore.getState().pendingQuestion) {
+      setPendingQuestion(undefined);
+    }
+  }, [useServersStore, setPendingQuestion]);
   // The clarifying-question tool rides along with the round's own tools: the
   // engine treats it as a caller-supplied tool and pauses on its call like
   // any other, so it works for every provider without engine support.
@@ -904,6 +912,13 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             message: event.message,
             idx: event.idx,
             messageId: event.messageId,
+            toolCallId:
+              toolCall.toolCallId ?? `${event.messageId}:${event.idx}`,
+            questions:
+              readAskUserQuestionsFromCall(
+                toolCall.args,
+                toolCall.argsText
+              ) ?? [],
           });
           return;
         }
@@ -1116,11 +1131,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     // only reject a genuinely non-text first block, not an empty one.
     const firstBlock = message.content[0];
     if (firstBlock && firstBlock.type !== "text") return;
-    // Typing a new message instead of answering supersedes the question: the
-    // engine drops the unresolved call from the history it sends.
-    if (useServersStore.getState().pendingQuestion) {
-      setPendingQuestion(undefined);
-    }
+    dropPendingQuestion();
 
     let text = firstBlock?.type === "text" ? firstBlock.text : "";
     const originalFiles = [...attachmentFiles];
@@ -1492,17 +1503,15 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
    * told not to assume answers.
    */
   const answerQuestion = useCallback(
-    async (answers: string[][] | null) => {
+    async (answers: AskUserAnswers | null) => {
       const data = useServersStore.getState().pendingQuestion;
       setPendingQuestion(undefined);
       if (!data) return;
 
-      // The questions are read off the call itself, so the result names
-      // each one next to its answer no matter what the caller passed.
-      const call = readToolCall(data.message, data.idx);
-      const questions =
-        readAskUserQuestionsFromCall(call?.args, call?.argsText) ?? [];
-      const result = buildAskUserResult(questions, answers);
+      // The questions come from the call itself (read when the round
+      // paused), so the result names each one next to its answer no matter
+      // what the caller passed.
+      const result = buildAskUserResult(data.questions, answers);
       // Record the answer on the call right away; the engine persists the same
       // result onto the stored message inside `resumeChat`.
       updateLastMessage(patchToolCallResult(data.message, data.idx, result));
@@ -1537,9 +1546,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
       const state = useMessageStore.getState();
       if (state.isStreamRunning) return;
-      if (useServersStore.getState().pendingQuestion) {
-        setPendingQuestion(undefined);
-      }
+      dropPendingQuestion();
 
       const msgs = state.messages;
       // `parentId` is the message id (a uuid) of the user turn to
@@ -1620,7 +1627,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       useMessageStore,
       useProfilesStore,
       useServersStore,
-      setPendingQuestion,
+      dropPendingQuestion,
       withAskUserTool,
     ]
   );

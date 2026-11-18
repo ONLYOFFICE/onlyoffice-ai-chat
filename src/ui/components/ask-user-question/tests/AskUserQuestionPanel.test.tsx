@@ -22,6 +22,8 @@ vi.mock("../../icon", () => ({
 
 import { AskUserQuestionPanel, useIsAskingUser } from "..";
 import { AskUserAnswerContext } from "../context";
+import { readAskUserQuestionsFromCall } from "../../../../shared/ask-user";
+import type { AskUserAnswers } from "../../../../shared/ask-user";
 
 const COPY_QUESTION = {
   question: "Edit the original or work on a copy?",
@@ -40,30 +42,31 @@ const DOCUMENT_QUESTIONS = [
   },
 ];
 
+// The store holds the questions as `useMessages` read them off the call.
 const pendingFor = (
   toolCallId: string,
   questions: unknown[] = [],
   threadId = "t1"
-) => ({
-  threadId,
-  messageId: "m1",
-  idx: 0,
-  message: {
-    role: "assistant",
-    content: [
-      {
-        type: "tool-call",
-        toolCallId,
-        toolName: "ask_user_question",
-        args: { questions },
-      },
-    ],
-  },
-});
+) => {
+  const args = { questions };
+  return {
+    threadId,
+    messageId: "m1",
+    idx: 0,
+    toolCallId,
+    questions: readAskUserQuestionsFromCall(args, undefined) ?? [],
+    message: {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId, toolName: "ask_user_question", args },
+      ],
+    },
+  };
+};
 
 const renderPanel = (
   questions: unknown[],
-  answer = vi.fn<(answers: string[][] | null) => void>()
+  answer = vi.fn<(answers: AskUserAnswers | null) => void>()
 ) => {
   serversState.pendingQuestion = pendingFor("c1", questions);
   render(

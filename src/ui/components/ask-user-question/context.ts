@@ -1,11 +1,12 @@
 import { createContext, useContext } from "react";
+import type { AskUserAnswers } from "../../../shared/ask-user";
 
 /**
  * Answers the pending clarifying questions — `useMessages().answerQuestion`,
  * provided by the chat page so {@link AskUserQuestionPanel} can resume the
- * round. One answer list per question, in order; `null` skips.
+ * round. `null` skips.
  */
-type AnswerQuestion = (answers: string[][] | null) => void;
+type AnswerQuestion = (answers: AskUserAnswers | null) => void;
 
 const AskUserAnswerContext = createContext<AnswerQuestion | null>(null);
 

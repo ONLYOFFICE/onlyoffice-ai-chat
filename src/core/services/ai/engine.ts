@@ -69,6 +69,13 @@ import type {
 const PLACEHOLDER_TITLE = "New chat";
 
 /**
+ * Resolve an {@link AIEngineDeps} switch given either as a boolean or as a
+ * getter read at request time. Unset is off.
+ */
+const resolveFlag = (flag: boolean | (() => boolean) | undefined): boolean =>
+  typeof flag === "function" ? flag() : (flag ?? false);
+
+/**
  * Thin orchestrator that binds the AI actions layer to a
  * {@link StorageAdapter} via the {@link AssignmentsEngine} and
  * {@link ThreadsEngine} sub-engines.
@@ -215,32 +222,27 @@ export class AIEngine {
 
   /** Resolve the global `forceProxy` switch (lazy or static). */
   private isProxyForced(): boolean {
-    const value = this.deps.forceProxy;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.forceProxy);
   }
 
   /** Resolve the `toolProgress` switch (lazy or static). */
   private isToolProgressEnabled(): boolean {
-    const value = this.deps.toolProgress;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.toolProgress);
   }
 
   /** Resolve the `parallelToolCalls` switch (lazy or static). */
   private isParallelToolCallsEnabled(): boolean {
-    const value = this.deps.parallelToolCalls;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.parallelToolCalls);
   }
 
   /** Resolve the `disableBuiltinImageTool` switch (lazy or static). */
   private isBuiltinImageToolDisabled(): boolean {
-    const value = this.deps.disableBuiltinImageTool;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.disableBuiltinImageTool);
   }
 
   /** Resolve the `disableAskUserTool` switch (lazy or static). */
   private isAskUserToolDisabled(): boolean {
-    const value = this.deps.disableAskUserTool;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.disableAskUserTool);
   }
 
   /**

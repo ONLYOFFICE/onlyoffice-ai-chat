@@ -321,6 +321,26 @@ export {
 } from "./shared/tool-progress";
 
 // ---------------------------------------------------------------------------
+// Clarifying questions (the built-in `ask_user_question` tool) — for a
+// headless consumer that sends the tool and answers the paused call itself
+// ---------------------------------------------------------------------------
+
+export {
+  ASK_USER_MAX_QUESTIONS,
+  ASK_USER_TOOL,
+  ASK_USER_TOOL_DEFINITION,
+  buildAskUserResult,
+  isAskUserTool,
+  readAskUserQuestions,
+  readAskUserQuestionsFromCall,
+  type AskUserAnswer,
+  type AskUserAnswers,
+  type AskUserOption,
+  type AskUserQuestion,
+  type AskUserResult,
+} from "./shared/ask-user";
+
+// ---------------------------------------------------------------------------
 // Storage (core adapter contract — concrete implementations are host-supplied)
 // ---------------------------------------------------------------------------
 

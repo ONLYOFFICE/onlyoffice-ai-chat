@@ -38,6 +38,13 @@ export type AskUserAnswer = {
 };
 
 /**
+ * What the user chose, one list per {@link AskUserQuestion} in the order
+ * asked: the picked option labels and/or the user's own text. Paired with
+ * `null`, which stands for "closed without answering".
+ */
+export type AskUserAnswers = string[][];
+
+/**
  * The result handed back to the model. Answered: one entry per question,
  * in the order asked. Skipped: a note telling the model not to guess.
  */
@@ -218,12 +225,13 @@ export function readAskUserQuestionsFromCall(
  * panel cannot turn into a loop of the same questions.
  *
  * @param questions - The questions as shown, in order.
- * @param answers - The answers per question, aligned with `questions`.
+ * @param answers - The answers per question, aligned with `questions`;
+ *   `null` when the user closed the questions.
  * @see AskUserResult
  */
 export function buildAskUserResult(
   questions: AskUserQuestion[],
-  answers: string[][] | null
+  answers: AskUserAnswers | null
 ): AskUserResult {
   const entries = questions.map((q, i) => ({
     question: q.question,
@@ -235,16 +243,3 @@ export function buildAskUserResult(
     note: "The user closed the questions without answering. Do not ask them again with this tool; continue without these answers where you can, or briefly say what you need and wait for the user's next message.",
   };
 }
-
-/**
- * System-prompt section that makes the model ask through the tool rather
- * than in prose. The tool description alone loses to the chat default
- * ("if the intent is ambiguous, respond conversationally") and to models'
- * habit of listing questions in the reply, so the rule is stated where the
- * model weighs its behaviour, not only where it reads the tool schema.
- */
-export const ASK_USER_PROMPT_SECTION = `## Clarifying questions
-You have the ${ASK_USER_TOOL} tool, and it is the only way to ask the user something.
-Whenever you need information or a decision from the user before you can do what they asked — for example what kind of document to create, its topic, audience or length, which file to work with, or whether to edit the original or work on a copy — call ${ASK_USER_TOOL} instead of writing the questions in your reply. This applies even when the request is ambiguous; ambiguity is exactly when to use it.
-Put all the questions you need into one call, each with concrete answer options. Never list questions for the user in plain text and never end your reply with a question you could ask through the tool.
-Do not ask when the request is already clear enough to act on, or when the user told you to decide yourself — then just proceed.`;
