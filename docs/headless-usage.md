@@ -203,6 +203,15 @@ provider — natively, or through the text tool protocol for profiles with
 `canUseTool: false` — and the engine pauses on it like on any other
 caller tool. A headless consumer that does not render the questions just
 doesn't send the tool; the widget drops it with `disableAskUserTool`.
+The host that owns the engine can switch it off for every client with
+`AIEngineDeps.disableAskUserTool` (a boolean or a lazy function): the
+engine strips `ask_user_question` from `actionArgs.tools` before the
+round, so the model neither sees the tool nor gets the prompt rule — useful
+for a server-side engine whose clients would otherwise send it:
+
+```ts
+const ai = new AIEngine({ storage, toolsAdapter, disableAskUserTool: true });
+```
 
 ### Parallel tool calls
 
