@@ -6,6 +6,7 @@ import {
   type ThreadMessageLike,
 } from "@assistant-ui/react";
 import type { ChatErrorPayload } from "../../../../core/services";
+import { getReplyVersionPosition } from "../../../../core/services/ai/reply-versions";
 import { motion } from "framer-motion";
 import {
   isValidElement,
@@ -556,6 +557,65 @@ const getAttachmentTitle = (message?: ThreadMessageLike): string => {
   return "";
 };
 
+/**
+ * `‹ 2/3 ›` — steps through the versions Regenerate kept of this reply.
+ * Renders nothing for a reply with a single version. The arrows point the
+ * reading direction, so they swap sides with it in RTL.
+ */
+const ReplyVersionPicker = () => {
+  const { IconButton, TooltipIconButton } = useComponents();
+  const { t, isRTL } = useI18n();
+  const { useMessageStore } = useStores();
+  const selectVersion = useMessageStore((s) => s.selectReplyVersion);
+  const message = useMessage();
+  const position = getReplyVersionPosition(message);
+
+  if (!position || !message.id) return null;
+  const { index, total } = position;
+  const messageId = message.id;
+
+  return (
+    <div data-testid="assistant-message-versions" className="flex items-center">
+      <TooltipIconButton tooltip={t("PreviousResponse")}>
+        <IconButton
+          iconName="arrow.right"
+          size={24}
+          width={12}
+          height={12}
+          isStroke
+          color="var(--icon-gray-secondary)"
+          className={isRTL ? undefined : "rotate-180"}
+          aria-label={t("PreviousResponse")}
+          disabled={index === 0}
+          onClick={() => void selectVersion(messageId, index - 1)}
+          data-testid="assistant-message-version-prev"
+        />
+      </TooltipIconButton>
+      <span
+        data-testid="assistant-message-version-label"
+        className="min-w-[28px] text-center text-fs-12 tabular-nums text-[var(--text-tertiary)]"
+      >
+        {index + 1}/{total}
+      </span>
+      <TooltipIconButton tooltip={t("NextResponse")}>
+        <IconButton
+          iconName="arrow.right"
+          size={24}
+          width={12}
+          height={12}
+          isStroke
+          color="var(--icon-gray-secondary)"
+          className={isRTL ? "rotate-180" : undefined}
+          aria-label={t("NextResponse")}
+          disabled={index === total - 1}
+          onClick={() => void selectVersion(messageId, index + 1)}
+          data-testid="assistant-message-version-next"
+        />
+      </TooltipIconButton>
+    </div>
+  );
+};
+
 const AssistantActionBar = () => {
   const { IconButton, TooltipIconButton } = useComponents();
   const { t } = useI18n();
@@ -567,7 +627,23 @@ const AssistantActionBar = () => {
 
   const message = useMessage();
 
-  if (message.status?.type === "incomplete" && message.status?.error) return;
+  if (message.status?.type === "incomplete" && message.status?.error) {
+    // An errored regeneration still carries the versions it replaced —
+    // without the picker they would be out of reach until a Retry works.
+    if (!getReplyVersionPosition(message)) return null;
+    return (
+      <ActionBarPrimitive.Root
+        hidden={isStreamRunning}
+        data-testid="assistant-message-actions"
+        className={cn(
+          "col-span-2 col-start-2 row-start-2 mt-[4px] flex h-fit items-center self-start gap-[var(--chat-assistant-message-actions-gap,2px)]",
+          !message.isLast && HIDDEN_UNTIL_HOVER_CLASS
+        )}
+      >
+        <ReplyVersionPicker />
+      </ActionBarPrimitive.Root>
+    );
+  }
 
   // A tool call without a `result` hasn't resolved yet — typically the
   // round is paused on the approval dialog. The stream has already ended
@@ -620,6 +696,7 @@ const AssistantActionBar = () => {
         !message.isLast && HIDDEN_UNTIL_HOVER_CLASS
       )}
     >
+      <ReplyVersionPicker />
       {platform.copyToClipboard ? (
         <PlatformCopyButton text={getMessageText(message)} />
       ) : (

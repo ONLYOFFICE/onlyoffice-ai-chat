@@ -194,5 +194,7 @@
   "ManageSkillSets": "Menaxho grupet e aftësive...",
   "ManageKnowledgeBases": "Menaxho bazat e njohurive...",
   "ManageDataSources": "Menaxho burimet...",
-  "SkillSetsHint": "Asistenti e zgjedh vetë aftësinë. Zgjidhni një për ta përdorur në mënyrë të qartë."
+  "SkillSetsHint": "Asistenti e zgjedh vetë aftësinë. Zgjidhni një për ta përdorur në mënyrë të qartë.",
+  "PreviousResponse": "Përgjigjja e mëparshme",
+  "NextResponse": "Përgjigjja tjetër"
 }

@@ -194,5 +194,7 @@
   "ManageSkillSets": "Upravljanje naborov veščin...",
   "ManageKnowledgeBases": "Upravljanje baz znanja...",
   "ManageDataSources": "Upravljanje virov...",
-  "SkillSetsHint": "Pomočnik sam izbere veščino. Izberite veščino, če jo želite uporabiti izrecno."
+  "SkillSetsHint": "Pomočnik sam izbere veščino. Izberite veščino, če jo želite uporabiti izrecno.",
+  "PreviousResponse": "Prejšnji odgovor",
+  "NextResponse": "Naslednji odgovor"
 }

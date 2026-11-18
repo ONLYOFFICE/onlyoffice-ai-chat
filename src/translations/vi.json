@@ -194,5 +194,7 @@
   "ManageSkillSets": "Quản lý bộ kỹ năng...",
   "ManageKnowledgeBases": "Quản lý cơ sở tri thức...",
   "ManageDataSources": "Quản lý nguồn...",
-  "SkillSetsHint": "Trợ lý tự chọn kỹ năng. Hãy chọn một kỹ năng để sử dụng nó một cách rõ ràng."
+  "SkillSetsHint": "Trợ lý tự chọn kỹ năng. Hãy chọn một kỹ năng để sử dụng nó một cách rõ ràng.",
+  "PreviousResponse": "Câu trả lời trước",
+  "NextResponse": "Câu trả lời tiếp theo"
 }

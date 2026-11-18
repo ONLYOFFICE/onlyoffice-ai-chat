@@ -37,6 +37,11 @@ import { allowAlwaysToken, isAllowAlwaysListed } from "../tools/allow-always";
 import { compactThread, resolveCompactionOptions } from "./compaction";
 import { loadPendingToolCall, readToolCall, resumeChat } from "./tool-call";
 import {
+  collectReplyVersionRefIds,
+  stampReplyVersions,
+  versionsForRegenerate,
+} from "./reply-versions";
+import {
   type AdapterBatchItem,
   type AdapterRunContext,
   buildToolContext,
@@ -754,12 +759,18 @@ export class AIEngine {
 
   /**
    * Re-roll the assistant reply to a user turn in an existing thread.
-   * Drops every trailing message after that user message (the previous
-   * reply plus any tool-call hops), persists the deletion, and streams a
-   * fresh reply against the unchanged user prompt. `input.messageId`
-   * selects the turn — regenerating an older one rewinds the thread to
-   * it; without it the last user message is used. Skips title
-   * generation and thread creation — the thread must already exist.
+   * Drops every trailing message after that user message (later turns and
+   * any extra hops), persists the deletion, and streams a fresh reply
+   * against the unchanged user prompt. `input.messageId` selects the turn —
+   * regenerating an older one rewinds the thread to it; without it the
+   * last user message is used. Skips title generation and thread creation
+   * — the thread must already exist.
+   *
+   * The replaced reply is not lost: it becomes a version of the new one
+   * (`metadata.custom.replyVersions`, see `reply-versions.ts`). It stays in
+   * storage until the new reply's message exists, then hands its image
+   * attachments over and is deleted — so a round that dies before
+   * producing anything leaves the old reply where it was.
    */
   async *regenerateStream(
     input: RegenerateStreamInput
@@ -833,6 +844,16 @@ export class AIEngine {
     const kept = stored.slice(0, userIdx + 1);
     const keptIds = new Set(kept.map((m) => m.id));
     const tail = stored.slice(userIdx + 1);
+    // The turn's own reply: the first assistant message after the user
+    // message, before the next user turn. Its versions carry over.
+    let replaced: ThreadMessageLike | undefined;
+    for (const m of tail) {
+      if (m.role === "user" && !compactionMetaOf(m)) break;
+      if (m.role === "assistant") {
+        replaced = m.id ? m : undefined;
+        break;
+      }
+    }
     const keptSummaries: ThreadMessageLike[] = [];
     for (const m of tail) {
       const meta = compactionMetaOf(m);
@@ -840,8 +861,10 @@ export class AIEngine {
         keptSummaries.push(m);
         continue;
       }
+      if (m === replaced) continue;
       if (m.id) await this.deps.storage.messages.delete(m.id);
     }
+    const versions = versionsForRegenerate(replaced);
 
     let priorMessages = stripUnresolvedToolCalls(
       splitAtCompaction([...kept, ...keptSummaries])
@@ -908,21 +931,29 @@ export class AIEngine {
       fetch: proxiedFetch,
     };
 
-    const stream = processStream(chat(actionArgs), {
-      storage: this.deps.storage,
-      threadId: input.threadId,
-      profile,
-      profileId,
-      tools: toolCtx.mergedTools,
-      isReasoning: input.actionArgs?.isReasoning,
-      reasoningLevel: input.actionArgs?.reasoningLevel,
-      signal: input.actionArgs?.signal,
-      entityId: contextScope,
-      persistIntervalMs: this.deps.persistIntervalMs,
-      defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
-    });
+    const provider = chat(actionArgs);
+    const stream = processStream(
+      versions ? stampReplyVersions(provider, versions) : provider,
+      {
+        storage: this.deps.storage,
+        threadId: input.threadId,
+        profile,
+        profileId,
+        tools: toolCtx.mergedTools,
+        isReasoning: input.actionArgs?.isReasoning,
+        reasoningLevel: input.actionArgs?.reasoningLevel,
+        signal: input.actionArgs?.signal,
+        entityId: contextScope,
+        persistIntervalMs: this.deps.persistIntervalMs,
+        defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
+      }
+    );
 
-    yield* this.runChatStream(stream, toolCtx, {
+    const handedOff = replaced
+      ? this.retireReplacedReply(stream, replaced)
+      : stream;
+
+    yield* this.runChatStream(handedOff, toolCtx, {
       profile,
       profileId,
       tools: toolCtx.mergedTools,
@@ -1179,6 +1210,67 @@ export class AIEngine {
     );
 
     yield* this.runChatStream(resumed, toolCtx, runCtx);
+  }
+
+  /**
+   * Pass a regenerated round's events through, deleting the reply it
+   * replaces as soon as the new reply's message exists in storage — the
+   * first event carrying its id. The new message already holds the old
+   * reply as a version, so from then on the old row is a duplicate; until
+   * then it is the only copy, and a round that ends with nothing stored
+   * (stopped before the first token) leaves it in place.
+   *
+   * Before the delete, the attachments the kept versions point at move to
+   * the new message: the delete cascades to whatever the old message owns,
+   * and a generated image would otherwise vanish from its version.
+   */
+  private async *retireReplacedReply(
+    stream: AsyncGenerator<ChatEvent>,
+    replaced: ThreadMessageLike
+  ): AsyncGenerator<ChatEvent> {
+    const replacedId = replaced.id;
+    let retired = !replacedId;
+    for await (const event of stream) {
+      if (!retired && replacedId) {
+        const newId =
+          event.type === "message-start" ||
+          event.type === "message-end" ||
+          event.type === "tool-call-pending"
+            ? event.messageId
+            : event.type === "message-incomplete"
+              ? event.message.id
+              : undefined;
+        if (newId && newId !== replacedId) {
+          retired = true;
+          await this.handOffReply(replaced, replacedId, newId);
+        }
+      }
+      yield event;
+    }
+  }
+
+  /** Re-home the versions' attachments onto `newId`, then delete the old reply. */
+  private async handOffReply(
+    replaced: ThreadMessageLike,
+    replacedId: string,
+    newId: string
+  ): Promise<void> {
+    const refIds = collectReplyVersionRefIds(replaced);
+    if (refIds.length > 0) {
+      try {
+        await this.deps.storage.attachments.updateManyByIds(refIds, {
+          messageId: newId,
+        });
+      } catch (e) {
+        // Losing an old version's picture is better than keeping a
+        // duplicate reply in the thread — go on with the delete.
+        logger.warn(
+          `[regenerate] failed to re-home attachments of ${replacedId}`,
+          e
+        );
+      }
+    }
+    await this.deps.storage.messages.delete(replacedId);
   }
 
   /**

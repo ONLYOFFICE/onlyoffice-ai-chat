@@ -194,5 +194,7 @@
   "ManageSkillSets": "Zarządzaj zestawami umiejętności...",
   "ManageKnowledgeBases": "Zarządzaj bazami wiedzy...",
   "ManageDataSources": "Zarządzaj źródłami...",
-  "SkillSetsHint": "Asystent sam wybiera umiejętność. Wybierz jedną, aby użyć jej wprost."
+  "SkillSetsHint": "Asystent sam wybiera umiejętność. Wybierz jedną, aby użyć jej wprost.",
+  "PreviousResponse": "Poprzednia odpowiedź",
+  "NextResponse": "Następna odpowiedź"
 }

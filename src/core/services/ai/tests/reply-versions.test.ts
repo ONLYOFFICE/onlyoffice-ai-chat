@@ -1,0 +1,208 @@
+import type { ThreadMessageLike } from "@assistant-ui/react";
+import { describe, expect, it } from "vitest";
+import {
+  collectReplyVersionRefIds,
+  getReplyVersionPosition,
+  getReplyVersions,
+  isArchivableReply,
+  selectReplyVersion,
+  versionsForRegenerate,
+  withReplyVersions,
+} from "../reply-versions";
+
+const text = (t: string) => [{ type: "text" as const, text: t }];
+
+const reply = (t: string, extra?: Partial<ThreadMessageLike>) =>
+  ({
+    id: "a1",
+    role: "assistant",
+    content: text(t),
+    ...extra,
+  }) as ThreadMessageLike;
+
+/** A reply showing "b" with "a" before it and "c" after it. */
+const threeVersions = () =>
+  withReplyVersions(reply("b"), {
+    index: 1,
+    others: [{ content: text("a") }, { content: text("c") }],
+  });
+
+describe("reply versions", () => {
+  it("reports no versions for a plain reply", () => {
+    expect(getReplyVersions(reply("x"))).toBeNull();
+    expect(getReplyVersionPosition(reply("x"))).toBeNull();
+  });
+
+  it("lists every version with the shown one at its place", () => {
+    const view = getReplyVersions(threeVersions());
+    expect(view?.index).toBe(1);
+    expect(view?.versions.map((v) => v.content)).toEqual([
+      text("a"),
+      text("b"),
+      text("c"),
+    ]);
+    expect(getReplyVersionPosition(threeVersions())).toEqual({
+      index: 1,
+      total: 3,
+    });
+  });
+
+  it("switches the shown version and keeps the order", () => {
+    const switched = selectReplyVersion(threeVersions(), 0);
+    expect(switched.id).toBe("a1");
+    expect(switched.content).toEqual(text("a"));
+    const view = getReplyVersions(switched);
+    expect(view?.index).toBe(0);
+    expect(view?.versions.map((v) => v.content)).toEqual([
+      text("a"),
+      text("b"),
+      text("c"),
+    ]);
+  });
+
+  it("restores a version's own status and metadata", () => {
+    const message = withReplyVersions(reply("new"), {
+      index: 1,
+      others: [
+        {
+          content: text("old"),
+          status: { type: "incomplete", reason: "cancelled" },
+          metadata: { custom: { marker: 1 } },
+        },
+      ],
+    });
+    const switched = selectReplyVersion(message, 0);
+    expect(switched.status).toEqual({
+      type: "incomplete",
+      reason: "cancelled",
+    });
+    expect(switched.metadata?.custom?.marker).toBe(1);
+    // ...and the version left behind does not drag the bookkeeping along.
+    const back = getReplyVersions(switched)?.versions[1];
+    expect(back?.metadata?.custom).toBeUndefined();
+  });
+
+  it("returns the same message for the shown or an out-of-range version", () => {
+    const message = threeVersions();
+    expect(selectReplyVersion(message, 1)).toBe(message);
+    expect(selectReplyVersion(message, 5)).toBe(message);
+    expect(selectReplyVersion(reply("x"), 0)).toEqual(reply("x"));
+  });
+
+  it("ignores malformed bookkeeping", () => {
+    const message = reply("x", {
+      metadata: { custom: { replyVersions: { index: 0, others: "nope" } } },
+    });
+    expect(getReplyVersions(message)).toBeNull();
+  });
+
+  describe("isArchivableReply", () => {
+    it("keeps a finished or stopped answer", () => {
+      expect(isArchivableReply(reply("x"))).toBe(true);
+      expect(
+        isArchivableReply(
+          reply("partial", {
+            status: { type: "incomplete", reason: "cancelled" },
+          })
+        )
+      ).toBe(true);
+    });
+
+    it("drops errors, empty shells and paused tool calls", () => {
+      expect(
+        isArchivableReply(
+          reply("partial", {
+            status: { type: "incomplete", reason: "error" },
+          })
+        )
+      ).toBe(false);
+      expect(isArchivableReply(reply("   "))).toBe(false);
+      expect(
+        isArchivableReply(
+          reply("", {
+            content: [
+              { type: "text", text: "calling" },
+              { type: "tool-call", toolCallId: "c", toolName: "t", args: {} },
+            ],
+          })
+        )
+      ).toBe(false);
+    });
+  });
+
+  describe("versionsForRegenerate", () => {
+    it("starts the history with the replaced reply", () => {
+      expect(versionsForRegenerate(reply("old"))).toEqual({
+        index: 1,
+        others: [{ content: text("old") }],
+      });
+    });
+
+    it("appends after every existing version, whichever one was shown", () => {
+      const shownFirst = selectReplyVersion(threeVersions(), 0);
+      const next = versionsForRegenerate(shownFirst);
+      expect(next?.index).toBe(3);
+      expect(next?.others.map((v) => v.content)).toEqual([
+        text("a"),
+        text("b"),
+        text("c"),
+      ]);
+    });
+
+    it("drops an errored reply but keeps the versions before it", () => {
+      const errored = withReplyVersions(
+        reply("", { status: { type: "incomplete", reason: "error" } }),
+        { index: 1, others: [{ content: text("a") }] }
+      );
+      expect(versionsForRegenerate(errored)).toEqual({
+        index: 1,
+        others: [{ content: text("a") }],
+      });
+    });
+
+    it("has nothing to keep for a lone errored reply", () => {
+      expect(
+        versionsForRegenerate(
+          reply("", { status: { type: "incomplete", reason: "error" } })
+        )
+      ).toBeUndefined();
+      expect(versionsForRegenerate(undefined)).toBeUndefined();
+    });
+  });
+
+  it("collects image refs from every version", () => {
+    const message = withReplyVersions(
+      reply("", {
+        content: [
+          {
+            type: "tool-call",
+            toolCallId: "c",
+            toolName: "img",
+            args: {},
+            result: JSON.stringify({ data: { ref: "r-shown" } }),
+          },
+        ],
+      }),
+      {
+        index: 0,
+        others: [
+          {
+            content: [
+              {
+                type: "tool-call",
+                toolCallId: "c",
+                toolName: "img",
+                args: {},
+                result: JSON.stringify({ data: { ref: "r-old" } }),
+              },
+            ],
+          },
+        ],
+      }
+    );
+    expect(collectReplyVersionRefIds(message).sort()).toEqual([
+      "r-old",
+      "r-shown",
+    ]);
+  });
+});

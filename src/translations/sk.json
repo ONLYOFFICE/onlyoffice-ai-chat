@@ -194,5 +194,7 @@
   "ManageSkillSets": "Spravovať sady zručností...",
   "ManageKnowledgeBases": "Spravovať znalostné databázy...",
   "ManageDataSources": "Spravovať zdroje...",
-  "SkillSetsHint": "Asistent si zručnosť vyberá sám. Vyberte zručnosť, ak ju chcete použiť výslovne."
+  "SkillSetsHint": "Asistent si zručnosť vyberá sám. Vyberte zručnosť, ak ju chcete použiť výslovne.",
+  "PreviousResponse": "Predchádzajúca odpoveď",
+  "NextResponse": "Ďalšia odpoveď"
 }

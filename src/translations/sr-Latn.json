@@ -194,5 +194,7 @@
   "ManageSkillSets": "Upravljanje skupovima veština...",
   "ManageKnowledgeBases": "Upravljanje bazama znanja...",
   "ManageDataSources": "Upravljanje izvorima...",
-  "SkillSetsHint": "Asistent sam bira veštinu. Izaberite veštinu da biste je izričito koristili."
+  "SkillSetsHint": "Asistent sam bira veštinu. Izaberite veštinu da biste je izričito koristili.",
+  "PreviousResponse": "Prethodni odgovor",
+  "NextResponse": "Sledeći odgovor"
 }

@@ -353,9 +353,33 @@ type RegenerateStreamInput = {
 Re-rolls the latest assistant reply in an existing thread. Reads
 the persisted history via `storage.messages.readByThread`, finds
 the last `user` message, deletes every trailing message
-(`storage.messages.delete` per id — covers tool-call hops + the
-old assistant reply), and streams a fresh reply through the same
+(`storage.messages.delete` per id — covers later turns and extra
+hops), and streams a fresh reply through the same
 `processStream` + `runChatStream` pipeline as `sendWithStream`.
+
+### Reply versions
+
+The replaced reply is not thrown away. The new reply carries it — and
+any versions it carried itself — in `metadata.custom.replyVersions`
+(`{ index, others }`, see
+[`reply-versions.ts`](../../../src/core/services/ai/reply-versions.ts)):
+the message's own content is always the version shown and sent as
+history, `others` holds the rest oldest first with a gap at `index`.
+The UI draws them as `‹ 1/2 ›` under the reply; switching rewrites the
+message through `threads.updateMessage`, so the next round answers the
+chosen version.
+
+- An errored reply, an empty one, and one paused on an unresolved tool
+  call are dropped rather than kept — Retry keeps the versions before
+  them.
+- The old reply's row stays until the new reply's message exists (the
+  first event carrying its id). Its attachments referenced by the kept
+  versions (generated images) move to the new message
+  (`attachments.updateManyByIds`) and the row is deleted. A round that
+  stores nothing — stopped before the first token — leaves the old
+  reply in place.
+- Only the reply of the re-rolled turn is versioned; regenerating an
+  older turn still deletes the turns after it.
 
 Skips the title-generation / placeholder-thread branch of
 `sendWithStream` — `regenerateStream` only operates on a thread

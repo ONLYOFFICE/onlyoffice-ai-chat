@@ -466,6 +466,8 @@ describe("ui.review: useMessages on context-compacted", () => {
     const ids = (stores.messageState.messages as ThreadMessageLike[]).map(
       (m) => m.id
     );
-    expect(ids).toEqual(["u0", "a0", "u1", "s1"]);
+    // The round produced nothing, so the engine kept the old reply in
+    // storage and it comes back on screen — after the summary, once.
+    expect(ids).toEqual(["u0", "a0", "u1", "s1", "a1"]);
   });
 });

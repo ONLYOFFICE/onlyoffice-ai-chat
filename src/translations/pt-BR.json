@@ -194,5 +194,7 @@
   "ManageSkillSets": "Gerenciar conjuntos de habilidades...",
   "ManageKnowledgeBases": "Gerenciar bases de conhecimento...",
   "ManageDataSources": "Gerenciar fontes...",
-  "SkillSetsHint": "O assistente escolhe uma habilidade por conta própria. Escolha uma para usá-la explicitamente."
+  "SkillSetsHint": "O assistente escolhe uma habilidade por conta própria. Escolha uma para usá-la explicitamente.",
+  "PreviousResponse": "Resposta anterior",
+  "NextResponse": "Próxima resposta"
 }

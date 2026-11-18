@@ -6,6 +6,7 @@ import {
   buildImageRefBlock,
 } from "../../core/actions/attachment-resolution";
 import { toChatError } from "../../core/services";
+import { isCompactionMessage } from "../../core/actions/compaction/history";
 import type { ChatErrorPayload, ChatEvent } from "../../core/services";
 import type {
   ContextRoomRef,
@@ -1450,6 +1451,19 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       const parent = parentIndex >= 0 ? msgs[parentIndex] : undefined;
       if (!parent || parent.role !== "user") return;
 
+      // The reply being replaced. The engine keeps it in storage until the
+      // new reply exists, so a round that produces nothing (stopped before
+      // the first token, transport failure) must put it back on screen too.
+      let replaced: ThreadMessageLike | undefined;
+      for (const m of msgs.slice(parentIndex + 1)) {
+        if (m.role === "user" && !isCompactionMessage(m)) break;
+        if (m.role === "assistant") {
+          replaced = m;
+          break;
+        }
+      }
+      const epoch = state._streamEpoch;
+
       truncateMessagesAfter(parentIndex);
 
       const controller = new AbortController();
@@ -1499,9 +1513,21 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         },
       });
 
-      await processStream(stream, threadId);
+      try {
+        await processStream(stream, threadId);
+      } finally {
+        const after = useMessageStore.getState();
+        if (replaced && after._streamEpoch === epoch) {
+          const at = after.messages.findIndex((m) => m.id === parentId);
+          const answered =
+            at < 0 ||
+            after.messages.slice(at + 1).some((m) => m.role === "assistant");
+          if (!answered) addMessage(replaced);
+        }
+      }
     },
     [
+      addMessage,
       api,
       currentProfile,
       currentToolInstructions,

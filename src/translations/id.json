@@ -194,5 +194,7 @@
   "ManageSkillSets": "Kelola set keterampilan...",
   "ManageKnowledgeBases": "Kelola basis pengetahuan...",
   "ManageDataSources": "Kelola sumber...",
-  "SkillSetsHint": "Asisten memilih keterampilan sendiri. Pilih salah satu untuk menggunakannya secara eksplisit."
+  "SkillSetsHint": "Asisten memilih keterampilan sendiri. Pilih salah satu untuk menggunakannya secara eksplisit.",
+  "PreviousResponse": "Respons sebelumnya",
+  "NextResponse": "Respons berikutnya"
 }

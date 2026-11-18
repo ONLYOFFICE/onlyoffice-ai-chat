@@ -194,5 +194,7 @@
   "ManageSkillSets": "Készségcsomagok kezelése...",
   "ManageKnowledgeBases": "Tudásbázisok kezelése...",
   "ManageDataSources": "Források kezelése...",
-  "SkillSetsHint": "Az asszisztens maga választ készséget. Válasszon egyet, ha kifejezetten azt szeretné használni."
+  "SkillSetsHint": "Az asszisztens maga választ készséget. Válasszon egyet, ha kifejezetten azt szeretné használni.",
+  "PreviousResponse": "Előző válasz",
+  "NextResponse": "Következő válasz"
 }

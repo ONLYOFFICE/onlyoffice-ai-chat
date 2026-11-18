@@ -18,6 +18,8 @@ let mockIsLast: boolean | undefined = true;
 let mockComposerNotice: unknown = undefined;
 let mockIsCopied = false;
 let mockCopyToClipboard: unknown = undefined;
+let mockMessageMetadata: unknown = undefined;
+const mockSelectReplyVersion = vi.fn();
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -35,6 +37,7 @@ vi.mock("../../../store/context", () => ({
         const state = {
           isStreamRunning: mockIsStreamRunning,
           messages: mockMessages,
+          selectReplyVersion: mockSelectReplyVersion,
         };
         return typeof selector === "function" ? selector(state) : state;
       }) as never,
@@ -193,6 +196,8 @@ vi.mock("@assistant-ui/react", () => ({
     ),
   },
   useMessage: () => ({
+    id: "msg-1",
+    metadata: mockMessageMetadata,
     isLast: mockIsLast,
     status: mockMessageStatus,
     parentId: mockMessageParentId,
@@ -341,6 +346,7 @@ describe("AssistantMessage", () => {
     mockComposerNotice = undefined;
     mockIsCopied = false;
     mockCopyToClipboard = undefined;
+    mockMessageMetadata = undefined;
   });
 
   it("renders without crash", () => {
@@ -1310,6 +1316,61 @@ describe("AssistantMessage", () => {
       expect(isVisible).toHaveBeenCalled();
       const callArg = isVisible.mock.calls[0][0];
       expect(callArg.text).toBe("please show me");
+    });
+  });
+
+  describe("reply versions", () => {
+    const withVersions = (index: number, total: number) => ({
+      custom: {
+        replyVersions: {
+          index,
+          others: Array.from({ length: total - 1 }, (_, i) => ({
+            content: [{ type: "text", text: `v${i}` }],
+          })),
+        },
+      },
+    });
+
+    it("shows no picker for a reply with a single version", () => {
+      render(<AssistantMessage />);
+      expect(
+        screen.queryByTestId("assistant-message-versions")
+      ).not.toBeInTheDocument();
+    });
+
+    it("shows the position and steps to a neighbour version", () => {
+      mockMessageMetadata = withVersions(1, 3);
+      render(<AssistantMessage />);
+      expect(
+        screen.getByTestId("assistant-message-version-label").textContent
+      ).toBe("2/3");
+      const [prev, next] = screen.getAllByTestId("icon-btn-arrow.right");
+      fireEvent.click(prev);
+      fireEvent.click(next);
+      expect(mockSelectReplyVersion).toHaveBeenNthCalledWith(1, "msg-1", 0);
+      expect(mockSelectReplyVersion).toHaveBeenNthCalledWith(2, "msg-1", 2);
+    });
+
+    it("disables the arrow past either end", () => {
+      mockMessageMetadata = withVersions(1, 2);
+      render(<AssistantMessage />);
+      const [prev, next] = screen.getAllByTestId("icon-btn-arrow.right");
+      expect(prev).not.toBeDisabled();
+      expect(next).toBeDisabled();
+    });
+
+    it("keeps the picker on an errored regeneration", () => {
+      mockMessageMetadata = withVersions(1, 2);
+      mockMessageStatus = {
+        type: "incomplete",
+        reason: "error",
+        error: { code: "network", message: "x" },
+      };
+      render(<AssistantMessage />);
+      expect(
+        screen.getByTestId("assistant-message-versions")
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId("action-reload")).toBeInTheDocument();
     });
   });
 });

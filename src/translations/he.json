@@ -194,5 +194,7 @@
   "ManageSkillSets": "ניהול ערכות מיומנויות...",
   "ManageKnowledgeBases": "ניהול מאגרי ידע...",
   "ManageDataSources": "ניהול מקורות...",
-  "SkillSetsHint": "העוזר בוחר מיומנות בעצמו. בחר מיומנות כדי להשתמש בה במפורש."
+  "SkillSetsHint": "העוזר בוחר מיומנות בעצמו. בחר מיומנות כדי להשתמש בה במפורש.",
+  "PreviousResponse": "התשובה הקודמת",
+  "NextResponse": "התשובה הבאה"
 }

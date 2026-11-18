@@ -194,5 +194,7 @@
   "ManageSkillSets": "スキルセットを管理...",
   "ManageKnowledgeBases": "ナレッジベースを管理...",
   "ManageDataSources": "ソースを管理...",
-  "SkillSetsHint": "アシスタントはスキルを自動で選択します。明示的に使用するにはスキルを選択してください。"
+  "SkillSetsHint": "アシスタントはスキルを自動で選択します。明示的に使用するにはスキルを選択してください。",
+  "PreviousResponse": "前の回答",
+  "NextResponse": "次の回答"
 }

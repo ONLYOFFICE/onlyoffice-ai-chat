@@ -194,5 +194,7 @@
   "ManageSkillSets": "Administrer færdighedssæt...",
   "ManageKnowledgeBases": "Administrer vidensbaser...",
   "ManageDataSources": "Administrer kilder...",
-  "SkillSetsHint": "Assistenten vælger selv en færdighed. Vælg en for at bruge den udtrykkeligt."
+  "SkillSetsHint": "Assistenten vælger selv en færdighed. Vælg en for at bruge den udtrykkeligt.",
+  "PreviousResponse": "Forrige svar",
+  "NextResponse": "Næste svar"
 }

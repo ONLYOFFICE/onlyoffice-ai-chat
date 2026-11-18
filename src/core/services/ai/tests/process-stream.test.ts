@@ -657,6 +657,41 @@ describe("processStream", () => {
     expect(last.message.metadata).toEqual({ custom: { fresh: true } });
   });
 
+  it("keeps the base message's custom metadata when the resumed round has none", async () => {
+    // A regenerated reply's versions live in `custom`; a tool hop's provider
+    // snapshot carries no metadata and must not wipe them.
+    const { storage, update } = makeStorage();
+    const base = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "c", toolName: "x", args: {} },
+      ],
+      metadata: { custom: { replyVersions: { index: 1, others: [] } } },
+    } as ThreadMessageLike;
+    const stream = feed([
+      {
+        isEnd: true,
+        responseMessage: {
+          role: "assistant",
+          content: [{ type: "text", text: "after" }],
+        },
+      },
+    ]);
+    for await (const _ of processStream(stream, {
+      storage,
+      threadId: "t",
+      isResume: true,
+      resumeMessageId: "existing",
+      resumeBaseMessage: base,
+    })) {
+      // drain
+    }
+    const written = update.mock.calls.at(-1)?.[1] as ThreadMessageLike;
+    expect(written.metadata?.custom).toEqual({
+      replyVersions: { index: 1, others: [] },
+    });
+  });
+
   it("appends the resumed round's usage step after the base message's steps", async () => {
     const { storage } = makeStorage();
     const base: ThreadMessageLike = {

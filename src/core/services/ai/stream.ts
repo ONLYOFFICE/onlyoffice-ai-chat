@@ -238,7 +238,7 @@ function mergeResume(
   // replacing them; the rest of the metadata follows the fresh snapshot.
   const baseSteps = base.metadata?.steps ?? [];
   const freshSteps = fresh.metadata?.steps ?? [];
-  const metadata =
+  let metadata =
     baseSteps.length > 0 || freshSteps.length > 0
       ? {
           ...base.metadata,
@@ -246,6 +246,16 @@ function mergeResume(
           steps: [...baseSteps, ...freshSteps],
         }
       : fresh.metadata;
+  // `custom` belongs to the message, not to a provider round — a
+  // regenerated reply's versions live there and must outlive a tool hop
+  // whose provider snapshot carries no metadata at all.
+  const baseCustom = base.metadata?.custom;
+  if (baseCustom) {
+    metadata = {
+      ...metadata,
+      custom: { ...baseCustom, ...metadata?.custom },
+    };
+  }
   return {
     ...fresh,
     role: fresh.role ?? base.role,

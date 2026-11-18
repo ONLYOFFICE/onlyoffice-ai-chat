@@ -194,5 +194,7 @@
   "ManageSkillSets": "Gestionare seturi de abilități...",
   "ManageKnowledgeBases": "Gestionare baze de cunoștințe...",
   "ManageDataSources": "Gestionare surse...",
-  "SkillSetsHint": "Asistentul alege singur o abilitate. Alegeți una pentru a o folosi în mod explicit."
+  "SkillSetsHint": "Asistentul alege singur o abilitate. Alegeți una pentru a o folosi în mod explicit.",
+  "PreviousResponse": "Răspunsul anterior",
+  "NextResponse": "Răspunsul următor"
 }
