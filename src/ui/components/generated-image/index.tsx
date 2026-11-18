@@ -60,7 +60,6 @@ const GeneratedImage = ({
   const { openViewer, viewer } = useImageViewer({
     src,
     title,
-    withToolbar: true,
     onDownload: download,
   });
 

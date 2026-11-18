@@ -269,10 +269,12 @@ entry to replace the chat-list "Save" item with an "Export" submenu — the chos
 `getExportFormats` (or return one/zero entries) to keep the single default "Save"
 action, where `saveAsFile` is called with two arguments as before.
 
-`saveImage` saves a picture the AI generated or a tool returned. The user
-reaches it from the download button over the picture in the chat or from the
-full-size viewer. `src` is the picture's `img` source, usually a `data:` URL,
-and `defaultName` carries the matching extension (`image-2026-11-17-144832.png`).
+`saveImage` saves a picture from the chat: one the AI generated, one a tool
+returned, or an attached image. The user reaches it from the download button
+over a generated picture or from the full-size viewer's toolbar. `src` is the
+picture's `img` source, usually a `data:` URL. `defaultName` is an
+attachment's own file name, else a stamped name with the matching extension
+(`image-2026-11-17-144832.png`).
 Omit the method and the widget downloads the file through the browser itself
 (an `<a download>` click; a `data:` URL goes through a blob URL). A remote
 picture from another origin then opens in a new tab instead, since browsers

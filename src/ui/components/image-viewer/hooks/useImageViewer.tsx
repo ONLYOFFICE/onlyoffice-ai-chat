@@ -2,15 +2,20 @@ import type React from "react";
 import { useState } from "react";
 import { ImageViewer } from "..";
 import { useHostImageViewer } from "./useHostImageViewer";
+import { useSaveImage } from "./useSaveImage";
 
 type UseImageViewerOptions = {
   /** The picture to show; `null` while it loads, when nothing opens. */
   src: string | null;
-  /** Attachment file name, handed to the host and announced by the viewer. */
+  /**
+   * File name: handed to the host, announced by the viewer and, by default,
+   * the name the picture is downloaded under.
+   */
   title?: string;
-  /** Shows the zoom, rotate and download toolbar (a picture the AI made). */
-  withToolbar?: boolean;
-  /** Download behind the toolbar's button, here or in the host's window. */
+  /**
+   * Download behind the toolbar's button, here or in the host's window.
+   * Omitted → `useSaveImage`, under `title` when there is one.
+   */
   onDownload?: () => void;
 };
 
@@ -26,21 +31,26 @@ type UseImageViewerResult = {
 };
 
 /**
- * Opens a chat picture full size on a click: in the host's window when it
- * sets `WidgetConfig.onOpenImage`, else in the built-in {@link ImageViewer}.
+ * Opens a chat picture full size on a click, with the zoom, rotate and
+ * download toolbar: in the host's window when it sets
+ * `WidgetConfig.onOpenImage`, else in the built-in {@link ImageViewer}.
  */
 const useImageViewer = ({
   src,
   title,
-  withToolbar,
   onDownload,
 }: UseImageViewerOptions): UseImageViewerResult => {
   const [open, setOpen] = useState(false);
   const openInHost = useHostImageViewer();
+  const saveImage = useSaveImage();
+
+  const download =
+    onDownload ?? (src ? () => void saveImage(src, title) : undefined);
 
   const openViewer = () => {
     if (!src) return;
-    if (!openInHost({ src, title, withToolbar, onDownload })) setOpen(true);
+    const request = { src, title, withToolbar: true, onDownload: download };
+    if (!openInHost(request)) setOpen(true);
   };
 
   const viewer = src ? (
@@ -49,8 +59,8 @@ const useImageViewer = ({
       title={title}
       open={open}
       onOpenChange={setOpen}
-      withToolbar={withToolbar}
-      onDownload={onDownload}
+      withToolbar
+      onDownload={download}
     />
   ) : null;
 

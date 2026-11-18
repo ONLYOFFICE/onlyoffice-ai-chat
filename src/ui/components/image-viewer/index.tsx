@@ -31,15 +31,16 @@ type ImageViewerRequest = {
    */
   title?: string;
   /**
-   * The picture is one the AI produced: show the zoom, rotate and download
-   * toolbar. An attachment is the user's own file and gets the plain viewer.
+   * Show the zoom, rotate and download toolbar. The chat sets it for every
+   * picture it opens, attachments included.
    */
   withToolbar?: boolean;
   /**
-   * Set with `withToolbar`: the download the built-in toolbar would run.
-   * For a generated image's card it is the card's own Download
-   * (`WidgetConfig.onDownloadGeneratedImage`, else a browser download), so
-   * the host's download button should call this rather than `useSaveImage`.
+   * The download the built-in toolbar would run: saving through
+   * `useSaveImage` under the file name, or, for a generated image's card,
+   * the card's own Download (`WidgetConfig.onDownloadGeneratedImage`, else a
+   * browser download). The host's download button should call this rather
+   * than `useSaveImage`.
    */
   onDownload?: () => void;
 };
@@ -47,14 +48,13 @@ type ImageViewerRequest = {
 type ImageViewerProps = {
   /** Image URL or data URL to show. */
   src: string;
-  /** Attachment file name; announced as the dialog title. */
+  /** File name; announced as the dialog title. */
   title?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**
    * Shows the bottom toolbar — zoom, rotation and, with `onDownload`,
-   * download. Meant for pictures the AI produced; an attachment is the
-   * user's own file and gets the plain viewer.
+   * download. Without it the viewer shows the bare picture.
    */
   withToolbar?: boolean;
   /** Adds a download button to the toolbar that calls this. */

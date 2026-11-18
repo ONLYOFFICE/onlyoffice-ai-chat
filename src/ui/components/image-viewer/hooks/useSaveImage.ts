@@ -8,16 +8,20 @@ import { downloadImage, imageFileName } from "../save-image";
  * `PlatformFileOperations.saveImage` when it provides one, else through the
  * browser's own download.
  *
- * @returns A function taking the picture's `img` source; it never throws —
- *   a failed save is logged.
+ * @returns A function taking the picture's `img` source and, optionally,
+ *   the name to save it under (an attachment's file name) — without one,
+ *   `image-<date>-<time>.<ext>`. It never throws: a failed save is logged.
  * @see PlatformFileOperations.saveImage
  */
-const useSaveImage = (): ((src: string) => Promise<void>) => {
+const useSaveImage = (): ((
+  src: string,
+  fileName?: string
+) => Promise<void>) => {
   const { file } = usePlatform();
 
   return useCallback(
-    async (src: string) => {
-      const fileName = imageFileName(src);
+    async (src: string, name?: string) => {
+      const fileName = name?.trim() || imageFileName(src);
       try {
         if (file?.saveImage) await file.saveImage(src, fileName);
         else downloadImage(src, fileName);

@@ -15,9 +15,12 @@ vi.mock("../../../providers/LocalesProvider", () => ({
 }));
 
 const mockOpenFile = vi.fn();
+const mockSaveImage = vi.fn(() => Promise.resolve());
 
 vi.mock("../../../providers/PlatformProvider/context", () => ({
-  usePlatform: () => ({ file: { openFile: mockOpenFile } }),
+  usePlatform: () => ({
+    file: { openFile: mockOpenFile, saveImage: mockSaveImage },
+  }),
 }));
 
 const mockDeleteFile = vi.fn();
@@ -313,8 +316,26 @@ describe("FileItem", () => {
         title: "screenshot.png",
       })
     );
-    expect(onOpenImage.mock.calls[0][0].withToolbar).toBeUndefined();
     expect(screen.queryByTestId("image-viewer")).toBeNull();
     expect(mockOpenFile).not.toHaveBeenCalled();
+  });
+
+  it("gives an attachment the toolbar, downloading it under its own name", async () => {
+    const onOpenImage = vi.fn();
+    render(
+      <WidgetConfigProvider config={{ onOpenImage }}>
+        <FileItem file={image} />
+      </WidgetConfigProvider>
+    );
+    fireEvent.click(await screen.findByTestId("file-item-image-button"));
+    const request = onOpenImage.mock.calls[0][0];
+    expect(request.withToolbar).toBe(true);
+    request.onDownload();
+    await waitFor(() =>
+      expect(mockSaveImage).toHaveBeenCalledWith(
+        "data:image/png;base64,abc",
+        "screenshot.png"
+      )
+    );
   });
 });
