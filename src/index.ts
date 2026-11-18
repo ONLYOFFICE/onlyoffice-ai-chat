@@ -44,6 +44,7 @@ export {
   type ChatErrorAction,
   type ChatErrorContext,
   type ChatErrorOverride,
+  type ComposerNotice,
   type ToolCallApproveContext,
   type PromptDraft,
   type PromptFolderInfo,
@@ -58,6 +59,8 @@ export type {
 } from "./ui/pages/chat/assistant-actions";
 
 export type { ComposerAction } from "./ui/pages/chat/composer-actions";
+
+export type { ComposerMenuItem } from "./ui/pages/chat/composer-menu-items";
 
 export type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
 
@@ -110,8 +113,10 @@ export {
   loadProvider,
   getProviderMetadata,
   getProviderName,
+  getContextWindow,
   getReasoningSupport,
   reasoningSupportFromCatalog,
+  contextWindowOf,
   getSupportedProviderTypes,
   isValidProviderType,
   registerProvider,
@@ -135,6 +140,7 @@ export {
   ContextEngine,
   DEFAULT_AI_ROUTES,
   DEFAULT_ASSIGNMENTS_ROUTES,
+  DEFAULT_COMPACTION,
   DEFAULT_CONTEXT_ROUTES,
   READ_SKILL_TOOL,
   SKILLS_TYPE,
@@ -155,6 +161,7 @@ export {
   composeToolsAdapters,
   defaultCanServe,
   meetsRequirements,
+  resolveCompactionOptions,
   toChatError,
   toOpenAIChatCompletionStream,
 } from "./core/services";
@@ -162,6 +169,7 @@ export type {
   AIEngineDeps,
   AIEngineMethod,
   ApproveToolCallInput,
+  CompactionOptions,
   AssignmentMutationResult,
   AssignmentsEngineDeps,
   AssignmentsEngineMethod,
@@ -291,6 +299,13 @@ export {
 // ---------------------------------------------------------------------------
 
 export type { ToolsAdapter } from "./core/tools-adapter";
+export {
+  readToolProgress,
+  type Progress,
+  type ProgressCallback,
+  type ToolCallOptions,
+  type ToolProgressArtifact,
+} from "./shared/tool-progress";
 
 // ---------------------------------------------------------------------------
 // Storage (core adapter contract — concrete implementations are host-supplied)
@@ -311,6 +326,7 @@ export type {
   PromptFoldersStorage,
   PromptsStorage,
   RoomSkill,
+  ConnectedRoomSkill,
   ContextRoomRef,
   StorageAdapter,
   ThreadsCursor,
@@ -341,11 +357,13 @@ export type {
   PromptsStoreState,
   RouterStoreState,
   ServersStoreState,
+  SettingsTab,
   Stores,
   ThemeStoreState,
   ThreadsStoreState,
   TPendingAttachment,
 } from "./ui/store";
+export { FOLDER_CONTEXTS_LIMIT } from "./ui/store/create-clouds-store";
 export { createStores, StoresProvider, useStores } from "./ui/store";
 
 // ---------------------------------------------------------------------------
@@ -563,6 +581,7 @@ export type {
   StreamErrorEvent,
   StreamStartEvent,
   StreamStopEvent,
+  ContextCompactedEvent,
   ThreadsUpdateKind,
   ThreadsUpdatedEvent,
   ToolCallApprovedEvent,

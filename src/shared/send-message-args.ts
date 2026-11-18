@@ -8,6 +8,14 @@ export type SendMessageArgs = {
   systemPrompt: string;
   tools?: TMCPItem[];
   /**
+   * Let the model issue several tool calls in one turn. Off, every
+   * provider that has a switch is told to emit one call per turn (the
+   * historical behaviour); on, the switch is released and the engine
+   * resolves every call the turn carries before the next round.
+   * Providers without a switch (Gemini) always allow it.
+   */
+  parallelToolCalls?: boolean;
+  /**
    * Legacy on/off switch for extended thinking. Superseded by
    * {@link reasoningLevel}; when both are set the level wins.
    */

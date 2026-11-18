@@ -333,22 +333,29 @@ const DropdownMenuComponent = ({
   // action of the same name) that would collide as keys and swap handlers.
   // `index` is the row's position in the visible level — for a pinned
   // footer row that is its position in the joined tree, so `stepOf` finds it.
+  // A row's own `navigation` wins over the menu's mode, so a menu can keep
+  // the host's mode for its other rows while one row always opens as a flyout.
   const renderRow = (
     item: DropDownItemProps,
     index: number,
     inFooter = false
-  ) => (
-    <DropDownItem
-      key={item.id ?? `item-${index}`}
-      {...item}
-      variant={variant}
-      navigation={mode}
-      withSpace={withSpaceOf(item, inFooter)}
-      onDrill={
-        isDrill ? () => setPath([...validPath, stepOf(item, index)]) : undefined
-      }
-    />
-  );
+  ) => {
+    const rowMode = item.navigation ?? mode;
+    return (
+      <DropDownItem
+        key={item.id ?? `item-${index}`}
+        {...item}
+        variant={variant}
+        navigation={rowMode}
+        withSpace={withSpaceOf(item, inFooter)}
+        onDrill={
+          rowMode === "drilldown"
+            ? () => setPath([...validPath, stepOf(item, index)])
+            : undefined
+        }
+      />
+    );
+  };
 
   const onContentKeyDown = isDrill
     ? (e: React.KeyboardEvent) => {

@@ -2,7 +2,8 @@ import type { MouseEvent } from "react";
 import { useState } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
 import { useStores } from "../../../store/context";
-import type { ProviderType } from "../../../../types";
+import type { Profile, ProviderType } from "../../../../types";
+import { cn } from "../../../../shared/utils";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import { useWidgetConfig } from "../../../../widget-config";
 import { useModelForm } from "../hooks/useModelForm";
@@ -18,9 +19,14 @@ const INITIAL_VALUES: ModelFormValues = {
 };
 
 interface AddModelCardProps {
-  variant?: "card" | "standalone";
+  /**
+   * `dialog` renders just the form and its footer — the surrounding dialog
+   * owns the title and the frame.
+   */
+  variant?: "card" | "standalone" | "dialog";
   onClose?: () => void;
-  onSuccess?: () => void;
+  /** Receives the created profile when the store can resolve it. */
+  onSuccess?: (profile?: Profile) => void;
   isHorizontal?: boolean;
 }
 
@@ -82,6 +88,11 @@ export const AddModelCard = ({
     setErrors({});
 
     const selectedModel = models.find((m) => m.id === values.model);
+    // The store reports success without the profile itself, so the new one
+    // is whichever id was not in the list before the call.
+    const knownIds = new Set(
+      useProfilesStore.getState().profiles.map((p) => p.id)
+    );
 
     // The store normalizes failures to TErrorData, but keep a hard
     // guarantee here regardless: whatever happens inside the await, the
@@ -97,6 +108,7 @@ export const AddModelCard = ({
         capabilities: selectedModel?.capabilities,
         reasoning: selectedModel?.reasoning,
         reasoningSupport: selectedModel?.reasoningSupport,
+        contextWindow: selectedModel?.contextWindow,
         isCloudProvider: values.isCloudProvider,
       });
     } catch (e) {
@@ -110,7 +122,9 @@ export const AddModelCard = ({
     if (result === true) {
       setValues(INITIAL_VALUES);
       setModels([]);
-      onSuccess?.();
+      onSuccess?.(
+        useProfilesStore.getState().profiles.find((p) => !knownIds.has(p.id))
+      );
       onClose?.();
     } else if (result && typeof result === "object") {
       setErrors({ [result.field]: result.message });
@@ -172,7 +186,7 @@ export const AddModelCard = ({
 
   const footer = (
     <div className="flex flex-row justify-end items-center gap-[var(--add-model-card-footer-gap,12px)] mt-[var(--add-model-card-footer-margin-top,0px)]">
-      {variant === "card" && (
+      {variant !== "standalone" && (
         <Button
           variant="default"
           data-testid="add-model-cancel-button"
@@ -192,48 +206,52 @@ export const AddModelCard = ({
     </div>
   );
 
-  if (variant === "standalone") {
+  const form = (
+    <ModelConfigForm
+      values={values}
+      onChange={handleChange}
+      models={models}
+      errors={errors}
+      isHorizontal={isHorizontal}
+      isOnlyofficeAISetupIncomplete={isOnlyofficeAISetupIncomplete}
+      importAction={importAction}
+    />
+  );
+
+  if (variant === "card") {
     return (
-      <div
-        data-testid="add-model-card"
-        className="flex flex-col gap-[var(--add-model-card-gap,8px)]"
-      >
-        <h3 className="select-none text-[length:var(--add-model-card-title-font-size-standalone,var(--fs-13,13px))] font-bold leading-[var(--lh-16)] text-[var(--text-normal)] [text-align:var(--add-model-card-title-align-standalone,start)]">
-          {t("ConnectAIModelToEnableChat")}
+      <ModelCardShell data-testid="add-model-card">
+        <h3 className="select-none font-bold text-[length:var(--add-model-card-title-font-size-card,var(--fs-12,12px))] text-[var(--text-normal)] mb-[var(--add-model-card-title-margin-bottom,8px)] [text-align:var(--add-model-card-title-align-card,start)]">
+          {t("ConnectAIModel")}
         </h3>
 
-        <ModelConfigForm
-          values={values}
-          onChange={handleChange}
-          models={models}
-          errors={errors}
-          isHorizontal={isHorizontal}
-          isOnlyofficeAISetupIncomplete={isOnlyofficeAISetupIncomplete}
-          importAction={importAction}
-        />
+        {form}
 
         {footer}
-      </div>
+      </ModelCardShell>
     );
   }
 
+  // `standalone` and `dialog` share the unframed layout; the dialog's own
+  // header carries the title, so only `standalone` draws one.
   return (
-    <ModelCardShell data-testid="add-model-card">
-      <h3 className="select-none font-bold text-[length:var(--add-model-card-title-font-size-card,var(--fs-12,12px))] text-[var(--text-normal)] mb-[var(--add-model-card-title-margin-bottom,8px)] [text-align:var(--add-model-card-title-align-card,start)]">
-        {t("ConnectNewAIModel")}
-      </h3>
+    <div
+      data-testid="add-model-card"
+      className={cn(
+        "flex flex-col gap-[var(--add-model-card-gap,8px)]",
+        variant === "dialog" &&
+          "pb-[var(--add-model-dialog-padding-bottom,24px)]"
+      )}
+    >
+      {variant === "standalone" && (
+        <h3 className="select-none text-[length:var(--add-model-card-title-font-size-standalone,var(--fs-13,13px))] font-bold leading-[var(--lh-16)] text-[var(--text-normal)] [text-align:var(--add-model-card-title-align-standalone,start)]">
+          {t("ConnectAIModelToEnableChat")}
+        </h3>
+      )}
 
-      <ModelConfigForm
-        values={values}
-        onChange={handleChange}
-        models={models}
-        errors={errors}
-        isHorizontal={isHorizontal}
-        isOnlyofficeAISetupIncomplete={isOnlyofficeAISetupIncomplete}
-        importAction={importAction}
-      />
+      {form}
 
       {footer}
-    </ModelCardShell>
+    </div>
   );
 };

@@ -6,6 +6,8 @@ import type {
 import type { ChatCompletionChunk } from "openai/resources/chat/completions";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { toChatError } from "../../services/ai/error";
+import { toStepUsage, withStepUsage } from "../usage";
+import type { StepUsage } from "../usage";
 import { InlineReasoningSplitter } from "./inline-reasoning";
 
 /**
@@ -484,8 +486,18 @@ export async function* processStream(
     ? new InlineReasoningSplitter()
     : undefined;
   const toolCallSlots: ToolCallSlots = new Map();
+  // With `stream_options.include_usage` the counts arrive on a trailing
+  // chunk with no choices, after the `finish_reason` chunk, so the terminal
+  // snapshot is held back until that chunk (or the end of the stream).
+  let usage: StepUsage | null = null;
 
   for await (const streamEvent of stream) {
+    if (streamEvent.usage) {
+      usage = toStepUsage(
+        streamEvent.usage.prompt_tokens,
+        streamEvent.usage.completion_tokens
+      );
+    }
     // The caller hung up mid-reply. The SDK may keep the iterator alive for
     // a moment (or close it without throwing) — stop here and report a
     // cancellation, never a finished reply (DocSpace bug 84028).
@@ -497,29 +509,9 @@ export async function* processStream(
     for (const chunk of streamEvent.choices) {
       if (isStreamComplete) break;
 
-      const delta = chunk.delta as DeltaWithReasoning;
-
-      if (chunk.finish_reason) {
-        // Release any tail the splitter withheld as a possible partial
-        // marker before the message is finalized.
-        const tail = splitter?.flush();
-        if (tail?.reasoning) {
-          hasUnfinalizedReasoning = true;
-          responseMessage = handleReasoning(responseMessage, tail.reasoning);
-        }
-        if (tail?.text) {
-          if (hasUnfinalizedReasoning) {
-            responseMessage = finalizeReasoning(responseMessage);
-            hasUnfinalizedReasoning = false;
-          }
-          responseMessage = appendText(responseMessage, tail.text);
-        }
-        if (hasUnfinalizedReasoning) {
-          responseMessage = finalizeReasoning(responseMessage, true);
-        }
-        isStreamComplete = true;
-        break;
-      }
+      // `delta` is optional on the wire: some backends send a bare
+      // `{ finish_reason }` choice with no delta at all.
+      const delta = (chunk.delta ?? {}) as DeltaWithReasoning;
 
       const reasoningDelta = readReasoningDelta(delta);
       if (reasoningDelta) {
@@ -565,13 +557,50 @@ export async function* processStream(
           responseMessage = finalizeReasoning(responseMessage);
           hasUnfinalizedReasoning = false;
         }
-        responseMessage = handleToolCall(responseMessage, chunk, toolCallSlots);
+        responseMessage = handleToolCall(
+          responseMessage,
+          { ...chunk, delta },
+          toolCallSlots
+        );
+      }
+
+      // The finishing chunk is not necessarily empty: Mistral's
+      // OpenAI-compatible endpoint (and this library's own
+      // `toOpenAIChatCompletionStream`) ship the whole tool call in the
+      // chunk that carries `finish_reason: "tool_calls"`, and some backends
+      // put the last text fragment there too. Its delta is folded in above
+      // before the message is finalized — skipping it lost the tool call
+      // and the round ended as an empty reply.
+      if (chunk.finish_reason) {
+        // Release any tail the splitter withheld as a possible partial
+        // marker before the message is finalized.
+        const tail = splitter?.flush();
+        if (tail?.reasoning) {
+          hasUnfinalizedReasoning = true;
+          responseMessage = handleReasoning(responseMessage, tail.reasoning);
+        }
+        if (tail?.text) {
+          if (hasUnfinalizedReasoning) {
+            responseMessage = finalizeReasoning(responseMessage);
+            hasUnfinalizedReasoning = false;
+          }
+          responseMessage = appendText(responseMessage, tail.text);
+        }
+        if (hasUnfinalizedReasoning) {
+          responseMessage = finalizeReasoning(responseMessage, true);
+          hasUnfinalizedReasoning = false;
+        }
+        isStreamComplete = true;
+        break;
       }
     }
 
     if (isStreamComplete) {
-      yield { isEnd: true, responseMessage };
-      return;
+      // Keep draining past `finish_reason`: the usage chunk, when the
+      // backend sends one, is the next (and last) frame. A backend that
+      // sends none just closes the stream and the loop falls through.
+      if (usage) break;
+      continue;
     }
 
     // Emit only when a chunk actually mutated the message — the content
@@ -579,6 +608,14 @@ export async function* processStream(
     // no-op event (role-only first chunk, usage-only frame, keepalive) and
     // skipping it avoids a redundant downstream write + re-render.
     if (responseMessage !== prev) yield responseMessage;
+  }
+
+  if (isStreamComplete) {
+    yield {
+      isEnd: true,
+      responseMessage: withStepUsage(responseMessage, usage),
+    };
+    return;
   }
 
   // Stream closed without a `finish_reason` — salvage whatever we got,

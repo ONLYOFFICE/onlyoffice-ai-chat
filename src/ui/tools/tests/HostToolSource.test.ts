@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HostToolSource } from "../sources/HostToolSource";
 import type { HostToolGroup } from "../types";
 
@@ -135,6 +135,26 @@ describe("HostToolSource", () => {
   // ==========================================================================
 
   describe("callTool", () => {
+    it("passes the options to the handler only when set", async () => {
+      const handler = vi.fn(async () => "ok");
+      source.setGroups([
+        {
+          id: "g",
+          name: "G",
+          tools: [{ name: "work", description: "", inputSchema: {}, handler }],
+        },
+      ] as never);
+      const onprogress = vi.fn();
+
+      await source.callTool("work", { a: 1 });
+      await source.callTool("work", { a: 2 }, { onprogress });
+
+      expect(handler.mock.calls).toEqual([
+        [{ a: 1 }],
+        [{ a: 2 }, { onprogress }],
+      ]);
+    });
+
     it("should call the correct handler by name", async () => {
       source.setGroups(makeGroups());
 

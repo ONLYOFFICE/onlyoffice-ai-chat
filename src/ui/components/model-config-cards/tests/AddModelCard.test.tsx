@@ -8,6 +8,9 @@ const mockSetIsLoading = vi.fn();
 const mockSetErrors = vi.fn();
 const mockHandleChange = vi.fn();
 const mockAddProfile = vi.fn().mockResolvedValue(true);
+// What the profiles store holds; read afresh on every `getState()`, so a test
+// can make `addProfile` change it the way the real store does.
+let mockProfiles: { id: string; name: string }[] = [];
 
 let mockIsFormValid = true;
 
@@ -27,12 +30,17 @@ vi.mock("../../../../widget-config", () => ({
 }));
 
 vi.mock("../../../store/context", () => ({
-  useStores: () => ({
-    useProfilesStore: (selector?: (s: Record<string, unknown>) => unknown) => {
-      const state = { addProfile: mockAddProfile };
-      return selector ? selector(state) : state;
-    },
-  }),
+  useStores: () => {
+    const getState = () => ({
+      addProfile: mockAddProfile,
+      profiles: mockProfiles,
+    });
+    const useProfilesStore = (
+      selector?: (s: Record<string, unknown>) => unknown
+    ) => (selector ? selector(getState()) : getState());
+    useProfilesStore.getState = getState;
+    return { useProfilesStore };
+  },
 }));
 
 vi.mock("../hooks/useModelForm", () => ({
@@ -136,6 +144,7 @@ import { AddModelCard } from "../sub-components/AddModelCard";
 describe("AddModelCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockProfiles = [];
     mockIsFormValid = true;
     mockAddProfile.mockResolvedValue(true);
     mockWidgetConfig = {
@@ -147,7 +156,7 @@ describe("AddModelCard", () => {
   it("renders in card variant with ModelCardShell", () => {
     render(<AddModelCard variant="card" />);
     expect(screen.getByTestId("card-shell")).toBeInTheDocument();
-    expect(screen.getByText("ConnectNewAIModel")).toBeInTheDocument();
+    expect(screen.getByText("ConnectAIModel")).toBeInTheDocument();
   });
 
   it("renders config form", () => {
@@ -234,6 +243,36 @@ describe("AddModelCard", () => {
       expect(onClose).toHaveBeenCalledOnce();
       expect(mockSetValues).toHaveBeenCalled();
       expect(mockSetModels).toHaveBeenCalledWith([]);
+    });
+  });
+
+  it("passes onSuccess the profile the add created, not an existing one", async () => {
+    const existing = [
+      { id: "p1", name: "GPT" },
+      { id: "p2", name: "Claude" },
+    ];
+    const created = { id: "p3", name: "My Profile" };
+    mockProfiles = existing;
+    // The store prepends the new profile, as addProfile does.
+    mockAddProfile.mockImplementationOnce(async () => {
+      mockProfiles = [created, ...existing];
+      return true;
+    });
+    const onSuccess = vi.fn();
+    render(<AddModelCard variant="dialog" onSuccess={onSuccess} />);
+    fireEvent.click(screen.getByText("AddModel"));
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalledWith(created);
+    });
+  });
+
+  it("passes onSuccess nothing when the profile list did not change", async () => {
+    mockProfiles = [{ id: "p1", name: "GPT" }];
+    const onSuccess = vi.fn();
+    render(<AddModelCard variant="dialog" onSuccess={onSuccess} />);
+    fireEvent.click(screen.getByText("AddModel"));
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalledWith(undefined);
     });
   });
 

@@ -8,6 +8,7 @@ export type {
   PromptsStoreState,
   RouterStoreState,
   ServersStoreState,
+  SettingsTab,
   Stores,
   ThemeStoreState,
   ThreadsStoreState,

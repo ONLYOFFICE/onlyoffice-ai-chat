@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { findPendingToolCalls, resolvePendingToolCalls } from "../stream";
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { SendMessageResult } from "../../../../shared/send-message-args";
 import {
@@ -37,6 +38,73 @@ function makeStorage(opts?: { allowList?: string[]; mode?: string | null }) {
 async function* feed(items: SendMessageResult[]) {
   for (const item of items) yield item;
 }
+
+describe("findPendingToolCalls", () => {
+  it("lists every unresolved tool call in emission order", () => {
+    const message = {
+      role: "assistant",
+      content: [
+        { type: "text", text: "t" },
+        { type: "tool-call", toolCallId: "a", toolName: "x", args: {} },
+        {
+          type: "tool-call",
+          toolCallId: "b",
+          toolName: "y",
+          args: {},
+          result: "r",
+        },
+        { type: "tool-call", toolCallId: "c", toolName: "z", args: {} },
+      ],
+    } as ThreadMessageLike;
+    expect(findPendingToolCalls(message)).toEqual([1, 3]);
+  });
+
+  it("is empty for string content and for settled calls", () => {
+    expect(
+      findPendingToolCalls({
+        role: "assistant",
+        content: "hi",
+      } as ThreadMessageLike)
+    ).toEqual([]);
+    expect(
+      findPendingToolCalls({
+        role: "assistant",
+        content: [{ type: "tool-call", toolName: "x", args: {}, result: "r" }],
+      } as ThreadMessageLike)
+    ).toEqual([]);
+  });
+});
+
+describe("resolvePendingToolCalls", () => {
+  it("gives each call its own verdict, reading the permission state once", async () => {
+    const { storage, readAllowAlways } = makeStorage({ allowList: ["b"] });
+    const message = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "1", toolName: "a", args: {} },
+        { type: "tool-call", toolCallId: "2", toolName: "b", args: {} },
+        { type: "tool-call", toolCallId: "3", args: {} },
+      ],
+    } as ThreadMessageLike;
+    const out = await resolvePendingToolCalls(storage, {}, message);
+    expect(out).toEqual([
+      { idx: 0, toolName: "a", autoAllow: false },
+      { idx: 1, toolName: "b", autoAllow: true },
+      { idx: 2, toolName: null, autoAllow: false },
+    ]);
+    expect(readAllowAlways).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips the storage reads when nothing is pending", async () => {
+    const { storage, readAllowAlways } = makeStorage();
+    const out = await resolvePendingToolCalls(storage, {}, {
+      role: "assistant",
+      content: [{ type: "text", text: "t" }],
+    } as ThreadMessageLike);
+    expect(out).toEqual([]);
+    expect(readAllowAlways).not.toHaveBeenCalled();
+  });
+});
 
 describe("processStream", () => {
   beforeEach(() => {
@@ -524,6 +592,118 @@ describe("processStream", () => {
     const content = last.message.content as unknown as { type: string }[];
     expect(content[0].type).toBe("tool-call");
     expect(content[content.length - 1]).toMatchObject({ type: "text" });
+  });
+
+  it("persists the round's steps and carries them on message-end", async () => {
+    const { storage, update } = makeStorage();
+    const final = {
+      role: "assistant",
+      content: [{ type: "text", text: "final" }],
+      metadata: {
+        steps: [{ usage: { promptTokens: 7, completionTokens: 2 } }],
+      },
+    } as ThreadMessageLike;
+    const stream = feed([
+      { role: "assistant", content: [{ type: "text", text: "fi" }] },
+      { isEnd: true, responseMessage: final },
+    ]);
+    const events = [];
+    for await (const e of processStream(stream, { storage, threadId: "t" })) {
+      events.push(e);
+    }
+    const last = events[events.length - 1] as {
+      type: string;
+      message: ThreadMessageLike;
+    };
+    expect(last.type).toBe("message-end");
+    expect(last.message.metadata?.steps).toEqual([
+      { usage: { promptTokens: 7, completionTokens: 2 } },
+    ]);
+    expect(update).toHaveBeenLastCalledWith(
+      "m1",
+      expect.objectContaining({ metadata: final.metadata })
+    );
+  });
+
+  it("keeps the fresh metadata as is on resume when neither side has steps", async () => {
+    const { storage } = makeStorage();
+    const base = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "c", toolName: "x", args: {} },
+      ],
+    } as ThreadMessageLike;
+    const stream = feed([
+      {
+        isEnd: true,
+        responseMessage: {
+          role: "assistant",
+          content: [{ type: "text", text: "after" }],
+          metadata: { custom: { fresh: true } },
+        } as ThreadMessageLike,
+      },
+    ]);
+    const events = [];
+    for await (const e of processStream(stream, {
+      storage,
+      threadId: "t",
+      isResume: true,
+      resumeMessageId: "existing",
+      resumeBaseMessage: base,
+    })) {
+      events.push(e);
+    }
+    const last = events[events.length - 1] as { message: ThreadMessageLike };
+    expect(last.message.metadata).toEqual({ custom: { fresh: true } });
+  });
+
+  it("appends the resumed round's usage step after the base message's steps", async () => {
+    const { storage } = makeStorage();
+    const base: ThreadMessageLike = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "c", toolName: "x", args: {} },
+      ],
+      metadata: {
+        custom: { keep: true },
+        steps: [{ usage: { promptTokens: 1, completionTokens: 2 } }],
+      },
+    } as ThreadMessageLike;
+    const stream = feed([
+      { role: "assistant", content: [{ type: "text", text: "after" }] },
+      {
+        isEnd: true,
+        responseMessage: {
+          role: "assistant",
+          content: [{ type: "text", text: "after-final" }],
+          metadata: {
+            steps: [{ usage: { promptTokens: 3, completionTokens: 4 } }],
+          },
+        } as ThreadMessageLike,
+      },
+    ]);
+    const events = [];
+    for await (const e of processStream(stream, {
+      storage,
+      threadId: "t",
+      isResume: true,
+      resumeMessageId: "existing",
+      resumeBaseMessage: base,
+    })) {
+      events.push(e);
+    }
+    const [delta, last] = events as { message: ThreadMessageLike }[];
+    // A delta of the new round has no step of its own yet: only the base's.
+    expect(delta.message.metadata?.steps).toEqual([
+      { usage: { promptTokens: 1, completionTokens: 2 } },
+    ]);
+    expect(last.message.metadata).toEqual({
+      custom: { keep: true },
+      steps: [
+        { usage: { promptTokens: 1, completionTokens: 2 } },
+        { usage: { promptTokens: 3, completionTokens: 4 } },
+      ],
+    });
   });
 
   describe("periodic persistence", () => {

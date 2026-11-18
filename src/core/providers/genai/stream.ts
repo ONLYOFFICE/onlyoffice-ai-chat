@@ -5,6 +5,8 @@ import type {
 import type { GenerateContentResponse } from "@google/genai";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { toChatError } from "../../services/ai/error";
+import { toStepUsage, withStepUsage } from "../usage";
+import type { StepUsage } from "../usage";
 
 // ---------------------------------------------------------------------------
 // Response factories
@@ -181,11 +183,23 @@ export async function* processStream(
   signal?: AbortSignal
 ): AsyncGenerator<SendMessageResult> {
   let responseMessage = createEmptyResponse();
+  // Gemini repeats `usageMetadata` on every chunk with running totals; the
+  // last one seen is the round's figure. Thinking tokens are billed as
+  // output but reported separately, so they are folded into completion.
+  let usage: StepUsage | null = null;
 
   for await (const chunk of stream) {
     if (signal?.aborted) {
       yield { isEnd: true, responseMessage: createStopResponse() };
       return;
+    }
+    const meta = chunk.usageMetadata;
+    if (meta && typeof meta.candidatesTokenCount === "number") {
+      usage =
+        toStepUsage(
+          meta.promptTokenCount,
+          meta.candidatesTokenCount + (meta.thoughtsTokenCount ?? 0)
+        ) ?? usage;
     }
     const prev = responseMessage;
     responseMessage = processChunk(responseMessage, chunk);
@@ -194,5 +208,5 @@ export async function* processStream(
     if (responseMessage !== prev) yield responseMessage;
   }
 
-  yield { isEnd: true, responseMessage };
+  yield { isEnd: true, responseMessage: withStepUsage(responseMessage, usage) };
 }

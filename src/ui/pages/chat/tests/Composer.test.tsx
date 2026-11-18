@@ -52,14 +52,21 @@ vi.mock("@assistant-ui/react", () => ({
         placeholder={props.placeholder as string}
         disabled={props.disabled as boolean}
         aria-label={props["aria-label"] as string}
+        onKeyDown={
+          props.onKeyDown as React.KeyboardEventHandler<HTMLTextAreaElement>
+        }
       />
     ),
   },
   useComposerRuntime: () => mockComposerRuntime,
 }));
 
-vi.mock("../sub-components/ComposerActionRoom", () => ({
-  ComposerActionRoom: () => null,
+vi.mock("../sub-components/ComposerInputHighlights", () => ({
+  ComposerInputHighlights: () => null,
+}));
+
+vi.mock("../sub-components/ComposerSkillsMenu", () => ({
+  ComposerSkillsMenu: () => null,
 }));
 
 // The real actions open menus and dialogs through portals; React still
@@ -94,6 +101,7 @@ function setupStores(overrides?: {
   hideProfilePicker?: boolean;
   entityId?: string;
   isStreamRunning?: boolean;
+  composerNotice?: { title: string; blocksSending?: boolean };
 }) {
   const attachmentsState = {
     attachmentFiles: overrides?.attachmentFiles ?? [],
@@ -125,6 +133,7 @@ function setupStores(overrides?: {
   mockUseWidgetConfig.mockReturnValue({
     hideProfilePicker: overrides?.hideProfilePicker ?? false,
     entityId: overrides?.entityId,
+    composerNotice: overrides?.composerNotice,
   });
 }
 
@@ -194,6 +203,14 @@ describe("Composer", () => {
     expect(screen.getByTestId("composer-root")).toBeInTheDocument();
   });
 
+  // Skills, knowledge and data sources are picked in the "+" menu; nothing
+  // sits between the attachments and the input.
+  it("has no sources row above the input", () => {
+    setupStores();
+    render(<Composer />);
+    expect(screen.queryByTestId("composer-sources")).toBeNull();
+  });
+
   it("renders disclaimer text", () => {
     setupStores();
     render(<Composer />);
@@ -261,6 +278,30 @@ describe("Composer", () => {
       .getByTestId("composer-root")
       .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it("holds back a send while a composer notice blocks sending", () => {
+    setupStores({
+      attachmentFiles: [{ path: "/doc.pdf", content: "content", type: 1 }],
+      currentProfile: { id: "1", name: "GPT" },
+      composerNotice: { title: "AI paused", blocksSending: true },
+    });
+    render(<Composer />);
+    mockSend.mockClear();
+    const submit = new Event("submit", { bubbles: true, cancelable: true });
+    screen.getByTestId("composer-root").dispatchEvent(submit);
+    expect(submit.defaultPrevented).toBe(true);
+    expect(mockSend).not.toHaveBeenCalled();
+    // Typing stays open; Enter is what is held back.
+    const input = screen.getByTestId("composer-input");
+    expect(input).not.toBeDisabled();
+    const enter = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
   });
 
   it("focuses the input on a click in the composer's own gaps", () => {

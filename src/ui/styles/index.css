@@ -82,6 +82,9 @@
      instead of stretching the panel to fit. */
   --dropdown-context-menu-min-width: 240px;
   --dropdown-context-menu-max-width: var(--dropdown-menu-max-width);
+  /* Fixed width of the prompt-library submenus: the composer `+` menu's
+     Prompts flyout and a user message's "Save to folder" list. */
+  --dropdown-prompts-submenu-width: 225px;
 
   /* Toggle (switch) geometry. Colors live in the theme files
      (`--toggle-button-*-color`); these tokens are the structural sizes.
@@ -339,6 +342,9 @@
   --add-model-card-tooltip-padding: 12px;
   --add-model-card-tooltip-gap: 6px;
   --add-model-card-tooltip-max-width: 221px;
+  /* Bottom padding of the add-model form in the "Connect AI Model" dialog
+     opened from the composer model picker. */
+  --add-model-dialog-padding-bottom: 24px;
 
   /* Model config form (provider / key / url / model / name fields).
      `--model-config-form-gap` is the vertical gap between fields;
@@ -422,6 +428,10 @@
      the dropdown rows, which inherit it). Defaults to the --fs-12 step of the
      type scale, i.e. the widget's base size. */
   --chat-model-selector-font-size: var(--fs-12);
+
+  /* Gap between a combo-box value and its secondary suffix — in the composer
+     model selector, the reasoning depth shown after the model name. */
+  --combo-box-value-suffix-gap: 6px;
 
   /* Gap between the action buttons (copy, save, …) below a message. Each side
      owns its own token: the assistant's row sits inline under the reply, the

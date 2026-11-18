@@ -15,7 +15,8 @@ import { useWidgetConfig } from "../../../../widget-config";
 import { cn } from "../../../../shared/utils";
 import { useChatPasteAttachments } from "../useChatPasteAttachments";
 import { ComposerAction } from "./ComposerAction";
-import { ComposerActionRoom } from "./ComposerActionRoom";
+import { ComposerInputHighlights } from "./ComposerInputHighlights";
+import { ComposerSkillsMenu } from "./ComposerSkillsMenu";
 
 // Coarse-pointer devices (phones, tablets) must not autofocus the input:
 // focusing on mount pops the virtual keyboard over the chat before the user
@@ -45,10 +46,14 @@ const Composer = () => {
   const currentProfile = useProfilesStore(selectCurrentChatProfile);
   const isStreamRunning = useMessageStore((s) => s.isStreamRunning);
   const { t } = useI18n();
-  const { composerPlaceholder, composerDisabled } = useWidgetConfig();
+  const { composerPlaceholder, composerDisabled, composerNotice } =
+    useWidgetConfig();
+  // Typing stays open under a blocking notice; only sending is held back.
+  const isSendBlocked = !!composerNotice?.blocksSending;
   const composerRuntime = useComposerRuntime();
   const composerBridge = useComposerBridge();
   const rootRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const history = usePromptHistory();
   const { onPaste } = useChatPasteAttachments();
   // A pending clarifying question takes the composer's place. The composer
@@ -160,6 +165,23 @@ const Composer = () => {
       className="relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-[var(--chat-composer-wrapper-gap,8px)] px-[var(--chat-composer-wrapper-padding-x,12px)] pb-[var(--chat-composer-wrapper-padding-bottom,4px)]"
     >
       <AskUserQuestionPanel />
+      <ComposerSkillsMenu
+        inputRef={inputRef}
+        onPick={(draft) => {
+          // The draft with the "/query" the menu was opened with replaced;
+          // the caret goes after the space, where the request - or the next
+          // "/" - is typed.
+          composerRuntime.setText(draft);
+          history.reset();
+          requestAnimationFrame(() => {
+            const textarea = rootRef.current?.querySelector("textarea");
+            if (!textarea) return;
+            textarea.focus();
+            textarea.selectionStart = textarea.selectionEnd =
+              textarea.value.length;
+          });
+        }}
+      />
       <ComposerPrimitive.Root
         ref={rootRef}
         data-testid="composer-root"
@@ -173,6 +195,10 @@ const Composer = () => {
           // attachment list empty. It never sees our `useAttachmentsStore`,
           // so an attachment-only draft would silently fail to submit on
           // Enter. Take over here whenever we have attachments it can't see.
+          if (isSendBlocked) {
+            e.preventDefault();
+            return;
+          }
           if (!currentProfile || hasPending || !hasAttachments) return;
           e.preventDefault();
           composerRuntime.send();
@@ -187,7 +213,6 @@ const Composer = () => {
           isAskingUser && "hidden"
         )}
       >
-        <ComposerActionRoom />
         {attachmentFiles.length ||
         attachmentImages.length ||
         pendingAttachments.length ? (
@@ -216,91 +241,99 @@ const Composer = () => {
           </div>
         ) : null}
 
-        <ComposerPrimitive.Input
-          placeholder={composerPlaceholder ?? t("AskAnything")}
-          className="composer-input max-h-[var(--chat-input-max-height,50vh)] min-h-[var(--chat-input-min-height,20px)] w-full resize-none outline-none select-text px-[4px]"
-          rows={1}
-          autoFocus={!HAS_COARSE_POINTER}
-          aria-label={t("MessageInput")}
-          disabled={!currentProfile || composerDisabled}
-          data-testid="composer-input"
-          onPaste={(e) => {
-            void onPaste(e);
-          }}
-          // Clicking or dragging places the caret with no keydown to hear,
-          // so the parked-caret flag would otherwise go stale and hand the
-          // next arrow to history from a spot the user chose themselves.
-          onMouseDown={() => {
-            caretParkedByHistory.current = false;
-          }}
-          onKeyDown={(e) => {
-            // `hasPending`: sending mid-upload would silently drop the
-            // attachment the user just watched appear — `onNew` reads only
-            // the settled refs. The Enter path bypasses the Send button's
-            // disabled state, so it needs its own guard.
-            if (
-              (isStreamRunning || hasPending) &&
-              e.key === "Enter" &&
-              !e.shiftKey
-            ) {
-              e.preventDefault();
-              return;
-            }
-
-            if (e.key !== "ArrowUp" && e.key !== "ArrowDown") {
-              // Any other key is the user typing or moving around — if
-              // they edit a recalled entry it becomes their own draft
-              // again, so stop treating the next Up as a continued walk.
-              // Bare modifiers and navigation keys don't change the text,
-              // so they must not abandon the walk either.
-              if (
-                e.key.length === 1 ||
-                e.key === "Backspace" ||
-                e.key === "Delete"
-              ) {
-                history.reset();
-              }
-              // Whatever the key did, the caret is no longer parked purely
-              // by us — Home/End/click-through all move it deliberately.
+        <div className="relative flex w-full">
+          <ComposerInputHighlights inputRef={inputRef} />
+          <ComposerPrimitive.Input
+            ref={inputRef}
+            placeholder={composerPlaceholder ?? t("AskAnything")}
+            className="composer-input max-h-[var(--chat-input-max-height,50vh)] min-h-[var(--chat-input-min-height,20px)] w-full resize-none outline-none select-text px-[4px]"
+            rows={1}
+            autoFocus={!HAS_COARSE_POINTER}
+            aria-label={t("MessageInput")}
+            disabled={!currentProfile || composerDisabled}
+            data-testid="composer-input"
+            onPaste={(e) => {
+              void onPaste(e);
+            }}
+            // Clicking or dragging places the caret with no keydown to hear,
+            // so the parked-caret flag would otherwise go stale and hand the
+            // next arrow to history from a spot the user chose themselves.
+            onMouseDown={() => {
               caretParkedByHistory.current = false;
-              return;
-            }
-
-            const textarea = e.currentTarget;
-            // Terminal rule: history only claims the arrow when it isn't
-            // stealing caret movement the user meant — an empty box, or
-            // the caret already parked at the edge it would move towards.
-            // A selection means they're manipulating text, not navigating.
-            // A caret we parked ourselves counts as at-edge for either
-            // arrow, so reversing direction mid-walk isn't charged a
-            // keypress just to cross text the user never navigated into.
-            const atEdge =
-              textarea.selectionStart === textarea.selectionEnd &&
-              (textarea.value === "" ||
-                caretParkedByHistory.current ||
-                (e.key === "ArrowUp"
-                  ? textarea.selectionStart === 0
-                  : textarea.selectionEnd === textarea.value.length));
-            if (!atEdge) return;
-
-            // Claimed before the step is known: walking off the top of the
-            // loaded window has to fetch the page before it, and by the
-            // time that resolves the event is long past being cancellable.
-            // The caret is already at the edge the arrow moves towards, so
-            // the only movement being suppressed is a no-op anyway.
-            e.preventDefault();
-            const isUp = e.key === "ArrowUp";
-            const step = isUp
-              ? history.previous(textarea.value)
-              : history.next();
-            void step.then((result) => {
-              // `null` = history had nothing to offer here.
-              if (result) {
-                applyHistoryText(textarea, result.text, isUp ? "start" : "end");
+            }}
+            onKeyDown={(e) => {
+              // `hasPending`: sending mid-upload would silently drop the
+              // attachment the user just watched appear — `onNew` reads only
+              // the settled refs. The Enter path bypasses the Send button's
+              // disabled state, so it needs its own guard.
+              if (
+                (isStreamRunning || hasPending || isSendBlocked) &&
+                e.key === "Enter" &&
+                !e.shiftKey
+              ) {
+                e.preventDefault();
+                return;
               }
-            });
-          }}
-        />
+
+              if (e.key !== "ArrowUp" && e.key !== "ArrowDown") {
+                // Any other key is the user typing or moving around — if
+                // they edit a recalled entry it becomes their own draft
+                // again, so stop treating the next Up as a continued walk.
+                // Bare modifiers and navigation keys don't change the text,
+                // so they must not abandon the walk either.
+                if (
+                  e.key.length === 1 ||
+                  e.key === "Backspace" ||
+                  e.key === "Delete"
+                ) {
+                  history.reset();
+                }
+                // Whatever the key did, the caret is no longer parked purely
+                // by us — Home/End/click-through all move it deliberately.
+                caretParkedByHistory.current = false;
+                return;
+              }
+
+              const textarea = e.currentTarget;
+              // Terminal rule: history only claims the arrow when it isn't
+              // stealing caret movement the user meant — an empty box, or
+              // the caret already parked at the edge it would move towards.
+              // A selection means they're manipulating text, not navigating.
+              // A caret we parked ourselves counts as at-edge for either
+              // arrow, so reversing direction mid-walk isn't charged a
+              // keypress just to cross text the user never navigated into.
+              const atEdge =
+                textarea.selectionStart === textarea.selectionEnd &&
+                (textarea.value === "" ||
+                  caretParkedByHistory.current ||
+                  (e.key === "ArrowUp"
+                    ? textarea.selectionStart === 0
+                    : textarea.selectionEnd === textarea.value.length));
+              if (!atEdge) return;
+
+              // Claimed before the step is known: walking off the top of the
+              // loaded window has to fetch the page before it, and by the
+              // time that resolves the event is long past being cancellable.
+              // The caret is already at the edge the arrow moves towards, so
+              // the only movement being suppressed is a no-op anyway.
+              e.preventDefault();
+              const isUp = e.key === "ArrowUp";
+              const step = isUp
+                ? history.previous(textarea.value)
+                : history.next();
+              void step.then((result) => {
+                // `null` = history had nothing to offer here.
+                if (result) {
+                  applyHistoryText(
+                    textarea,
+                    result.text,
+                    isUp ? "start" : "end"
+                  );
+                }
+              });
+            }}
+          />
+        </div>
         <ComposerAction />
       </ComposerPrimitive.Root>
       <p

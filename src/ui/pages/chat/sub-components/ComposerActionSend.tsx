@@ -35,8 +35,14 @@ const ComposerActionSend = () => {
   const hasAttachments = useAttachmentsStore(
     (s) => s.attachmentFiles.length > 0 || s.attachmentImages.length > 0
   );
-  const { composerActionSendSize = 17, composerActionSendBoxSize = 24 } =
-    useWidgetConfig();
+  const {
+    composerActionSendSize = 17,
+    composerActionSendBoxSize = 24,
+    composerNotice,
+  } = useWidgetConfig();
+  // A notice that blocks sending (an empty wallet): every send would fail
+  // the same way, so the button waits until the host clears the notice.
+  const isBlocked = !!composerNotice?.blocksSending;
   const composerRuntime = useComposerRuntime();
   const hasText = useComposer((s) => s.text.trim().length > 0);
   // `ComposerPrimitive.Send`'s built-in disabled state gates on the
@@ -70,7 +76,10 @@ const ComposerActionSend = () => {
         title={hasPending ? t("Uploading") : undefined}
         data-testid="send-button"
         disabled={
-          !currentProfile || hasPending || (!hasText && !hasAttachments)
+          !currentProfile ||
+          hasPending ||
+          isBlocked ||
+          (!hasText && !hasAttachments)
         }
         onClick={() => composerRuntime.send()}
       />

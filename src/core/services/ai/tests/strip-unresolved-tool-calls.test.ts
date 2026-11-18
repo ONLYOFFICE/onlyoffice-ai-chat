@@ -25,6 +25,15 @@ describe("stripUnresolvedToolCalls", () => {
     expect(out[0].content).toEqual([]);
   });
 
+  it("drops a tool-call a provider opened with an empty result", () => {
+    const out = stripUnresolvedToolCalls([
+      msg("assistant", [
+        { type: "tool-call", toolName: "t", toolCallId: "c1", result: "" },
+      ]),
+    ]);
+    expect(out[0].content).toEqual([]);
+  });
+
   it("keeps resolved tool calls, including a cancelled result", () => {
     const resolved = [
       msg("assistant", [

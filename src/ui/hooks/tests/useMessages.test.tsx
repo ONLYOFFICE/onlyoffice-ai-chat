@@ -2,26 +2,52 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 
-const { readToolCallMock, patchToolCallArgsMock, patchToolCallResultMock } =
-  vi.hoisted(() => ({
-    readToolCallMock: vi.fn(),
-    patchToolCallArgsMock: vi.fn((m) => m),
-    patchToolCallResultMock: vi.fn((m) => m),
-  }));
+const {
+  readToolCallMock,
+  patchToolCallArgsMock,
+  patchToolCallResultMock,
+  patchToolCallProgressMock,
+} = vi.hoisted(() => ({
+  readToolCallMock: vi.fn(),
+  patchToolCallArgsMock: vi.fn((m) => m),
+  patchToolCallResultMock: vi.fn((m) => m),
+  patchToolCallProgressMock: vi.fn(
+    (_m: unknown, _idx: number, progress: unknown[]) => ({ progress })
+  ),
+}));
 
 vi.mock("../../../core/services/ai/tool-call", () => ({
   readToolCall: readToolCallMock,
   patchToolCallArgs: patchToolCallArgsMock,
   patchToolCallResult: patchToolCallResultMock,
+  patchToolCallProgress: patchToolCallProgressMock,
 }));
 
 const stores = {
   cloudsState: {
-    selectedContextFolder: null as {
+    selectedContextFolders: [] as {
+      cloud: string;
+      room: { id: string; name: string };
+    }[],
+    selectedKnowledgeFolders: [] as {
+      cloud: string;
+      room: { id: string; name: string };
+    }[],
+    selectedFolderContext: null as {
       cloud: string;
       room: { id: string; name: string };
     } | null,
-    roomSkills: [] as { id: string; name: string; description: string }[],
+    // The list the hook reads; the tests set the single folder above.
+    get selectedFolderContexts() {
+      return this.selectedFolderContext ? [this.selectedFolderContext] : [];
+    },
+    roomSkills: [] as {
+      id: string;
+      name: string;
+      description: string;
+      cloud: string;
+      roomId: string;
+    }[],
     disabledSkillIds: [] as string[],
   },
   messageState: {
@@ -60,6 +86,9 @@ const stores = {
     tools: [] as unknown[],
     manageToolData: undefined as unknown,
     getTools: vi.fn().mockResolvedValue(undefined),
+    // A round reads the servers and the disabled map first (the chat no
+    // longer loads them on mount), then builds its tool list.
+    ensureServers: vi.fn().mockResolvedValue(undefined),
     // The send / regenerate paths read the round's tools from here, not
     // from the `tools` snapshot — mirror it so both stay in step.
     getUserTools: vi.fn(async () => stores.serversState.tools),
@@ -75,6 +104,8 @@ const stores = {
   profilesState: {
     extendedThinking: false,
     reasoningLevel: "off",
+    // The depth is read lazily before a round; the store is read afterwards.
+    ensureReasoningLevel: vi.fn().mockResolvedValue(undefined),
     sessionChatProfile: null as unknown,
     chatProfile: null as unknown,
     defaultProfile: null as unknown,
@@ -160,9 +191,13 @@ vi.mock("../../store/context", () => ({
         getState: () => stores.attachmentsState,
       }
     ),
-    useProfilesStore: (
-      selector?: (s: typeof stores.profilesState) => unknown
-    ) => (selector ? selector(stores.profilesState) : stores.profilesState),
+    useProfilesStore: Object.assign(
+      ((selector?: (s: typeof stores.profilesState) => unknown) =>
+        selector
+          ? selector(stores.profilesState)
+          : stores.profilesState) as never,
+      { getState: () => stores.profilesState }
+    ),
     useCloudsStore: (selector?: (s: typeof stores.cloudsState) => unknown) =>
       selector ? selector(stores.cloudsState) : stores.cloudsState,
     api: { ai: apiAi, attachments: apiAttachments },
@@ -197,7 +232,9 @@ beforeEach(() => {
   stores.messageState.messages = [];
   stores.messageState.hasMoreOlderMessages = false;
   stores.messageState._currentThreadId = "";
-  stores.cloudsState.selectedContextFolder = null;
+  stores.cloudsState.selectedContextFolders = [];
+  stores.cloudsState.selectedKnowledgeFolders = [];
+  stores.cloudsState.selectedFolderContext = null;
   stores.cloudsState.roomSkills = [];
   stores.cloudsState.disabledSkillIds = [];
   stores.messageState._abortController = undefined;
@@ -308,10 +345,9 @@ describe("useMessages.onNew", () => {
   });
 
   it("sends the connected room along with the user message", async () => {
-    stores.cloudsState.selectedContextFolder = {
-      cloud: "nct2.onlyoffice.com",
-      room: { id: "r1", name: "Vacations" },
-    };
+    stores.cloudsState.selectedContextFolders = [
+      { cloud: "nct2.onlyoffice.com", room: { id: "r1", name: "Vacations" } },
+    ];
     stores.profilesState.chatProfile = profile;
     apiAi.sendWithStream.mockReturnValue(
       arr([
@@ -347,8 +383,8 @@ describe("useMessages.onNew", () => {
       expect.any(Object)
     );
     expect(
-      apiAi.sendWithStream.mock.calls[0][0].actionArgs.contextRoom
-    ).toEqual({ cloud: "nct2.onlyoffice.com", id: "r1", skills: [] });
+      apiAi.sendWithStream.mock.calls[0][0].actionArgs.contextRooms
+    ).toEqual([{ cloud: "nct2.onlyoffice.com", id: "r1", skills: [] }]);
     expect(
       apiAi.sendWithStream.mock.calls[0][0].contextEntityId
     ).toBeUndefined();
@@ -695,6 +731,108 @@ describe("useMessages.onNew", () => {
     expect(apiAi.approveToolCall.mock.calls[0][0]).not.toHaveProperty(
       "message"
     );
+  });
+});
+
+describe("useMessages tool progress", () => {
+  const runAutoAllowedTool = async () => {
+    stores.messageState.isStreamRunning = true;
+    stores.profilesState.chatProfile = profile;
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: "search",
+      args: { q: 1 },
+    });
+    apiAi.sendWithStream.mockReturnValue(
+      arr([
+        {
+          type: "tool-call-pending",
+          message: { role: "assistant", content: [] },
+          idx: 0,
+          messageId: "m1",
+          threadId: "t1",
+          autoAllow: true,
+        },
+      ])
+    );
+    apiAi.approveToolCall.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+  };
+
+  it("draws the progress a widget-run tool reports while progress is on", async () => {
+    widgetConfig.toolProgress = true;
+    servers.callTools.mockImplementationOnce(
+      async (
+        _type: string,
+        _name: string,
+        _args: unknown,
+        options?: {
+          onprogress?: (p: { progress: number; message?: string }) => void;
+        }
+      ) => {
+        options?.onprogress?.({ progress: 1, message: "Searching" });
+        options?.onprogress?.({ progress: 1, message: "Searching" });
+        options?.onprogress?.({ progress: 2, message: "Ranking" });
+        return "r";
+      }
+    );
+
+    await runAutoAllowedTool();
+
+    expect(stores.messageState.updateLastMessage).toHaveBeenCalledWith({
+      progress: [{ progress: 1, message: "Searching" }],
+    });
+    expect(stores.messageState.updateLastMessage).toHaveBeenCalledWith({
+      progress: [
+        { progress: 1, message: "Searching" },
+        { progress: 2, message: "Ranking" },
+      ],
+    });
+    expect(patchToolCallProgressMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores progress a tool reports after it has returned", async () => {
+    widgetConfig.toolProgress = true;
+    let late: ((p: { progress: number; message?: string }) => void) | undefined;
+    servers.callTools.mockImplementationOnce(
+      async (
+        _type: string,
+        _name: string,
+        _args: unknown,
+        options?: {
+          onprogress?: (p: { progress: number; message?: string }) => void;
+        }
+      ) => {
+        options?.onprogress?.({ progress: 1, message: "Searching" });
+        late = options?.onprogress;
+        return "r";
+      }
+    );
+
+    await runAutoAllowedTool();
+    const updates = stores.messageState.updateLastMessage.mock.calls.length;
+    late?.({ progress: 2, message: "Too late" });
+
+    expect(stores.messageState.updateLastMessage).toHaveBeenCalledTimes(
+      updates
+    );
+    expect(patchToolCallProgressMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes no options while progress is off", async () => {
+    servers.callTools.mockResolvedValueOnce("r");
+
+    await runAutoAllowedTool();
+
+    expect(servers.callTools).toHaveBeenCalledWith("type_search", "search", {
+      q: 1,
+    });
+    expect(patchToolCallProgressMock).not.toHaveBeenCalled();
   });
 });
 
@@ -1139,6 +1277,27 @@ describe("useMessages stream branches", () => {
     await act(async () => {
       await result.current.onNew({
         content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+    expect(stores.threadsState.insertNewMessageToThread).toHaveBeenCalledWith({
+      profileId: "p1",
+    });
+    expect(apiAi.sendWithStream).toHaveBeenCalledWith(
+      expect.objectContaining({ threadId: "tExist" })
+    );
+  });
+
+  it("sends into the active thread even when the history list was never read", async () => {
+    // e.g. the host called `switchThread(id)`: the thread's messages are
+    // loaded, but `threads` stays empty until the History page asks for it.
+    stores.profilesState.chatProfile = profile;
+    stores.threadsState.threadId = "tExist";
+    stores.threadsState.threads = [];
+    apiAi.sendWithStream.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "follow-up" }],
       } as never);
     });
     expect(stores.threadsState.insertNewMessageToThread).toHaveBeenCalledWith({
@@ -1624,19 +1783,48 @@ describe("useMessages.regenerate", () => {
       ASK_USER_TOOL_DEFINITION,
     ]);
     // No room connected: the field is absent, not an empty object.
-    expect(arg.actionArgs.contextRoom).toBeUndefined();
+    expect(arg.actionArgs.contextRooms).toBeUndefined();
+    expect(arg.actionArgs.knowledgeRooms).toBeUndefined();
+  });
+
+  it("reads the servers and the depth before the round and takes the depth the read sets", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.threadsState.threadId = "t1";
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: [{ type: "text", text: "hi" }] },
+    ];
+    // The read lands the depth in the store; the round must send that, not
+    // the value rendered before the read.
+    stores.profilesState.ensureReasoningLevel.mockImplementationOnce(
+      async () => {
+        stores.profilesState.extendedThinking = true;
+        stores.profilesState.reasoningLevel = "max";
+      }
+    );
+    apiAi.regenerateStream.mockReturnValue(arr([]));
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+
+    expect(stores.serversState.ensureServers).toHaveBeenCalledTimes(1);
+    expect(stores.profilesState.ensureReasoningLevel).toHaveBeenCalledTimes(1);
+    const arg = apiAi.regenerateStream.mock.calls[0][0];
+    expect(arg.actionArgs.isReasoning).toBe(true);
+    expect(arg.actionArgs.reasoningLevel).toBe("max");
   });
 
   it("names the connected room and ships its enabled skills in actionArgs", async () => {
     stores.profilesState.chatProfile = profile;
     stores.threadsState.threadId = "t1";
-    stores.cloudsState.selectedContextFolder = {
-      cloud: "nct2.onlyoffice.com",
-      room: { id: "r1", name: "Vacations" },
-    };
+    stores.cloudsState.selectedContextFolders = [
+      { cloud: "nct2.onlyoffice.com", room: { id: "r1", name: "Vacations" } },
+    ];
+    const tag = { cloud: "nct2.onlyoffice.com", roomId: "r1" };
     stores.cloudsState.roomSkills = [
-      { id: "s1", name: "Summaries", description: "How to summarise." },
-      { id: "s2", name: "Emails", description: "House style." },
+      { id: "s1", name: "Summaries", description: "How to summarise.", ...tag },
+      { id: "s2", name: "Emails", description: "House style.", ...tag },
     ];
     stores.cloudsState.disabledSkillIds = ["s2"];
     stores.messageState.messages = [
@@ -1650,13 +1838,15 @@ describe("useMessages.regenerate", () => {
     });
 
     const arg = apiAi.regenerateStream.mock.calls[0][0];
-    expect(arg.actionArgs.contextRoom).toEqual({
-      cloud: "nct2.onlyoffice.com",
-      id: "r1",
-      skills: [
-        { id: "s1", name: "Summaries", description: "How to summarise." },
-      ],
-    });
+    expect(arg.actionArgs.contextRooms).toEqual([
+      {
+        cloud: "nct2.onlyoffice.com",
+        id: "r1",
+        skills: [
+          { id: "s1", name: "Summaries", description: "How to summarise." },
+        ],
+      },
+    ]);
     // Without the host's opt-in the room only contributes its skills; the
     // round keeps the configured scope so local tool prefs stay reachable.
     expect(arg.contextEntityId).toBeUndefined();
@@ -1681,6 +1871,52 @@ describe("useMessages.regenerate", () => {
     );
   });
 
+  it("ships one entry per connected room, each with its own enabled skills", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.threadsState.threadId = "t1";
+    stores.cloudsState.selectedContextFolders = [
+      { cloud: "nct2.onlyoffice.com", room: { id: "r1", name: "Vacations" } },
+      { cloud: "nct2.onlyoffice.com", room: { id: "r2", name: "Legal" } },
+    ];
+    stores.cloudsState.selectedKnowledgeFolders = [
+      { cloud: "nct2.onlyoffice.com", room: { id: "k1", name: "Docs" } },
+      { cloud: "nct2.onlyoffice.com", room: { id: "k2", name: "Pricing" } },
+    ];
+    stores.cloudsState.roomSkills = [
+      { id: "s1", name: "A", description: "", cloud: "nct2.onlyoffice.com", roomId: "r1" },
+      { id: "s2", name: "B", description: "", cloud: "nct2.onlyoffice.com", roomId: "r2" },
+      { id: "s3", name: "C", description: "", cloud: "nct2.onlyoffice.com", roomId: "r2" },
+    ];
+    stores.cloudsState.disabledSkillIds = ["s3"];
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: [{ type: "text", text: "hi" }] },
+    ];
+    apiAi.regenerateStream.mockReturnValue(arr([]));
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+
+    const arg = apiAi.regenerateStream.mock.calls[0][0];
+    expect(arg.actionArgs.contextRooms).toEqual([
+      {
+        cloud: "nct2.onlyoffice.com",
+        id: "r1",
+        skills: [{ id: "s1", name: "A", description: "" }],
+      },
+      {
+        cloud: "nct2.onlyoffice.com",
+        id: "r2",
+        skills: [{ id: "s2", name: "B", description: "" }],
+      },
+    ]);
+    expect(arg.actionArgs.knowledgeRooms).toEqual([
+      { cloud: "nct2.onlyoffice.com", id: "k1" },
+      { cloud: "nct2.onlyoffice.com", id: "k2" },
+    ]);
+  });
+
   it("with contextRoomScopesRounds but no room the configured scope stays", async () => {
     widgetConfig.contextEntityId = "agent-ctx";
     widgetConfig.contextRoomScopesRounds = true;
@@ -1701,15 +1937,72 @@ describe("useMessages.regenerate", () => {
     );
   });
 
+  it("with contextRoomScopesRounds a connected context folder wins over the room", async () => {
+    widgetConfig.contextEntityId = "agent-ctx";
+    widgetConfig.contextRoomScopesRounds = true;
+    stores.profilesState.chatProfile = profile;
+    stores.threadsState.threadId = "t1";
+    stores.cloudsState.selectedContextFolders = [
+      { cloud: "nct2.onlyoffice.com", room: { id: "r1", name: "Vacations" } },
+    ];
+    stores.cloudsState.selectedFolderContext = {
+      cloud: "nct2.onlyoffice.com",
+      room: { id: "f7", name: "Q3 reports" },
+    };
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: [{ type: "text", text: "hi" }] },
+    ];
+    apiAi.regenerateStream.mockReturnValue(arr([]));
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+
+    const arg = apiAi.regenerateStream.mock.calls[0][0];
+    expect(arg.contextEntityId).toBe("f7");
+    expect(arg.actionArgs.folderContext).toEqual({
+      cloud: "nct2.onlyoffice.com",
+      id: "f7",
+    });
+    // Every connected folder rides along, the single one as their first.
+    expect(arg.actionArgs.folderContexts).toEqual([
+      { cloud: "nct2.onlyoffice.com", id: "f7" },
+    ]);
+    expect(arg.actionArgs.contextRooms?.[0]?.id).toBe("r1");
+  });
+
+  it("without contextRoomScopesRounds a connected context folder leaves the scope alone", async () => {
+    widgetConfig.contextEntityId = "agent-ctx";
+    stores.profilesState.chatProfile = profile;
+    stores.threadsState.threadId = "t1";
+    stores.cloudsState.selectedFolderContext = {
+      cloud: "nct2.onlyoffice.com",
+      room: { id: "f7", name: "Q3 reports" },
+    };
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: [{ type: "text", text: "hi" }] },
+    ];
+    apiAi.regenerateStream.mockReturnValue(arr([]));
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+
+    const arg = apiAi.regenerateStream.mock.calls[0][0];
+    expect(arg.contextEntityId).toBe("agent-ctx");
+    expect(arg.actionArgs.folderContext?.id).toBe("f7");
+  });
+
   it("with contextRoomScopesRounds the connected room becomes the round's scope", async () => {
     widgetConfig.contextEntityId = "agent-ctx";
     widgetConfig.contextRoomScopesRounds = true;
     stores.profilesState.chatProfile = profile;
     stores.threadsState.threadId = "t1";
-    stores.cloudsState.selectedContextFolder = {
-      cloud: "nct2.onlyoffice.com",
-      room: { id: "r1", name: "Vacations" },
-    };
+    stores.cloudsState.selectedContextFolders = [
+      { cloud: "nct2.onlyoffice.com", room: { id: "r1", name: "Vacations" } },
+    ];
     stores.messageState.messages = [
       { id: "u1", role: "user", content: [{ type: "text", text: "hi" }] },
     ];

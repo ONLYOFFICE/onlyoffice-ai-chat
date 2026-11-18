@@ -4,12 +4,13 @@ import {
   useMessage,
 } from "@assistant-ui/react";
 import { motion } from "framer-motion";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import { Dialog } from "../../../components/dialog";
 import { FileItem } from "../../../components/file-item";
 import { MarkdownText } from "../../../components/markdown";
+import { SkillNamesProvider } from "../../../components/markdown/SkillRefs";
 import { cn } from "../../../../shared/utils";
 import { usePlatform } from "../../../providers/PlatformProvider";
 import { useStores } from "../../../store/context";
@@ -19,6 +20,12 @@ import { PROMPT_DIALOG_CLASS } from "./ComposerActionPrompts";
 import { useToast } from "../../../components/toast";
 import { useWidgetConfig } from "../../../../widget-config";
 import logger from "../../../../shared/logger";
+import { isCompactionMessage } from "../../../../core/actions/compaction";
+import { CompactionDivider } from "./CompactionDivider";
+import {
+  HIDDEN_UNTIL_HOVER_CLASS,
+  MESSAGE_HOVER_GROUP_CLASS,
+} from "./message-actions-reveal";
 
 /**
  * Upper bound for a prompt name derived from the message text. The menu
@@ -260,7 +267,12 @@ const UserActionBar = () => {
     <>
       <ActionBarPrimitive.Root
         data-testid="user-message-actions"
-        className="col-start-2 mt-[4px] flex justify-end gap-[var(--chat-user-message-actions-gap,2px)]"
+        // Shown on hover; kept up while the "more" menu is open, since that
+        // menu renders in a portal and the pointer leaves the message for it.
+        className={cn(
+          "col-start-2 mt-[4px] flex justify-end gap-[var(--chat-user-message-actions-gap,2px)]",
+          !isOpen && HIDDEN_UNTIL_HOVER_CLASS
+        )}
       >
         <TooltipIconButton
           tooltip={copied ? t("Copied") : t("CopyToClipboard")}
@@ -316,7 +328,7 @@ const UserActionBar = () => {
               onClick: () => {
                 // TODO
               },
-              subMenuClassName: "w-[225px]",
+              subMenuClassName: "w-[var(--dropdown-prompts-submenu-width)]",
               subMenu: [
                 ...folders.map((folder) => ({
                   text: folder.name,
@@ -357,6 +369,18 @@ const UserActionBar = () => {
 export const UserMessage = memo(() => {
   const message = useMessage();
   const { isRTL } = useI18n();
+  const { useCloudsStore } = useStores();
+  // The skills of the chat, so a "/name" the user called reads as a skill
+  // in the sent message as it did in the draft.
+  const roomSkills = useCloudsStore((s) => s.roomSkills);
+  const skillNames = useMemo(
+    () => new Set(roomSkills.map((skill) => skill.name)),
+    [roomSkills]
+  );
+
+  // A compaction summary is stored with user role (it is what the model
+  // reads in place of the folded turns) but is not something the user said.
+  if (isCompactionMessage(message)) return <CompactionDivider />;
 
   const images: ImageItem[] = message.content
     .filter((item) => item.type === "image")
@@ -377,7 +401,10 @@ export const UserMessage = memo(() => {
     <MessagePrimitive.Root asChild>
       <motion.div
         dir={isRTL ? "rtl" : "ltr"}
-        className="mx-auto grid w-full max-w-[var(--thread-max-width)] auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] gap-y-1 px-[var(--thread-padding-x)] py-[8px] first:pt-[12px] [&:where(>*)]:col-start-2"
+        className={cn(
+          MESSAGE_HOVER_GROUP_CLASS,
+          "mx-auto grid w-full max-w-[var(--thread-max-width)] auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] gap-y-1 px-[var(--thread-padding-x)] py-[8px] first:pt-[12px] [&:where(>*)]:col-start-2"
+        )}
         initial={{ y: 5, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         data-role="user"
@@ -410,9 +437,11 @@ export const UserMessage = memo(() => {
               isRTL ? "rounded-bl-[0px]" : "rounded-br-[0px]"
             )}
           >
-            <MessagePrimitive.Content
-              components={{ Text: MarkdownText, Image: () => null }}
-            />
+            <SkillNamesProvider value={skillNames}>
+              <MessagePrimitive.Content
+                components={{ Text: MarkdownText, Image: () => null }}
+              />
+            </SkillNamesProvider>
           </div>
         ) : null}
 

@@ -132,13 +132,24 @@ const convertToolResultContent = (
   ] as ToolResultBlockParam["content"];
 };
 
+/** Options of {@link convertMessages}. */
+export type ConvertMessagesOptions = {
+  /**
+   * Whether the request lets the model call tools in parallel
+   * (`SendMessageArgs.parallelToolCalls`). Only then may consecutive tool
+   * calls of a stored message be one round; see `convertAssistantMessage`.
+   */
+  parallelToolCalls?: boolean;
+};
+
 /**
  * Translate an assistant turn, potentially splitting it into multiple
  * wire messages when tool-use blocks have attached results — Anthropic
  * expects `tool_result` blocks to arrive as a subsequent user message.
  */
 const convertAssistantMessage = (
-  message: ThreadMessageLike
+  message: ThreadMessageLike,
+  options: ConvertMessagesOptions
 ): MessageParam[] => {
   const result: MessageParam[] = [];
 
@@ -148,8 +159,30 @@ const convertAssistantMessage = (
 
   let content: ContentBlockParam[] = [];
   let toolResults: ToolResultBlockParam[] = [];
+  let hasToolUse = false;
+
+  // Close the wire turn in progress: the assistant blocks, then the user
+  // message that answers its tool calls. With parallel calls allowed,
+  // consecutive tool calls stay in one assistant message with their results
+  // in one user message — the shape the model produced when it called tools
+  // in parallel, and the one Anthropic expects a parallel round to come back
+  // in. Without them the model makes one call per round, and the engine
+  // resumes every round into the same stored message with nothing between
+  // two calls, so each call closes its own turn: grouping them would replay
+  // sequential rounds as one parallel round, show a call before the result
+  // it was built from, and rewrite the prefix the previous round cached.
+  const flush = () => {
+    if (content.length) result.push({ role: "assistant", content });
+    if (toolResults.length) result.push({ role: "user", content: toolResults });
+    content = [];
+    toolResults = [];
+    hasToolUse = false;
+  };
 
   for (const part of message.content) {
+    // Anything streamed after a tool result belongs to the next round.
+    if (part.type !== "tool-call" && hasToolUse) flush();
+
     if (part.type === "reasoning") {
       // Only Anthropic's own thinking can go back as a `thinking` block:
       // the API verifies the signature, and reasoning streamed by another
@@ -181,6 +214,7 @@ const convertAssistantMessage = (
     }
 
     if (part.type === "tool-call") {
+      if (hasToolUse && !options.parallelToolCalls) flush();
       if (part.result) {
         toolResults.push({
           type: "tool_result",
@@ -195,21 +229,11 @@ const convertAssistantMessage = (
         name: part.toolName,
         input: part.args || {},
       });
-
-      result.push({ role: "assistant", content });
-
-      if (toolResults.length) {
-        result.push({ role: "user", content: toolResults });
-        toolResults = [];
-      }
-
-      content = [];
+      hasToolUse = true;
     }
   }
 
-  if (content.length) {
-    result.push({ role: "assistant", content });
-  }
+  flush();
 
   return result;
 };
@@ -221,13 +245,15 @@ const convertAssistantMessage = (
  * messages when it interleaves tool_use + tool_result + subsequent text.
  *
  * @param messages - The thread history + the latest turn.
+ * @param options - See {@link ConvertMessagesOptions}.
  * @returns A flat array ready for `client.messages.create`.
  */
 export const convertMessages = (
-  messages: ThreadMessageLike[]
+  messages: ThreadMessageLike[],
+  options: ConvertMessagesOptions = {}
 ): MessageParam[] =>
   messages.flatMap((message) => {
     if (message.role === "user") return convertUserMessage(message);
     if (message.role === "system") return convertSystemMessage(message);
-    return convertAssistantMessage(message);
+    return convertAssistantMessage(message, options);
   });

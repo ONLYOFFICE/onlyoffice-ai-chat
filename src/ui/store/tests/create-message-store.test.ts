@@ -235,6 +235,20 @@ describe("createMessageStore", () => {
       expect(store.getState().messages).toEqual(msgs);
     });
 
+    it("empties the list for a new chat without reading the storage", async () => {
+      const readMessages = vi.fn().mockResolvedValue([makeMsg("user", "old")]);
+      api = makeApi(readMessages);
+      const store = createMessageStore({ ctx, api });
+      await store.getState().fetchPrevMessages("thread-1");
+      expect(store.getState().messages).toHaveLength(1);
+
+      await store.getState().fetchPrevMessages("");
+
+      expect(readMessages).toHaveBeenCalledTimes(1);
+      expect(store.getState().messages).toEqual([]);
+      expect(store.getState()._currentThreadId).toBe("");
+    });
+
     it("reports a failed read on onError and keeps the current messages", async () => {
       const failure = new Error("offline");
       const loaded = [makeMsg("user", "already here")];

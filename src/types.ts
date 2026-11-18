@@ -180,6 +180,14 @@ export type Model = {
   reasoningSupport?: ReasoningSupport;
 
   /**
+   * Size of the model's context window in tokens, when the provider's
+   * catalogue reports one (OpenRouter and the ONLYOFFICE route carry
+   * `context_length`). Copied onto the profile at save time; absent, the
+   * widget falls back to the id-based table in `core/providers/context-window`.
+   */
+  contextWindow?: number;
+
+  /**
    * Bitmask of model capabilities (Chat, Image, Vision, Tools, etc.).
    * Used to filter models per {@link ActionType}.
    */
@@ -425,6 +433,16 @@ export type Profile = {
    * the provider's id-based table answers.
    */
   reasoningSupport?: ReasoningSupport;
+
+  /**
+   * Size of the selected model's context window in tokens, as the
+   * provider's catalogue reported it at save time (see
+   * {@link Model.contextWindow}). The engine's history compaction measures
+   * the thread against it; absent, the id-based table answers, and when
+   * that has no row either, `CompactionOptions.defaultContextWindow`.
+   * Hosts persist it with the rest of the profile.
+   */
+  contextWindow?: number;
 
   /** Bitmask of capabilities supported by the selected model. */
   capabilities?: number;

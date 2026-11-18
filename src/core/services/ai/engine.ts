@@ -14,6 +14,7 @@ import {
 } from "../../storage";
 import { AttachmentsEngine } from "../attachments";
 import { chat } from "../../actions/chat";
+import { compactionMetaOf, splitAtCompaction } from "../../actions/compaction";
 import { generateTitle } from "../../actions/title";
 import type { SourceScope } from "../../../shared/source-meta";
 import type { ActionArgs } from "../../actions/types";
@@ -29,14 +30,18 @@ import {
 import {
   hasSendableContent,
   processStream,
+  resolvePendingToolCalls,
   stripUnresolvedToolCalls,
 } from "./stream";
 import { allowAlwaysToken, isAllowAlwaysListed } from "../tools/allow-always";
+import { compactThread, resolveCompactionOptions } from "./compaction";
 import { loadPendingToolCall, readToolCall, resumeChat } from "./tool-call";
 import {
+  type AdapterBatchItem,
   type AdapterRunContext,
   buildToolContext,
   executeAdapterTool,
+  executeAdapterTools,
   resolveToolSource,
   type ToolContext,
 } from "./tools";
@@ -211,6 +216,18 @@ export class AIEngine {
     return typeof value === "function" ? value() : (value ?? false);
   }
 
+  /** Resolve the `toolProgress` switch (lazy or static). */
+  private isToolProgressEnabled(): boolean {
+    const value = this.deps.toolProgress;
+    return typeof value === "function" ? value() : (value ?? false);
+  }
+
+  /** Resolve the `parallelToolCalls` switch (lazy or static). */
+  private isParallelToolCallsEnabled(): boolean {
+    const value = this.deps.parallelToolCalls;
+    return typeof value === "function" ? value() : (value ?? false);
+  }
+
   /** Resolve the `disableBuiltinImageTool` switch (lazy or static). */
   private isBuiltinImageToolDisabled(): boolean {
     const value = this.deps.disableBuiltinImageTool;
@@ -330,10 +347,13 @@ export class AIEngine {
     const isNewThread = !threadId;
 
     let storedUserMessage: ThreadMessageLike | null = null;
+    // The user message as the request carries it: attachments inline. An
+    // existing thread hydrates it early, for compaction to measure.
+    let requestUserMessage: ThreadMessageLike = userMessage;
 
     if (!isNewThread) {
       priorMessages = stripUnresolvedToolCalls(
-        await this.readAllMessages(threadId)
+        splitAtCompaction(await this.readAllMessages(threadId))
       ).filter(hasSendableContent);
       storedUserMessage = await this.threads.appendUserMessage(
         threadId,
@@ -351,6 +371,35 @@ export class AIEngine {
         message: storedUserMessage,
         messageId,
       };
+
+      // Measured on the history the round would send, with the new user
+      // message counted but held out: the question of the round is never
+      // folded into a summary. Its attachments are read here, so a large
+      // document counts at its real size; the hydrated copy goes on to the
+      // request below. The summary lands after the stored user message,
+      // which is why the request is cut on `coversUntil` rather than on its
+      // position.
+      [requestUserMessage] = await resolveAttachmentRefs(
+        [userMessage],
+        this.deps.storage.attachments
+      );
+      const compacted = await compactThread({
+        storage: this.deps.storage,
+        threadId,
+        actionArgs: {
+          ...input.actionArgs,
+          profile,
+          threadId,
+          ...meta,
+          fetch: this.pickFetch(profile),
+        },
+        messages: priorMessages,
+        pending: [requestUserMessage],
+        pickFetch: (p) => this.pickFetch(p),
+        options: resolveCompactionOptions(this.deps.compaction),
+      });
+      if (compacted.event) yield compacted.event;
+      priorMessages = compacted.messages;
     } else {
       // Create the thread up-front with a placeholder title so the stream
       // has a stable id to persist messages against. Generate the real
@@ -402,7 +451,7 @@ export class AIEngine {
     // The room's skills travel with the request; the index rides the prompt
     // override, the tool the tool list, and both are absent when nothing is
     // enabled.
-    const skills = resolveRoomSkills(input.actionArgs?.contextRoom);
+    const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
     const toolCtx = await buildToolContext(
@@ -427,7 +476,7 @@ export class AIEngine {
     // thread — on the first message — so without this it would ship the
     // ref JSON instead of the image.
     const resolvedMessages = await resolveAttachmentRefs(
-      [...priorMessages, userMessage],
+      [...priorMessages, requestUserMessage],
       this.deps.storage.attachments
     );
 
@@ -457,6 +506,7 @@ export class AIEngine {
       profile,
       messages: resolvedMessages,
       tools: toolCtx.mergedTools,
+      parallelToolCalls: this.isParallelToolCallsEnabled(),
       threadId,
       ...meta,
       fetch: proxiedFetch,
@@ -491,7 +541,11 @@ export class AIEngine {
       fetch: proxiedFetch,
       webSearchFetch: this.deps.webSearchFetch ?? this.deps.fetchProxy,
       pickFetch: (p) => this.pickFetch(p),
+      toolProgress: this.isToolProgressEnabled(),
+      parallelToolCalls: this.isParallelToolCallsEnabled(),
       pagination: this.deps.pagination,
+      persistIntervalMs: this.deps.persistIntervalMs,
+      defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
     });
 
     if (titlePromise) {
@@ -771,16 +825,59 @@ export class AIEngine {
     }
     if (userIdx < 0) return;
 
+    // A summary is stored after the user message of the round that made
+    // it, so one that covers only turns before the re-rolled message sits
+    // in the tail and must survive the re-roll; one that covers a turn
+    // being re-rolled (a rewind past it) describes an answer that is about
+    // to change and goes with the rest of the tail.
+    const kept = stored.slice(0, userIdx + 1);
+    const keptIds = new Set(kept.map((m) => m.id));
     const tail = stored.slice(userIdx + 1);
+    const keptSummaries: ThreadMessageLike[] = [];
     for (const m of tail) {
+      const meta = compactionMetaOf(m);
+      if (meta && keptIds.has(meta.coversUntil)) {
+        keptSummaries.push(m);
+        continue;
+      }
       if (m.id) await this.deps.storage.messages.delete(m.id);
     }
 
-    const priorMessages = stripUnresolvedToolCalls(
-      stored.slice(0, userIdx + 1)
+    let priorMessages = stripUnresolvedToolCalls(
+      splitAtCompaction([...kept, ...keptSummaries])
     ).filter(hasSendableContent);
 
-    const skills = resolveRoomSkills(input.actionArgs?.contextRoom);
+    // Same measure as on a fresh round: the re-rolled user message is held
+    // out of the measured history and appended after it, exactly as
+    // `sendWithStream` appends the round's new message — otherwise a
+    // `keepRecent: 0` cut lands past it and the question itself is folded
+    // into the summary, leaving the request without a closing user turn.
+    const last = priorMessages[priorMessages.length - 1];
+    const rerolled =
+      last && last.role === "user" && !compactionMetaOf(last)
+        ? last
+        : undefined;
+    const compacted = await compactThread({
+      storage: this.deps.storage,
+      threadId: input.threadId,
+      actionArgs: {
+        ...input.actionArgs,
+        profile,
+        threadId: input.threadId,
+        ...meta,
+        fetch: this.pickFetch(profile),
+      },
+      messages: rerolled ? priorMessages.slice(0, -1) : priorMessages,
+      pending: rerolled ? [rerolled] : undefined,
+      pickFetch: (p) => this.pickFetch(p),
+      options: resolveCompactionOptions(this.deps.compaction),
+    });
+    if (compacted.event) yield compacted.event;
+    priorMessages = rerolled
+      ? [...compacted.messages, rerolled]
+      : compacted.messages;
+
+    const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
     const toolCtx = await buildToolContext(
@@ -805,6 +902,7 @@ export class AIEngine {
         this.deps.storage.attachments
       ),
       tools: toolCtx.mergedTools,
+      parallelToolCalls: this.isParallelToolCallsEnabled(),
       threadId: input.threadId,
       ...meta,
       fetch: proxiedFetch,
@@ -839,7 +937,11 @@ export class AIEngine {
       fetch: proxiedFetch,
       webSearchFetch: this.deps.webSearchFetch ?? this.deps.fetchProxy,
       pickFetch: (p) => this.pickFetch(p),
+      toolProgress: this.isToolProgressEnabled(),
+      parallelToolCalls: this.isParallelToolCallsEnabled(),
       pagination: this.deps.pagination,
+      persistIntervalMs: this.deps.persistIntervalMs,
+      defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
     });
   }
 
@@ -870,7 +972,7 @@ export class AIEngine {
     );
     const toolCall = readToolCall(pending.message, pending.idx);
     const systemServerTypes = this.getSystemServerTypes();
-    const skills = resolveRoomSkills(input.actionArgs?.contextRoom);
+    const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     // The merged tool list is needed to attribute the approved call to its
     // server (for the always-allow token) and to tell a system tool apart;
     // built once, only when either consumer asks for it.
@@ -933,6 +1035,8 @@ export class AIEngine {
           fetch: proxiedFetch,
           webSearchFetch: this.deps.webSearchFetch ?? this.deps.fetchProxy,
           pickFetch: (p) => this.pickFetch(p),
+          toolProgress: this.isToolProgressEnabled(),
+          parallelToolCalls: this.isParallelToolCallsEnabled(),
           pagination: this.deps.pagination,
           persistIntervalMs: this.deps.persistIntervalMs,
           defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
@@ -1011,7 +1115,7 @@ export class AIEngine {
         input.actionArgs
       ));
 
-    const skills = resolveRoomSkills(input.actionArgs?.contextRoom);
+    const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
     const toolCtx = await buildToolContext(
       this.deps.storage,
@@ -1039,6 +1143,8 @@ export class AIEngine {
       fetch: proxiedFetch,
       webSearchFetch: this.deps.webSearchFetch ?? this.deps.fetchProxy,
       pickFetch: (p) => this.pickFetch(p),
+      toolProgress: this.isToolProgressEnabled(),
+      parallelToolCalls: this.isParallelToolCallsEnabled(),
       pagination: this.deps.pagination,
       persistIntervalMs: this.deps.persistIntervalMs,
       defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
@@ -1050,6 +1156,7 @@ export class AIEngine {
         pagination: this.deps.pagination,
         persistIntervalMs: this.deps.persistIntervalMs,
         defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
+        parallelToolCalls: this.isParallelToolCallsEnabled(),
       },
       {
         threadId: input.threadId,
@@ -1095,6 +1202,26 @@ export class AIEngine {
     runCtx: AdapterRunContext
   ): AsyncGenerator<ChatEvent> {
     for await (const event of stream) {
+      if (event.type === "tool-call-pending" && runCtx.parallelToolCalls) {
+        // A parallel turn: everything the engine can settle on its own —
+        // adapter tools that need no approval, names no dispatcher serves
+        // — runs as one batch. Whatever is left (host tools, system tools
+        // awaiting approval) resurfaces one call at a time from the
+        // resume, through the single-call branches below.
+        const batch = await this.planAdapterBatch(event, toolCtx, runCtx);
+        if (batch.length > 0) {
+          const resumed = executeAdapterTools(
+            this.deps.storage,
+            this.deps.toolsAdapter,
+            event,
+            batch,
+            runCtx
+          );
+          yield* this.runChatStream(resumed, toolCtx, runCtx);
+          return;
+        }
+      }
+
       if (event.type === "tool-call-pending") {
         const toolCall = readToolCall(event.message, event.idx);
         const toolSource = resolveToolSource(
@@ -1139,6 +1266,8 @@ export class AIEngine {
               storage: this.deps.storage,
               pagination: runCtx.pagination,
               persistIntervalMs: runCtx.persistIntervalMs,
+              defaultToolPermissionMode: runCtx.defaultToolPermissionMode,
+              parallelToolCalls: runCtx.parallelToolCalls,
             },
             {
               threadId: event.threadId,
@@ -1167,6 +1296,51 @@ export class AIEngine {
       }
       yield event;
     }
+  }
+
+  /**
+   * The calls of a paused parallel turn that the engine settles without
+   * the consumer: adapter-served tools the permission mode lets run, and
+   * tools no list offers, which get the same "not available" result the
+   * single-call path feeds back. Calls that need the consumer are left
+   * out and surface later, one at a time.
+   */
+  private async planAdapterBatch(
+    event: Extract<ChatEvent, { type: "tool-call-pending" }>,
+    toolCtx: ToolContext,
+    runCtx: AdapterRunContext
+  ): Promise<AdapterBatchItem[]> {
+    const pending = await resolvePendingToolCalls(
+      this.deps.storage,
+      {
+        entityId: runCtx.entityId,
+        defaultToolPermissionMode: runCtx.defaultToolPermissionMode,
+        tools: runCtx.tools,
+      },
+      event.message
+    );
+    const batch: AdapterBatchItem[] = [];
+    for (const call of pending) {
+      if (!call.toolName) continue;
+      const source = resolveToolSource(
+        call.toolName,
+        toolCtx.userToolNames,
+        toolCtx.adapterToolNames
+      );
+      if (source === "adapter") {
+        const needsApproval =
+          toolCtx.systemToolNames.has(call.toolName) && !call.autoAllow;
+        if (!needsApproval) batch.push({ idx: call.idx });
+      } else if (source === "unknown") {
+        batch.push({
+          idx: call.idx,
+          result: JSON.stringify({
+            error: `Tool "${call.toolName}" is not available.`,
+          }),
+        });
+      }
+    }
+    return batch;
   }
 
   async send(input: SendInput): Promise<ThreadMessageLike> {

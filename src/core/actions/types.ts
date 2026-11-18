@@ -31,9 +31,16 @@ export type ActionArgs = {
     | "useResponsesApi"
     | "useProxy"
     | "reasoningSupport"
+    | "contextWindow"
   >;
   messages: ThreadMessageLike[];
   tools?: TMCPItem[];
+  /**
+   * Allow several tool calls per model turn. Mirrors
+   * `AIEngineDeps.parallelToolCalls`, resolved for the round; the chat
+   * action hands it to the provider as `SendMessageArgs.parallelToolCalls`.
+   */
+  parallelToolCalls?: boolean;
   /** Legacy extended-thinking switch; {@link reasoningLevel} wins when set. */
   isReasoning?: boolean;
   /** Depth of extended thinking for the round; providers clamp per model. */
@@ -56,13 +63,33 @@ export type ActionArgs = {
    */
   toolInstructions?: Record<string, string>;
   /**
-   * The room connected as context in the composer, with the skills the
-   * round may use. Consumed by the engine, not the action: it folds the
-   * skill index into {@link prompt} and offers the built-in `read_skill`
-   * tool. Rides in `actionArgs` so every resume path carries it without
-   * further plumbing.
+   * The rooms connected as context in the composer, each with the skills
+   * the round may use from it. Consumed by the engine, not the action: it
+   * folds the merged skill index into {@link prompt} and offers the
+   * built-in `read_skill` tool. Rides in `actionArgs` so every resume path
+   * carries it without further plumbing.
    */
-  contextRoom?: import("../storage").ContextRoomRef;
+  contextRooms?: import("../storage").ContextRoomRef[];
+  /**
+   * The rooms connected as knowledge bases in the composer. Not consumed
+   * by the engine: the host reads them off the request and scopes its
+   * knowledge search tool to those rooms. Rides in `actionArgs` so every
+   * resume path carries it without further plumbing.
+   */
+  knowledgeRooms?: import("../storage").KnowledgeRoomRef[];
+  /**
+   * The folder connected as the round's context in the composer. Not consumed
+   * by the engine: the host reads it off the request. Rides in `actionArgs`
+   * so every resume path carries it without further plumbing.
+   */
+  folderContext?: import("../storage").FolderContextRef;
+  /**
+   * The folders and rooms connected as the chat's context in the composer,
+   * several at once. Not consumed by the engine: the host reads them off the
+   * request and tells the model which they are. `folderContext` stays the
+   * first of them, for a host that reads one.
+   */
+  folderContexts?: import("../storage").FolderContextRef[];
   /**
    * Thread the round belongs to. Threaded into
    * {@link ProviderCredentials.sessionId} by {@link providerFor}, which

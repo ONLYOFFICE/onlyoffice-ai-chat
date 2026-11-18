@@ -11,6 +11,11 @@ import { listModels } from "./models";
  * `type` field that drives richer capability classification).
  */
 class TogetherProvider extends OpenAIProvider {
+  /** The backend accepts `stream_options`; see {@link OpenAIProvider.requestsStreamUsage}. */
+  protected override requestsStreamUsage(): boolean {
+    return true;
+  }
+
   static override getName(): string {
     return togetherInfo.name;
   }

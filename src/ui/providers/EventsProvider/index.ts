@@ -22,6 +22,7 @@ export type {
   StreamErrorEvent,
   StreamStartEvent,
   StreamStopEvent,
+  ContextCompactedEvent,
   ThreadsUpdateKind,
   ThreadsUpdatedEvent,
   ToolCallApprovedEvent,

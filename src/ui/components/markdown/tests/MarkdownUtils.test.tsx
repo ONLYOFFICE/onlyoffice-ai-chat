@@ -35,6 +35,7 @@ describe("defaultComponents", () => {
     "h6",
     "p",
     "a",
+    "img",
     "blockquote",
     "ul",
     "ol",
@@ -277,6 +278,7 @@ describe("plainMarkdownComponents", () => {
     expect(plainMarkdownComponents.code).not.toBe(defaultComponents.code);
     expect(plain.h1).toBe(defaultComponents.h1);
     expect(plain.a).toBe(defaultComponents.a);
+    expect(plain.img).toBe(defaultComponents.img);
     expect(plain.table).toBe(defaultComponents.table);
   });
 

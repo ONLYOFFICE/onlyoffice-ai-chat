@@ -677,6 +677,68 @@ describe("createThreadsStore pagination", () => {
     expect(profilesState.setSessionChatProfile).toHaveBeenCalled();
   });
 
+  it("onSwitchToThread recovers the profile binding when the list was never read", async () => {
+    const deps = makeDeps([]);
+    const store = createThreadsStore({ ...deps, getPagination: () => false });
+    deps.api.threads.getById = vi.fn().mockResolvedValue({
+      threadId: "t7",
+      title: "Not listed",
+      profileId: "p9",
+    }) as never;
+    store.getState().onSwitchToThread("t7");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(deps.api.threads.getById).toHaveBeenCalledWith("t7");
+    const profilesState = deps.profilesGetState.mock.results.at(-1)
+      ?.value as ReturnType<typeof deps.profilesGetState>;
+    expect(profilesState.getProfileById).toHaveBeenLastCalledWith("p9");
+  });
+
+  describe("a thread run on a profile the chat has not loaded", () => {
+    const setup = () => {
+      const deps = makeDeps();
+      const state = {
+        sessionChatProfile: null as unknown,
+        getProfileById: vi.fn(() => null),
+        loadProfileById: vi.fn(async (id: string) => ({ id, name: `p-${id}` })),
+        setSessionChatProfile: vi.fn((p: unknown) => {
+          state.sessionChatProfile = p;
+        }),
+      };
+      deps.profilesGetState.mockReturnValue(state as never);
+      const store = createThreadsStore(deps);
+      store.setState({
+        threads: [{ ...mkThread("a"), profileId: "p9" }],
+      });
+      return { store, state };
+    };
+
+    it("switches the session to it once the catalogue is read", async () => {
+      const { store, state } = setup();
+      store.getState().onSwitchToThread("a");
+      expect(state.setSessionChatProfile).toHaveBeenLastCalledWith(null);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(state.loadProfileById).toHaveBeenCalledWith("p9");
+      expect(state.setSessionChatProfile).toHaveBeenLastCalledWith({
+        id: "p9",
+        name: "p-p9",
+      });
+    });
+
+    it("leaves a model picked meanwhile, or another thread, alone", async () => {
+      const { store, state } = setup();
+      store.getState().onSwitchToThread("a");
+      state.sessionChatProfile = { id: "picked" };
+      await new Promise((r) => setTimeout(r, 0));
+      expect(state.setSessionChatProfile).toHaveBeenCalledTimes(1);
+
+      state.sessionChatProfile = null;
+      store.getState().onSwitchToThread("a");
+      store.getState().onSwitchToNewThread();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(state.setSessionChatProfile).toHaveBeenLastCalledWith(null);
+    });
+  });
+
   it("onDownloadThread drains messages in pages when the flag is on", async () => {
     const { deps, store } = buildPaged(dataset(1));
     const history = Array.from({ length: 150 }, (_, i) => ({

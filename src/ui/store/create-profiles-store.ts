@@ -7,10 +7,11 @@ import {
   DEFAULT_REASONING_LEVEL,
   type ReasoningLevel,
 } from "../../shared/reasoning-level";
-import { inferCapabilities } from "../../capabilities";
+import { CapabilitiesUI, inferCapabilities } from "../../capabilities";
 import type { StoreKeys } from "../../config";
 import type { TErrorData } from "../../shared/error-data";
 import type { ServerAPI } from "../providers/ApiProvider";
+import type { AssignedProfiles } from "../providers/ApiProvider/assignments";
 import { isRouteUnavailable } from "../providers/ApiProvider/fetcher";
 import type { ModelAssignmentTask } from "../providers/EventsProvider";
 import type { Profile } from "../../types";
@@ -28,8 +29,23 @@ import { reportStoreError } from "./report-error";
  * (chat, summarization, translation, etc.) via {@link ServerAPI.assignments}.
  */
 export interface ProfilesStoreState {
+  /**
+   * The current chat model is known: `init` read the scope's assignments.
+   * Says nothing about `profiles`, which fills on `ensureProfiles`.
+   */
   initialized: boolean;
+  /**
+   * The profiles known so far: the assigned ones after `init`, the whole
+   * catalogue once `ensureProfiles` ran (`profilesLoaded`).
+   */
   profiles: Profile[];
+  profilesLoaded: boolean;
+  /** The portal has at least one profile, assigned or not. */
+  hasProfiles: boolean;
+  /** The portal has at least one profile that can chat. */
+  hasChatProfiles: boolean;
+  /** The persisted extended-thinking depth has been read. */
+  reasoningLevelLoaded: boolean;
   defaultProfile: Profile | null;
   chatProfile: Profile | null;
   codeProfile: Profile | null;
@@ -46,7 +62,16 @@ export interface ProfilesStoreState {
   extendedThinking: boolean;
   /** Effective extended-thinking depth; `"off"` while the toggle is off. */
   reasoningLevel: ReasoningLevel;
+  /**
+   * Reads what a chat needs to start: the assigned profiles of the scope
+   * (`get-all-assignments?expand=profile`). The full catalogue and the
+   * reasoning depth wait for `ensureProfiles` / `ensureReasoningLevel`.
+   */
   init: () => Promise<void>;
+  /** Loads the whole profile catalogue once; the model picker opens on it. */
+  ensureProfiles: () => Promise<void>;
+  /** Reads the persisted extended-thinking depth once; a round sends it. */
+  ensureReasoningLevel: () => Promise<void>;
   reloadProfiles: () => Promise<void>;
   reloadCurrentChat: () => Promise<void>;
   reloadModelAssignment: () => Promise<void>;
@@ -55,7 +80,15 @@ export interface ProfilesStoreState {
   ) => Promise<boolean | TErrorData | undefined>;
   editProfile: (profile: Profile) => Promise<boolean | TErrorData | undefined>;
   deleteProfile: (id: string) => Promise<void>;
+  /** A profile among the ones known so far (see `profiles`), else `null`. */
   getProfileById: (id: string) => Profile | null;
+  /**
+   * {@link getProfileById}, loading the catalogue first when the id is not
+   * among the profiles known so far: the start knows only the assigned
+   * ones, while a thread or a host may name any. `null` when the catalogue
+   * has no such profile or could not be read.
+   */
+  loadProfileById: (id: string) => Promise<Profile | null>;
   getProfileByName: (name: string, ignoreCase?: boolean) => Profile | null;
   setDefaultProfile: (profile: Profile) => Promise<void>;
   setChatProfile: (profile: Profile | null) => Promise<void>;
@@ -265,6 +298,64 @@ export function createProfilesStore(deps: {
   // load is in flight the others share its promise; the guard clears on
   // settle so a later mount/navigation still re-syncs.
   let initInFlight: Promise<void> | null = null;
+  let profilesInFlight: Promise<void> | null = null;
+  let levelInFlight: Promise<void> | null = null;
+
+  /** A profile that can chat: no capabilities known, or the chat bit set. */
+  const canChat = (p: Profile) =>
+    !p.capabilities || (p.capabilities & CapabilitiesUI.Chat) !== 0;
+
+  /**
+   * Whether `get-all-assignments?expand=profile` was understood: a host
+   * built before the parameter answers the plain id map.
+   */
+  const isExpanded = (raw: unknown): raw is AssignedProfiles =>
+    typeof raw === "object" &&
+    raw !== null &&
+    "assignments" in raw &&
+    typeof (raw as { assignments: unknown }).assignments === "object";
+
+  /**
+   * The old, three-read start: the catalogue, the depth and the id map.
+   * Kept for a host that does not expand the assignments yet.
+   */
+  const initLegacy = async () => {
+    const [rawProfiles, reasoningLevel, assignments] = await Promise.all([
+      api.profiles.list(),
+      readLevel(),
+      api.assignments.getAllAssignments(entity()),
+    ]);
+    rememberDepth(reasoningLevel);
+    const profiles = backfillCapabilities(rawProfiles);
+    set({
+      profiles,
+      profilesLoaded: true,
+      hasProfiles: profiles.length > 0,
+      hasChatProfiles: profiles.some(canChat),
+      reasoningLevel,
+      extendedThinking: reasoningLevel !== "off",
+      reasoningLevelLoaded: true,
+      initialized: true,
+      ...buildAssignmentsState(profiles, assignments),
+    } as Partial<ProfilesStoreState>);
+  };
+
+  /**
+   * Loads the catalogue when one of `ids` is not among the profiles known
+   * so far, so a lookup by id does not miss a profile the lazy start never
+   * read. A failed read is reported and leaves the list as it is.
+   */
+  const ensureKnown = async (ids: Array<string | undefined>) => {
+    const state = store.getState();
+    if (state.profilesLoaded) return;
+    const known = new Set(state.profiles.map((p) => p.id));
+    if (ids.every((id) => !id || known.has(id))) return;
+    try {
+      await state.ensureProfiles();
+    } catch (error) {
+      reportStoreError(ctx.callbacksManager, "profiles:list", error);
+    }
+  };
 
   const store = create<ProfilesStoreState>()((setState, get) => {
     set = setState;
@@ -272,6 +363,10 @@ export function createProfilesStore(deps: {
     return {
       initialized: false,
       profiles: [],
+      profilesLoaded: false,
+      hasProfiles: false,
+      hasChatProfiles: false,
+      reasoningLevelLoaded: false,
       defaultProfile: null,
       chatProfile: null,
       codeProfile: null,
@@ -291,27 +386,51 @@ export function createProfilesStore(deps: {
         if (initInFlight) return initInFlight;
         initInFlight = (async () => {
           try {
-            // All three reads are independent — fan them out in one round
-            // so the widget can hydrate in a single network/storage trip.
-            const [rawProfiles, reasoningLevel, assignments] =
-              await Promise.all([
-                api.profiles.list(),
-                readLevel(),
-                api.assignments.getAllAssignments(entity()),
-              ]);
-            rememberDepth(reasoningLevel);
-            const profiles = backfillCapabilities(rawProfiles);
-            const assignmentsState = buildAssignmentsState(
-              profiles,
-              assignments
-            );
+            // One read: the assigned profiles, which name the current chat
+            // model with everything the composer shows about it. The
+            // catalogue and the depth are read when something needs them.
+            const raw = await api.assignments.getAssignedProfiles(entity());
+            if (!isExpanded(raw)) {
+              await initLegacy();
+              return;
+            }
+            const ids: Partial<Record<ActionType, string>> = {};
+            const known = new Map<string, Profile>();
+            for (const [actionType, profile] of Object.entries(
+              raw.assignments
+            )) {
+              if (!profile) continue;
+              ids[actionType as ActionType] = profile.id;
+              known.set(profile.id, profile);
+            }
+            const assigned = backfillCapabilities([...known.values()]);
+            // The known profiles join the ones already on the list (a
+            // picked one, an alias), so nothing shown goes missing.
+            const current = get().profiles;
+            const profiles = get().profilesLoaded
+              ? current
+              : [
+                  ...current,
+                  ...assigned.filter(
+                    (p) => !current.some((c) => c.id === p.id)
+                  ),
+                ];
             set({
               profiles,
-              reasoningLevel,
-              extendedThinking: reasoningLevel !== "off",
+              hasProfiles: raw.profilesTotal > 0,
+              hasChatProfiles: raw.chatProfilesTotal > 0,
               initialized: true,
-              ...assignmentsState,
+              ...buildAssignmentsState(profiles, ids),
             } as Partial<ProfilesStoreState>);
+            // No chat model assigned while the portal has some: the picker
+            // chooses the first one, which takes the catalogue.
+            if (
+              raw.chatProfilesTotal > 0 &&
+              !ids[ActionType.Chat] &&
+              !ids[ActionType.Default]
+            ) {
+              await get().ensureProfiles();
+            }
           } catch (error) {
             // Fired from mount effects (`useProfiles`, `useEnsureProfiles`)
             // that cannot await it — see `reportError`. `initialized` stays
@@ -324,17 +443,66 @@ export function createProfilesStore(deps: {
         return initInFlight;
       },
 
+      ensureProfiles: () => {
+        if (get().profilesLoaded) return Promise.resolve();
+        if (profilesInFlight) return profilesInFlight;
+        profilesInFlight = (async () => {
+          try {
+            await get().reloadProfiles();
+          } finally {
+            profilesInFlight = null;
+          }
+        })();
+        return profilesInFlight;
+      },
+
+      ensureReasoningLevel: () => {
+        if (get().reasoningLevelLoaded) return Promise.resolve();
+        if (levelInFlight) return levelInFlight;
+        levelInFlight = (async () => {
+          try {
+            const reasoningLevel = await readLevel();
+            rememberDepth(reasoningLevel);
+            set({
+              reasoningLevel,
+              extendedThinking: reasoningLevel !== "off",
+              reasoningLevelLoaded: true,
+            });
+          } catch (error) {
+            // A round still goes out, on the default depth.
+            reportStoreError(ctx.callbacksManager, "profiles:reasoning", error);
+          } finally {
+            levelInFlight = null;
+          }
+        })();
+        return levelInFlight;
+      },
+
       reloadProfiles: async () => {
         const profiles = backfillCapabilities(await api.profiles.list());
-        set({ profiles });
+        // The assigned profiles came from the assignments read; the
+        // catalogue is authoritative for them too.
+        const byId = new Map(profiles.map((p) => [p.id, p]));
+        const refresh = (p: Profile | null) =>
+          p ? (byId.get(p.id) ?? p) : p;
+        set((state) => ({
+          profiles,
+          profilesLoaded: true,
+          hasProfiles: profiles.length > 0,
+          hasChatProfiles: profiles.some(canChat),
+          defaultProfile: refresh(state.defaultProfile),
+          ...Object.fromEntries(
+            TASK_FIELDS.map((field) => [field, refresh(state[field])])
+          ),
+        }));
       },
 
       reloadCurrentChat: async () => {
-        const profiles = get().profiles;
         const assignments = await api.assignments.getAllAssignments(entity());
-        const byId = new Map(profiles.map((p) => [p.id, p]));
         const chatId = assignments[ActionType.Chat];
         const defaultId = assignments[ActionType.Default];
+        await ensureKnown([chatId, defaultId]);
+        const byId = new Map(get().profiles.map((p) => [p.id, p]));
         set({
           chatProfile: chatId ? (byId.get(chatId) ?? null) : null,
           defaultProfile: defaultId ? (byId.get(defaultId) ?? null) : null,
@@ -342,8 +510,14 @@ export function createProfilesStore(deps: {
       },
 
       reloadModelAssignment: async () => {
-        const assignmentsState = await loadAssignmentsState(get().profiles);
-        set(assignmentsState as Partial<ProfilesStoreState>);
+        const assignments = await api.assignments.getAllAssignments(entity());
+        await ensureKnown(Object.values(assignments));
+        set(
+          buildAssignmentsState(
+            get().profiles,
+            assignments
+          ) as Partial<ProfilesStoreState>
+        );
       },
 
       addProfile: async (data) => {
@@ -377,9 +551,11 @@ export function createProfilesStore(deps: {
           return true;
         }
         const profile = backfillCapabilities([result.profile])[0];
-        const wasFirst = get().profiles.length === 0;
+        const wasFirst = !get().hasProfiles;
         set((state) => ({
           profiles: [profile, ...state.profiles],
+          hasProfiles: true,
+          hasChatProfiles: state.hasChatProfiles || canChat(profile),
           ...(wasFirst ? { defaultProfile: profile } : {}),
         }));
         ctx.callbacksManager.emit("onProfilesUpdated", {
@@ -466,6 +642,9 @@ export function createProfilesStore(deps: {
         const assignmentsState = await loadAssignmentsState(profiles);
         set((state) => ({
           profiles,
+          // The pages that delete hold the whole catalogue.
+          hasProfiles: profiles.length > 0,
+          hasChatProfiles: profiles.some(canChat),
           sessionChatProfile:
             state.sessionChatProfile?.id === id
               ? null
@@ -475,6 +654,11 @@ export function createProfilesStore(deps: {
       },
 
       getProfileById: (id) => get().profiles.find((p) => p.id === id) ?? null,
+
+      loadProfileById: async (id) => {
+        await ensureKnown([id]);
+        return get().getProfileById(id);
+      },
 
       getProfileByName: (name, ignoreCase) =>
         get().profiles.find((p) =>

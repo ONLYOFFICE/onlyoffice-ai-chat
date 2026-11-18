@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatEventBus } from "../../providers/EventsProvider";
 import type { PlatformAdapter } from "../../providers/PlatformProvider/types";
+import logger from "../../../shared/logger";
 import { CustomServers } from "../sources/CustomServers";
 
 // =============================================================================
@@ -715,6 +716,7 @@ describe("CustomServers", () => {
           headers: {
             "Content-Type": "application/json",
             "X-Custom": "header",
+            Accept: "application/json, text/event-stream",
           },
         })
       );
@@ -762,6 +764,8 @@ describe("CustomServers", () => {
             },
           })
         )
+        // notifications/initialized
+        .mockResolvedValueOnce(new Response(null, { status: 202 }))
         .mockResolvedValueOnce(
           createMockResponse({
             jsonrpc: "2.0",
@@ -1073,6 +1077,171 @@ describe("CustomServers", () => {
     });
   });
 
+  describe("callToolFromMCP progress", () => {
+    beforeEach(() => {
+      customServers.setCustomServers({
+        mcpServers: { test: { command: "npx" } },
+      });
+      customServers.startCustomServers();
+      customServers.tools.test = [
+        { name: "read_file", description: "Read", inputSchema: {} },
+      ];
+      customServers.httpServers.httpTest = { url: "https://example.com/mcp" };
+      customServers.tools.httpTest = [
+        { name: "search", description: "Search", inputSchema: {} },
+      ];
+      customServers.customServersLogs.httpTest = [];
+    });
+
+    const sentRequest = () => {
+      const proc = customServers.customServersProcesses.test;
+      const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;
+      return JSON.parse(stdinMock.mock.calls[0][0].trim());
+    };
+
+    const progress = (token: string, value: number, message?: string) =>
+      JSON.stringify({
+        jsonrpc: "2.0",
+        method: "notifications/progress",
+        params: { progressToken: token, progress: value, message },
+      });
+
+    const stdinMessages = () => {
+      const proc = customServers.customServersProcesses.test;
+      const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;
+      return stdinMock.mock.calls.map(([line]) => JSON.parse(line.trim()));
+    };
+
+    it("routes a stdio server's progress to the call that asked for it", async () => {
+      const onprogress = vi.fn();
+      const promise = customServers.callToolFromMCP(
+        "test",
+        "read_file",
+        {},
+        { onprogress }
+      );
+      const request = sentRequest();
+      expect(request.params._meta).toEqual({ progressToken: request.id });
+
+      const proc = customServers.customServersProcesses.test;
+      proc.onprocess(0, progress(request.id, 1, "Reading"));
+      proc.onprocess(0, progress("someone-else", 1, "Other"));
+      proc.onprocess(
+        0,
+        JSON.stringify({ jsonrpc: "2.0", id: request.id, result: {} })
+      );
+      await promise;
+      proc.onprocess(0, progress(request.id, 2, "Too late"));
+
+      expect(onprogress.mock.calls).toEqual([
+        [{ progress: 1, message: "Reading" }],
+      ]);
+    });
+
+    it("restarts the wait on progress", async () => {
+      const promise = customServers.callToolFromMCP(
+        "test",
+        "read_file",
+        {},
+        { onprogress: vi.fn() }
+      );
+      const request = sentRequest();
+      const proc = customServers.customServersProcesses.test;
+
+      vi.advanceTimersByTime(25000);
+      proc.onprocess(0, progress(request.id, 1, "Still going"));
+      vi.advanceTimersByTime(25000);
+      proc.onprocess(
+        0,
+        JSON.stringify({ jsonrpc: "2.0", id: request.id, result: {} })
+      );
+
+      await expect(promise).resolves.toBe("{}");
+    });
+
+    it("gives up at the overall ceiling despite progress and cancels the request", async () => {
+      const promise = customServers.callToolFromMCP(
+        "test",
+        "read_file",
+        {},
+        { onprogress: vi.fn() }
+      );
+      const request = sentRequest();
+      const proc = customServers.customServersProcesses.test;
+      const rejected = expect(promise).rejects.toThrow("Timeout");
+
+      for (let i = 1; i <= 25; i++) {
+        vi.advanceTimersByTime(25000);
+        proc.onprocess(0, progress(request.id, i, `step ${i}`));
+      }
+
+      await rejected;
+      expect(stdinMessages().at(-1)).toEqual({
+        jsonrpc: "2.0",
+        method: "notifications/cancelled",
+        params: { requestId: request.id, reason: "Request timed out" },
+      });
+    });
+
+    it("drops a call whose request could not be written, without cancelling it", async () => {
+      const proc = customServers.customServersProcesses.test;
+      const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;
+      stdinMock.mockImplementationOnce(() => {
+        throw new Error("pipe closed");
+      });
+
+      await expect(
+        customServers.callToolFromMCP(
+          "test",
+          "read_file",
+          {},
+          {
+            onprogress: vi.fn(),
+          }
+        )
+      ).rejects.toThrow("pipe closed");
+      vi.advanceTimersByTime(60000);
+
+      const methods = stdinMock.mock.calls
+        .slice(1)
+        .map(([line]) => JSON.parse(String(line).trim()).method);
+      expect(methods).not.toContain("notifications/cancelled");
+    });
+
+    it("sends no progress token to a stdio server without a callback", () => {
+      void customServers.callToolFromMCP("test", "read_file", {});
+      expect(sentRequest().params._meta).toBeUndefined();
+    });
+
+    it("reports an HTTP server's streamed progress", async () => {
+      mockFetch.mockImplementation(async (_url: string, init: RequestInit) => {
+        const { id } = JSON.parse(init.body as string);
+        const sse = [
+          progress(id, 0.5, "Searching"),
+          JSON.stringify({ jsonrpc: "2.0", id, result: { hits: 1 } }),
+        ]
+          .map((m) => `data: ${m}\n\n`)
+          .join("");
+        return new Response(sse, {
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      });
+      const onprogress = vi.fn();
+
+      const result = await customServers.callToolFromMCP(
+        "httpTest",
+        "search",
+        {},
+        { onprogress }
+      );
+
+      expect(result).toBe(JSON.stringify({ hits: 1 }));
+      expect(onprogress.mock.calls).toEqual([
+        [{ progress: 0.5, message: "Searching" }],
+      ]);
+    });
+  });
+
   // ==========================================================================
   // callToolFromMCP - HTTP
   // ==========================================================================
@@ -1124,6 +1293,7 @@ describe("CustomServers", () => {
           headers: {
             "Content-Type": "application/json",
             Authorization: "Bearer token",
+            Accept: "application/json, text/event-stream",
           },
         })
       );
@@ -1683,6 +1853,28 @@ describe("CustomServers", () => {
       });
     });
 
+    it("drops a stdio server that answers with an unsupported revision", () => {
+      const proc = startStdio();
+      const stdinMock = proc.stdin as ReturnType<typeof vi.fn>;
+      stdinMock.mockClear();
+
+      customServers.onProcess(
+        "test",
+        0,
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: "init-test",
+          result: { protocolVersion: "2099-01-01" },
+        })
+      );
+
+      expect(customServers.initedCustomServers.test).toBeFalsy();
+      const methods = stdinMock.mock.calls.map(
+        (c: string[]) => JSON.parse(c[0]).method
+      );
+      expect(methods).not.toContain("notifications/initialized");
+    });
+
     it("should send initialized before the first tools/list", () => {
       const proc = startStdio();
       const stdinMock = proc.stdin as ReturnType<typeof vi.fn>;
@@ -1704,9 +1896,13 @@ describe("CustomServers", () => {
       );
     });
 
-    it("should not send initialized for HTTP servers", async () => {
+    it("does not take a refused initialize over HTTP as a handshake", async () => {
       mockFetch.mockResolvedValue(
-        createMockResponse({ jsonrpc: "2.0", id: "init-test", result: {} })
+        createMockResponse({
+          jsonrpc: "2.0",
+          id: "init-test",
+          error: { code: -32602, message: "Unsupported protocol version" },
+        })
       );
       customServers.setCustomServers({
         mcpServers: { test: { url: "http://localhost:3000" } },
@@ -1714,10 +1910,82 @@ describe("CustomServers", () => {
       customServers.startCustomServers();
       await vi.runAllTimersAsync();
 
-      const bodies = mockFetch.mock.calls.map((c) =>
+      const methods = mockFetch.mock.calls.map((c) =>
         typeof c[1]?.body === "string" ? JSON.parse(c[1].body).method : null
       );
-      expect(bodies).not.toContain("notifications/initialized");
+      expect(methods).not.toContain("notifications/initialized");
+      expect(customServers.initedCustomServers.test).toBeFalsy();
+    });
+
+    it("drops an HTTP server that answers with an unsupported revision", async () => {
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          jsonrpc: "2.0",
+          id: "init-test",
+          result: { protocolVersion: "2099-01-01" },
+        })
+      );
+      customServers.setCustomServers({
+        mcpServers: { test: { url: "http://localhost:3000" } },
+      });
+      customServers.startCustomServers();
+      await vi.runAllTimersAsync();
+
+      expect(customServers.initedCustomServers.test).toBeFalsy();
+    });
+
+    it("replaces a configured accept header in any case with the Streamable HTTP one", async () => {
+      mockFetch.mockResolvedValue(
+        createMockResponse({ jsonrpc: "2.0", id: "init-test", result: {} })
+      );
+      customServers.setCustomServers({
+        mcpServers: {
+          test: {
+            url: "http://localhost:3000",
+            headers: { accept: "application/json" },
+          },
+        },
+      });
+      customServers.startCustomServers();
+      await vi.runAllTimersAsync();
+
+      const headers = mockFetch.mock.calls[0][1].headers as Record<
+        string,
+        string
+      >;
+      expect(headers.accept).toBeUndefined();
+      expect(headers.Accept).toBe("application/json, text/event-stream");
+    });
+
+    it("should send initialized over HTTP between initialize and tools/list", async () => {
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          jsonrpc: "2.0",
+          id: "init-test",
+          result: { protocolVersion: "2025-03-26" },
+        })
+      );
+      customServers.setCustomServers({
+        mcpServers: { test: { url: "http://localhost:3000" } },
+      });
+      customServers.startCustomServers();
+      await vi.runAllTimersAsync();
+
+      const sent = mockFetch.mock.calls.map((c) => ({
+        method:
+          typeof c[1]?.body === "string" ? JSON.parse(c[1].body).method : null,
+        version: (c[1]?.headers as Record<string, string> | undefined)?.[
+          "MCP-Protocol-Version"
+        ],
+      }));
+      expect(sent.slice(0, 3)).toEqual([
+        { method: "initialize", version: undefined },
+        { method: "notifications/initialized", version: "2025-03-26" },
+        { method: "tools/list", version: "2025-03-26" },
+      ]);
+      const init = JSON.parse(mockFetch.mock.calls[0][1].body);
+      expect(init.params.protocolVersion).toBe("2025-06-18");
+      expect(init.params.capabilities).toEqual({});
     });
 
     it("should answer a server ping and reject unknown server requests", () => {
@@ -2082,6 +2350,86 @@ describe("CustomServers", () => {
 
       expect(customServers.initedCustomServers.test).not.toBe(true);
       expect(stdinMock).not.toHaveBeenCalled();
+    });
+  });
+
+  // ==========================================================================
+  // Console logging
+  // ==========================================================================
+
+  describe("console logging", () => {
+    // Everywhere an MCP config carries a credential.
+    const SECRETS = [
+      "header-secret",
+      "env-secret",
+      "arg-secret",
+      "query-secret",
+      "userinfo-secret",
+    ];
+    const SECRET_SERVERS = {
+      mcpServers: {
+        remote: {
+          url: "https://me:userinfo-secret@mcp.example.com/mcp?api_key=query-secret",
+          headers: { Authorization: "Bearer header-secret" },
+        },
+        local: {
+          command: "npx",
+          args: ["mcp-x", "--api-key", "arg-secret"],
+          env: { MCP_TOKEN: "env-secret" },
+        },
+      },
+    };
+
+    let printed: unknown[][];
+
+    beforeEach(() => {
+      printed = [];
+      for (const level of ["log", "info", "debug", "warn", "error"] as const) {
+        vi.spyOn(logger, level).mockImplementation((...args: unknown[]) => {
+          printed.push(args);
+        });
+      }
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const expectNoSecrets = () => {
+      const output = JSON.stringify(printed);
+      for (const secret of SECRETS) expect(output).not.toContain(secret);
+    };
+
+    it("never prints a credential from a server's config", async () => {
+      mockFetch.mockRejectedValue(new Error("offline"));
+
+      customServers.setCustomServers(SECRET_SERVERS);
+      customServers.startCustomServers();
+      // A stateful session makes teardown log the URL when its DELETE fails.
+      customServers.httpServers.remote.sessionId = "session";
+      customServers.deleteCustomServer("remote");
+      await vi.runAllTimersAsync();
+
+      expectNoSecrets();
+      // Still enough to tell which server a line is about.
+      const output = JSON.stringify(printed);
+      expect(output).toContain("https://mcp.example.com/mcp");
+      expect(output).toContain("MCP_TOKEN");
+    });
+
+    it("never prints a credential when the host cannot create the process", () => {
+      const servers = new CustomServers(
+        {
+          ...mockPlatform,
+          process: { createProcess: () => null, isAvailable: () => true },
+        } as unknown as PlatformAdapter,
+        mockEventBus as unknown as ChatEventBus
+      );
+
+      servers.setCustomServers(SECRET_SERVERS);
+      servers.startCustomServers();
+
+      expectNoSecrets();
     });
   });
 });

@@ -108,9 +108,21 @@ for await (const event of stream) {
     case "thread-title":
       console.log("Auto-titled:", event.title);
       break;
+    case "context-compacted":
+      // With `compaction.enabled` on the engine: the older turns were
+      // folded into event.message, now stored in the thread.
+      break;
   }
 }
 ```
+
+A long thread fills the model's context window eventually. `AIEngine`
+(unless given `compaction: { enabled: false }`) folds the older
+turns into a summary message before the round that would overflow — see
+[Automatic compaction](./core/services/ai-engine.md#automatic-compaction).
+A host that keeps its own history and calls `chat()` directly runs the
+same decision through
+[`compactHistory`](./core/actions/actions.md#compacthistory).
 
 See [`core/services/ai-engine.md`](./core/services/ai-engine.md)
 for the full input/output schema.
@@ -192,6 +204,29 @@ provider — natively, or through the text tool protocol for profiles with
 caller tool. A headless consumer that does not render the questions just
 doesn't send the tool; the widget drops it with `disableAskUserTool`.
 
+### Parallel tool calls
+
+By default every provider that has a switch is asked for one tool call
+per turn. `parallelToolCalls` releases it, so a model can call several
+tools at once (a sub-agent fanning out over a few lookups, say):
+
+```ts
+const ai = new AIEngine({ storage, toolsAdapter, parallelToolCalls: true });
+
+// The widget's in-process engine takes the same switch as a prop.
+<AIChatWidget parallelToolCalls /* … */ />
+```
+
+The engine settles the whole turn before the next provider round.
+Adapter-served tools that need no approval run side by side and are
+written back together; the calls that need you — tools from
+`actionArgs.tools`, system tools awaiting approval — surface as
+`tool-call-pending` one at a time, in the order the model emitted them,
+and each `approveToolCall` / `denyToolCall` either surfaces the next one
+or, once every call has a result, resumes the model. Nothing changes in
+how you handle the events. OpenAI (both APIs), Anthropic and Mistral
+honour the switch; Gemini always allows parallel calls.
+
 ### System (server-side) MCP tools
 
 `SystemToolsSource` is a built-in `ToolsAdapter` that connects to
@@ -245,6 +280,91 @@ the normal `setDisabled` flow.
 > `DEFAULT_TOOLS_ROUTES`: if your route layer binds every entry to a
 > controller handler, add a `listSystemTools` handler or startup will
 > fail on the missing route.
+
+### MCP protocol
+
+Both MCP clients, the server-side one behind `SystemToolsSource` and the
+widget's own for custom servers, follow the
+[2025-06-18 revision](https://modelcontextprotocol.io/specification/2025-06-18):
+
+- `initialize` asks for `2025-06-18` with no optional client
+  capabilities. A server may answer with `2025-03-26` or `2024-11-05`; a
+  server that refuses `initialize` or answers with any other revision is
+  dropped. `notifications/initialized` follows every successful
+  `initialize`.
+- Over Streamable HTTP every POST sends
+  `Accept: application/json, text/event-stream`, and every request after
+  `initialize` carries `MCP-Protocol-Version` with the negotiated
+  revision and, for a stateful server, `Mcp-Session-Id`. Responses are
+  read as JSON or as an SSE stream.
+- Request ids are unique within a session.
+
+### Live progress of a running tool
+
+A tool that works for a while (a sub-agent, a long MCP job) can report
+its progress, and the chat shows it under the tool card until the
+result arrives. Progress follows
+[MCP progress](https://modelcontextprotocol.io/specification/2025-06-18/basic/utilities/progress)
+end to end, with the names the MCP TypeScript SDK uses. It is off by
+default; switch it on where tools run:
+
+```ts
+// Tools the engine runs: adapter and system (server-side MCP) tools.
+const ai = new AIEngine({ storage, toolsAdapter, toolProgress: true });
+
+// Tools the widget runs itself: host tools and custom MCP servers. The
+// prop also switches the in-process engine on.
+<AIChatWidget toolProgress /* … */ />
+```
+
+While it is on, every call gets an `onprogress` callback (the SDK's
+`ProgressCallback`), which takes a `Progress`: the params of
+`notifications/progress` without the token.
+
+```ts
+interface Progress {
+  progress: number; // increases with each notification, may be fractional
+  total?: number; // when known
+  message?: string; // human-readable description of the current step
+}
+```
+
+Each source reports through it:
+
+- a `ToolsAdapter` reads `options.onprogress` in
+  `callTool(name, args, entityId, options)`;
+- a host tool reads it in `handler(args, options)`;
+- an MCP server (system or custom, HTTP or stdio) gets the request id as
+  `_meta.progressToken` with `tools/call` (ids are unique per call), and
+  its `notifications/progress` for that token are passed on as they
+  arrive; an HTTP response is read as a stream for that.
+
+```ts
+const adapter: ToolsAdapter = {
+  getTools: async () => ({ jobs: [reportTool] }),
+  async callTool(name, args, entityId, options) {
+    options?.onprogress?.({ progress: 1, total: 2, message: "Collecting the data" });
+    const data = await collect(args);
+    options?.onprogress?.({ progress: 2, total: 2, message: "Building the report" });
+    return build(data);
+  },
+};
+```
+
+A stdio call follows the MCP timeout rules: the 30-second wait restarts
+on each progress notification but never runs past 10 minutes in total,
+and a call that times out is cancelled with `notifications/cancelled`.
+
+The notifications travel on the pending tool-call part as
+`artifact: { progress: Progress[] }`, one entry per distinct `message`
+(a notification that repeats the last message, or has none, updates the
+numbers of the last entry), the newest 40 kept. The engine streams them
+as `message-delta` events, coalescing a burst into one; the widget
+patches its own message. A host that streams the events itself can set
+the same field. The card draws one step per entry and, when the tool
+gives a `total`, the share done on the current one. The progress is only
+for display: it never reaches the model, is not persisted, and is gone
+once the call has a `result`.
 
 ## Middleware
 
