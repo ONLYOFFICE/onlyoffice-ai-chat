@@ -612,6 +612,23 @@ describe("UserMessage", () => {
       );
     });
 
+    it("opens the clicked image in the viewer", () => {
+      mockMessageContent.current = [
+        { type: "text", text: "Look" },
+        {
+          type: "image",
+          image: "data:image/png;base64,abc",
+          name: "chart.png",
+        },
+      ];
+      renderInside();
+      expect(screen.queryByTestId("image-viewer")).toBeNull();
+      fireEvent.click(screen.getByTestId("user-message-image-button"));
+      const viewer = screen.getByTestId("image-viewer");
+      expect(viewer.getAttribute("data-src")).toBe("data:image/png;base64,abc");
+      expect(viewer.getAttribute("data-title")).toBe("chart.png");
+    });
+
     it("gives an image with no name no caption", () => {
       mockMessageContent.current = [
         { type: "text", text: "Look" },

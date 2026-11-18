@@ -175,6 +175,27 @@ export interface AIChatWidgetProps {
    */
   disableAskUserTool?: WidgetConfig["disableAskUserTool"];
   /**
+   * Show a chat picture full size in the host instead of the built-in
+   * viewer. See {@link WidgetConfig.onOpenImage}.
+   */
+  onOpenImage?: WidgetConfig["onOpenImage"];
+  /**
+   * Where a sent message shows its attachments: above the bubble (default)
+   * or inside it, under the text. See
+   * {@link WidgetConfig.userAttachmentsPlacement}.
+   */
+  userAttachmentsPlacement?: WidgetConfig["userAttachmentsPlacement"];
+  /**
+   * Host buttons in the footer of a generated image's card. See
+   * {@link WidgetConfig.generatedImageActions}.
+   */
+  generatedImageActions?: WidgetConfig["generatedImageActions"];
+  /**
+   * Replaces the built-in Download of a generated image's card. See
+   * {@link WidgetConfig.onDownloadGeneratedImage}.
+   */
+  onDownloadGeneratedImage?: WidgetConfig["onDownloadGeneratedImage"];
+  /**
    * Render the "Add model" form in a two-row (horizontal) layout
    * instead of the default single-column stack. Affects both the
    * Settings → AI Models page and the InitialSetup screen that the
@@ -436,6 +457,10 @@ export const AIChatWidget = React.forwardRef<
       modelSelectorArrowIcon,
       hideToolAllowAlways,
       disableAskUserTool,
+      onOpenImage,
+      userAttachmentsPlacement,
+      generatedImageActions,
+      onDownloadGeneratedImage,
       isAddModelCardHorizontal,
       onSettingsClick,
       isSettingsActive,
@@ -490,6 +515,10 @@ export const AIChatWidget = React.forwardRef<
         modelSelectorArrowIcon,
         hideToolAllowAlways,
         disableAskUserTool,
+        onOpenImage,
+        userAttachmentsPlacement,
+        generatedImageActions,
+        onDownloadGeneratedImage,
         isAddModelCardHorizontal,
         onSettingsClick,
         isSettingsActive,
@@ -535,6 +564,10 @@ export const AIChatWidget = React.forwardRef<
         modelSelectorArrowIcon,
         hideToolAllowAlways,
         disableAskUserTool,
+        onOpenImage,
+        userAttachmentsPlacement,
+        generatedImageActions,
+        onDownloadGeneratedImage,
         isAddModelCardHorizontal,
         onSettingsClick,
         isSettingsActive,

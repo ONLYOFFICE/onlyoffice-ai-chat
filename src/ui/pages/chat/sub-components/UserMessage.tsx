@@ -596,47 +596,77 @@ const useImageSrc = (item: ImageItem): string | null => {
 const INSIDE_FILE_CHIP_CLASS = "border bg-[var(--file-items-background-color)]";
 
 /**
+ * Opens an attached image full size on a click: in the host's window when
+ * it sets `WidgetConfig.onOpenImage`, else in the built-in viewer. `viewer`
+ * is that viewer, to render next to the picture.
+ */
+const useImageViewer = (src: string | null, title: string | undefined) => {
+  const [open, setOpen] = useState(false);
+  const openInHost = useHostImageViewer();
+  const openViewer = () => {
+    if (src && !openInHost({ src, title })) setOpen(true);
+  };
+  const viewer = src ? (
+    <ImageViewer src={src} title={title} open={open} onOpenChange={setOpen} />
+  ) : null;
+  return { openViewer, viewer };
+};
+
+/**
  * An image inside the bubble (`userAttachmentsPlacement: "inside"`): a
- * larger preview with its file name under it. The box keeps its size while
- * the picture loads, so the thread does not jump when it arrives.
+ * larger preview with its file name under it, opened full size on a click.
+ * The box keeps its size while the picture loads, so the thread does not
+ * jump when it arrives.
  */
 const ImageAttachment = ({ item }: { item: ImageItem }) => {
+  const { t } = useI18n();
   const src = useImageSrc(item);
+  const { openViewer, viewer } = useImageViewer(src, item.name);
   return (
-    <figure
-      data-testid="user-message-image-attachment"
-      className="m-0 flex max-w-full flex-col gap-[4px]"
-    >
-      {src ? (
-        <img
-          src={src}
-          alt={item.name ?? ""}
-          data-testid="user-message-image"
-          className="block h-auto max-h-[var(--chat-user-message-image-max-height,240px)] w-[var(--chat-user-message-image-width,240px)] max-w-full rounded-[6px] object-cover"
-        />
-      ) : (
-        <div
-          data-testid="user-message-image"
-          className="aspect-[8/5] w-[var(--chat-user-message-image-width,240px)] max-w-full rounded-[6px] bg-[var(--background-normal)]"
-        />
-      )}
-      {item.name ? (
-        <figcaption
-          data-testid="user-message-image-name"
-          className="max-w-[var(--chat-user-message-image-width,240px)] truncate text-fs-11 leading-[var(--lh-16)] text-[var(--text-tertiary)]"
-        >
-          {item.name}
-        </figcaption>
-      ) : null}
-    </figure>
+    <>
+      <figure
+        data-testid="user-message-image-attachment"
+        className="m-0 flex max-w-full flex-col gap-[4px]"
+      >
+        {src ? (
+          <button
+            type="button"
+            aria-label={item.name || t("ImagePreview")}
+            data-testid="user-message-image-button"
+            className="block w-fit max-w-full cursor-zoom-in overflow-hidden rounded-[6px] border-none bg-transparent p-0 outline-none"
+            onClick={openViewer}
+          >
+            <img
+              src={src}
+              alt={item.name ?? ""}
+              data-testid="user-message-image"
+              className="block h-auto max-h-[var(--chat-user-message-image-max-height,240px)] w-[var(--chat-user-message-image-width,240px)] max-w-full rounded-[6px] object-cover"
+            />
+          </button>
+        ) : (
+          <div
+            data-testid="user-message-image"
+            className="aspect-[8/5] w-[var(--chat-user-message-image-width,240px)] max-w-full rounded-[6px] bg-[var(--background-normal)]"
+          />
+        )}
+        {item.name ? (
+          <figcaption
+            data-testid="user-message-image-name"
+            className="max-w-[var(--chat-user-message-image-width,240px)] truncate text-fs-11 leading-[var(--lh-16)] text-[var(--text-tertiary)]"
+          >
+            {item.name}
+          </figcaption>
+        ) : null}
+      </figure>
+      {viewer}
+    </>
   );
 };
 
 const ImagePreview = ({ item }: { item: ImageItem }) => {
   const { t } = useI18n();
   const src = useImageSrc(item);
-  const [viewerOpen, setViewerOpen] = useState(false);
-  const openInHost = useHostImageViewer();
+  const { openViewer, viewer } = useImageViewer(src, item.name);
 
   if (!src) {
     return (
@@ -653,9 +683,7 @@ const ImagePreview = ({ item }: { item: ImageItem }) => {
         aria-label={item.name || t("ImagePreview")}
         data-testid="user-message-image-button"
         className="block h-[72px] w-[72px] shrink-0 cursor-zoom-in overflow-hidden rounded-[8px] border-none bg-transparent p-0 outline-none"
-        onClick={() => {
-          if (!openInHost({ src, title: item.name })) setViewerOpen(true);
-        }}
+        onClick={openViewer}
       >
         <img
           src={src}
@@ -664,12 +692,7 @@ const ImagePreview = ({ item }: { item: ImageItem }) => {
           className="block size-full object-cover"
         />
       </button>
-      <ImageViewer
-        src={src}
-        title={item.name}
-        open={viewerOpen}
-        onOpenChange={setViewerOpen}
-      />
+      {viewer}
     </>
   );
 };
