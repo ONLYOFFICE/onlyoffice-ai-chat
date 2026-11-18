@@ -165,6 +165,8 @@
   "QuestionSubmit": "Envia",
   "QuestionNext": "Següent",
   "QuestionPrevious": "Anterior",
+  "QuestionAnswered": "Les vostres respostes",
+  "QuestionDeclined": "Heu tancat les preguntes sense respondre",
   "AddKnowledgeContext": "Base de coneixement",
   "AddKnowledgeContextDescription": "Connecteu una sala de coneixement perquè la IA pugui cercar als seus fitxers i citar-los en respondre en aquest xat.",
   "DisconnectKnowledge": "Desconnectar la base de coneixement",

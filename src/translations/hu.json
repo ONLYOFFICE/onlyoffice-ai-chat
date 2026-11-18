@@ -165,6 +165,8 @@
   "QuestionSubmit": "Küldés",
   "QuestionNext": "Tovább",
   "QuestionPrevious": "Előző",
+  "QuestionAnswered": "Az Ön válaszai",
+  "QuestionDeclined": "Válasz nélkül bezárta a kérdéseket",
   "AddKnowledgeContext": "Tudásbázis",
   "AddKnowledgeContextDescription": "Csatlakoztasson egy tudásszobát, hogy az MI kereshessen a fájljai között és hivatkozhasson rájuk ebben a csevegésben.",
   "DisconnectKnowledge": "Tudásbázis leválasztása",

@@ -165,6 +165,8 @@
   "QuestionSubmit": "Изпрати",
   "QuestionNext": "Напред",
   "QuestionPrevious": "Назад",
+  "QuestionAnswered": "Вашите отговори",
+  "QuestionDeclined": "Затворихте въпросите, без да отговорите",
   "AddKnowledgeContext": "База знания",
   "AddKnowledgeContextDescription": "Свържете стая със знания, за да може ИИ да търси в нейните файлове и да ги цитира в отговорите в този чат.",
   "DisconnectKnowledge": "Прекъсване на базата знания",

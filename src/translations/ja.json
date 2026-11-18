@@ -165,6 +165,8 @@
   "QuestionSubmit": "送信",
   "QuestionNext": "次へ",
   "QuestionPrevious": "前へ",
+  "QuestionAnswered": "あなたの回答",
+  "QuestionDeclined": "回答せずに質問を閉じました",
   "AddKnowledgeContext": "ナレッジベース",
   "AddKnowledgeContextDescription": "ナレッジルームを接続すると、AI がそのファイルを検索し、このチャットの回答で引用できるようになります。",
   "DisconnectKnowledge": "ナレッジベースを切断",

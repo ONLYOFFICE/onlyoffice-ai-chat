@@ -165,6 +165,8 @@
   "QuestionSubmit": "Dërgo",
   "QuestionNext": "Para",
   "QuestionPrevious": "Prapa",
+  "QuestionAnswered": "Përgjigjet tuaja",
+  "QuestionDeclined": "I mbyllët pyetjet pa u përgjigjur",
   "AddKnowledgeContext": "Baza e njohurive",
   "AddKnowledgeContextDescription": "Lidhni një dhomë njohurish që IA të mund të kërkojë në skedarët e saj dhe t'i citojë ato në përgjigjet e kësaj bisede.",
   "DisconnectKnowledge": "Shkëput bazën e njohurive",

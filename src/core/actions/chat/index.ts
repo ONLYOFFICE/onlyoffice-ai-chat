@@ -6,7 +6,10 @@ import type { ActionArgs } from "../types";
 import { isFallbackProfile, streamWithTextProtocol } from "./fallback-tools";
 import { systemPrompt } from "./prompt";
 import { appendServerInstructions } from "./server-instructions";
-import { appendAskUserSection } from "./ask-user-prompt";
+import {
+  appendAskUserSection,
+  withoutLoneAskUserTool,
+} from "./ask-user-prompt";
 
 /**
  * Streaming chat action — yields every delta as the provider produces it.
@@ -21,20 +24,18 @@ import { appendAskUserSection } from "./ask-user-prompt";
 export async function* chat(
   args: ActionArgs
 ): AsyncGenerator<SendMessageResult> {
+  const tools = withoutLoneAskUserTool(args.profile, args.tools);
   // Server notes go after the host's own override, so an override that
   // says "always answer in French" still has the last word over whatever
   // a registered MCP server decided to put in its `instructions`.
   const baseSystem = appendServerInstructions(
-    appendAskUserSection(
-      resolveSystemPrompt(systemPrompt, args.prompt),
-      args.tools
-    ),
+    appendAskUserSection(resolveSystemPrompt(systemPrompt, args.prompt), tools),
     args.toolInstructions,
-    args.tools
+    tools
   );
 
-  if (isFallbackProfile(args.profile) && (args.tools?.length ?? 0) > 0) {
-    yield* streamWithTextProtocol(args, baseSystem);
+  if (isFallbackProfile(args.profile) && (tools?.length ?? 0) > 0) {
+    yield* streamWithTextProtocol({ ...args, tools }, baseSystem);
     return;
   }
 
@@ -43,7 +44,7 @@ export async function* chat(
     messages: args.messages,
     model: args.profile.modelId,
     systemPrompt: baseSystem,
-    tools: args.tools ? augmentToolsWithIntent(args.tools) : args.tools,
+    tools: tools ? augmentToolsWithIntent(tools) : tools,
     parallelToolCalls: args.parallelToolCalls,
     withReasoning: args.isReasoning,
     reasoningLevel: args.reasoningLevel,

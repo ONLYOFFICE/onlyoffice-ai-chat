@@ -165,6 +165,8 @@
   "QuestionSubmit": "Надіслати",
   "QuestionNext": "Далі",
   "QuestionPrevious": "Назад",
+  "QuestionAnswered": "Ваші відповіді",
+  "QuestionDeclined": "Ви закрили запитання, не відповівши",
   "AddKnowledgeContext": "База знань",
   "AddKnowledgeContextDescription": "Підключіть кімнату знань, щоб ШІ міг шукати в її файлах і посилатися на них у відповідях цього чату.",
   "DisconnectKnowledge": "Відключити базу знань",

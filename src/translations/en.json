@@ -165,6 +165,8 @@
   "QuestionSubmit": "Submit",
   "QuestionNext": "Next",
   "QuestionPrevious": "Back",
+  "QuestionAnswered": "Your answers",
+  "QuestionDeclined": "You closed the questions without answering",
   "AddKnowledgeContext": "Knowledge base",
   "AddKnowledgeContextDescription": "Connect a knowledge room so the AI can search its files and cite them when answering in this chat.",
   "DisconnectKnowledge": "Disconnect knowledge base",

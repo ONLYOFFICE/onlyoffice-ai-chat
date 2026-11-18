@@ -165,6 +165,8 @@
   "QuestionSubmit": "Отправить",
   "QuestionNext": "Далее",
   "QuestionPrevious": "Назад",
+  "QuestionAnswered": "Ваши ответы",
+  "QuestionDeclined": "Вы закрыли вопросы, не ответив",
   "AddKnowledgeContext": "База знаний",
   "AddKnowledgeContextDescription": "Подключите комнату знаний, чтобы ИИ мог искать по её файлам и ссылаться на них в ответах этого чата.",
   "DisconnectKnowledge": "Отключить базу знаний",

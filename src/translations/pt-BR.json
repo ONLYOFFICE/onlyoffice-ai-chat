@@ -165,6 +165,8 @@
   "QuestionSubmit": "Enviar",
   "QuestionNext": "Próximo",
   "QuestionPrevious": "Anterior",
+  "QuestionAnswered": "Suas respostas",
+  "QuestionDeclined": "Você fechou as perguntas sem responder",
   "AddKnowledgeContext": "Base de conhecimento",
   "AddKnowledgeContextDescription": "Conecte uma sala de conhecimento para que a IA possa pesquisar seus arquivos e citá-los ao responder neste chat.",
   "DisconnectKnowledge": "Desconectar base de conhecimento",

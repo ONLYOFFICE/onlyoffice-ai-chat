@@ -165,6 +165,8 @@
   "QuestionSubmit": "Skicka",
   "QuestionNext": "Nästa",
   "QuestionPrevious": "Föregående",
+  "QuestionAnswered": "Dina svar",
+  "QuestionDeclined": "Du stängde frågorna utan att svara",
   "AddKnowledgeContext": "Kunskapsbas",
   "AddKnowledgeContextDescription": "Anslut ett kunskapsrum så att AI kan söka i dess filer och citera dem i svaren i den här chatten.",
   "DisconnectKnowledge": "Koppla från kunskapsbas",

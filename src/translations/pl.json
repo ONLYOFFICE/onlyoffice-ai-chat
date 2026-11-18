@@ -165,6 +165,8 @@
   "QuestionSubmit": "Wyślij",
   "QuestionNext": "Dalej",
   "QuestionPrevious": "Wstecz",
+  "QuestionAnswered": "Twoje odpowiedzi",
+  "QuestionDeclined": "Zamknięto pytania bez odpowiedzi",
   "AddKnowledgeContext": "Baza wiedzy",
   "AddKnowledgeContextDescription": "Podłącz pokój wiedzy, aby AI mogła przeszukiwać jego pliki i cytować je w odpowiedziach na tym czacie.",
   "DisconnectKnowledge": "Odłącz bazę wiedzy",

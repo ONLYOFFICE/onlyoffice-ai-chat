@@ -165,6 +165,8 @@
   "QuestionSubmit": "Send",
   "QuestionNext": "Næste",
   "QuestionPrevious": "Forrige",
+  "QuestionAnswered": "Dine svar",
+  "QuestionDeclined": "Du lukkede spørgsmålene uden at svare",
   "AddKnowledgeContext": "Vidensbase",
   "AddKnowledgeContextDescription": "Tilslut et vidensrum, så AI kan søge i dets filer og citere dem i svarene i denne chat.",
   "DisconnectKnowledge": "Afbryd vidensbase",

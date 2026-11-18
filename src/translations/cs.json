@@ -165,6 +165,8 @@
   "QuestionSubmit": "Odeslat",
   "QuestionNext": "Další",
   "QuestionPrevious": "Předchozí",
+  "QuestionAnswered": "Vaše odpovědi",
+  "QuestionDeclined": "Otázky jste zavřeli bez odpovědi",
   "AddKnowledgeContext": "Znalostní báze",
   "AddKnowledgeContextDescription": "Připojte znalostní místnost, aby AI mohla prohledávat její soubory a citovat je v odpovědích v tomto chatu.",
   "DisconnectKnowledge": "Odpojit znalostní bázi",

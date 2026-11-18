@@ -165,6 +165,8 @@
   "QuestionSubmit": "提交",
   "QuestionNext": "下一步",
   "QuestionPrevious": "上一步",
+  "QuestionAnswered": "您的回答",
+  "QuestionDeclined": "您未回答就关闭了问题",
   "AddKnowledgeContext": "知识库",
   "AddKnowledgeContextDescription": "连接知识房间，让 AI 能搜索其中的文件并在此聊天的回答中引用。",
   "DisconnectKnowledge": "断开知识库连接",

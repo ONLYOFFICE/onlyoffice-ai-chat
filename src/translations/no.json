@@ -165,6 +165,8 @@
   "QuestionSubmit": "Send",
   "QuestionNext": "Neste",
   "QuestionPrevious": "Forrige",
+  "QuestionAnswered": "Dine svar",
+  "QuestionDeclined": "Du lukket spørsmålene uten å svare",
   "AddKnowledgeContext": "Kunnskapsbase",
   "AddKnowledgeContextDescription": "Koble til et kunnskapsrom slik at AI kan søke i filene og sitere dem i svarene i denne chatten.",
   "DisconnectKnowledge": "Koble fra kunnskapsbase",

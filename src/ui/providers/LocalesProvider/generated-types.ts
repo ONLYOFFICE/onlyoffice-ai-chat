@@ -145,6 +145,8 @@ export type TranslationKey =
   | "PromptText"
   | "Prompts"
   | "Provider"
+  | "QuestionAnswered"
+  | "QuestionDeclined"
   | "QuestionNext"
   | "QuestionOther"
   | "QuestionOtherAnswer"

@@ -165,6 +165,8 @@
   "QuestionSubmit": "Verzenden",
   "QuestionNext": "Volgende",
   "QuestionPrevious": "Vorige",
+  "QuestionAnswered": "Uw antwoorden",
+  "QuestionDeclined": "U hebt de vragen gesloten zonder te antwoorden",
   "AddKnowledgeContext": "Kennisbank",
   "AddKnowledgeContextDescription": "Verbind een kennisruimte zodat de AI in de bestanden kan zoeken en ze kan citeren in de antwoorden van deze chat.",
   "DisconnectKnowledge": "Kennisbank loskoppelen",

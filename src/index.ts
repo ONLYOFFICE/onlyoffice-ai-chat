@@ -326,13 +326,18 @@ export {
 // ---------------------------------------------------------------------------
 
 export {
+  ASK_USER_MAX_OPTIONS,
   ASK_USER_MAX_QUESTIONS,
   ASK_USER_TOOL,
   ASK_USER_TOOL_DEFINITION,
+  askUserCallProblem,
+  buildAskUserErrorResult,
   buildAskUserResult,
+  isAskUserSkipped,
   isAskUserTool,
   readAskUserQuestions,
   readAskUserQuestionsFromCall,
+  readAskUserResult,
   type AskUserAnswer,
   type AskUserAnswers,
   type AskUserOption,
@@ -387,6 +392,7 @@ export type {
   MessageStoreState,
   Page,
   PendingAttachmentInput,
+  PendingQuestion,
   ProfilesStoreState,
   PromptsStoreState,
   RouterStoreState,
@@ -401,7 +407,13 @@ export type {
   TPendingAttachment,
 } from "./ui/store";
 export { FOLDER_CONTEXTS_LIMIT } from "./ui/store/create-clouds-store";
-export { createStores, StoresProvider, useStores } from "./ui/store";
+export {
+  createStores,
+  messageViewOf,
+  selectPendingQuestion,
+  StoresProvider,
+  useStores,
+} from "./ui/store";
 
 // ---------------------------------------------------------------------------
 // Tools

@@ -1,5 +1,7 @@
+import type { ActionArgs } from "../types";
 import { ASK_USER_TOOL, isAskUserTool } from "../../../shared/ask-user";
 import type { TMCPItem } from "../../../shared/mcp-item";
+import { isFallbackProfile } from "./fallback-tools";
 
 /**
  * System-prompt section that makes the model ask through the tool rather
@@ -7,14 +9,39 @@ import type { TMCPItem } from "../../../shared/mcp-item";
  * ("if the intent is ambiguous, respond conversationally") and to models'
  * habit of listing questions in the reply, so the rule is stated where the
  * model weighs its behaviour, not only where it reads the tool schema.
+ * It covers questions the model needs answered before it can act. Small
+ * talk and a closing "anything else?" are not blocking questions, so they
+ * stay out of the tool.
  *
  * @see appendAskUserSection
  */
 export const ASK_USER_PROMPT_SECTION = `## Clarifying questions
-You have the ${ASK_USER_TOOL} tool, and it is the only way to ask the user something.
-Whenever you need information or a decision from the user before you can do what they asked — for example what kind of document to create, its topic, audience or length, which file to work with, or whether to edit the original or work on a copy — call ${ASK_USER_TOOL} instead of writing the questions in your reply. This applies even when the request is ambiguous; ambiguity is exactly when to use it.
-Put all the questions you need into one call, each with concrete answer options. Never list questions for the user in plain text and never end your reply with a question you could ask through the tool.
-Do not ask when the request is already clear enough to act on, or when the user told you to decide yourself — then just proceed.`;
+You have the ${ASK_USER_TOOL} tool for questions you need answered before you can do what the user asked — for example what kind of document to create, its topic, audience or length, which file to work with, or whether to edit the original or work on a copy.
+When the request is ambiguous in a way that changes what you would do, call ${ASK_USER_TOOL} rather than listing those questions in your reply. Put all of them into one call, each with concrete answer options.
+Do not ask when the request is already clear enough to act on, when you can decide or look it up yourself, or when the user told you to decide — then just proceed.
+If the user closes the questions without answering, do not guess: stop and wait for their next message.`;
+
+/**
+ * Drop the `ask_user_question` tool from a round of a model without
+ * native tool calling when it is the round's only tool. On such a model
+ * every tool runs through the text tool protocol, which is not worth
+ * switching a plain chat round onto for this one tool. When other tools
+ * already need the protocol, the question tool stays with them.
+ *
+ * @param profile - The round's profile.
+ * @param tools - Tools offered to the model this round.
+ * @returns `tools` unchanged, or `undefined` when only the question tool
+ *   was offered to a model without native tool calling.
+ */
+export function withoutLoneAskUserTool(
+  profile: ActionArgs["profile"],
+  tools: TMCPItem[] | undefined
+): TMCPItem[] | undefined {
+  if (!tools || tools.length === 0 || !isFallbackProfile(profile)) {
+    return tools;
+  }
+  return tools.every((tool) => isAskUserTool(tool.name)) ? undefined : tools;
+}
 
 /**
  * Append the clarifying-questions rule to a system prompt when the round

@@ -165,6 +165,8 @@
   "QuestionSubmit": "Υποβολή",
   "QuestionNext": "Επόμενο",
   "QuestionPrevious": "Προηγούμενο",
+  "QuestionAnswered": "Οι απαντήσεις σας",
+  "QuestionDeclined": "Κλείσατε τις ερωτήσεις χωρίς να απαντήσετε",
   "AddKnowledgeContext": "Βάση γνώσης",
   "AddKnowledgeContextDescription": "Συνδέστε ένα δωμάτιο γνώσης ώστε η ΤΝ να αναζητά στα αρχεία του και να τα παραθέτει στις απαντήσεις αυτής της συνομιλίας.",
   "DisconnectKnowledge": "Αποσύνδεση βάσης γνώσης",

@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  ASK_USER_MAX_OPTIONS,
   ASK_USER_MAX_QUESTIONS,
   ASK_USER_TOOL_DEFINITION,
+  askUserCallProblem,
+  buildAskUserErrorResult,
   buildAskUserResult,
+  isAskUserSkipped,
   isAskUserTool,
   readAskUserQuestions,
   readAskUserQuestionsFromCall,
+  readAskUserResult,
 } from "../ask-user";
 import { augmentToolWithIntent } from "../tool-intent";
 
@@ -77,11 +82,18 @@ describe("readAskUserQuestions", () => {
     ]);
   });
 
-  it(`keeps at most ${ASK_USER_MAX_QUESTIONS} questions`, () => {
+  it("reads every question, leaving the limits to askUserCallProblem", () => {
     const questions = Array.from({ length: 6 }, (_, i) => `Q${i}?`);
-    expect(readAskUserQuestions({ questions })).toHaveLength(
-      ASK_USER_MAX_QUESTIONS
-    );
+    expect(readAskUserQuestions({ questions })).toHaveLength(6);
+  });
+
+  it("keeps the first of options with the same label", () => {
+    expect(
+      readAskUserQuestions({
+        question: "Copy?",
+        options: [{ label: "Yes", description: "first" }, " Yes ", "No"],
+      })?.[0].options
+    ).toEqual([{ label: "Yes", description: "first" }, { label: "No" }]);
   });
 
   it("rejects a call without any question text", () => {
@@ -125,6 +137,75 @@ describe("buildAskUserResult", () => {
     expect(buildAskUserResult(questions, [["  "], []])).toMatchObject({
       skipped: true,
     });
+    expect(isAskUserSkipped(buildAskUserResult(questions, null))).toBe(true);
+    expect(isAskUserSkipped(buildAskUserResult(questions, [["a"], []]))).toBe(
+      false
+    );
+  });
+
+  it("tells the model to wait, without banning the tool for the thread", () => {
+    const result = buildAskUserResult(questions, null);
+    const note = "note" in result ? result.note : "";
+    expect(note).toMatch(/wait for the user's next message/);
+    expect(note).not.toMatch(/ask them again/i);
+  });
+});
+
+describe("askUserCallProblem", () => {
+  const q = (options = 2) => ({
+    question: "Q?",
+    options: Array.from({ length: options }, (_, i) => ({ label: `o${i}` })),
+    multiSelect: false,
+  });
+
+  it("accepts 1 to the maximum of questions with up to the maximum of options", () => {
+    expect(askUserCallProblem([q(0)])).toBeUndefined();
+    expect(
+      askUserCallProblem(
+        Array.from({ length: ASK_USER_MAX_QUESTIONS }, () =>
+          q(ASK_USER_MAX_OPTIONS)
+        )
+      )
+    ).toBeUndefined();
+  });
+
+  it("rejects no question, too many questions and too many options", () => {
+    expect(askUserCallProblem(undefined)).toMatch(/no question/);
+    expect(askUserCallProblem([])).toMatch(/no question/);
+    expect(
+      askUserCallProblem(
+        Array.from({ length: ASK_USER_MAX_QUESTIONS + 1 }, () => q())
+      )
+    ).toMatch(/at most 4/);
+    expect(askUserCallProblem([q(ASK_USER_MAX_OPTIONS + 1)])).toMatch(
+      /"Q\?" has 5 options/
+    );
+  });
+
+  it("wraps the problem into an error result", () => {
+    expect(buildAskUserErrorResult("Too many.")).toEqual({
+      error: "The questions were not shown to the user. Too many.",
+    });
+  });
+});
+
+describe("readAskUserResult", () => {
+  it("reads each result shape, as an object or as JSON text", () => {
+    const answers = { answers: [{ question: "Q?", answer: ["A", 1] }] };
+    expect(readAskUserResult(answers)).toEqual({
+      answers: [{ question: "Q?", answer: ["A"] }],
+    });
+    expect(readAskUserResult(JSON.stringify({ skipped: true }))).toEqual({
+      skipped: true,
+      note: "",
+    });
+    expect(readAskUserResult({ error: "x" })).toEqual({ error: "x" });
+  });
+
+  it("reads nothing from a missing or foreign result", () => {
+    expect(readAskUserResult(undefined)).toBeUndefined();
+    expect(readAskUserResult("not json")).toBeUndefined();
+    expect(readAskUserResult({ cancelled: true })).toBeUndefined();
   });
 });
 

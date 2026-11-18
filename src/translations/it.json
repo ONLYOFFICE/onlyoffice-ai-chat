@@ -165,6 +165,8 @@
   "QuestionSubmit": "Invia",
   "QuestionNext": "Avanti",
   "QuestionPrevious": "Indietro",
+  "QuestionAnswered": "Le tue risposte",
+  "QuestionDeclined": "Hai chiuso le domande senza rispondere",
   "AddKnowledgeContext": "Base di conoscenza",
   "AddKnowledgeContextDescription": "Collega una stanza di conoscenza per consentire all'IA di cercare nei suoi file e citarli nelle risposte di questa chat.",
   "DisconnectKnowledge": "Disconnetti base di conoscenza",

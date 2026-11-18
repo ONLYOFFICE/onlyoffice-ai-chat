@@ -165,6 +165,8 @@
   "QuestionSubmit": "Адправіць",
   "QuestionNext": "Далей",
   "QuestionPrevious": "Назад",
+  "QuestionAnswered": "Вашыя адказы",
+  "QuestionDeclined": "Вы закрылі пытанні, не адказаўшы",
   "AddKnowledgeContext": "База ведаў",
   "AddKnowledgeContextDescription": "Падключыце пакой ведаў, каб ШІ мог шукаць у яго файлах і спасылацца на іх у адказах гэтага чата.",
   "DisconnectKnowledge": "Адключыць базу ведаў",

@@ -165,6 +165,8 @@
   "QuestionSubmit": "Trimite",
   "QuestionNext": "Înainte",
   "QuestionPrevious": "Înapoi",
+  "QuestionAnswered": "Răspunsurile dvs.",
+  "QuestionDeclined": "Ați închis întrebările fără să răspundeți",
   "AddKnowledgeContext": "Bază de cunoștințe",
   "AddKnowledgeContextDescription": "Conectați o cameră de cunoștințe pentru ca IA să poată căuta în fișierele ei și să le citeze în răspunsurile din acest chat.",
   "DisconnectKnowledge": "Deconectați baza de cunoștințe",

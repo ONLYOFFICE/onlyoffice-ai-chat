@@ -165,6 +165,8 @@
   "QuestionSubmit": "Pošlji",
   "QuestionNext": "Naprej",
   "QuestionPrevious": "Nazaj",
+  "QuestionAnswered": "Vaši odgovori",
+  "QuestionDeclined": "Vprašanja ste zaprli brez odgovora",
   "AddKnowledgeContext": "Baza znanja",
   "AddKnowledgeContextDescription": "Povežite sobo znanja, da lahko UI išče po njenih datotekah in jih navaja v odgovorih v tem klepetu.",
   "DisconnectKnowledge": "Odklopi bazo znanja",

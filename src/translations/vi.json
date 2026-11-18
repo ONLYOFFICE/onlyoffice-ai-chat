@@ -165,6 +165,8 @@
   "QuestionSubmit": "Gửi",
   "QuestionNext": "Tiếp",
   "QuestionPrevious": "Trước",
+  "QuestionAnswered": "Câu trả lời của bạn",
+  "QuestionDeclined": "Bạn đã đóng câu hỏi mà không trả lời",
   "AddKnowledgeContext": "Cơ sở tri thức",
   "AddKnowledgeContextDescription": "Kết nối phòng tri thức để AI có thể tìm kiếm trong các tệp của phòng và trích dẫn chúng khi trả lời trong cuộc trò chuyện này.",
   "DisconnectKnowledge": "Ngắt kết nối cơ sở tri thức",

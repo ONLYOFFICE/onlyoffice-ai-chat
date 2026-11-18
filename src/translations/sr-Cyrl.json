@@ -165,6 +165,8 @@
   "QuestionSubmit": "Пошаљи",
   "QuestionNext": "Даље",
   "QuestionPrevious": "Назад",
+  "QuestionAnswered": "Ваши одговори",
+  "QuestionDeclined": "Затворили сте питања без одговора",
   "AddKnowledgeContext": "База знања",
   "AddKnowledgeContextDescription": "Повежите собу знања како би ВИ могла да претражује њене датотеке и да их цитира у одговорима у овом ћаскању.",
   "DisconnectKnowledge": "Искључи базу знања",

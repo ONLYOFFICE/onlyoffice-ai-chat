@@ -4,7 +4,12 @@ import { render, screen, fireEvent } from "@testing-library/react";
 
 const { serversState, messageState } = vi.hoisted(() => ({
   serversState: { pendingQuestion: undefined as unknown },
-  messageState: { _currentThreadId: "t1" as string | null },
+  messageState: {
+    _currentThreadId: "t1" as string | null,
+    isStreamRunning: false,
+    isRequestRunning: false,
+    messages: [] as unknown[],
+  },
 }));
 
 vi.mock("../../../store/context", () => ({
@@ -20,7 +25,8 @@ vi.mock("../../icon", () => ({
   Icon: ({ name }: { name: string }) => <span data-testid={`icon-${name}`} />,
 }));
 
-import { AskUserQuestionPanel, useIsAskingUser } from "..";
+import type { ComponentProps } from "react";
+import { AskUserQuestionCall, AskUserQuestionPanel, useIsAskingUser } from "..";
 import { AskUserAnswerContext } from "../context";
 import { readAskUserQuestionsFromCall } from "../../../../shared/ask-user";
 import type { AskUserAnswers } from "../../../../shared/ask-user";
@@ -83,7 +89,12 @@ const questionText = () =>
 beforeEach(() => {
   serversState.pendingQuestion = undefined;
   messageState._currentThreadId = "t1";
+  messageState.isStreamRunning = false;
+  messageState.isRequestRunning = false;
+  messageState.messages = [];
 });
+
+type ToolCallProps = ComponentProps<typeof AskUserQuestionCall>;
 
 const button = (testId: string) =>
   screen.getByTestId(testId) as HTMLButtonElement;
@@ -105,9 +116,7 @@ describe("AskUserQuestionPanel", () => {
     expect(submit.textContent).toBe("QuestionSubmit");
     expect(submit.disabled).toBe(true);
 
-    fireEvent.click(
-      screen.getByText("Edit the original: Changes the file in place")
-    );
+    fireEvent.click(screen.getByText("Edit the original"));
     fireEvent.click(screen.getByText("Work on a copy"));
     expect(checkedLabels()).toEqual(["Work on a copy"]);
     expect(answer).not.toHaveBeenCalled();
@@ -267,6 +276,159 @@ describe("AskUserQuestionPanel", () => {
     serversState.pendingQuestion = pendingFor("c1", [COPY_QUESTION]);
     render(<AskUserQuestionPanel />);
     expect(screen.queryByTestId("ask-user-question-panel")).toBeNull();
+  });
+
+  it("puts an option's description on its own line under the label", () => {
+    renderPanel([COPY_QUESTION]);
+    const [first] = screen.getAllByRole("radio");
+    expect(first.firstElementChild?.textContent).toBe("Edit the original");
+    expect(
+      screen.getByTestId("ask-user-question-option-description").textContent
+    ).toBe("Changes the file in place");
+  });
+
+  it("closes on Escape", () => {
+    const answer = renderPanel(DOCUMENT_QUESTIONS);
+    fireEvent.keyDown(screen.getByText("Report"), { key: "Escape" });
+    expect(answer).toHaveBeenCalledWith(null);
+  });
+
+  it("moves the focus between the rows with the arrow keys", () => {
+    renderPanel([COPY_QUESTION]);
+    const rows = screen.getAllByRole("radio");
+    // The panel takes the focus from the composer it replaces.
+    expect(document.activeElement).toBe(rows[0]);
+    expect(rows.map((r) => r.tabIndex)).toEqual([0, -1, -1]);
+    fireEvent.keyDown(rows[0], { key: "ArrowDown" });
+    expect(document.activeElement).toBe(rows[1]);
+    fireEvent.keyDown(rows[1], { key: "ArrowUp" });
+    fireEvent.keyDown(rows[0], { key: "ArrowUp" });
+    expect(document.activeElement).toBe(rows[2]);
+  });
+
+  it("picks the n-th row with a digit key, the last being Other", () => {
+    const answer = renderPanel([COPY_QUESTION]);
+    const panel = screen.getByTestId("ask-user-question-panel");
+    fireEvent.keyDown(panel, { key: "2" });
+    expect(checkedLabels()).toEqual(["Work on a copy"]);
+    fireEvent.keyDown(panel, { key: "3" });
+    const field = screen.getByTestId("ask-user-question-other");
+    // A digit typed into the field is text, not a pick.
+    fireEvent.keyDown(field, { key: "1" });
+    expect(screen.getByTestId("ask-user-question-other")).toBe(field);
+    fireEvent.keyDown(panel, { key: "9" });
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it("does not submit on the Enter that confirms an input method's text", () => {
+    const answer = renderPanel([COPY_QUESTION]);
+    fireEvent.click(screen.getByTestId("ask-user-question-other-option"));
+    const field = screen.getByTestId("ask-user-question-other");
+    fireEvent.change(field, { target: { value: "写一份报告" } });
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(field, { key: "Enter", keyCode: 229 });
+    expect(answer).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(answer).toHaveBeenCalledWith([["写一份报告"]]);
+  });
+
+  describe("a call restored from the thread", () => {
+    const lastMessage = (questions: unknown[], result?: unknown) => ({
+      id: "m9",
+      role: "assistant",
+      content: [
+        { type: "text", text: "A couple of questions first." },
+        {
+          type: "tool-call",
+          toolCallId: "c9",
+          toolName: "ask_user_question",
+          args: { questions },
+          ...(result === undefined ? {} : { result }),
+        },
+      ],
+    });
+
+    const renderRestored = () =>
+      render(
+        <AskUserAnswerContext.Provider value={vi.fn()}>
+          <AskUserQuestionPanel />
+        </AskUserAnswerContext.Provider>
+      );
+
+    it("is asked when the newest message waits on it", () => {
+      // No live call in the store: a reload, or a round that lost the
+      // screen to another thread.
+      messageState.messages = [lastMessage([COPY_QUESTION])];
+      renderRestored();
+      expect(questionText()).toBe(COPY_QUESTION.question);
+    });
+
+    it("is not asked once it has a result, while a round runs, or when it cannot be shown", () => {
+      messageState.messages = [
+        lastMessage([COPY_QUESTION], { skipped: true, note: "" }),
+      ];
+      renderRestored();
+      expect(screen.queryByTestId("ask-user-question-panel")).toBeNull();
+
+      document.body.innerHTML = "";
+      messageState.messages = [lastMessage([COPY_QUESTION])];
+      messageState.isStreamRunning = true;
+      renderRestored();
+      expect(screen.queryByTestId("ask-user-question-panel")).toBeNull();
+
+      document.body.innerHTML = "";
+      messageState.isStreamRunning = false;
+      messageState.messages = [
+        lastMessage(Array.from({ length: 5 }, (_, i) => `Q${i}?`)),
+      ];
+      renderRestored();
+      expect(screen.queryByTestId("ask-user-question-panel")).toBeNull();
+    });
+  });
+});
+
+describe("AskUserQuestionCall", () => {
+  const renderCall = (result: unknown) =>
+    render(
+      <AskUserQuestionCall
+        {...({
+          toolName: "ask_user_question",
+          toolCallId: "c1",
+          args: {},
+          argsText: "",
+          result,
+        } as unknown as ToolCallProps)}
+      />
+    );
+
+  it("draws nothing while the call waits or after an error result", () => {
+    renderCall(undefined);
+    renderCall({ error: "The call carried no question." });
+    expect(screen.queryByTestId("ask-user-question-summary")).toBeNull();
+  });
+
+  it("draws each answered question with the user's choice", () => {
+    renderCall(
+      JSON.stringify({
+        answers: [
+          { question: "Which document?", answer: ["Report"] },
+          { question: "Which sections?", answer: ["Intro", "Glossary"] },
+        ],
+      })
+    );
+    expect(screen.getByText("QuestionAnswered")).toBeTruthy();
+    expect(
+      screen
+        .getAllByTestId("ask-user-question-summary-answer")
+        .map((n) => n.textContent)
+    ).toEqual(["Report", "Intro, Glossary"]);
+  });
+
+  it("leaves a note when the user closed the questions", () => {
+    renderCall({ skipped: true, note: "…" });
+    expect(screen.getByTestId("ask-user-question-summary").textContent).toBe(
+      "QuestionDeclined"
+    );
   });
 });
 

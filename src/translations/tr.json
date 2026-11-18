@@ -165,6 +165,8 @@
   "QuestionSubmit": "Gönder",
   "QuestionNext": "İleri",
   "QuestionPrevious": "Geri",
+  "QuestionAnswered": "Yanıtlarınız",
+  "QuestionDeclined": "Soruları yanıtlamadan kapattınız",
   "AddKnowledgeContext": "Bilgi tabanı",
   "AddKnowledgeContextDescription": "Yapay zekânın dosyalarında arama yapıp bu sohbetteki yanıtlarda alıntı yapabilmesi için bir bilgi odası bağlayın.",
   "DisconnectKnowledge": "Bilgi tabanı bağlantısını kes",

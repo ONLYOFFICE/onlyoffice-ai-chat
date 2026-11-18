@@ -165,6 +165,8 @@
   "QuestionSubmit": "Pošalji",
   "QuestionNext": "Dalje",
   "QuestionPrevious": "Prethodno",
+  "QuestionAnswered": "Vaši odgovori",
+  "QuestionDeclined": "Zatvorili ste pitanja bez odgovora",
   "AddKnowledgeContext": "Baza znanja",
   "AddKnowledgeContextDescription": "Povežite sobu znanja kako bi AI mogao pretraživati njezine datoteke i citirati ih u odgovorima u ovom razgovoru.",
   "DisconnectKnowledge": "Odspoji bazu znanja",

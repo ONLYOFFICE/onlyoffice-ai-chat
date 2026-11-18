@@ -165,6 +165,8 @@
   "QuestionSubmit": "Senden",
   "QuestionNext": "Weiter",
   "QuestionPrevious": "Zurück",
+  "QuestionAnswered": "Ihre Antworten",
+  "QuestionDeclined": "Sie haben die Fragen ohne Antwort geschlossen",
   "AddKnowledgeContext": "Wissensdatenbank",
   "AddKnowledgeContextDescription": "Verbinden Sie einen Wissensraum, damit die KI seine Dateien durchsuchen und in diesem Chat zitieren kann.",
   "DisconnectKnowledge": "Wissensdatenbank trennen",

@@ -165,6 +165,8 @@
   "QuestionSubmit": "Lähetä",
   "QuestionNext": "Seuraava",
   "QuestionPrevious": "Edellinen",
+  "QuestionAnswered": "Vastauksesi",
+  "QuestionDeclined": "Suljit kysymykset vastaamatta",
   "AddKnowledgeContext": "Tietopankki",
   "AddKnowledgeContextDescription": "Yhdistä tietohuone, jotta tekoäly voi hakea sen tiedostoista ja viitata niihin vastatessaan tässä keskustelussa.",
   "DisconnectKnowledge": "Irrota tietopankki",

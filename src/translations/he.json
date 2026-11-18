@@ -165,6 +165,8 @@
   "QuestionSubmit": "שליחה",
   "QuestionNext": "הבא",
   "QuestionPrevious": "הקודם",
+  "QuestionAnswered": "התשובות שלך",
+  "QuestionDeclined": "סגרת את השאלות בלי לענות",
   "AddKnowledgeContext": "מאגר ידע",
   "AddKnowledgeContextDescription": "חברו חדר ידע כדי שהבינה המלאכותית תוכל לחפש בקבצים שלו ולצטט אותם בתשובות בצ'אט הזה.",
   "DisconnectKnowledge": "ניתוק מאגר הידע",

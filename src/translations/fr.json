@@ -165,6 +165,8 @@
   "QuestionSubmit": "Envoyer",
   "QuestionNext": "Suivant",
   "QuestionPrevious": "Précédent",
+  "QuestionAnswered": "Vos réponses",
+  "QuestionDeclined": "Vous avez fermé les questions sans répondre",
   "AddKnowledgeContext": "Base de connaissances",
   "AddKnowledgeContextDescription": "Connectez une salle de connaissances pour que l'IA puisse rechercher dans ses fichiers et les citer dans ses réponses de cette discussion.",
   "DisconnectKnowledge": "Déconnecter la base de connaissances",

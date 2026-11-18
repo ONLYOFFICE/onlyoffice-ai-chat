@@ -165,6 +165,8 @@
   "QuestionSubmit": "제출",
   "QuestionNext": "다음",
   "QuestionPrevious": "이전",
+  "QuestionAnswered": "내 답변",
+  "QuestionDeclined": "답변하지 않고 질문을 닫았습니다",
   "AddKnowledgeContext": "지식 베이스",
   "AddKnowledgeContextDescription": "지식 룸을 연결하면 AI가 해당 파일을 검색하고 이 채팅의 답변에서 인용할 수 있습니다.",
   "DisconnectKnowledge": "지식 베이스 연결 해제",

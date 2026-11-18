@@ -165,6 +165,8 @@
   "QuestionSubmit": "Iesniegt",
   "QuestionNext": "Tālāk",
   "QuestionPrevious": "Atpakaļ",
+  "QuestionAnswered": "Jūsu atbildes",
+  "QuestionDeclined": "Jūs aizvērāt jautājumus, neatbildot",
   "AddKnowledgeContext": "Zināšanu bāze",
   "AddKnowledgeContextDescription": "Pievienojiet zināšanu istabu, lai MI varētu meklēt tās failos un atsaukties uz tiem, atbildot šajā tērzēšanā.",
   "DisconnectKnowledge": "Atvienot zināšanu bāzi",

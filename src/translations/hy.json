@@ -165,6 +165,8 @@
   "QuestionSubmit": "Ուղարկել",
   "QuestionNext": "Հաջորդը",
   "QuestionPrevious": "Նախորդը",
+  "QuestionAnswered": "Ձեր պատասխանները",
+  "QuestionDeclined": "Դուք փակեցիք հարցերն առանց պատասխանելու",
   "AddKnowledgeContext": "Գիտելիքների բազա",
   "AddKnowledgeContextDescription": "Միացրեք գիտելիքների սենյակ, որպեսզի ԱԲ-ն կարողանա որոնել նրա ֆայլերում և հղում կատարել դրանց այս զրույցի պատասխաններում։",
   "DisconnectKnowledge": "Անջատել գիտելիքների բազան",

@@ -165,6 +165,8 @@
   "QuestionSubmit": "جمع کریں",
   "QuestionNext": "اگلا",
   "QuestionPrevious": "پچھلا",
+  "QuestionAnswered": "آپ کے جوابات",
+  "QuestionDeclined": "آپ نے جواب دیے بغیر سوالات بند کر دیے",
   "AddKnowledgeContext": "نالج بیس",
   "AddKnowledgeContextDescription": "نالج روم منسلک کریں تاکہ AI اس کی فائلوں میں تلاش کر سکے اور اس چیٹ کے جوابات میں ان کا حوالہ دے سکے۔",
   "DisconnectKnowledge": "نالج بیس منقطع کریں",

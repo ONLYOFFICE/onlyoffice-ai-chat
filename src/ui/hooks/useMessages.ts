@@ -29,12 +29,20 @@ import useRoundContextEntityId from "./useRoundContextEntityId";
 import logger from "../../shared/logger";
 import type { TMCPItem } from "../../shared/mcp-item";
 import {
+  ASK_USER_TOOL,
   ASK_USER_TOOL_DEFINITION,
+  askUserCallProblem,
+  buildAskUserErrorResult,
   buildAskUserResult,
+  isAskUserSkipped,
   isAskUserTool,
   readAskUserQuestionsFromCall,
 } from "../../shared/ask-user";
 import type { AskUserAnswers } from "../../shared/ask-user";
+import {
+  messageViewOf,
+  selectPendingQuestion,
+} from "../store/pending-question";
 
 type UseMessagesProps = {
   isReady: boolean;
@@ -199,13 +207,18 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     disableAskUserTool,
   } = useWidgetConfig();
   const setPendingQuestion = useServersStore((s) => s.setPendingQuestion);
-  // A new round, typed or regenerated, supersedes an unanswered question:
-  // the engine drops the unresolved call from the history it sends.
-  const dropPendingQuestion = useCallback(() => {
-    if (useServersStore.getState().pendingQuestion) {
-      setPendingQuestion(undefined);
-    }
-  }, [useServersStore, setPendingQuestion]);
+  // A new round, typed or regenerated, supersedes an unanswered question of
+  // its own thread: the engine drops the unresolved call from the history
+  // it sends. A question another thread waits on stays.
+  const dropPendingQuestion = useCallback(
+    (roundThreadId: string) => {
+      const pending = useServersStore.getState().pendingQuestion;
+      if (pending && pending.threadId === roundThreadId) {
+        setPendingQuestion(undefined);
+      }
+    },
+    [useServersStore, setPendingQuestion]
+  );
   // The clarifying-question tool rides along with the round's own tools: the
   // engine treats it as a caller-supplied tool and pauses on its call like
   // any other, so it works for every provider without engine support.
@@ -900,12 +913,25 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // A clarifying question is not a tool to run: no middleware, no
         // approval dialog, no auto-allow — the round stays paused until the
         // user answers the question panel (`answerQuestion`). An orphaned
-        // round's thread is off screen; it stays paused in storage instead.
+        // round's thread is off screen; it stays paused in storage, and
+        // `selectPendingQuestion` finds it there when the thread is opened.
         if (isAskUserTool(toolCall.toolName)) {
           // Nothing runs while the question waits, and the composer unlocks once
           // the paused stream drains — keeping the flag set would hide
           // "Analyzing" on whatever round the user starts next.
           setIsToolPending(false);
+          const questions = readAskUserQuestionsFromCall(
+            toolCall.args,
+            toolCall.argsText
+          );
+          const problem = askUserCallProblem(questions);
+          if (problem || !questions) {
+            await rejectAskUserCall(
+              event,
+              problem ?? "The call carried no question."
+            );
+            return;
+          }
           if (isOrphaned()) return;
           setPendingQuestion({
             threadId: event.threadId,
@@ -914,11 +940,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             messageId: event.messageId,
             toolCallId:
               toolCall.toolCallId ?? `${event.messageId}:${event.idx}`,
-            questions:
-              readAskUserQuestionsFromCall(
-                toolCall.args,
-                toolCall.argsText
-              ) ?? [],
+            questions,
           });
           return;
         }
@@ -987,6 +1009,39 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           idx: event.idx,
           messageId: event.messageId,
           ...(isServerExecuted ? { serverExecuted: true } : {}),
+        });
+      }
+
+      // Answer an `ask_user_question` call the panel cannot show with an
+      // error result and resume, so the model can correct the call instead
+      // of leaving the round paused on something the user never sees.
+      async function rejectAskUserCall(
+        event: Extract<ChatEvent, { type: "tool-call-pending" }>,
+        problem: string
+      ) {
+        const result = buildAskUserErrorResult(problem);
+        const patched = patchToolCallResult(event.message, event.idx, result);
+        if (!isOrphaned()) updateLastMessage(patched);
+        // After Stop, or once the round is orphaned, nothing resumes. The
+        // result is still stored so the call does not wait forever.
+        if (!useMessageStore.getState().isStreamRunning || isOrphaned()) {
+          try {
+            await api.threads.updateMessage(event.messageId, patched);
+          } catch (err) {
+            logger.error("Failed to persist ask_user_question error:", err);
+          }
+          return;
+        }
+        const next = api.ai.approveToolCall({
+          threadId: event.threadId,
+          messageId: event.messageId,
+          idx: event.idx,
+          result,
+          ...resumeCommon(),
+        });
+        await processStream(next, event.threadId, {
+          hasAssistantPlaceholder: true,
+          epoch: streamEpoch,
         });
       }
 
@@ -1131,7 +1186,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     // only reject a genuinely non-text first block, not an empty one.
     const firstBlock = message.content[0];
     if (firstBlock && firstBlock.type !== "text") return;
-    dropPendingQuestion();
+    dropPendingQuestion(threadId);
 
     let text = firstBlock?.type === "text" ? firstBlock.text : "";
     const originalFiles = [...attachmentFiles];
@@ -1497,14 +1552,21 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   ]);
 
   /**
-   * Answer the pending `ask_user_question` call and resume the round with
-   * the answers as the tool result — one list per question, in the order
-   * asked. `null` (or nothing usable) skips the questions; the model is
-   * told not to assume answers.
+   * Answer the `ask_user_question` call the open thread waits on.
+   *
+   * With answers, the round resumes with them as the tool result — one
+   * list per question, in the order asked. With `null` (or nothing
+   * usable) the "closed without answering" result is written onto the
+   * call and stored, and the round does **not** resume: the model gets no
+   * extra turn, and the user's next message continues the thread with the
+   * call settled.
    */
   const answerQuestion = useCallback(
     async (answers: AskUserAnswers | null) => {
-      const data = useServersStore.getState().pendingQuestion;
+      const data = selectPendingQuestion(
+        useServersStore.getState(),
+        messageViewOf(useMessageStore.getState())
+      );
       setPendingQuestion(undefined);
       if (!data) return;
 
@@ -1512,10 +1574,25 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // paused), so the result names each one next to its answer no matter
       // what the caller passed.
       const result = buildAskUserResult(data.questions, answers);
-      // Record the answer on the call right away; the engine persists the same
-      // result onto the stored message inside `resumeChat`.
-      updateLastMessage(patchToolCallResult(data.message, data.idx, result));
+      const patched = patchToolCallResult(data.message, data.idx, result);
+      // Record the result on the call right away. On resume, the engine
+      // stores the same result inside `resumeChat`.
+      updateLastMessage(patched);
       setIsToolPending(false);
+      callbacksManager.emit("onToolCallResult", {
+        threadId: data.threadId,
+        toolName: ASK_USER_TOOL,
+        result,
+      });
+
+      if (isAskUserSkipped(result)) {
+        try {
+          await api.threads.updateMessage(data.messageId, patched);
+        } catch (err) {
+          logger.error("Failed to store the closed questions:", err);
+        }
+        return;
+      }
 
       const stream = api.ai.approveToolCall({
         threadId: data.threadId,
@@ -1530,10 +1607,12 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     },
     [
       api,
+      callbacksManager,
       processStream,
       setIsToolPending,
       setPendingQuestion,
       updateLastMessage,
+      useMessageStore,
       useServersStore,
       resumeCommon,
     ]
@@ -1546,7 +1625,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
       const state = useMessageStore.getState();
       if (state.isStreamRunning) return;
-      dropPendingQuestion();
+      dropPendingQuestion(threadId);
 
       const msgs = state.messages;
       // `parentId` is the message id (a uuid) of the user turn to
