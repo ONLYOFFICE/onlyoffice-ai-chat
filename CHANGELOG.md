@@ -35,6 +35,7 @@
 ### Fixed
 
 - A picture that finishes loading in the thread - a generated image, a tool's screenshot, an attached image - keeps a reader who follows the chat at its end. The runtime's autoscroll reacts to DOM changes, not to an image growing once its bytes arrive, so the reply under a generated image stayed below the fold until the reader scrolled. A reader who scrolled up is left where they are.
+- The English label of the data sources, in the "+" menu and over their section of the slash menu, reads "Data Sources", as on the design boards; the other languages are unchanged.
 - "Save AI prompt" on a user's message is in sentence case, like "Save AI prompt to folder" under it (also in Indonesian, Turkish and Vietnamese).
 - The title of a conversation started with an attached file arrives with the reply, as for one started with text. The title request was sent the hydrated message, the whole document or picture, so it lost the race with the reply and the thread stayed "New chat" until the next read of the thread list. It is now built from the message text and one `[attached file: <name>]` / `[attached image: <name>]` line per attachment (`toTitleMessage` in `core/actions/attachment-resolution`), and starts before the attachments are read for the chat request.
 - The composer's "+" menu opens at once: the Prompts row, and the built-in Skill sets and Knowledge bases rows, are disabled and open nothing while their data is being read (new `disabled` on a dropdown row), instead of the whole menu waiting.
