@@ -250,6 +250,9 @@
   /* tool fallback */
   --tool-fallback-color: var(--text-normal);
 
+  /* ask user question */
+  --ask-user-question-color: var(--text-normal);
+
   /* checkbox */
   --checkbox-color: var(--checkbox-border-normal);
   --checkbox-bg-color: var(--background-normal);

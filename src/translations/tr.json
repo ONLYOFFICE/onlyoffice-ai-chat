@@ -111,7 +111,7 @@
   "ThinkingLevelMedium": "Orta",
   "ThinkingLevelHigh": "Yüksek",
   "ThinkingLevelMax": "En yüksek",
-  "SaveAIPrompt": "AI İstemini Kaydet",
+  "SaveAIPrompt": "AI istemini kaydet",
   "SaveAIPromptToFolder": "AI istemini klasöre kaydet",
   "NewFolder": "Yeni klasör",
   "NewAIPromptFolder": "Yeni AI İstemi klasörü",
@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API anahtarı kaydedildi.",
   "WebSearchAvailable": "Web araması AI Sohbet içinde kullanılabilir.",
   "Close": "Kapat",
+  "QuestionOther": "Başka bir yanıt",
+  "QuestionOtherAnswer": "Kendi yanıtınızı yazın…",
+  "QuestionSubmit": "Gönder",
+  "QuestionNext": "İleri",
+  "QuestionPrevious": "Geri",
+  "QuestionAnswered": "Yanıtlarınız",
+  "QuestionDeclined": "Soruları yanıtlamadan kapattınız",
   "AddKnowledgeContext": "Bilgi tabanı",
   "AddKnowledgeContextDescription": "Yapay zekânın dosyalarında arama yapıp bu sohbetteki yanıtlarda alıntı yapabilmesi için bir bilgi odası bağlayın.",
   "DisconnectKnowledge": "Bilgi tabanı bağlantısını kes",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Beceri setlerini yönet...",
   "ManageKnowledgeBases": "Bilgi tabanlarını yönet...",
   "ManageDataSources": "Kaynakları yönet...",
-  "SkillSetsHint": "Asistan beceriyi kendisi seçer. Açıkça kullanmak için bir beceri seçin."
+  "SkillSetsHint": "Asistan beceriyi kendisi seçer. Açıkça kullanmak için bir beceri seçin.",
+  "Download": "İndir",
+  "GeneratedImage": "Oluşturulan görsel",
+  "GeneratedMark": "oluşturuldu"
 }

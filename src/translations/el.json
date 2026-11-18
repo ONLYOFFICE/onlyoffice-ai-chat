@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "Το κλειδί API αποθηκεύτηκε.",
   "WebSearchAvailable": "Η αναζήτηση στο διαδίκτυο είναι διαθέσιμη στο AI Chat.",
   "Close": "Κλείσιμο",
+  "QuestionOther": "Άλλη επιλογή",
+  "QuestionOtherAnswer": "Πληκτρολογήστε τη δική σας απάντηση…",
+  "QuestionSubmit": "Υποβολή",
+  "QuestionNext": "Επόμενο",
+  "QuestionPrevious": "Προηγούμενο",
+  "QuestionAnswered": "Οι απαντήσεις σας",
+  "QuestionDeclined": "Κλείσατε τις ερωτήσεις χωρίς να απαντήσετε",
   "AddKnowledgeContext": "Βάση γνώσης",
   "AddKnowledgeContextDescription": "Συνδέστε ένα δωμάτιο γνώσης ώστε η ΤΝ να αναζητά στα αρχεία του και να τα παραθέτει στις απαντήσεις αυτής της συνομιλίας.",
   "DisconnectKnowledge": "Αποσύνδεση βάσης γνώσης",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Διαχείριση συνόλων δεξιοτήτων...",
   "ManageKnowledgeBases": "Διαχείριση βάσεων γνώσης...",
   "ManageDataSources": "Διαχείριση πηγών...",
-  "SkillSetsHint": "Ο βοηθός επιλέγει μόνος του μια δεξιότητα. Επιλέξτε μία για να τη χρησιμοποιήσετε ρητά."
+  "SkillSetsHint": "Ο βοηθός επιλέγει μόνος του μια δεξιότητα. Επιλέξτε μία για να τη χρησιμοποιήσετε ρητά.",
+  "Download": "Λήψη",
+  "GeneratedImage": "Εικόνα που δημιουργήθηκε",
+  "GeneratedMark": "δημιουργήθηκε"
 }

@@ -236,6 +236,7 @@ vi.mock("../ui/pages/settings", () => ({
 }));
 
 import { AIChatWidget } from "../AIChatWidget";
+import { createStores } from "../ui/store/create-stores";
 
 const mockStorage = {} as Parameters<typeof AIChatWidget>[0]["storage"];
 const mockSettings = {} as Parameters<typeof AIChatWidget>[0]["settings"];
@@ -341,6 +342,41 @@ describe("AIChatWidget", () => {
     });
     await vi.waitFor(() => {
       expect(screen.getByTestId("layout")).toBeInTheDocument();
+    });
+  });
+
+  describe("persistThreadSources", () => {
+    const lastStoresConfig = () =>
+      vi.mocked(createStores).mock.calls.at(-1)?.[0];
+
+    it("keeps no memory of the sources unless asked", async () => {
+      render(<AIChatWidget {...defaultProps} />);
+      await vi.waitFor(() => expect(createStores).toHaveBeenCalled());
+      expect(lastStoresConfig()?.threadSources).toBeUndefined();
+    });
+
+    it("keeps the sources in the host's settings, under the user it names", async () => {
+      const data = new Map<string, string>();
+      const settings = {
+        get: (key: string) => data.get(key) ?? null,
+        set: (key: string, value: string) => void data.set(key, value),
+        remove: (key: string) => void data.delete(key),
+      };
+      render(
+        <AIChatWidget
+          {...defaultProps}
+          settings={settings}
+          persistThreadSources={{ scope: "u1" }}
+        />
+      );
+      await vi.waitFor(() =>
+        expect(lastStoresConfig()?.threadSources?.scope).toBe("u1")
+      );
+      const storage = lastStoresConfig()!.threadSources!.storage;
+      storage.set("k", "v");
+      expect(storage.get("k")).toBe("v");
+      storage.remove("k");
+      expect(data.size).toBe(0);
     });
   });
 });

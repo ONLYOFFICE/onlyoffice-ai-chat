@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "S'ha desat la clau API.",
   "WebSearchAvailable": "La cerca web està disponible al Xat d'IA.",
   "Close": "Tanca",
+  "QuestionOther": "Una altra opció",
+  "QuestionOtherAnswer": "Escriviu la vostra resposta…",
+  "QuestionSubmit": "Envia",
+  "QuestionNext": "Següent",
+  "QuestionPrevious": "Anterior",
+  "QuestionAnswered": "Les vostres respostes",
+  "QuestionDeclined": "Heu tancat les preguntes sense respondre",
   "AddKnowledgeContext": "Base de coneixement",
   "AddKnowledgeContextDescription": "Connecteu una sala de coneixement perquè la IA pugui cercar als seus fitxers i citar-los en respondre en aquest xat.",
   "DisconnectKnowledge": "Desconnectar la base de coneixement",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Gestionar conjunts d'habilitats...",
   "ManageKnowledgeBases": "Gestionar bases de coneixement...",
   "ManageDataSources": "Gestionar fonts...",
-  "SkillSetsHint": "L'assistent tria una habilitat per si mateix. Trieu-ne una per utilitzar-la explícitament."
+  "SkillSetsHint": "L'assistent tria una habilitat per si mateix. Trieu-ne una per utilitzar-la explícitament.",
+  "Download": "Baixa",
+  "GeneratedImage": "Imatge generada",
+  "GeneratedMark": "generada"
 }

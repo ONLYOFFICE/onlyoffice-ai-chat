@@ -24,6 +24,8 @@ import { LoadingDots } from "../../../components/loading-dots";
 import { MarkdownContent, MarkdownText } from "../../../components/markdown";
 import { ToolFallback } from "../../../components/tool-fallback";
 import { GeneratedImagePart } from "../../../components/generated-image";
+import { AskUserQuestionCall } from "../../../components/ask-user-question";
+import { ASK_USER_TOOL } from "../../../../shared/ask-user";
 import {
   cn,
   convertMessagesToMd,
@@ -665,6 +667,35 @@ const AssistantActionBar = () => {
 };
 
 /**
+ * The host's logo at the start of the reply ({@link WidgetConfig.assistantLogo}),
+ * in the grid's first column. It sits on the first line of the reply: the
+ * default 24px box, 2px down, is centred on the 28px line of the text
+ * (`leading-7`).
+ */
+const AssistantLogo = () => {
+  const { assistantLogo } = useWidgetConfig();
+  if (!assistantLogo) return null;
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="assistant-message-logo"
+      className="col-start-1 row-start-1 me-[var(--chat-assistant-logo-gap,10px)] mt-[var(--chat-assistant-logo-offset-top,2px)] flex size-[var(--chat-assistant-logo-size,24px)] shrink-0 items-center justify-center overflow-hidden rounded-[var(--chat-assistant-logo-radius,6px)]"
+    >
+      {typeof assistantLogo === "string" ? (
+        <img
+          src={assistantLogo}
+          alt=""
+          draggable={false}
+          className="block size-full object-cover"
+        />
+      ) : (
+        assistantLogo
+      )}
+    </div>
+  );
+};
+
+/**
  * Whether the message has anything worth rendering — non-empty text /
  * reasoning, or any non-text part (tool call, image, …).
  */
@@ -714,13 +745,17 @@ export const AssistantMessage = memo(() => {
         data-role="assistant"
         data-testid="assistant-message"
       >
+        <AssistantLogo />
         <div
           data-testid="assistant-message-content"
           className="col-span-2 col-start-2 row-start-1 min-w-0 break-words leading-7 text-[var(--chat-message-color)] select-text"
         >
           <MessagePrimitive.Content
             components={{
-              tools: { Fallback: ToolFallback },
+              tools: {
+                by_name: { [ASK_USER_TOOL]: AskUserQuestionCall },
+                Fallback: ToolFallback,
+              },
               Reasoning: ThinkingMarkdownText,
               // Normal streaming text uses the block-memoized markdown
               // primitive (same one the static user message uses) so only the

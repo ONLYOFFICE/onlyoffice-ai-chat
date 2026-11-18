@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API-ключ збережено.",
   "WebSearchAvailable": "Вебпошук доступний в AI Chat.",
   "Close": "Закрити",
+  "QuestionOther": "Інший варіант",
+  "QuestionOtherAnswer": "Введіть власну відповідь…",
+  "QuestionSubmit": "Надіслати",
+  "QuestionNext": "Далі",
+  "QuestionPrevious": "Назад",
+  "QuestionAnswered": "Ваші відповіді",
+  "QuestionDeclined": "Ви закрили запитання, не відповівши",
   "AddKnowledgeContext": "База знань",
   "AddKnowledgeContextDescription": "Підключіть кімнату знань, щоб ШІ міг шукати в її файлах і посилатися на них у відповідях цього чату.",
   "DisconnectKnowledge": "Відключити базу знань",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Керування наборами навичок...",
   "ManageKnowledgeBases": "Керування базами знань...",
   "ManageDataSources": "Керування джерелами...",
-  "SkillSetsHint": "Асистент сам обирає навичку. Виберіть навичку, щоб використати її явно."
+  "SkillSetsHint": "Асистент сам обирає навичку. Виберіть навичку, щоб використати її явно.",
+  "Download": "Завантажити",
+  "GeneratedImage": "Згенероване зображення",
+  "GeneratedMark": "згенеровано"
 }

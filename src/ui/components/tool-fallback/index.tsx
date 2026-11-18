@@ -16,13 +16,28 @@ import useCopyToClipboard from "../markdown/hooks/useCopyToClipboard";
 import { ImageGeneratingPlaceholder } from "./image-generating";
 import { ProgressThread } from "./progress-thread";
 import { readToolProgress } from "../../../shared/tool-progress";
-import { GeneratedImage } from "../generated-image";
+import { GeneratedImage as GeneratedImageView } from "../generated-image";
 import {
   collectResultImages,
   redactResultImages,
   toImageSrc,
 } from "./result-images";
 import { openExternalUrl, toExternalUrl } from "./external-url";
+import { GeneratedImageCard, generatedImageName } from "./generated-image-card";
+import { ToolRendererBoundary } from "./renderer-boundary";
+import type { GeneratedImage } from "../../pages/chat/generated-image-actions";
+import { useWidgetConfig } from "../../../widget-config";
+
+/** What a stored picture's attachment record gives the card. */
+type StoredImage = { base64: string; title?: string; path?: string };
+
+/** A picture ready to draw, with its stored record's details when it has one. */
+type ResolvedImage = {
+  src: string;
+  ref?: string;
+  title?: string;
+  path?: string;
+};
 
 const TOOL_CALL_COLOR = "var(--chat-message-tool-call-name-color)";
 // The header row (tool glyph + intent + chevron) reads as a muted aside, not
@@ -33,6 +48,7 @@ const MAX_SHOWN_IMAGES = 5;
 
 export const ToolFallback: ToolCallMessagePartComponent = ({
   toolName,
+  toolCallId,
   argsText,
   result,
   artifact,
@@ -48,7 +64,17 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
 
   // "Source" shown in the expanded card — resolved the way the MCP Servers
   // page names its cards (see `useToolCallSource`).
-  const { name, displayName, sourceLabel } = useToolCallSource(toolName);
+  const {
+    type: serverType,
+    name,
+    displayName,
+    sourceLabel,
+  } = useToolCallSource(toolName);
+  const { toolResultRenderers } = useWidgetConfig();
+  // The host's renderer of this tool, by the name the model called or by
+  // the bare one; the full name wins.
+  const HostRenderer =
+    toolResultRenderers?.[toolName] ?? toolResultRenderers?.[name];
 
   const isLoading = result === undefined;
   // MCP-shaped progress the tool reports while it runs, when progress is
@@ -63,6 +89,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
 
   let argsTextFinal = argsText;
   let toolIntent: string | undefined;
+  let argsObject: Record<string, unknown> = {};
   try {
     const parsedArgs = JSON.parse(argsTextFinal);
     // Some providers wrap the real arguments in an `args` envelope.
@@ -72,7 +99,11 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     // carries the model's one-line description of the call. Use it as the
     // label, then strip it so it never leaks into the raw arguments view.
     toolIntent = readToolIntent(inner);
-    argsTextFinal = JSON.stringify(stripToolIntent(inner));
+    const stripped = stripToolIntent(inner);
+    argsTextFinal = JSON.stringify(stripped);
+    if (stripped && typeof stripped === "object" && !Array.isArray(stripped)) {
+      argsObject = stripped;
+    }
 
     webSearchName = argsTextFinal
       ? isWebSearch
@@ -112,7 +143,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   const refKey = shownImages
     .map((img) => (img.kind === "ref" ? img.ref : ""))
     .join("|");
-  const [refImages, setRefImages] = useState<Record<string, string>>({});
+  const [refImages, setRefImages] = useState<Record<string, StoredImage>>({});
 
   useEffect(() => {
     if (!refKey.replace(/\|/g, "")) {
@@ -127,13 +158,20 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
       refs.map((ref) =>
         api.attachments
           .get(ref)
-          .then((record) => [ref, record?.base64] as const)
-          .catch(() => [ref, undefined] as const)
+          .then((record) => [ref, record] as const)
+          .catch(() => [ref, null] as const)
       )
     ).then((entries) => {
       if (cancelled) return;
-      const next: Record<string, string> = {};
-      for (const [ref, base64] of entries) if (base64) next[ref] = base64;
+      const next: Record<string, StoredImage> = {};
+      for (const [ref, record] of entries) {
+        if (!record?.base64) continue;
+        next[ref] = {
+          base64: record.base64,
+          title: record.title,
+          path: record.path,
+        };
+      }
       setRefImages(next);
     });
     return () => {
@@ -141,15 +179,22 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     };
   }, [api, refKey]);
 
-  const imageSources = shownImages
-    .map((img) =>
-      img.kind === "inline"
-        ? img.src
-        : refImages[img.ref]
-          ? toImageSrc(refImages[img.ref])
-          : undefined
-    )
-    .filter((src): src is string => Boolean(src));
+  // Each shown picture once it can be drawn, with what its stored record
+  // says about it (a generated image's card names the file).
+  const resolvedImages = shownImages
+    .map((img): ResolvedImage | null => {
+      if (img.kind === "inline") return { src: img.src };
+      const stored = refImages[img.ref];
+      return stored
+        ? {
+            src: toImageSrc(stored.base64),
+            ref: img.ref,
+            title: stored.title,
+            path: stored.path,
+          }
+        : null;
+    })
+    .filter((img): img is ResolvedImage => img !== null);
 
   // While an image is being generated (or its stored ref is still hydrating)
   // show a placeholder box with a loader, then swap in the finished image —
@@ -159,7 +204,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     (img) => img.kind === "ref" && !refImages[img.ref]
   );
   const isImagePending =
-    imageSources.length === 0 &&
+    resolvedImages.length === 0 &&
     !parsedResult?.data?.error &&
     ((isImageGeneration && isLoading) || hasPendingRef);
 
@@ -181,27 +226,64 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   const chipLabel = toolIntent?.replace(/[.…\s]+$/, "") || undefined;
 
   const imageSlot =
-    imageSources.length > 0 ? (
+    resolvedImages.length > 0 ? (
       <div className="flex flex-col gap-[8px]">
-        {imageSources.map((src, i) => (
-          // A generated image is the answer itself and keeps its size; a
-          // picture another tool returns (a screenshot, a chart) is a
-          // preview, capped so a tall one doesn't push the reply away.
-          <GeneratedImage
-            key={i}
-            src={src}
-            alt={t("ToolCallResult")}
-            maxHeightVar={
-              isImageGeneration
-                ? undefined
-                : "--chat-message-tool-call-image-max-height"
-            }
-          />
-        ))}
+        {resolvedImages.map((img, i) => {
+          // A generated image is the answer itself: a card that names the
+          // file and offers Download and the host's actions. A picture
+          // another tool returns (a screenshot, a chart) is a preview,
+          // capped so a tall one doesn't push the reply away.
+          if (isImageGeneration) {
+            const image: GeneratedImage = {
+              name: generatedImageName(img.title, img.src, t("GeneratedImage")),
+              src: img.src,
+              ...(img.ref ? { ref: img.ref } : {}),
+              ...(img.path ? { path: img.path } : {}),
+              toolName,
+              ...(toolCallId ? { toolCallId } : {}),
+            };
+            return <GeneratedImageCard key={img.ref ?? i} image={image} />;
+          }
+          return (
+            <GeneratedImageView
+              key={img.ref ?? i}
+              src={img.src}
+              alt={t("ToolCallResult")}
+              maxHeightVar="--chat-message-tool-call-image-max-height"
+            />
+          );
+        })}
       </div>
     ) : isImagePending ? (
       <ImageGeneratingPlaceholder />
     ) : null;
+
+  // A host that draws this tool's result draws it in place of the pictures
+  // above; a renderer that throws falls back to them. The boundary starts
+  // over once the result lands.
+  const resultSlot = HostRenderer ? (
+    <ToolRendererBoundary
+      key={isLoading ? "running" : "done"}
+      toolName={toolName}
+      fallback={imageSlot}
+    >
+      <HostRenderer
+        toolName={toolName}
+        name={name}
+        serverType={serverType}
+        toolCallId={toolCallId}
+        args={argsObject}
+        result={result}
+        parsedResult={parsedResult}
+        isRunning={isLoading}
+        isError={
+          Boolean(parsedResult?.data?.error) || parsedResult?.isError === true
+        }
+      />
+    </ToolRendererBoundary>
+  ) : (
+    imageSlot
+  );
 
   return (
     <div
@@ -422,7 +504,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           )}
         </div>
       ) : null}
-      {imageSlot}
+      {resultSlot}
     </div>
   );
 };

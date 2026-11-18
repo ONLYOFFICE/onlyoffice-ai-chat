@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "Cheia API a fost salvată.",
   "WebSearchAvailable": "Căutarea pe web este disponibilă în AI Chat.",
   "Close": "Închide",
+  "QuestionOther": "Altă variantă",
+  "QuestionOtherAnswer": "Scrieți propriul răspuns…",
+  "QuestionSubmit": "Trimite",
+  "QuestionNext": "Înainte",
+  "QuestionPrevious": "Înapoi",
+  "QuestionAnswered": "Răspunsurile dvs.",
+  "QuestionDeclined": "Ați închis întrebările fără să răspundeți",
   "AddKnowledgeContext": "Bază de cunoștințe",
   "AddKnowledgeContextDescription": "Conectați o cameră de cunoștințe pentru ca IA să poată căuta în fișierele ei și să le citeze în răspunsurile din acest chat.",
   "DisconnectKnowledge": "Deconectați baza de cunoștințe",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Gestionare seturi de abilități...",
   "ManageKnowledgeBases": "Gestionare baze de cunoștințe...",
   "ManageDataSources": "Gestionare surse...",
-  "SkillSetsHint": "Asistentul alege singur o abilitate. Alegeți una pentru a o folosi în mod explicit."
+  "SkillSetsHint": "Asistentul alege singur o abilitate. Alegeți una pentru a o folosi în mod explicit.",
+  "Download": "Descarcă",
+  "GeneratedImage": "Imagine generată",
+  "GeneratedMark": "generată"
 }

@@ -3,6 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { createPortal } from "react-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
 
+vi.mock("../../../components/ask-user-question", () => ({
+  AskUserQuestionPanel: () => null,
+  useIsAskingUser: () => false,
+}));
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
 }));
@@ -62,6 +67,9 @@ vi.mock("../sub-components/ComposerInputHighlights", () => ({
 
 vi.mock("../sub-components/ComposerSkillsMenu", () => ({
   ComposerSkillsMenu: () => null,
+  SkillPicksProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
 }));
 
 // The real actions open menus and dialogs through portals; React still
@@ -122,7 +130,10 @@ function setupStores(overrides?: {
     },
     useMessageStore: (selector?: (s: typeof messageState) => unknown) =>
       typeof selector === "function" ? selector(messageState) : messageState,
-    useThreadsStore: { subscribe: () => () => undefined },
+    useThreadsStore: {
+      subscribe: () => () => undefined,
+      getState: () => ({ takePendingDraft: () => null }),
+    },
     selectCurrentChatProfile: () => overrides?.currentProfile ?? null,
   });
   mockUseWidgetConfig.mockReturnValue({

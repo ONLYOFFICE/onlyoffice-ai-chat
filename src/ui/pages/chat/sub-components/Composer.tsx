@@ -2,16 +2,21 @@ import { ComposerPrimitive, useComposerRuntime } from "@assistant-ui/react";
 import { useEffect, useRef } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
+import {
+  AskUserQuestionPanel,
+  useIsAskingUser,
+} from "../../../components/ask-user-question";
 import { FileItem } from "../../../components/file-item";
 import { PendingFileItem } from "../../../components/file-item/PendingFileItem";
 import { useStores } from "../../../store/context";
 import { usePromptHistory } from "../../../hooks/usePromptHistory";
 import { useComposerBridge } from "../../../providers/ImperativeProvider";
 import { useWidgetConfig } from "../../../../widget-config";
+import { cn } from "../../../../shared/utils";
 import { useChatPasteAttachments } from "../useChatPasteAttachments";
 import { ComposerAction } from "./ComposerAction";
 import { ComposerInputHighlights } from "./ComposerInputHighlights";
-import { ComposerSkillsMenu } from "./ComposerSkillsMenu";
+import { ComposerSkillsMenu, SkillPicksProvider } from "./ComposerSkillsMenu";
 
 // Coarse-pointer devices (phones, tablets) must not autofocus the input:
 // focusing on mount pops the virtual keyboard over the chat before the user
@@ -21,7 +26,7 @@ const HAS_COARSE_POINTER =
   typeof window !== "undefined" &&
   !!window.matchMedia?.("(pointer: coarse)").matches;
 
-const Composer = () => {
+const ComposerBody = () => {
   const {
     useAttachmentsStore,
     useProfilesStore,
@@ -51,6 +56,9 @@ const Composer = () => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const history = usePromptHistory();
   const { onPaste } = useChatPasteAttachments();
+  // A pending clarifying question takes the composer's place. The composer
+  // stays mounted underneath, so the draft and attachments survive.
+  const isAskingUser = useIsAskingUser();
 
   // Set while the caret sits where a recall parked it rather than where the
   // user put it. It makes the *opposite* arrow a history step too: after an
@@ -109,17 +117,40 @@ const Composer = () => {
   // walk live here. A subscription rather than a selector so mounting with
   // an epoch that moved earlier (a router that unmounts the chat) does not
   // wipe a fresh draft.
+  //
+  // A draft the host asked for (`setDraft`) is taken from the store here:
+  // on mount when it waited for the composer (a fresh thread's composer
+  // mounts after the switch, the chat page after its profiles load), else
+  // on the update that set it. Taking it clears it, so a rerender or a
+  // remount never applies it twice. The epoch is handled first: a switch
+  // and a draft arriving in one update leave the draft, not an empty box.
   const { reset: resetHistory } = history;
-  useEffect(
-    () =>
-      useThreadsStore.subscribe((state, prev) => {
-        if (state._draftEpoch === prev._draftEpoch) return;
+  useEffect(() => {
+    const applyPendingDraft = () => {
+      const draft = useThreadsStore.getState().takePendingDraft();
+      if (draft === null) return;
+      composerRuntime.setText(draft);
+      resetHistory();
+      caretParkedByHistory.current = false;
+      // The caret goes to the end, where the request is typed next; the
+      // input takes the focus only where it may autofocus at all.
+      requestAnimationFrame(() => {
+        const textarea = rootRef.current?.querySelector("textarea");
+        if (!textarea) return;
+        if (!HAS_COARSE_POINTER) textarea.focus();
+        textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+      });
+    };
+    applyPendingDraft();
+    return useThreadsStore.subscribe((state, prev) => {
+      if (state._draftEpoch !== prev._draftEpoch) {
         composerRuntime.setText("");
         resetHistory();
         caretParkedByHistory.current = false;
-      }),
-    [useThreadsStore, composerRuntime, resetHistory]
-  );
+      }
+      if (state.pendingDraft !== null) applyPendingDraft();
+    });
+  }, [useThreadsStore, composerRuntime, resetHistory]);
 
   useEffect(() => {
     if (!composerBridge) return;
@@ -156,6 +187,7 @@ const Composer = () => {
       data-testid="composer"
       className="relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-[var(--chat-composer-wrapper-gap,8px)] px-[var(--chat-composer-wrapper-padding-x,12px)] pb-[var(--chat-composer-wrapper-padding-bottom,4px)]"
     >
+      <AskUserQuestionPanel />
       <ComposerSkillsMenu
         inputRef={inputRef}
         onPick={(draft) => {
@@ -194,13 +226,15 @@ const Composer = () => {
           e.preventDefault();
           composerRuntime.send();
         }}
-        inert={composerDisabled}
+        inert={composerDisabled || isAskingUser}
         aria-disabled={composerDisabled || undefined}
-        className={`composer-root relative flex w-full flex-col gap-[6px] rounded-[4px] border px-[var(--chat-composer-padding-x,8px)] pt-[var(--chat-composer-padding-top,10px)] pb-[var(--chat-composer-padding-bottom,6px)] box-border ${
+        className={cn(
+          "composer-root relative flex w-full flex-col gap-[6px] rounded-[4px] border px-[var(--chat-composer-padding-x,8px)] pt-[var(--chat-composer-padding-top,10px)] pb-[var(--chat-composer-padding-bottom,6px)] box-border",
           composerDisabled
             ? "composer-disabled pointer-events-none cursor-not-allowed opacity-60"
-            : "cursor-text"
-        }`}
+            : "cursor-text",
+          isAskingUser && "hidden"
+        )}
       >
         {attachmentFiles.length ||
         attachmentImages.length ||
@@ -334,5 +368,12 @@ const Composer = () => {
     </div>
   );
 };
+
+// The slash menu and the "+" menu's skill list tick the same skills.
+const Composer = () => (
+  <SkillPicksProvider>
+    <ComposerBody />
+  </SkillPicksProvider>
+);
 
 export { Composer };

@@ -385,6 +385,53 @@ The single tool descriptor. Used in three flows:
 `enabled` is opt-out: a tool is enabled unless the field is
 explicitly `false` (or appears in `ToolPrefsStorage.readDisabled()`).
 
+### `ask_user_question`
+
+> Source: [`ask-user.ts`](../../src/shared/ask-user.ts)
+
+```ts
+const ASK_USER_TOOL = "ask_user_question";
+const ASK_USER_MAX_QUESTIONS = 4;
+const ASK_USER_MAX_OPTIONS = 4;
+const ASK_USER_TOOL_DEFINITION: TMCPItem;
+
+type AskUserOption = { label: string; description?: string };
+type AskUserQuestion = { question: string; options: AskUserOption[]; multiSelect: boolean };
+type AskUserAnswers = string[][];          // one list per question, in order
+type AskUserResult =
+  | { answers: { question: string; answer: string[] }[] }
+  | { skipped: true; note: string }
+  | { error: string };
+
+function isAskUserTool(toolName: string | null | undefined): boolean;
+function readAskUserQuestions(args): AskUserQuestion[] | undefined;
+function readAskUserQuestionsFromCall(args: unknown, argsText?: string): AskUserQuestion[] | undefined;
+function askUserCallProblem(questions: AskUserQuestion[] | undefined): string | undefined;
+function buildAskUserErrorResult(problem: string): AskUserResult;
+function buildAskUserResult(questions: AskUserQuestion[], answers: AskUserAnswers | null): AskUserResult;
+function isAskUserSkipped(result: AskUserResult): boolean;
+function readAskUserResult(result: unknown): AskUserResult | undefined;
+```
+
+The built-in clarifying-question tool. The chat UI appends
+`ASK_USER_TOOL_DEFINITION` to every round's tools (unless
+`disableAskUserTool`), so it reaches the engine as a caller-supplied tool
+and pauses the round like any other. The readers tolerate the shapes models
+actually send (JSON-encoded arrays, bare-string questions or options, a
+single question at the top level) and drop options with a repeated label.
+`askUserCallProblem` says why a call cannot be shown (no question, more
+than 4 questions, or more than 4 options in one), and
+`buildAskUserErrorResult` turns that into the result the round resumes
+with. `buildAskUserResult` turns the user's answers — or `null` for a
+closed panel — into the tool result. On a skipped result
+(`isAskUserSkipped`) the widget stores the result and does not resume.
+`readAskUserResult` reads a stored result back, for drawing it in the
+thread. The
+system-prompt rule that goes with the tool lives in
+[`core/actions/chat/ask-user-prompt.ts`](../../src/core/actions/chat/ask-user-prompt.ts).
+All of it is exported from the package root for headless consumers — see
+[headless usage](../headless-usage.md).
+
 ---
 
 ## Runtime helpers

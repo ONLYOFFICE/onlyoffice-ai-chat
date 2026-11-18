@@ -10,6 +10,7 @@ from anywhere without creating a cycle, and code in any layer
 | ---------------------------------------------------- | ---------------------------------------- | ----- |
 | [`abort.ts`](./abort.ts)                             | `isAbortError`                           | Cross-SDK cancellation detection |
 | [`action-type.ts`](./action-type.ts)                 | `ActionType` (object + type)             | Enum of supported AI actions |
+| [`ask-user.ts`](./ask-user.ts)                       | `ASK_USER_TOOL_DEFINITION`, `isAskUserTool`, `readAskUserQuestions*`, `askUserCallProblem`, `buildAskUser*Result`, `readAskUserResult`, `AskUser*` types | The built-in `ask_user_question` tool: definition, argument parsing and checking, result building and reading |
 | [`builtin-provider-type.ts`](./builtin-provider-type.ts) | `BuiltinProviderType`                | Union of 17 built-in provider strings |
 | [`capabilities-ui.ts`](./capabilities-ui.ts)         | `CapabilitiesUI`                         | Capability bitmask constants |
 | [`capabilities.ts`](./capabilities.ts)               | `Capabilities`                           | `number` alias for the bitmask |

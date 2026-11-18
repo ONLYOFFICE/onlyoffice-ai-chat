@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API klíč byl uložen.",
   "WebSearchAvailable": "Vyhledávání na webu je dostupné v AI Chat.",
   "Close": "Zavřít",
+  "QuestionOther": "Jiná možnost",
+  "QuestionOtherAnswer": "Napište vlastní odpověď…",
+  "QuestionSubmit": "Odeslat",
+  "QuestionNext": "Další",
+  "QuestionPrevious": "Předchozí",
+  "QuestionAnswered": "Vaše odpovědi",
+  "QuestionDeclined": "Otázky jste zavřeli bez odpovědi",
   "AddKnowledgeContext": "Znalostní báze",
   "AddKnowledgeContextDescription": "Připojte znalostní místnost, aby AI mohla prohledávat její soubory a citovat je v odpovědích v tomto chatu.",
   "DisconnectKnowledge": "Odpojit znalostní bázi",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Spravovat sady dovedností...",
   "ManageKnowledgeBases": "Spravovat znalostní báze...",
   "ManageDataSources": "Spravovat zdroje...",
-  "SkillSetsHint": "Asistent si dovednost vybírá sám. Vyberte dovednost, chcete-li ji použít výslovně."
+  "SkillSetsHint": "Asistent si dovednost vybírá sám. Vyberte dovednost, chcete-li ji použít výslovně.",
+  "Download": "Stáhnout",
+  "GeneratedImage": "Vygenerovaný obrázek",
+  "GeneratedMark": "vygenerováno"
 }

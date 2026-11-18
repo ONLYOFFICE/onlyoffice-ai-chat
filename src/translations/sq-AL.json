@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "Çelësi API u ruajt.",
   "WebSearchAvailable": "Kërkimi në ueb është i disponueshëm në AI Chat.",
   "Close": "Mbyll",
+  "QuestionOther": "Opsion tjetër",
+  "QuestionOtherAnswer": "Shkruani përgjigjen tuaj…",
+  "QuestionSubmit": "Dërgo",
+  "QuestionNext": "Para",
+  "QuestionPrevious": "Prapa",
+  "QuestionAnswered": "Përgjigjet tuaja",
+  "QuestionDeclined": "I mbyllët pyetjet pa u përgjigjur",
   "AddKnowledgeContext": "Baza e njohurive",
   "AddKnowledgeContextDescription": "Lidhni një dhomë njohurish që IA të mund të kërkojë në skedarët e saj dhe t'i citojë ato në përgjigjet e kësaj bisede.",
   "DisconnectKnowledge": "Shkëput bazën e njohurive",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Menaxho grupet e aftësive...",
   "ManageKnowledgeBases": "Menaxho bazat e njohurive...",
   "ManageDataSources": "Menaxho burimet...",
-  "SkillSetsHint": "Asistenti e zgjedh vetë aftësinë. Zgjidhni një për ta përdorur në mënyrë të qartë."
+  "SkillSetsHint": "Asistenti e zgjedh vetë aftësinë. Zgjidhni një për ta përdorur në mënyrë të qartë.",
+  "Download": "Shkarko",
+  "GeneratedImage": "Imazh i gjeneruar",
+  "GeneratedMark": "i gjeneruar"
 }

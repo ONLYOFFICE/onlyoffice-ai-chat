@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API 密钥已保存。",
   "WebSearchAvailable": "现在可以在 AI 聊天中使用网络搜索。",
   "Close": "关闭",
+  "QuestionOther": "其他",
+  "QuestionOtherAnswer": "输入您自己的答案…",
+  "QuestionSubmit": "提交",
+  "QuestionNext": "下一步",
+  "QuestionPrevious": "上一步",
+  "QuestionAnswered": "您的回答",
+  "QuestionDeclined": "您未回答就关闭了问题",
   "AddKnowledgeContext": "知识库",
   "AddKnowledgeContextDescription": "连接知识房间，让 AI 能搜索其中的文件并在此聊天的回答中引用。",
   "DisconnectKnowledge": "断开知识库连接",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "管理技能集...",
   "ManageKnowledgeBases": "管理知识库...",
   "ManageDataSources": "管理数据源...",
-  "SkillSetsHint": "助手会自行选择技能。选择一项技能即可明确使用它。"
+  "SkillSetsHint": "助手会自行选择技能。选择一项技能即可明确使用它。",
+  "Download": "下载",
+  "GeneratedImage": "生成的图片",
+  "GeneratedMark": "已生成"
 }

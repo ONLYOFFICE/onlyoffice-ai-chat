@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "Ключ API сохранён.",
   "WebSearchAvailable": "Веб-поиск доступен в AI Chat.",
   "Close": "Закрыть",
+  "QuestionOther": "Другой вариант",
+  "QuestionOtherAnswer": "Введите свой ответ…",
+  "QuestionSubmit": "Отправить",
+  "QuestionNext": "Далее",
+  "QuestionPrevious": "Назад",
+  "QuestionAnswered": "Ваши ответы",
+  "QuestionDeclined": "Вы закрыли вопросы, не ответив",
   "AddKnowledgeContext": "База знаний",
   "AddKnowledgeContextDescription": "Подключите комнату знаний, чтобы ИИ мог искать по её файлам и ссылаться на них в ответах этого чата.",
   "DisconnectKnowledge": "Отключить базу знаний",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Управление наборами навыков...",
   "ManageKnowledgeBases": "Управление базами знаний...",
   "ManageDataSources": "Управление источниками...",
-  "SkillSetsHint": "Ассистент выбирает навык сам. Выберите навык, чтобы использовать его явно."
+  "SkillSetsHint": "Ассистент выбирает навык сам. Выберите навык, чтобы использовать его явно.",
+  "Download": "Скачать",
+  "GeneratedImage": "Сгенерированное изображение",
+  "GeneratedMark": "сгенерировано"
 }

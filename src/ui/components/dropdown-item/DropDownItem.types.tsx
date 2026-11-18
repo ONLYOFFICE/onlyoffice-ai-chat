@@ -1,5 +1,20 @@
 import type React from "react";
 
+/**
+ * A control drawn at the end of a row, beside the row's own action — the
+ * bin that disconnects a listed source. Using it runs only its handler: the
+ * row's `onClick` does not run and the menu stays open.
+ */
+export type DropDownItemTrailingAction = {
+  /** An icon name of the widget, or an element the host draws. */
+  icon: string | React.ReactNode;
+  /** What the control does ("Remove Company policies"): its accessible name and tooltip. */
+  label: string;
+  onClick: () => void;
+  /** Test hook. Defaults to the row's test id with `-action`. */
+  "data-testid"?: string;
+};
+
 export type DropDownItemProps = {
   text: string;
   onClick: (e: Event) => void;
@@ -10,6 +25,14 @@ export type DropDownItemProps = {
 
   trailingIcon?: string | React.ReactNode;
   trailingIconSize?: number;
+  /** See {@link DropDownItemTrailingAction}. */
+  trailingAction?: DropDownItemTrailingAction;
+  /**
+   * `"link"` draws the label and the icon in the link colour — a row that
+   * opens something to manage the list it ends ("Manage sources..."). The
+   * row behaves as any other.
+   */
+  tone?: "default" | "link";
   /**
    * Secondary text pinned to the end of the label area, before the submenu
    * chevron — the current value of a row that opens a picker ("Effort ·
@@ -34,6 +57,13 @@ export type DropDownItemProps = {
   toggleDisabled?: boolean;
 
   subMenu?: DropDownItemProps[];
+  /**
+   * A level the caller draws instead of `subMenu` rows - a list with its
+   * own caption, groups and controls. The row opens it as it would a
+   * `subMenu` (a flyout, or a drilled-in level); what happens inside is the
+   * content's own: a click there neither selects a row nor closes the menu.
+   */
+  subMenuContent?: React.ReactNode;
   subMenuClassName?: string;
   /**
    * Height cap for this row's `subMenu` only, replacing the menu's default
@@ -43,6 +73,12 @@ export type DropDownItemProps = {
    * levels keep the default.
    */
   subMenuMaxHeight?: number | string;
+  /**
+   * Width cap for this row's level only, replacing the default
+   * `min(--dropdown-menu-max-width, available width)` - for a
+   * `subMenuContent` that is wider than a list of rows.
+   */
+  subMenuMaxWidth?: number | string;
   subMenuIcon?: string;
   subMenuIconSize?: number;
 

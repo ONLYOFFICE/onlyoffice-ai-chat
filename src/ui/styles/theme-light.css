@@ -267,6 +267,12 @@
   /* tool fallback */
   --tool-fallback-color: var(--text-normal);
 
+  /* ask user question */
+  --ask-user-question-color: var(--text-normal);
+  --ask-user-question-padding: 16px;
+  --ask-user-question-gap: 12px;
+  --ask-user-question-input-height: 40px;
+
   /* checkbox */
   --checkbox-color: var(--checkbox-border-normal);
   --checkbox-bg-color: var(--background-normal);

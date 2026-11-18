@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "已儲存 API 金鑰。",
   "WebSearchAvailable": "現在可以在 AI 聊天中使用網頁搜尋。",
   "Close": "關閉",
+  "QuestionOther": "其他",
+  "QuestionOtherAnswer": "輸入您自己的答案…",
+  "QuestionSubmit": "提交",
+  "QuestionNext": "下一步",
+  "QuestionPrevious": "上一步",
+  "QuestionAnswered": "您的回答",
+  "QuestionDeclined": "您未回答就關閉了問題",
   "AddKnowledgeContext": "知識庫",
   "AddKnowledgeContextDescription": "連接知識房間，讓 AI 能搜尋其中的檔案並在此聊天的回答中引用。",
   "DisconnectKnowledge": "中斷知識庫連接",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "管理技能集...",
   "ManageKnowledgeBases": "管理知識庫...",
   "ManageDataSources": "管理來源...",
-  "SkillSetsHint": "助理會自行選擇技能。選擇一項技能即可明確使用它。"
+  "SkillSetsHint": "助理會自行選擇技能。選擇一項技能即可明確使用它。",
+  "Download": "下載",
+  "GeneratedImage": "生成的圖片",
+  "GeneratedMark": "已生成"
 }

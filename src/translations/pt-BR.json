@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "Chave de API salva.",
   "WebSearchAvailable": "A pesquisa na web está disponível no AI Chat.",
   "Close": "Fechar",
+  "QuestionOther": "Outra opção",
+  "QuestionOtherAnswer": "Digite sua própria resposta…",
+  "QuestionSubmit": "Enviar",
+  "QuestionNext": "Próximo",
+  "QuestionPrevious": "Anterior",
+  "QuestionAnswered": "Suas respostas",
+  "QuestionDeclined": "Você fechou as perguntas sem responder",
   "AddKnowledgeContext": "Base de conhecimento",
   "AddKnowledgeContextDescription": "Conecte uma sala de conhecimento para que a IA possa pesquisar seus arquivos e citá-los ao responder neste chat.",
   "DisconnectKnowledge": "Desconectar base de conhecimento",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Gerenciar conjuntos de habilidades...",
   "ManageKnowledgeBases": "Gerenciar bases de conhecimento...",
   "ManageDataSources": "Gerenciar fontes...",
-  "SkillSetsHint": "O assistente escolhe uma habilidade por conta própria. Escolha uma para usá-la explicitamente."
+  "SkillSetsHint": "O assistente escolhe uma habilidade por conta própria. Escolha uma para usá-la explicitamente.",
+  "Download": "Baixar",
+  "GeneratedImage": "Imagem gerada",
+  "GeneratedMark": "gerada"
 }

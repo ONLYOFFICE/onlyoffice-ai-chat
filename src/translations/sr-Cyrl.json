@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API кључ је сачуван.",
   "WebSearchAvailable": "Претрага веба је доступна у AI Chat.",
   "Close": "Затвори",
+  "QuestionOther": "Друга опција",
+  "QuestionOtherAnswer": "Унесите сопствени одговор…",
+  "QuestionSubmit": "Пошаљи",
+  "QuestionNext": "Даље",
+  "QuestionPrevious": "Назад",
+  "QuestionAnswered": "Ваши одговори",
+  "QuestionDeclined": "Затворили сте питања без одговора",
   "AddKnowledgeContext": "База знања",
   "AddKnowledgeContextDescription": "Повежите собу знања како би ВИ могла да претражује њене датотеке и да их цитира у одговорима у овом ћаскању.",
   "DisconnectKnowledge": "Искључи базу знања",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Управљање скуповима вештина...",
   "ManageKnowledgeBases": "Управљање базама знања...",
   "ManageDataSources": "Управљање изворима...",
-  "SkillSetsHint": "Асистент сам бира вештину. Изаберите вештину да бисте је изричито користили."
+  "SkillSetsHint": "Асистент сам бира вештину. Изаберите вештину да бисте је изричито користили.",
+  "Download": "Преузми",
+  "GeneratedImage": "Генерисана слика",
+  "GeneratedMark": "генерисано"
 }

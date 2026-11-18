@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API ключът е запазен.",
   "WebSearchAvailable": "Търсенето в мрежата е достъпно в AI Chat.",
   "Close": "Затвори",
+  "QuestionOther": "Друг вариант",
+  "QuestionOtherAnswer": "Въведете свой отговор…",
+  "QuestionSubmit": "Изпрати",
+  "QuestionNext": "Напред",
+  "QuestionPrevious": "Назад",
+  "QuestionAnswered": "Вашите отговори",
+  "QuestionDeclined": "Затворихте въпросите, без да отговорите",
   "AddKnowledgeContext": "База знания",
   "AddKnowledgeContextDescription": "Свържете стая със знания, за да може ИИ да търси в нейните файлове и да ги цитира в отговорите в този чат.",
   "DisconnectKnowledge": "Прекъсване на базата знания",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Управление на наборите умения...",
   "ManageKnowledgeBases": "Управление на базите знания...",
   "ManageDataSources": "Управление на източниците...",
-  "SkillSetsHint": "Асистентът сам избира умение. Изберете умение, за да го използвате изрично."
+  "SkillSetsHint": "Асистентът сам избира умение. Изберете умение, за да го използвате изрично.",
+  "Download": "Изтегляне",
+  "GeneratedImage": "Генерирано изображение",
+  "GeneratedMark": "генерирано"
 }

@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API բանալին պահպանված է։",
   "WebSearchAvailable": "Վեբ որոնումը հասանելի է AI Chat-ում։",
   "Close": "Փակել",
+  "QuestionOther": "Այլ տարբերակ",
+  "QuestionOtherAnswer": "Մուտքագրեք ձեր պատասխանը…",
+  "QuestionSubmit": "Ուղարկել",
+  "QuestionNext": "Հաջորդը",
+  "QuestionPrevious": "Նախորդը",
+  "QuestionAnswered": "Ձեր պատասխանները",
+  "QuestionDeclined": "Դուք փակեցիք հարցերն առանց պատասխանելու",
   "AddKnowledgeContext": "Գիտելիքների բազա",
   "AddKnowledgeContextDescription": "Միացրեք գիտելիքների սենյակ, որպեսզի ԱԲ-ն կարողանա որոնել նրա ֆայլերում և հղում կատարել դրանց այս զրույցի պատասխաններում։",
   "DisconnectKnowledge": "Անջատել գիտելիքների բազան",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Կառավարել հմտությունների հավաքածուները...",
   "ManageKnowledgeBases": "Կառավարել գիտելիքների բազաները...",
   "ManageDataSources": "Կառավարել աղբյուրները...",
-  "SkillSetsHint": "Օգնականն ինքն է ընտրում հմտությունը։ Ընտրեք հմտություն՝ այն բացահայտորեն օգտագործելու համար։"
+  "SkillSetsHint": "Օգնականն ինքն է ընտրում հմտությունը։ Ընտրեք հմտություն՝ այն բացահայտորեն օգտագործելու համար։",
+  "Download": "Ներբեռնել",
+  "GeneratedImage": "Ստեղծված պատկեր",
+  "GeneratedMark": "ստեղծված"
 }

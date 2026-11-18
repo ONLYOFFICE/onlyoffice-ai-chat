@@ -11,9 +11,33 @@ import {
   type ToolPermissionMode,
 } from "../../shared/tool-permission-mode";
 import type { ToolPrefsScope } from "../../shared/tool-prefs-scope";
+import type { AskUserQuestion } from "../../shared/ask-user";
 import logger from "../../shared/logger";
 import { isRouteUnavailable } from "../providers/ApiProvider/fetcher";
 import { reportStoreError } from "./report-error";
+
+/**
+ * An `ask_user_question` call that waits for the user's answer.
+ *
+ * @see ServersStoreState.pendingQuestion
+ */
+export type PendingQuestion = {
+  threadId: string;
+  message: ThreadMessageLike;
+  idx: number;
+  messageId: string;
+  /**
+   * The call's id, or `<messageId>:<idx>` when the model gave none — the
+   * panel keys on it so every call starts from a clean slate.
+   */
+  toolCallId: string;
+  /**
+   * The call's questions, always showable. A call that
+   * `askUserCallProblem` rejects is answered with an error at once and
+   * never waits here.
+   */
+  questions: AskUserQuestion[];
+};
 
 /**
  * Zustand state for MCP servers, tools, and web search integration.
@@ -80,6 +104,21 @@ export interface ServersStoreState {
      */
     serverExecuted?: boolean;
   };
+  /**
+   * The `ask_user_question` call a round paused on in this session,
+   * waiting for the user to answer the question panel shown in place of
+   * the composer. Same shape as {@link ServersStoreState.manageToolData}
+   * — the answer resumes the stream through `approveToolCall` with the
+   * answer as the result — plus the call's questions, read once when the
+   * round pauses so the panel and the answer path work from the same list.
+   *
+   * Read it through `selectPendingQuestion`, not directly: a call paused
+   * in an earlier session, or in a round that lost the screen to another
+   * thread, is never put here, and the selector finds it on the open
+   * thread's last message instead.
+   */
+  pendingQuestion?: PendingQuestion;
+  setPendingQuestion: (data: ServersStoreState["pendingQuestion"]) => void;
   /**
    * `true` from the moment the user clicks "Allow" in the tool-confirmation
    * dialog until the tool result has been resolved (for server-executed
@@ -458,6 +497,7 @@ export function createServersStore(deps: {
     disabledTools: {},
     toolPrefsScope: undefined,
     manageToolData: undefined,
+    pendingQuestion: undefined,
     isApprovingTool: false,
     webSearchEnabled: false,
     toolPermissionMode: DEFAULT_TOOL_PERMISSION_MODE,
@@ -628,6 +668,7 @@ export function createServersStore(deps: {
     },
 
     setManageToolData: (data) => set({ manageToolData: data }),
+    setPendingQuestion: (data) => set({ pendingQuestion: data }),
     setIsApprovingTool: (value) => set({ isApprovingTool: value }),
 
     getConfig: async () => api.tools.listCustomServers(entity()),

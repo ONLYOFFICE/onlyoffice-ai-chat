@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API-sleutel opgeslagen.",
   "WebSearchAvailable": "Zoeken op het web is beschikbaar in AI Chat.",
   "Close": "Sluiten",
+  "QuestionOther": "Ander antwoord",
+  "QuestionOtherAnswer": "Typ je eigen antwoord…",
+  "QuestionSubmit": "Verzenden",
+  "QuestionNext": "Volgende",
+  "QuestionPrevious": "Vorige",
+  "QuestionAnswered": "Uw antwoorden",
+  "QuestionDeclined": "U hebt de vragen gesloten zonder te antwoorden",
   "AddKnowledgeContext": "Kennisbank",
   "AddKnowledgeContextDescription": "Verbind een kennisruimte zodat de AI in de bestanden kan zoeken en ze kan citeren in de antwoorden van deze chat.",
   "DisconnectKnowledge": "Kennisbank loskoppelen",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Vaardighedensets beheren...",
   "ManageKnowledgeBases": "Kennisbanken beheren...",
   "ManageDataSources": "Bronnen beheren...",
-  "SkillSetsHint": "De assistent kiest zelf een vaardigheid. Kies er een om deze expliciet te gebruiken."
+  "SkillSetsHint": "De assistent kiest zelf een vaardigheid. Kies er een om deze expliciet te gebruiken.",
+  "Download": "Downloaden",
+  "GeneratedImage": "Gegenereerde afbeelding",
+  "GeneratedMark": "gegenereerd"
 }

@@ -19,17 +19,19 @@ vi.mock("../../dropdown-item", () => ({
   DropDownItem: ({
     text,
     subMenu,
+    subMenuContent,
     onDrill,
     navigation,
   }: {
     text: string;
     subMenu?: unknown[];
+    subMenuContent?: unknown;
     onDrill?: () => void;
     navigation?: string;
   }) => (
     <div data-testid="row" data-nav={navigation}>
       <span>{text}</span>
-      {subMenu && subMenu.length ? (
+      {(subMenu && subMenu.length) || subMenuContent ? (
         <button data-testid={`drill-${text}`} onClick={onDrill}>
           drill
         </button>
@@ -71,6 +73,26 @@ const renderMenu = (
   );
 
 describe("DropdownMenu drill-down", () => {
+  it("drills into a row whose level the caller draws, and back", () => {
+    renderMenu({
+      items: [
+        { text: "Leaf", onClick: vi.fn() },
+        {
+          text: "Skills",
+          onClick: vi.fn(),
+          subMenuContent: <div data-testid="own-level">Skill list</div>,
+        },
+      ],
+    });
+    expect(screen.queryByTestId("own-level")).toBeNull();
+    fireEvent.click(screen.getByTestId("drill-Skills"));
+    expect(screen.getByTestId("own-level")).toBeInTheDocument();
+    expect(screen.queryByText("Leaf")).toBeNull();
+    fireEvent.click(screen.getByTestId("dropdown-back-button"));
+    expect(screen.queryByTestId("own-level")).toBeNull();
+    expect(screen.getByText("Leaf")).toBeInTheDocument();
+  });
+
   it("renders the root level with no back row and navigation=drilldown", () => {
     renderMenu();
     expect(screen.getByText("Leaf")).toBeInTheDocument();

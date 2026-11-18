@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API-avain tallennettu.",
   "WebSearchAvailable": "Verkkohaku on käytettävissä: AI-chat.",
   "Close": "Sulje",
+  "QuestionOther": "Muu vaihtoehto",
+  "QuestionOtherAnswer": "Kirjoita oma vastauksesi…",
+  "QuestionSubmit": "Lähetä",
+  "QuestionNext": "Seuraava",
+  "QuestionPrevious": "Edellinen",
+  "QuestionAnswered": "Vastauksesi",
+  "QuestionDeclined": "Suljit kysymykset vastaamatta",
   "AddKnowledgeContext": "Tietopankki",
   "AddKnowledgeContextDescription": "Yhdistä tietohuone, jotta tekoäly voi hakea sen tiedostoista ja viitata niihin vastatessaan tässä keskustelussa.",
   "DisconnectKnowledge": "Irrota tietopankki",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Hallitse taitokokoelmia...",
   "ManageKnowledgeBases": "Hallitse tietopankkeja...",
   "ManageDataSources": "Hallitse lähteitä...",
-  "SkillSetsHint": "Avustaja valitsee taidon itse. Valitse taito käyttääksesi sitä nimenomaisesti."
+  "SkillSetsHint": "Avustaja valitsee taidon itse. Valitse taito käyttääksesi sitä nimenomaisesti.",
+  "Download": "Lataa",
+  "GeneratedImage": "Luotu kuva",
+  "GeneratedMark": "luotu"
 }

@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "מפתח ה-API נשמר.",
   "WebSearchAvailable": "חיפוש באינטרנט זמין בצ'אט AI.",
   "Close": "סגירה",
+  "QuestionOther": "אפשרות אחרת",
+  "QuestionOtherAnswer": "הקלידו תשובה משלכם…",
+  "QuestionSubmit": "שליחה",
+  "QuestionNext": "הבא",
+  "QuestionPrevious": "הקודם",
+  "QuestionAnswered": "התשובות שלך",
+  "QuestionDeclined": "סגרת את השאלות בלי לענות",
   "AddKnowledgeContext": "מאגר ידע",
   "AddKnowledgeContextDescription": "חברו חדר ידע כדי שהבינה המלאכותית תוכל לחפש בקבצים שלו ולצטט אותם בתשובות בצ'אט הזה.",
   "DisconnectKnowledge": "ניתוק מאגר הידע",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "ניהול ערכות מיומנויות...",
   "ManageKnowledgeBases": "ניהול מאגרי ידע...",
   "ManageDataSources": "ניהול מקורות...",
-  "SkillSetsHint": "העוזר בוחר מיומנות בעצמו. בחר מיומנות כדי להשתמש בה במפורש."
+  "SkillSetsHint": "העוזר בוחר מיומנות בעצמו. בחר מיומנות כדי להשתמש בה במפורש.",
+  "Download": "הורדה",
+  "GeneratedImage": "תמונה שנוצרה",
+  "GeneratedMark": "נוצרה"
 }

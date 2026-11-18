@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API kulcs mentve.",
   "WebSearchAvailable": "A webes keresés elérhető az AI Chat szolgáltatásban.",
   "Close": "Bezárás",
+  "QuestionOther": "Egyéb válasz",
+  "QuestionOtherAnswer": "Írja be a saját válaszát…",
+  "QuestionSubmit": "Küldés",
+  "QuestionNext": "Tovább",
+  "QuestionPrevious": "Előző",
+  "QuestionAnswered": "Az Ön válaszai",
+  "QuestionDeclined": "Válasz nélkül bezárta a kérdéseket",
   "AddKnowledgeContext": "Tudásbázis",
   "AddKnowledgeContextDescription": "Csatlakoztasson egy tudásszobát, hogy az MI kereshessen a fájljai között és hivatkozhasson rájuk ebben a csevegésben.",
   "DisconnectKnowledge": "Tudásbázis leválasztása",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Készségcsomagok kezelése...",
   "ManageKnowledgeBases": "Tudásbázisok kezelése...",
   "ManageDataSources": "Források kezelése...",
-  "SkillSetsHint": "Az asszisztens maga választ készséget. Válasszon egyet, ha kifejezetten azt szeretné használni."
+  "SkillSetsHint": "Az asszisztens maga választ készséget. Válasszon egyet, ha kifejezetten azt szeretné használni.",
+  "Download": "Letöltés",
+  "GeneratedImage": "Generált kép",
+  "GeneratedMark": "generált"
 }

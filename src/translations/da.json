@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API-nøglen er gemt.",
   "WebSearchAvailable": "Websøgning er tilgængelig i AI Chat.",
   "Close": "Luk",
+  "QuestionOther": "Andet svar",
+  "QuestionOtherAnswer": "Skriv dit eget svar…",
+  "QuestionSubmit": "Send",
+  "QuestionNext": "Næste",
+  "QuestionPrevious": "Forrige",
+  "QuestionAnswered": "Dine svar",
+  "QuestionDeclined": "Du lukkede spørgsmålene uden at svare",
   "AddKnowledgeContext": "Vidensbase",
   "AddKnowledgeContextDescription": "Tilslut et vidensrum, så AI kan søge i dets filer og citere dem i svarene i denne chat.",
   "DisconnectKnowledge": "Afbryd vidensbase",
@@ -200,5 +207,8 @@
   "ManageSkillSets": "Administrer færdighedssæt...",
   "ManageKnowledgeBases": "Administrer vidensbaser...",
   "ManageDataSources": "Administrer kilder...",
-  "SkillSetsHint": "Assistenten vælger selv en færdighed. Vælg en for at bruge den udtrykkeligt."
+  "SkillSetsHint": "Assistenten vælger selv en færdighed. Vælg en for at bruge den udtrykkeligt.",
+  "Download": "Download",
+  "GeneratedImage": "Genereret billede",
+  "GeneratedMark": "genereret"
 }

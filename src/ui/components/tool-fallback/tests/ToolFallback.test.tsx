@@ -76,6 +76,7 @@ vi.mock("../../icon-button", () => ({
 vi.mock("../../generated-image", () => ({
   GeneratedImage: ({
     src,
+    alt,
     maxHeightVar,
   }: {
     src: string;
@@ -85,6 +86,7 @@ vi.mock("../../generated-image", () => ({
     <img
       data-testid="tool-call-generated-image"
       src={src}
+      alt={alt}
       data-max-height-var={maxHeightVar}
     />
   ),
@@ -104,6 +106,8 @@ vi.mock("../../markdown/hooks/useCopyToClipboard", () => ({
 }));
 
 import { ToolFallback } from "../index";
+import { WidgetConfigProvider } from "../../../../widget-config";
+import type { ToolResultRenderProps } from "../../../pages/chat/tool-result-renderers";
 
 const defaultProps = {
   toolName: "custom_my_tool",
@@ -774,7 +778,7 @@ describe("ToolFallback", () => {
       expect(raw).not.toContain("AAAA");
     });
 
-    it("caps a tool picture's height but leaves a generated image as is", () => {
+    it("caps a tool picture's height and draws a generated image in its card", () => {
       const { unmount } = render(
         <ToolFallback
           {...defaultProps}
@@ -789,6 +793,7 @@ describe("ToolFallback", () => {
           .getByTestId("tool-call-generated-image")
           .getAttribute("data-max-height-var")
       ).toBe("--chat-message-tool-call-image-max-height");
+      expect(screen.queryByTestId("generated-image-card")).toBeNull();
       unmount();
 
       render(
@@ -799,11 +804,12 @@ describe("ToolFallback", () => {
           result={JSON.stringify({ data: { base64: "BBBB" } })}
         />
       );
-      expect(
-        screen
-          .getByTestId("tool-call-generated-image")
-          .hasAttribute("data-max-height-var")
-      ).toBe(false);
+      const card = screen.getByTestId("generated-image-card");
+      const img = screen.getByTestId("tool-call-generated-image");
+      expect(card.contains(img)).toBe(true);
+      expect(img.getAttribute("data-max-height-var")).toBe(
+        "--chat-generated-image-max-height"
+      );
     });
 
     it("shows at most 5 pictures and leaves the rest unfetched", async () => {
@@ -901,6 +907,337 @@ describe("ToolFallback", () => {
       );
       expect(screen.queryByTestId("tool-call-generated-image")).toBeNull();
       expect(screen.queryByLabelText("CreatingImage")).toBeNull();
+    });
+  });
+
+  describe("generated image card", () => {
+    const renderGenerated = (
+      result: unknown,
+      config?: Parameters<typeof WidgetConfigProvider>[0]["config"]
+    ) =>
+      render(
+        <WidgetConfigProvider config={config}>
+          <ToolFallback
+            {...defaultProps}
+            toolName="generate_image"
+            toolCallId="call-7"
+            status={{ type: "complete" as const }}
+            result={JSON.stringify(result)}
+          />
+        </WidgetConfigProvider>
+      );
+
+    it("names an inline picture with the fallback and its extension, as generated", () => {
+      renderGenerated({ data: { base64: "data:image/jpeg;base64,BBBB" } });
+      expect(screen.getByTestId("generated-image-name").textContent).toBe(
+        "GeneratedImage.jpg · GeneratedMark"
+      );
+      expect(
+        screen.getByTestId("tool-call-generated-image").getAttribute("alt")
+      ).toBe("GeneratedImage.jpg");
+      expect(screen.getByTestId("generated-image-download")).toHaveTextContent(
+        "Download"
+      );
+    });
+
+    it("names a stored picture by its record and hands the host what it needs", async () => {
+      attachmentGetSpy.mockImplementation(() =>
+        Promise.resolve({
+          id: "att-5",
+          kind: "image",
+          title: "generated_image_2026-11-17_10-00-00.png",
+          path: "4211/generated_image_2026-11-17_10-00-00.png",
+          base64: "data:image/png;base64,REF",
+        })
+      );
+      const onClick = vi.fn();
+      renderGenerated(
+        { data: { ref: "att-5" } },
+        {
+          generatedImageActions: [
+            { id: "save-to-room", label: "Save to room…", onClick },
+          ],
+        }
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId("generated-image-name").textContent).toBe(
+          "generated_image_2026-11-17_10-00-00.png · GeneratedMark"
+        );
+      });
+      fireEvent.click(
+        screen.getByTestId("generated-image-action-save-to-room")
+      );
+      expect(onClick).toHaveBeenCalledWith({
+        name: "generated_image_2026-11-17_10-00-00.png",
+        src: "data:image/png;base64,REF",
+        ref: "att-5",
+        path: "4211/generated_image_2026-11-17_10-00-00.png",
+        toolName: "generate_image",
+        toolCallId: "call-7",
+      });
+    });
+
+    it("does not take a tool id stored as the title for a file name", async () => {
+      attachmentGetSpy.mockImplementation(() =>
+        Promise.resolve({ title: "generate_image", base64: "RAW64" })
+      );
+      renderGenerated({ data: { ref: "att-6" } });
+      await waitFor(() => {
+        expect(screen.getByTestId("generated-image-name").textContent).toBe(
+          "GeneratedImage.png · GeneratedMark"
+        );
+      });
+    });
+
+    it("leaves out an action the host hides for the image", () => {
+      renderGenerated(
+        { data: { base64: "BBBB" } },
+        {
+          generatedImageActions: [
+            {
+              id: "hidden",
+              label: "Hidden",
+              onClick: vi.fn(),
+              isVisible: () => false,
+            },
+            { id: "shown", label: "Shown", onClick: vi.fn() },
+          ],
+        }
+      );
+      expect(screen.queryByTestId("generated-image-action-hidden")).toBeNull();
+      expect(
+        screen.getByTestId("generated-image-action-shown")
+      ).toBeInTheDocument();
+    });
+
+    it("survives an action that throws", () => {
+      renderGenerated(
+        { data: { base64: "BBBB" } },
+        {
+          generatedImageActions: [
+            {
+              id: "boom",
+              label: "Boom",
+              onClick: () => {
+                throw new Error("boom");
+              },
+            },
+          ],
+        }
+      );
+      expect(() =>
+        fireEvent.click(screen.getByTestId("generated-image-action-boom"))
+      ).not.toThrow();
+      expect(screen.getByTestId("generated-image-card")).toBeInTheDocument();
+    });
+
+    it("downloads the picture through the browser under the card's name", () => {
+      const clicked: { href: string; download: string }[] = [];
+      const clickSpy = vi
+        .spyOn(HTMLAnchorElement.prototype, "click")
+        .mockImplementation(function (this: HTMLAnchorElement) {
+          clicked.push({ href: this.href, download: this.download });
+        });
+      renderGenerated({ data: { base64: "data:image/png;base64,BBBB" } });
+
+      fireEvent.click(screen.getByTestId("generated-image-download"));
+
+      expect(clicked).toEqual([
+        { href: "data:image/png;base64,BBBB", download: "GeneratedImage.png" },
+      ]);
+      // The link it used is gone again.
+      expect(document.querySelector("a[download]")).toBeNull();
+      clickSpy.mockRestore();
+    });
+
+    it("lets the host take over Download", () => {
+      const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click");
+      const onDownload = vi.fn();
+      renderGenerated(
+        { data: { base64: "BBBB" } },
+        { onDownloadGeneratedImage: onDownload }
+      );
+
+      fireEvent.click(screen.getByTestId("generated-image-download"));
+
+      expect(onDownload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "GeneratedImage.png",
+          src: "data:image/png;base64,BBBB",
+        })
+      );
+      expect(clickSpy).not.toHaveBeenCalled();
+      clickSpy.mockRestore();
+    });
+
+    it("shows the placeholder, not a card, while the picture is generated", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          toolName="generate_image"
+          argsText='{"prompt":"a cat"}'
+        />
+      );
+      expect(screen.getByLabelText("CreatingImage")).toBeInTheDocument();
+      expect(screen.queryByTestId("generated-image-card")).toBeNull();
+    });
+  });
+
+  describe("host renderers of named tools", () => {
+    const DocCard = (props: ToolResultRenderProps) =>
+      props.isRunning ? null : (
+        <div data-testid="doc-card">
+          {(props.parsedResult as { title?: string }).title}
+        </div>
+      );
+
+    it("draws the host's renderer under the row, keyed by the full name", () => {
+      serverTypeSpy.mockImplementation(() => "docspace");
+      const spy = vi.fn(DocCard);
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { docspace_create_file: spy } }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            toolName="docspace_create_file"
+            toolCallId="call-1"
+            argsText={JSON.stringify({
+              aiChatIntent: "Creating the proposal",
+              title: "Proposal for Acme Corp.docx",
+            })}
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({
+              id: 42,
+              title: "Proposal for Acme Corp.docx",
+            })}
+          />
+        </WidgetConfigProvider>
+      );
+
+      expect(screen.getByTestId("doc-card")).toHaveTextContent(
+        "Proposal for Acme Corp.docx"
+      );
+      // The call's row stays above the card.
+      expect(screen.getByTestId("tool-call-header")).toBeInTheDocument();
+      expect(spy.mock.calls.at(-1)?.[0]).toEqual({
+        toolName: "docspace_create_file",
+        name: "create_file",
+        serverType: "docspace",
+        toolCallId: "call-1",
+        args: { title: "Proposal for Acme Corp.docx" },
+        result: JSON.stringify({
+          id: 42,
+          title: "Proposal for Acme Corp.docx",
+        }),
+        parsedResult: { id: 42, title: "Proposal for Acme Corp.docx" },
+        isRunning: false,
+        isError: false,
+      });
+    });
+
+    it("finds the renderer by the bare name too, and tells it the call still runs", () => {
+      serverTypeSpy.mockImplementation(() => "docspace");
+      const spy = vi.fn(DocCard);
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { create_file: spy } }}
+        >
+          <ToolFallback {...defaultProps} toolName="docspace_create_file" />
+        </WidgetConfigProvider>
+      );
+      expect(spy).toHaveBeenCalled();
+      expect(spy.mock.calls.at(-1)?.[0]).toMatchObject({
+        isRunning: true,
+        result: undefined,
+      });
+      expect(screen.queryByTestId("doc-card")).toBeNull();
+    });
+
+    it("reports an error result to the renderer", () => {
+      const spy = vi.fn((_props: ToolResultRenderProps) => null);
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { my_tool: spy } }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({
+              isError: true,
+              content: [{ type: "text", text: "no rights" }],
+            })}
+          />
+        </WidgetConfigProvider>
+      );
+      expect(spy.mock.calls.at(-1)?.[0]).toMatchObject({ isError: true });
+    });
+
+    it("draws in place of the widget's pictures for that tool", () => {
+      render(
+        <WidgetConfigProvider
+          config={{
+            toolResultRenderers: {
+              generate_image: () => <div data-testid="host-image" />,
+            },
+          }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            toolName="generate_image"
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({ data: { base64: "BBBB" } })}
+          />
+        </WidgetConfigProvider>
+      );
+      expect(screen.getByTestId("host-image")).toBeInTheDocument();
+      expect(screen.queryByTestId("generated-image-card")).toBeNull();
+    });
+
+    it("leaves other tools to the widget", () => {
+      render(
+        <WidgetConfigProvider
+          config={{
+            toolResultRenderers: {
+              other_tool: () => <div data-testid="host-other" />,
+            },
+          }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            toolName="generate_image"
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({ data: { base64: "BBBB" } })}
+          />
+        </WidgetConfigProvider>
+      );
+      expect(screen.queryByTestId("host-other")).toBeNull();
+      expect(screen.getByTestId("generated-image-card")).toBeInTheDocument();
+    });
+
+    it("falls back to the widget's drawing when the renderer throws", () => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const Broken = () => {
+        throw new Error("boom");
+      };
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { generate_image: Broken } }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            toolName="generate_image"
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({ data: { base64: "BBBB" } })}
+          />
+        </WidgetConfigProvider>
+      );
+      expect(screen.getByTestId("generated-image-card")).toBeInTheDocument();
+      expect(screen.getByTestId("tool-call-header")).toBeInTheDocument();
+      consoleError.mockRestore();
     });
   });
 

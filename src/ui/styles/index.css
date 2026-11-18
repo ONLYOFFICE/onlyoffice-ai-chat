@@ -50,6 +50,7 @@
      viewport edge still applies on top. */
   --dropdown-menu-max-width: 300px;
   --dropdown-item-height: 26px; /* row height */
+  --dropdown-item-font-weight: 400; /* weight of a row's label */
   /* Ten rows show before a list scrolls; derived from the row height so a
      host that changes it keeps ten. The extra half row is slack: at exactly
      ten rows the list came out a few pixels taller than ten row heights and
@@ -66,6 +67,15 @@
   --dropdown-item-content-gap: 4px; /* gap inside the leading group (icon to label) */
   --dropdown-item-label-space: 28px; /* label indent when the icon column is reserved but empty */
   --dropdown-separator-margin-y: 4px; /* vertical margin of a separator row */
+
+  /* The composer's own menus, as the boards draw them: the "+" menu's rows
+     are taller and semibold, the lists it opens (Prompts, Skill sets,
+     Knowledge bases, Data sources, Recent files) a little lower and in the
+     regular weight. They set the row tokens above on their own panels, so
+     other menus keep the defaults. */
+  --composer-menu-item-height: 36px;
+  --composer-menu-item-font-weight: 600;
+  --composer-submenu-item-height: 32px;
 
   /* Drill-down "back" row (only shown in `dropdownNavigation: "drilldown"`
      menus when not at the root level). */
@@ -410,6 +420,11 @@
      flattened to 0 in the component; this token is the other three corners. */
   --chat-user-message-border-radius: 16px;
 
+  /* An image attachment inside the bubble (`userAttachmentsPlacement:
+     "inside"`): the preview's width and the most it may grow in height. */
+  --chat-user-message-image-width: 240px;
+  --chat-user-message-image-max-height: 240px;
+
   /* Composer outer wrapper paddings (horizontal inset + bottom gap). */
   --chat-composer-wrapper-padding-x: 12px;
   --chat-composer-wrapper-padding-bottom: 4px;
@@ -423,6 +438,16 @@
   /* Font size of the composer disclaimer line ("AI Chat can make mistakes…").
      Defaults to the --fs-10 step of the type scale. */
   --chat-composer-disclaimer-font-size: var(--fs-10);
+
+  /* The clarifying-question panel shown in place of the composer:
+     `--ask-user-question-padding` is its inner padding, `-gap` the space
+     between the question header, the answer rows and the buttons (and
+     between a row's indicator and label), `-input-height` the height of
+     the "Other" answer field. Its text colour lives in the theme files
+     (`--ask-user-question-color`). */
+  --ask-user-question-padding: 16px;
+  --ask-user-question-gap: 12px;
+  --ask-user-question-input-height: 40px;
 
   /* Font size of the composer model-selector combo-box (its trigger label and
      the dropdown rows, which inherit it). Defaults to the --fs-12 step of the
@@ -439,9 +464,23 @@
   --chat-assistant-message-actions-gap: 2px;
   --chat-user-message-actions-gap: 2px;
 
+  /* The logo at the start of each reply (`WidgetConfig.assistantLogo`): its
+     box, its corner radius, the gap to the reply and its offset from the top,
+     which centres the default box on the reply's first 28px line. */
+  --chat-assistant-logo-size: 24px;
+  --chat-assistant-logo-radius: 6px;
+  --chat-assistant-logo-gap: 10px;
+  --chat-assistant-logo-offset-top: 2px;
+
   /* Max height of a picture a tool returns (screenshot, chart) under its
-     card. Generated images (`generate_image`) keep their own size. */
+     card. Generated images (`generate_image`) have a card of their own. */
   --chat-message-tool-call-image-max-height: 300px;
+
+  /* A generated image's card: its widest, and the most the picture in it
+     may grow in height, which lets a square picture fill the default card
+     (420px less its 12px padding on each side). */
+  --chat-generated-image-card-max-width: 420px;
+  --chat-generated-image-max-height: 396px;
 
   /* Top margin of the chat-history search field (gap below the header). */
   --chat-list-search-margin-top: 8px;

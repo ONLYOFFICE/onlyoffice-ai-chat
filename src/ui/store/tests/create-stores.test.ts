@@ -34,7 +34,14 @@ function makeConfig() {
   } as unknown as AppContext;
 
   const api = {
-    threads: { list: vi.fn().mockResolvedValue([]) },
+    threads: {
+      list: vi.fn().mockResolvedValue([]),
+      delete: vi.fn().mockResolvedValue(undefined),
+    },
+    context: {
+      getContextFolders: vi.fn().mockResolvedValue([]),
+      getRoomSkills: vi.fn().mockResolvedValue([]),
+    },
     profiles: { list: vi.fn().mockResolvedValue([]) },
     assignments: {
       getAllAssignments: vi.fn().mockResolvedValue({}),
@@ -126,6 +133,58 @@ describe("createStores", () => {
     const stores = createStores({ ...config, enablePagination: true });
     await stores.useThreadsStore.getState().initThreads("e1");
     expect(config.api.threads.list).toHaveBeenCalledWith("e1", 100);
+  });
+
+  describe("threadSources", () => {
+    const memory = () => {
+      const data = new Map<string, string>();
+      return {
+        data,
+        get: (key: string) => data.get(key) ?? null,
+        set: (key: string, value: string) => void data.set(key, value),
+        remove: (key: string) => void data.delete(key),
+      };
+    };
+    const legal = { cloud: "docspace", room: { id: "10", name: "Legal" } };
+
+    it("keeps nothing without the option", () => {
+      const stores = createStores(makeConfig());
+      stores.useCloudsStore
+        .getState()
+        .selectContextFolder("docspace", legal.room);
+      expect(stores.useCloudsStore.getState().selectedContextFolders).toEqual([
+        legal,
+      ]);
+    });
+
+    it("starts with the new chat's sources and forgets a deleted conversation", async () => {
+      const storage = memory();
+      const first = createStores({
+        ...makeConfig(),
+        threadSources: { storage, scope: "u1" },
+      });
+      first.useCloudsStore
+        .getState()
+        .selectContextFolder("docspace", legal.room);
+      expect(storage.data.has("ai-chat.thread-sources.u1:draft")).toBe(true);
+
+      const second = createStores({
+        ...makeConfig(),
+        threadSources: { storage, scope: "u1" },
+      });
+      expect(second.useCloudsStore.getState().selectedContextFolders).toEqual([
+        legal,
+      ]);
+
+      storage.set(
+        "ai-chat.thread-sources.u1:thread:t9",
+        JSON.stringify({ skillSets: [legal] })
+      );
+      await second.useThreadsStore.getState().onDeleteThread("t9");
+      expect(storage.data.has("ai-chat.thread-sources.u1:thread:t9")).toBe(
+        false
+      );
+    });
   });
 
   it("threads load unbounded without the flag", async () => {
