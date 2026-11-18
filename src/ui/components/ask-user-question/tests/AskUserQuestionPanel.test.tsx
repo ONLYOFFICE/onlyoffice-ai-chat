@@ -296,9 +296,14 @@ describe("AskUserQuestionPanel", () => {
   it("moves the focus between the rows with the arrow keys", () => {
     renderPanel([COPY_QUESTION]);
     const rows = screen.getAllByRole("radio");
-    // The panel takes the focus from the composer it replaces.
-    expect(document.activeElement).toBe(rows[0]);
+    const group = screen.getByRole("radiogroup");
+    // The panel takes the focus from the composer it replaces, on the group
+    // so no row shows a focus ring before the user moves.
+    expect(document.activeElement).toBe(group);
     expect(rows.map((r) => r.tabIndex)).toEqual([0, -1, -1]);
+    // The first arrow lands on the Tab stop.
+    fireEvent.keyDown(group, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(rows[0]);
     fireEvent.keyDown(rows[0], { key: "ArrowDown" });
     expect(document.activeElement).toBe(rows[1]);
     fireEvent.keyDown(rows[1], { key: "ArrowUp" });

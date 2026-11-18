@@ -178,14 +178,14 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
         ? current.options.length
         : 0;
 
-  // The composer the panel replaces held the focus. Hand it to the rows on
+  // The composer the panel replaces held the focus. Hand it to the group on
   // every step so the keyboard keeps working, unless the "Other" field is
-  // open and takes it itself.
+  // open and takes it itself. The group, not a row: the user usually got
+  // here by pressing Enter, so a focused row would light up its focus ring
+  // before they touched the panel. The first arrow key moves on to a row.
   useEffect(() => {
     if ((choices[step] ?? EMPTY_CHOICE).isOther) return;
-    groupRef.current
-      ?.querySelectorAll<HTMLElement>(`[${ROW_ATTR}]`)
-      [tabStop]?.focus();
+    groupRef.current?.focus();
     // Only a new step moves the focus, not every pick within it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
@@ -255,8 +255,9 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
     if (rows.length === 0) return;
     e.preventDefault();
     const at = rows.indexOf(document.activeElement as HTMLElement);
-    const from = at >= 0 ? at : tabStop;
-    rows[(from + delta + rows.length) % rows.length]?.focus();
+    // From the group itself, the first arrow lands on the Tab stop.
+    const to = at >= 0 ? (at + delta + rows.length) % rows.length : tabStop;
+    rows[to]?.focus();
   };
 
   // Escape closes the panel from anywhere in it. The digit keys pick the
@@ -348,7 +349,9 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
         role={current.multiSelect ? "group" : "radiogroup"}
         aria-label={current.question}
         onKeyDown={onGroupKeyDown}
-        className="flex flex-col gap-[4px]"
+        // Focusable from script only; Tab still lands on the rows.
+        tabIndex={-1}
+        className="flex flex-col gap-[4px] outline-none"
       >
         {current.options.map((option, i) => (
           <QuestionRow
