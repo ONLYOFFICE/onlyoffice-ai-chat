@@ -1464,19 +1464,71 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       }
       const epoch = state._streamEpoch;
 
+      // Put the old reply back when the round produced nothing to replace
+      // it, as long as the list still belongs to this round.
+      const restoreIfUnanswered = () => {
+        const after = useMessageStore.getState();
+        if (!replaced || after._streamEpoch !== epoch) return;
+        const at = after.messages.findIndex((m) => m.id === parentId);
+        const answered =
+          at < 0 ||
+          after.messages.slice(at + 1).some((m) => m.role === "assistant");
+        if (!answered) addMessage(replaced);
+      };
+
       truncateMessagesAfter(parentIndex);
 
       const controller = new AbortController();
       setAbortController(controller);
+      // The reply is gone from the screen this instant, while the round
+      // itself starts only after the tool list is ready below — which can
+      // wait out a still-connecting MCP server. Mark the round busy now so
+      // "Analyzing" fills that gap instead of an empty space under the
+      // question, and a second click cannot start a parallel re-roll.
+      setIsStreamRunning(true);
+      setIsRequestRunning(false);
+
+      // Leave the busy state only if it is still this round's — Stop may
+      // have cleared it already, and a newer round may own it by now.
+      const releaseIfOwned = () => {
+        const current = useMessageStore.getState();
+        if (current._abortController?.signal !== controller.signal) return;
+        setIsStreamRunning(false);
+        setIsRequestRunning(false);
+        setAbortController(undefined);
+      };
 
       // Local build, no API round trip — see the send path above.
-      await Promise.all([
-        useServersStore.getState().ensureServers(),
-        useProfilesStore.getState().ensureReasoningLevel(),
-      ]);
-      const freshTools = await useServersStore.getState().getUserTools();
-      const { extendedThinking: isReasoning, reasoningLevel: depth } =
-        useProfilesStore.getState();
+      const prepare = async () => {
+        await Promise.all([
+          useServersStore.getState().ensureServers(),
+          useProfilesStore.getState().ensureReasoningLevel(),
+        ]);
+        const tools = await useServersStore.getState().getUserTools();
+        const { extendedThinking, reasoningLevel } =
+          useProfilesStore.getState();
+        return { tools, extendedThinking, reasoningLevel };
+      };
+      let prepared: Awaited<ReturnType<typeof prepare>>;
+      try {
+        prepared = await prepare();
+      } catch (error) {
+        releaseIfOwned();
+        restoreIfUnanswered();
+        throw error;
+      }
+      // Stop pressed while the tool list was loading: the round never
+      // starts, and the reply it was meant to replace comes back.
+      if (controller.signal.aborted) {
+        releaseIfOwned();
+        restoreIfUnanswered();
+        return;
+      }
+      const {
+        tools: freshTools,
+        extendedThinking: isReasoning,
+        reasoningLevel: depth,
+      } = prepared;
 
       const stream = api.ai.regenerateStream({
         threadId,
@@ -1516,14 +1568,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       try {
         await processStream(stream, threadId);
       } finally {
-        const after = useMessageStore.getState();
-        if (replaced && after._streamEpoch === epoch) {
-          const at = after.messages.findIndex((m) => m.id === parentId);
-          const answered =
-            at < 0 ||
-            after.messages.slice(at + 1).some((m) => m.role === "assistant");
-          if (!answered) addMessage(replaced);
-        }
+        restoreIfUnanswered();
       }
     },
     [
@@ -1535,6 +1580,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       contextEntityId,
       processStream,
       setAbortController,
+      setIsRequestRunning,
+      setIsStreamRunning,
       systemPrompt,
       contextRooms,
       knowledgeRooms,

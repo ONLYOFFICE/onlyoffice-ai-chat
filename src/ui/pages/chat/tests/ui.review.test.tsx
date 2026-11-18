@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
   fireEvent,
@@ -469,5 +469,111 @@ describe("ui.review: useMessages on context-compacted", () => {
     // The round produced nothing, so the engine kept the old reply in
     // storage and it comes back on screen — after the summary, once.
     expect(ids).toEqual(["u0", "a0", "u1", "s1", "a1"]);
+  });
+});
+
+describe("ui.review: regenerate shows the round as busy at once", () => {
+  const original = { ...stores.messageState };
+  const originalGetUserTools = stores.serversState.getUserTools;
+  let busy: boolean[];
+  let regenerateCalls: number;
+
+  beforeEach(() => {
+    busy = [];
+    regenerateCalls = 0;
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: [{ type: "text", text: "q" }] },
+      { id: "a1", role: "assistant", content: [{ type: "text", text: "old" }] },
+    ];
+    stores.messageState.isStreamRunning = false;
+    stores.messageState.hasMoreOlderMessages = false;
+    stores.messageState._streamEpoch = 0;
+    stores.messageState._currentThreadId = "t1";
+    stores.messageState._abortController = undefined;
+    stores.messageState.setIsStreamRunning = (v) => {
+      busy.push(v);
+      stores.messageState.isStreamRunning = v;
+    };
+    stores.messageState.setAbortController = (c) => {
+      stores.messageState._abortController = c;
+    };
+    stores.messageState.addMessage = (m) => {
+      stores.messageState.messages = [...stores.messageState.messages, m];
+    };
+    stores.messageState.truncateMessagesAfter = (i) => {
+      stores.messageState.messages = stores.messageState.messages.slice(
+        0,
+        i + 1
+      );
+    };
+    stores.apiAi.regenerateStream = () => {
+      regenerateCalls += 1;
+      return arr([]);
+    };
+    stores.threadsState.threadId = "t1";
+    stores.profilesState.chatProfile = profile;
+  });
+
+  afterEach(() => {
+    Object.assign(stores.messageState, original);
+    stores.serversState.getUserTools = originalGetUserTools;
+  });
+
+  it("marks the round busy before the tool list is ready", async () => {
+    let releaseTools!: () => void;
+    stores.serversState.getUserTools = () =>
+      new Promise((resolve) => {
+        releaseTools = () => resolve([]);
+      });
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.regenerate("u1");
+    });
+    // The old reply is gone and the round is already busy — the
+    // "Analyzing" indicator has something to show while tools load.
+    await vi.waitFor(() => expect(busy[0]).toBe(true));
+    // The tool list is the last thing the round waits for.
+    await vi.waitFor(() => expect(releaseTools).toBeTypeOf("function"));
+    expect(regenerateCalls).toBe(0);
+
+    await act(async () => {
+      releaseTools();
+      await pending;
+    });
+    expect(regenerateCalls).toBe(1);
+  });
+
+  it("puts the old reply back when Stop lands while the tool list loads", async () => {
+    let releaseTools!: () => void;
+    stores.serversState.getUserTools = () =>
+      new Promise((resolve) => {
+        releaseTools = () => resolve([]);
+      });
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.regenerate("u1");
+    });
+    await vi.waitFor(() => expect(busy[0]).toBe(true));
+    // The tool list is the last thing the round waits for.
+    await vi.waitFor(() => expect(releaseTools).toBeTypeOf("function"));
+    // What `stopMessage` does: abort, then drop the busy state.
+    stores.messageState._abortController?.abort();
+    stores.messageState.setIsStreamRunning(false);
+    stores.messageState._abortController = undefined;
+
+    await act(async () => {
+      releaseTools();
+      await pending;
+    });
+    expect(regenerateCalls).toBe(0);
+    const ids = (stores.messageState.messages as ThreadMessageLike[]).map(
+      (m) => m.id
+    );
+    expect(ids).toEqual(["u1", "a1"]);
+    expect(stores.messageState.isStreamRunning).toBe(false);
   });
 });
