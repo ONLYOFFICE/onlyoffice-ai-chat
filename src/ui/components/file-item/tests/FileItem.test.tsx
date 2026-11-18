@@ -79,6 +79,7 @@ vi.mock("../../image-viewer", () => ({
     ) : null,
 }));
 
+import { WidgetConfigProvider } from "../../../../widget-config";
 import { FileItem } from "../index";
 import type { TAttachmentFile, TAttachmentRef } from "../../../../types";
 
@@ -287,5 +288,33 @@ describe("FileItem", () => {
     expect(viewer.getAttribute("data-src")).toBe("data:image/png;base64,abc");
     expect(viewer.getAttribute("data-title")).toBe("screenshot.png");
     expect(mockDeleteImage).not.toHaveBeenCalled();
+  });
+
+  it("names the image thumbnail after its file", async () => {
+    render(<FileItem file={image} />);
+    expect(
+      (await screen.findByTestId("file-item-image-button")).getAttribute(
+        "aria-label"
+      )
+    ).toBe("screenshot.png");
+  });
+
+  it("hands the image to the host's viewer when there is one", async () => {
+    const onOpenImage = vi.fn();
+    render(
+      <WidgetConfigProvider config={{ onOpenImage }}>
+        <FileItem file={image} withoutClose />
+      </WidgetConfigProvider>
+    );
+    fireEvent.click(await screen.findByTestId("file-item-image-button"));
+    expect(onOpenImage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        src: "data:image/png;base64,abc",
+        title: "screenshot.png",
+      })
+    );
+    expect(onOpenImage.mock.calls[0][0].withToolbar).toBeUndefined();
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+    expect(mockOpenFile).not.toHaveBeenCalled();
   });
 });

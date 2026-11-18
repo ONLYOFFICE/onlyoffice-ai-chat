@@ -612,7 +612,7 @@ export {
   type ImageViewerProps,
   type ImageViewerRequest,
 } from "./ui/components/image-viewer";
-export { useSaveImage } from "./ui/components/image-viewer/use-save-image";
+export { useSaveImage } from "./ui/components/image-viewer/hooks/useSaveImage";
 
 // ---------------------------------------------------------------------------
 // Events / Callbacks

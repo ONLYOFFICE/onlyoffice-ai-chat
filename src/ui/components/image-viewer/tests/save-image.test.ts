@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { dataUrlToBlob, downloadImage, imageFileName } from "../save-image";
+import {
+  dataUrlToBlob,
+  downloadImage,
+  imageExtension,
+  imageFileName,
+} from "../save-image";
 
 const DATE = new Date(2026, 10, 17, 14, 8, 3);
 
@@ -24,6 +29,19 @@ describe("imageFileName", () => {
   });
 });
 
+describe("imageExtension", () => {
+  it("reads the data URL's type, in any case", () => {
+    expect(imageExtension("data:image/jpeg;base64,AAAA")).toBe("jpg");
+    expect(imageExtension("DATA:IMAGE/GIF;base64,AAAA")).toBe("gif");
+    expect(imageExtension("data:image/svg+xml,%3Csvg%2F%3E")).toBe("svg");
+  });
+
+  it("falls back to png", () => {
+    expect(imageExtension("https://cdn.example.com/a.jpg")).toBe("png");
+    expect(imageExtension("data:image/x-foo;base64,AAAA")).toBe("png");
+  });
+});
+
 describe("dataUrlToBlob", () => {
   it("decodes base64 with the URL's MIME type", async () => {
     const blob = dataUrlToBlob("data:image/png;base64,aGk=");
@@ -40,14 +58,17 @@ describe("dataUrlToBlob", () => {
 
 describe("downloadImage", () => {
   let clicked: HTMLAnchorElement[];
+  let connectedOnClick: boolean[];
 
   beforeEach(() => {
     vi.useFakeTimers();
     clicked = [];
+    connectedOnClick = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
       this: HTMLAnchorElement
     ) {
       clicked.push(this);
+      connectedOnClick.push(this.isConnected);
     });
     URL.createObjectURL = vi.fn(() => "blob:mock");
     URL.revokeObjectURL = vi.fn();
@@ -63,6 +84,10 @@ describe("downloadImage", () => {
     expect(clicked).toHaveLength(1);
     expect(clicked[0].href).toBe("blob:mock");
     expect(clicked[0].download).toBe("a.png");
+    // Clicked while in the document, then taken out again.
+    expect(connectedOnClick).toEqual([true]);
+    expect(clicked[0].isConnected).toBe(false);
+    expect(document.querySelector("a[download]")).toBeNull();
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
     vi.runAllTimers();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock");

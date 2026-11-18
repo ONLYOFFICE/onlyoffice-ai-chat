@@ -1,6 +1,6 @@
 import { useCallback } from "react";
-import { useWidgetConfig } from "../../../widget-config";
-import type { ImageViewerRequest } from ".";
+import { useWidgetConfig } from "../../../../widget-config";
+import type { ImageViewerRequest } from "..";
 
 /**
  * Hand a picture to the host's own viewer when it has one

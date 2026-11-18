@@ -25,13 +25,23 @@ const DRAG_THRESHOLD = 3;
 type ImageViewerRequest = {
   /** Image URL or data URL to show. */
   src: string;
-  /** Attachment file name, when the picture is the user's attachment. */
+  /**
+   * File name, when the chat knows one: an attachment's, or the name a
+   * generated image's card shows.
+   */
   title?: string;
   /**
    * The picture is one the AI produced: show the zoom, rotate and download
    * toolbar. An attachment is the user's own file and gets the plain viewer.
    */
   withToolbar?: boolean;
+  /**
+   * Set with `withToolbar`: the download the built-in toolbar would run.
+   * For a generated image's card it is the card's own Download
+   * (`WidgetConfig.onDownloadGeneratedImage`, else a browser download), so
+   * the host's download button should call this rather than `useSaveImage`.
+   */
+  onDownload?: () => void;
 };
 
 type ImageViewerProps = {

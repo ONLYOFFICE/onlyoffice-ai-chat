@@ -402,6 +402,27 @@ describe("UserMessage", () => {
     );
   });
 
+  it("hands the clicked image to the host's viewer when there is one", () => {
+    mockMessageContent.current = [
+      { type: "text", text: "With images" },
+      { type: "image", image: "data:image/png;base64,abc", name: "a.png" },
+    ];
+    const onOpenImage = vi.fn();
+    render(
+      <WidgetConfigProvider config={{ onOpenImage }}>
+        <UserMessage />
+      </WidgetConfigProvider>
+    );
+    fireEvent.click(screen.getByTestId("user-message-image-button"));
+    expect(onOpenImage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        src: "data:image/png;base64,abc",
+        title: "a.png",
+      })
+    );
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+  });
+
   it("renders files when content has file items", () => {
     mockMessageContent.current = [
       { type: "text", text: "With files" },

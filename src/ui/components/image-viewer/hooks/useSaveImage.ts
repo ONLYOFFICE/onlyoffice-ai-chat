@@ -1,7 +1,7 @@
 import { useCallback } from "react";
-import logger from "../../../shared/logger";
-import { usePlatform } from "../../providers/PlatformProvider";
-import { downloadImage, imageFileName } from "./save-image";
+import logger from "../../../../shared/logger";
+import { usePlatform } from "../../../providers/PlatformProvider";
+import { downloadImage, imageFileName } from "../save-image";
 
 /**
  * Save a chat picture to the user's device: through the host's

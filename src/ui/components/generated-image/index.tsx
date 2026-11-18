@@ -1,18 +1,19 @@
 import type { ImageMessagePartComponent } from "@assistant-ui/react";
-import { useState } from "react";
 import { cn } from "../../../shared/utils";
 import { useI18n } from "../../providers/LocalesProvider";
 import { BoundedImage } from "../bounded-image";
 import { IconButton } from "../icon-button";
-import { ImageViewer } from "../image-viewer";
-import { useHostImageViewer } from "../image-viewer/use-host-image-viewer";
-import { useSaveImage } from "../image-viewer/use-save-image";
+import { useImageViewer } from "../image-viewer/hooks/useImageViewer";
+import { useSaveImage } from "../image-viewer/hooks/useSaveImage";
+import { ImageViewerTrigger } from "../image-viewer/trigger";
 
 type GeneratedImageProps = {
   /** Image URL or data URL. */
   src: string;
   /** Alternative text for the picture. */
   alt?: string;
+  /** File name, when known: announced by the viewer, handed to the host. */
+  title?: string;
   /**
    * CSS custom property capping the picture's height in the chat (see
    * `BoundedImage`). Omitted, the picture keeps its own size up to the
@@ -37,15 +38,16 @@ type GeneratedImageProps = {
 
 /**
  * A picture the AI produced, shown in a reply: a click opens it full size
- * in the {@link ImageViewer} with its zoom, rotate and download toolbar,
+ * in the image viewer with its zoom, rotate and download toolbar,
  * and a download button appears over its
  * corner on hover (always on touch screens, which have no hover). Both the
- * button and the viewer save the file through `useSaveImage`, unless
- * `onDownload` replaces it.
+ * button and the viewer — the built-in one or the host's — save the file
+ * through `useSaveImage`, unless `onDownload` replaces it.
  */
 const GeneratedImage = ({
   src,
   alt = "",
+  title,
   maxHeightVar,
   className,
   imageClassName,
@@ -54,27 +56,23 @@ const GeneratedImage = ({
 }: GeneratedImageProps) => {
   const { t } = useI18n();
   const saveImage = useSaveImage();
-  const [viewerOpen, setViewerOpen] = useState(false);
-  const openInHost = useHostImageViewer();
-
   const download = onDownload ?? (() => void saveImage(src));
+  const { openViewer, viewer } = useImageViewer({
+    src,
+    title,
+    withToolbar: true,
+    onDownload: download,
+  });
 
   return (
     <div
       data-testid="generated-image"
       className={cn("group relative w-fit max-w-full", className)}
     >
-      <button
-        type="button"
-        aria-label={t("ImagePreview")}
+      <ImageViewerTrigger
         data-testid="generated-image-open-button"
-        className={cn(
-          "block max-w-full cursor-zoom-in overflow-hidden rounded-[8px] border-none bg-transparent p-0 outline-none",
-          imageClassName
-        )}
-        onClick={() => {
-          if (!openInHost({ src, withToolbar: true })) setViewerOpen(true);
-        }}
+        className={cn("max-w-full rounded-[8px]", imageClassName)}
+        onClick={openViewer}
       >
         {maxHeightVar ? (
           <BoundedImage
@@ -91,7 +89,7 @@ const GeneratedImage = ({
             className="block max-w-full"
           />
         )}
-      </button>
+      </ImageViewerTrigger>
       {hideDownloadButton ? null : (
         <IconButton
           iconName="btn-download"
@@ -105,13 +103,7 @@ const GeneratedImage = ({
           onClick={download}
         />
       )}
-      <ImageViewer
-        src={src}
-        open={viewerOpen}
-        onOpenChange={setViewerOpen}
-        withToolbar
-        onDownload={download}
-      />
+      {viewer}
     </div>
   );
 };

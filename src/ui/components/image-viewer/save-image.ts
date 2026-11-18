@@ -15,22 +15,31 @@ const REVOKE_DELAY_MS = 60_000;
 const pad = (value: number) => String(value).padStart(2, "0");
 
 /**
+ * The file extension a chat picture's source calls for: the `data:` URL's
+ * MIME type, or `png` — the format every image provider returns by
+ * default — for a remote URL or a type with no known extension.
+ *
+ * @param src - The picture's `img` source: a `data:` URL or a remote URL.
+ * @returns The extension, without the dot.
+ */
+const imageExtension = (src: string): string => {
+  const mime = /^data:([^;,]+)/i.exec(src)?.[1]?.toLowerCase();
+  return (mime && MIME_EXTENSIONS[mime]) || "png";
+};
+
+/**
  * Default file name for a downloaded chat picture, e.g.
- * `image-2026-11-17-144832.png`. The extension follows the `data:` URL's
- * MIME type; a remote URL, or a type with no known extension, gets `png`,
- * the format every image provider returns by default.
+ * `image-2026-11-17-144832.png`, with the {@link imageExtension} of `src`.
  *
  * @param src - The picture's `img` source: a `data:` URL or a remote URL.
  * @param date - Moment stamped into the name, `now` by default.
  * @returns The file name, with extension.
  */
-export const imageFileName = (src: string, date = new Date()): string => {
-  const mime = /^data:([^;,]+)/.exec(src)?.[1]?.toLowerCase();
-  const extension = (mime && MIME_EXTENSIONS[mime]) || "png";
+const imageFileName = (src: string, date = new Date()): string => {
   const stamp =
     `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
     `-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
-  return `image-${stamp}.${extension}`;
+  return `image-${stamp}.${imageExtension(src)}`;
 };
 
 /**
@@ -39,7 +48,7 @@ export const imageFileName = (src: string, date = new Date()): string => {
  * @param dataUrl - A `data:` URL.
  * @returns The decoded bytes, typed with the URL's MIME type.
  */
-export const dataUrlToBlob = (dataUrl: string): Blob => {
+const dataUrlToBlob = (dataUrl: string): Blob => {
   const comma = dataUrl.indexOf(",");
   const header = dataUrl.slice(5, comma);
   const payload = dataUrl.slice(comma + 1);
@@ -56,7 +65,8 @@ export const dataUrlToBlob = (dataUrl: string): Blob => {
 /**
  * Hand a picture to the browser's own download through an `<a download>`
  * click — the fallback used when the host provides no
- * `PlatformFileOperations.saveImage`.
+ * `PlatformFileOperations.saveImage`, and the generated image card's
+ * Download unless the host sets `WidgetConfig.onDownloadGeneratedImage`.
  *
  * A `data:` URL is downloaded through a blob URL: a generated picture's
  * data URL runs to megabytes, past what some browsers accept as a link
@@ -66,18 +76,27 @@ export const dataUrlToBlob = (dataUrl: string): Blob => {
  * @param src - The picture's `img` source.
  * @param fileName - Name suggested for the saved file.
  */
-export const downloadImage = (src: string, fileName: string): void => {
+const downloadImage = (src: string, fileName: string): void => {
   const link = document.createElement("a");
   link.download = fileName;
   link.rel = "noopener";
+  link.style.display = "none";
+  let objectUrl: string | null = null;
   if (src.startsWith("data:")) {
-    const objectUrl = URL.createObjectURL(dataUrlToBlob(src));
+    objectUrl = URL.createObjectURL(dataUrlToBlob(src));
     link.href = objectUrl;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), REVOKE_DELAY_MS);
-    return;
+  } else {
+    link.href = src;
+    link.target = "_blank";
   }
-  link.href = src;
-  link.target = "_blank";
+  // Attached for the click: not every browser follows a detached link.
+  document.body.appendChild(link);
   link.click();
+  link.remove();
+  if (objectUrl) {
+    const url = objectUrl;
+    setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
+  }
 };
+
+export { dataUrlToBlob, downloadImage, imageExtension, imageFileName };

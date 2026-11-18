@@ -181,6 +181,44 @@ The same structured code reaches the `onStreamError` callback as
 `error.code`, for hosts that only need to react (telemetry, a toast)
 rather than change the box.
 
+### Showing chat pictures in the host's window (`onOpenImage`)
+
+A click on a picture in the chat — an attached image, a generated image, a
+tool's picture — opens it in the built-in viewer, which covers only the
+widget (or its portal container). A host whose widget sits in a pane too
+small for that sets `onOpenImage` and gets the picture instead:
+
+| `ImageViewerRequest` field | Meaning |
+| --- | --- |
+| `src` | Image URL or `data:` URL. |
+| `title?` | File name when the chat knows one: the attachment's, or the name a generated image's card shows. |
+| `withToolbar?` | `true` for a picture the AI produced: show zoom, rotate and download. An attachment gets the plain viewer. |
+| `onDownload?` | Set with `withToolbar`: the download the built-in toolbar would run. For a generated image's card it is the card's own Download (`onDownloadGeneratedImage`, else a browser download), so call it rather than `useSaveImage`. |
+
+The host can show the picture with the exported `ImageViewer` (props:
+`src`, `title?`, `open`, `onOpenChange`, `withToolbar?`, `onDownload?`)
+and save it with `useSaveImage()` (see [hooks.md](./hooks.md#usesaveimage)).
+Both throw outside the widget's providers: `ImageViewer` needs
+`I18nProvider` and `ThemeProvider`, `useSaveImage` needs
+`PlatformProvider`. Render the host's window in the same React tree,
+such as a portal, not in a separate root.
+
+```tsx
+const [image, setImage] = useState<ImageViewerRequest | null>(null);
+
+<AIChatWidget onOpenImage={setImage} />
+{image ? (
+  <ImageViewer
+    src={image.src}
+    title={image.title}
+    open
+    onOpenChange={(open) => !open && setImage(null)}
+    withToolbar={image.withToolbar}
+    onDownload={image.onDownload}
+  />
+) : null}
+```
+
 ## What is exported, and from where
 
 The public surface lives in [`src/index.ts`](../../src/index.ts).

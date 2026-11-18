@@ -74,20 +74,27 @@ vi.mock("../../icon-button", () => ({
 // The picture's own behaviour (viewer, download) is covered by its tests;
 // here only which pictures render, and with which height cap, matters.
 vi.mock("../../generated-image", () => ({
+  // A click stands in for the viewer's download button.
   GeneratedImage: ({
     src,
     alt,
+    title,
     maxHeightVar,
+    onDownload,
   }: {
     src: string;
     alt?: string;
+    title?: string;
     maxHeightVar?: string;
+    onDownload?: () => void;
   }) => (
     <img
       data-testid="tool-call-generated-image"
       src={src}
       alt={alt}
+      data-title={title}
       data-max-height-var={maxHeightVar}
+      onClick={onDownload}
     />
   ),
 }));
@@ -1039,16 +1046,38 @@ describe("ToolFallback", () => {
         .mockImplementation(function (this: HTMLAnchorElement) {
           clicked.push({ href: this.href, download: this.download });
         });
+      // A data URL is downloaded through a blob URL (see `downloadImage`).
+      const { createObjectURL, revokeObjectURL } = URL;
+      URL.createObjectURL = vi.fn(() => "blob:card");
+      URL.revokeObjectURL = vi.fn();
       renderGenerated({ data: { base64: "data:image/png;base64,BBBB" } });
 
       fireEvent.click(screen.getByTestId("generated-image-download"));
 
       expect(clicked).toEqual([
-        { href: "data:image/png;base64,BBBB", download: "GeneratedImage.png" },
+        { href: "blob:card", download: "GeneratedImage.png" },
       ]);
       // The link it used is gone again.
       expect(document.querySelector("a[download]")).toBeNull();
       clickSpy.mockRestore();
+      URL.createObjectURL = createObjectURL;
+      URL.revokeObjectURL = revokeObjectURL;
+    });
+
+    it("gives the picture's viewer the card's name and Download", () => {
+      const onDownload = vi.fn();
+      renderGenerated(
+        { data: { base64: "BBBB" } },
+        { onDownloadGeneratedImage: onDownload }
+      );
+
+      const picture = screen.getByTestId("tool-call-generated-image");
+      expect(picture.getAttribute("data-title")).toBe("GeneratedImage.png");
+      fireEvent.click(picture);
+
+      expect(onDownload).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "GeneratedImage.png" })
+      );
     });
 
     it("lets the host take over Download", () => {

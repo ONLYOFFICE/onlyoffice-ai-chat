@@ -9,8 +9,8 @@ import { useI18n } from "../../../providers/LocalesProvider";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import { Dialog } from "../../../components/dialog";
 import { FileItem } from "../../../components/file-item";
-import { ImageViewer } from "../../../components/image-viewer";
-import { useHostImageViewer } from "../../../components/image-viewer/use-host-image-viewer";
+import { useImageViewer } from "../../../components/image-viewer/hooks/useImageViewer";
+import { ImageViewerTrigger } from "../../../components/image-viewer/trigger";
 import { MarkdownText } from "../../../components/markdown";
 import { SkillNamesProvider } from "../../../components/markdown/SkillRefs";
 import { cn } from "../../../../shared/utils";
@@ -596,32 +596,14 @@ const useImageSrc = (item: ImageItem): string | null => {
 const INSIDE_FILE_CHIP_CLASS = "border bg-[var(--file-items-background-color)]";
 
 /**
- * Opens an attached image full size on a click: in the host's window when
- * it sets `WidgetConfig.onOpenImage`, else in the built-in viewer. `viewer`
- * is that viewer, to render next to the picture.
- */
-const useImageViewer = (src: string | null, title: string | undefined) => {
-  const [open, setOpen] = useState(false);
-  const openInHost = useHostImageViewer();
-  const openViewer = () => {
-    if (src && !openInHost({ src, title })) setOpen(true);
-  };
-  const viewer = src ? (
-    <ImageViewer src={src} title={title} open={open} onOpenChange={setOpen} />
-  ) : null;
-  return { openViewer, viewer };
-};
-
-/**
  * An image inside the bubble (`userAttachmentsPlacement: "inside"`): a
  * larger preview with its file name under it, opened full size on a click.
  * The box keeps its size while the picture loads, so the thread does not
  * jump when it arrives.
  */
 const ImageAttachment = ({ item }: { item: ImageItem }) => {
-  const { t } = useI18n();
   const src = useImageSrc(item);
-  const { openViewer, viewer } = useImageViewer(src, item.name);
+  const { openViewer, viewer } = useImageViewer({ src, title: item.name });
   return (
     <>
       <figure
@@ -629,11 +611,10 @@ const ImageAttachment = ({ item }: { item: ImageItem }) => {
         className="m-0 flex max-w-full flex-col gap-[4px]"
       >
         {src ? (
-          <button
-            type="button"
-            aria-label={item.name || t("ImagePreview")}
+          <ImageViewerTrigger
+            aria-label={item.name}
             data-testid="user-message-image-button"
-            className="block w-fit max-w-full cursor-zoom-in overflow-hidden rounded-[6px] border-none bg-transparent p-0 outline-none"
+            className="w-fit max-w-full rounded-[6px]"
             onClick={openViewer}
           >
             <img
@@ -642,7 +623,7 @@ const ImageAttachment = ({ item }: { item: ImageItem }) => {
               data-testid="user-message-image"
               className="block h-auto max-h-[var(--chat-user-message-image-max-height,240px)] w-[var(--chat-user-message-image-width,240px)] max-w-full rounded-[6px] object-cover"
             />
-          </button>
+          </ImageViewerTrigger>
         ) : (
           <div
             data-testid="user-message-image"
@@ -664,9 +645,8 @@ const ImageAttachment = ({ item }: { item: ImageItem }) => {
 };
 
 const ImagePreview = ({ item }: { item: ImageItem }) => {
-  const { t } = useI18n();
   const src = useImageSrc(item);
-  const { openViewer, viewer } = useImageViewer(src, item.name);
+  const { openViewer, viewer } = useImageViewer({ src, title: item.name });
 
   if (!src) {
     return (
@@ -678,11 +658,10 @@ const ImagePreview = ({ item }: { item: ImageItem }) => {
   }
   return (
     <>
-      <button
-        type="button"
-        aria-label={item.name || t("ImagePreview")}
+      <ImageViewerTrigger
+        aria-label={item.name}
         data-testid="user-message-image-button"
-        className="block h-[72px] w-[72px] shrink-0 cursor-zoom-in overflow-hidden rounded-[8px] border-none bg-transparent p-0 outline-none"
+        className="h-[72px] w-[72px] shrink-0 rounded-[8px]"
         onClick={openViewer}
       >
         <img
@@ -691,7 +670,7 @@ const ImagePreview = ({ item }: { item: ImageItem }) => {
           data-testid="user-message-image"
           className="block size-full object-cover"
         />
-      </button>
+      </ImageViewerTrigger>
       {viewer}
     </>
   );

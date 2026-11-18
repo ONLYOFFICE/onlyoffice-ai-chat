@@ -3,9 +3,12 @@
  * fine around 100 %, where small changes matter, and coarse up to the
  * 500 % cap, so reaching it takes a handful of clicks.
  */
-export const ZOOM_LEVELS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5] as const;
+const ZOOM_LEVELS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5] as const;
 
 const EPSILON = 1e-6;
+
+/** A box's width and height, in px. */
+type Size = { width: number; height: number };
 
 /**
  * The zoom step after `scale`, or `scale` itself at the top.
@@ -13,7 +16,7 @@ const EPSILON = 1e-6;
  * @param scale - Current zoom, `1` being the fitted size.
  * @returns The next larger step.
  */
-export const zoomInStep = (scale: number): number =>
+const zoomInStep = (scale: number): number =>
   ZOOM_LEVELS.find((level) => level > scale + EPSILON) ?? scale;
 
 /**
@@ -22,7 +25,7 @@ export const zoomInStep = (scale: number): number =>
  * @param scale - Current zoom, `1` being the fitted size.
  * @returns The next smaller step.
  */
-export const zoomOutStep = (scale: number): number =>
+const zoomOutStep = (scale: number): number =>
   [...ZOOM_LEVELS].reverse().find((level) => level < scale - EPSILON) ?? scale;
 
 /**
@@ -35,10 +38,9 @@ export const zoomOutStep = (scale: number): number =>
  * @param image - The picture's laid-out (unrotated) size.
  * @returns `1` when it already fits, else the shrink factor.
  */
-export const quarterTurnFit = (
-  area: { width: number; height: number },
-  image: { width: number; height: number }
-): number => {
+const quarterTurnFit = (area: Size, image: Size): number => {
   if (image.width <= 0 || image.height <= 0) return 1;
   return Math.min(1, area.width / image.height, area.height / image.width);
 };
+
+export { ZOOM_LEVELS, quarterTurnFit, zoomInStep, zoomOutStep };

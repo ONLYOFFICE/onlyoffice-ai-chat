@@ -8,8 +8,8 @@ import { selectImageBase64 } from "../../store/create-attachments-store";
 import type { TAttachmentFile, TAttachmentRef } from "../../../types";
 import { Icon } from "../icon";
 import { IconButton } from "../icon-button";
-import { ImageViewer } from "../image-viewer";
-import { useHostImageViewer } from "../image-viewer/use-host-image-viewer";
+import { useImageViewer } from "../image-viewer/hooks/useImageViewer";
+import { ImageViewerTrigger } from "../image-viewer/trigger";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 
 /**
@@ -30,7 +30,7 @@ const isRef = (
 ): file is TAttachmentRef => "id" in file && "kind" in file;
 
 const FileItem = ({ file, withoutClose, className }: FileItemProps) => {
-  const { t, isRTL } = useI18n();
+  const { isRTL } = useI18n();
   const platform = usePlatform();
   const { useAttachmentsStore, api } = useStores();
   const deleteAttachmentFile = useAttachmentsStore(
@@ -75,8 +75,7 @@ const FileItem = ({ file, withoutClose, className }: FileItemProps) => {
     };
   }, [api, ref, cachedBase64]);
   const imageSrc = cachedBase64 ?? fetchedSrc;
-  const [viewerOpen, setViewerOpen] = useState(false);
-  const openInHost = useHostImageViewer();
+  const { openViewer, viewer } = useImageViewer({ src: imageSrc, title });
 
   const handleDelete = () => {
     if (ref) {
@@ -116,19 +115,15 @@ const FileItem = ({ file, withoutClose, className }: FileItemProps) => {
     >
       {isImage ? (
         imageSrc ? (
-          <button
-            type="button"
-            aria-label={t("ImagePreview")}
+          <ImageViewerTrigger
+            aria-label={title}
             data-testid="file-item-image-button"
-            className={cn(
-              thumbClassName,
-              "block cursor-zoom-in overflow-hidden border-none bg-transparent p-0 outline-none"
-            )}
+            className={thumbClassName}
             onClick={(event) => {
               // A `withoutClose` chip opens the file through the platform on
               // click; the viewer replaces that for an image, not adds to it.
               event.stopPropagation();
-              if (!openInHost({ src: imageSrc, title })) setViewerOpen(true);
+              openViewer();
             }}
           >
             <img
@@ -136,7 +131,7 @@ const FileItem = ({ file, withoutClose, className }: FileItemProps) => {
               src={imageSrc}
               alt=""
             />
-          </button>
+          </ImageViewerTrigger>
         ) : (
           <div
             className={cn(thumbClassName, "bg-[var(--background-tertiary)]")}
@@ -184,14 +179,7 @@ const FileItem = ({ file, withoutClose, className }: FileItemProps) => {
       {/* A sibling of the tooltip, not a child of the chip: events from the
           viewer's portal bubble through the React tree and would otherwise
           reopen the tooltip under the pointer. */}
-      {imageSrc ? (
-        <ImageViewer
-          src={imageSrc}
-          title={title}
-          open={viewerOpen}
-          onOpenChange={setViewerOpen}
-        />
-      ) : null}
+      {viewer}
     </>
   );
 };

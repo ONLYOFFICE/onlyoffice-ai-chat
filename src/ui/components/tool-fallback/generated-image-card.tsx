@@ -4,23 +4,10 @@ import { useWidgetConfig } from "../../../widget-config";
 import logger from "../../../shared/logger";
 import type { GeneratedImage } from "../../pages/chat/generated-image-actions";
 import { GeneratedImage as GeneratedImageView } from "../generated-image";
+import { downloadImage, imageExtension } from "../image-viewer/save-image";
 
 /** A stored title that is already a file name ("chart.png"), not a tool id. */
 const FILE_NAME_RE = /\.[a-z0-9]{2,5}$/i;
-
-const EXTENSIONS: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/jpg": "jpg",
-  "image/gif": "gif",
-  "image/webp": "webp",
-  "image/svg+xml": "svg",
-};
-
-/** The extension a `data:` URL's media type calls for; `png` by default. */
-const extensionOf = (src: string): string => {
-  const mime = /^data:([^;,]+)/i.exec(src)?.[1]?.toLowerCase() ?? "";
-  return EXTENSIONS[mime] ?? "png";
-};
 
 /**
  * The file name a generated image's card shows: the stored title when it is
@@ -35,20 +22,7 @@ export const generatedImageName = (
 ): string => {
   const trimmed = title?.trim();
   if (trimmed && FILE_NAME_RE.test(trimmed)) return trimmed;
-  return `${fallback}.${extensionOf(src)}`;
-};
-
-/** Saves the picture through the browser under the card's file name. */
-const saveThroughBrowser = (image: GeneratedImage) => {
-  const link = document.createElement("a");
-  link.href = image.src;
-  link.download = image.name;
-  link.rel = "noopener";
-  link.style.display = "none";
-  // Attached for the click: not every browser follows a detached link.
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+  return `${fallback}.${imageExtension(src)}`;
 };
 
 const runSafely = (label: string, run: () => void | Promise<void>): void => {
@@ -95,7 +69,7 @@ export const GeneratedImageCard = ({ image }: { image: GeneratedImage }) => {
     runSafely("Generated image download", () =>
       onDownloadGeneratedImage
         ? onDownloadGeneratedImage(image)
-        : saveThroughBrowser(image)
+        : downloadImage(image.src, image.name)
     );
 
   return (
@@ -104,10 +78,12 @@ export const GeneratedImageCard = ({ image }: { image: GeneratedImage }) => {
       className="m-0 box-border flex w-full max-w-[var(--chat-generated-image-card-max-width,420px)] flex-col rounded-[6px] border border-[var(--border-divider)] bg-[var(--background-normal)] p-[12px]"
     >
       {/* A click opens the picture in the viewer, whose Download is the
-          footer's: the host's `onDownloadGeneratedImage` when it gives one. */}
+          footer's: the host's `onDownloadGeneratedImage` when it gives one,
+          also in a viewer the host shows itself (`onOpenImage`). */}
       <GeneratedImageView
         src={image.src}
         alt={image.name}
+        title={image.name}
         maxHeightVar="--chat-generated-image-max-height"
         imageClassName="rounded-[4px]"
         onDownload={onDownload}

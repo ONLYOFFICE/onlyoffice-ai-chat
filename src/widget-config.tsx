@@ -369,7 +369,9 @@ export interface WidgetConfig {
    * viewer, which covers only the widget (or its portal container). Called
    * on a click on an attached image, a picture the AI generated or one a
    * tool returned; the host can render the exported `ImageViewer` in a
-   * window of its own. Omitted → the built-in viewer.
+   * window of its own, under the widget's providers, and should download
+   * through `image.onDownload` when it is set. Omitted → the built-in
+   * viewer.
    */
   onOpenImage?: (image: ImageViewerRequest) => void;
   /**

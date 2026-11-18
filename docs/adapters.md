@@ -274,7 +274,9 @@ reaches it from the download button over the picture in the chat or from the
 full-size viewer. `src` is the picture's `img` source, usually a `data:` URL,
 and `defaultName` carries the matching extension (`image-2026-11-17-144832.png`).
 Omit the method and the widget downloads the file through the browser itself
-(an `<a download>` click). Provide it when the host's WebView ignores browser
+(an `<a download>` click; a `data:` URL goes through a blob URL). A remote
+picture from another origin then opens in a new tab instead, since browsers
+ignore `download` across origins. Provide it when the host's WebView ignores browser
 downloads or when the picture should go to the host's own storage or "Save As"
 dialog.
 

@@ -164,6 +164,32 @@ describe("ImageViewer", () => {
       expect(imageTransform()).toContain("rotate(-90deg)");
     });
 
+    it("opens again at 100 % and unrotated", () => {
+      const { rerender } = render(
+        <ImageViewer src={SRC} open onOpenChange={() => {}} withToolbar />
+      );
+      fireEvent.click(screen.getByTestId("image-viewer-zoom-in-button"));
+      fireEvent.click(screen.getByTestId("image-viewer-rotate-right-button"));
+      expect(imageTransform()).toContain("scale(1.25)");
+
+      rerender(
+        <ImageViewer
+          src={SRC}
+          open={false}
+          onOpenChange={() => {}}
+          withToolbar
+        />
+      );
+      rerender(
+        <ImageViewer src={SRC} open onOpenChange={() => {}} withToolbar />
+      );
+      expect(screen.getByTestId("image-viewer-zoom-level")).toHaveTextContent(
+        "100%"
+      );
+      expect(imageTransform()).toContain("scale(1)");
+      expect(imageTransform()).toContain("rotate(0deg)");
+    });
+
     it("pans a zoomed picture by dragging without closing the viewer", () => {
       render(<Harness withToolbar />);
       fireEvent.click(screen.getByTestId("image-viewer-zoom-in-button"));
