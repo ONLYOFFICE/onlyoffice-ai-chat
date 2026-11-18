@@ -125,7 +125,10 @@ function setupStores(overrides?: {
     },
     useMessageStore: (selector?: (s: typeof messageState) => unknown) =>
       typeof selector === "function" ? selector(messageState) : messageState,
-    useThreadsStore: { subscribe: () => () => undefined },
+    useThreadsStore: {
+      subscribe: () => () => undefined,
+      getState: () => ({ takePendingDraft: () => null }),
+    },
     selectCurrentChatProfile: () => overrides?.currentProfile ?? null,
   });
   mockUseWidgetConfig.mockReturnValue({

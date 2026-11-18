@@ -40,6 +40,32 @@ export interface ThreadsStoreState {
    */
   _draftEpoch: number;
   /**
+   * Text waiting to become the composer's draft — see {@link setDraft}.
+   * `null` when nothing waits. The composer takes it with
+   * {@link takePendingDraft}; a host does not read it.
+   */
+  pendingDraft: string | null;
+  /**
+   * Replace the unsent draft of the open chat with `text` (a host's "use
+   * this in the chat": a skill's `/name ` call, a prepared request). The
+   * composer applies it once: at once when it is mounted, else as soon as
+   * it mounts — after a fresh thread's composer appears, say, or once the
+   * chat page has loaded its profiles. A later call before that replaces
+   * the text that waits. A switch to another thread before the composer
+   * took it drops it, as it drops a typed draft; "New chat" from an already
+   * empty new chat keeps it.
+   *
+   * To open a fresh conversation holding the text, call it right after
+   * {@link onSwitchToNewThread}. Attachments are left alone.
+   */
+  setDraft: (text: string) => void;
+  /**
+   * Hand over {@link pendingDraft} and clear it, so the draft is applied
+   * once however often the composer renders or mounts. Returns `null` when
+   * nothing waits. Called by the composer.
+   */
+  takePendingDraft: () => string | null;
+  /**
    * Load threads from persistent storage scoped to `entityId`. Pass
    * `undefined` (the unscoped/passthrough mode) to load only threads
    * not bound to any entity. With pagination enabled only the first
@@ -245,6 +271,7 @@ export function createThreadsStore(deps: {
     threads: [],
     threadsLoaded: false,
     _draftEpoch: 0,
+    pendingDraft: null,
     hasMoreThreads: false,
     isLoadingMoreThreads: false,
     searchResults: null,
@@ -419,6 +446,16 @@ export function createThreadsStore(deps: {
       return searchLoadMoreInFlight;
     },
 
+    setDraft: (text) => {
+      set({ pendingDraft: text });
+    },
+
+    takePendingDraft: () => {
+      const { pendingDraft } = get();
+      if (pendingDraft !== null) set({ pendingDraft: null });
+      return pendingDraft;
+    },
+
     insertThread: async (threadId, title, opts) => {
       const existing = await api.threads.getById(threadId);
       const thread = existing ?? {
@@ -467,9 +504,11 @@ export function createThreadsStore(deps: {
       // "New chat" from an already empty new chat keeps the draft.
       const switched = previousThreadId !== "";
       if (switched) clearDraftAttachments();
+      // A draft asked for the previous chat does not follow into this one.
       set((s) => ({
         threadId: "",
         _draftEpoch: s._draftEpoch + (switched ? 1 : 0),
+        ...(switched ? { pendingDraft: null } : {}),
       }));
       // Reset the message list synchronously: in headless setups
       // (custom router that mounts/unmounts ChatPage on page change)
@@ -513,6 +552,7 @@ export function createThreadsStore(deps: {
       set((s) => ({
         threadId: id,
         _draftEpoch: s._draftEpoch + (switched ? 1 : 0),
+        ...(switched ? { pendingDraft: null } : {}),
       }));
       // Load the thread's messages directly. The `useMessages` effect
       // also reacts to `threadId` changes, but it only runs when the

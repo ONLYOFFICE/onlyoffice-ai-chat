@@ -109,17 +109,40 @@ const ComposerBody = () => {
   // walk live here. A subscription rather than a selector so mounting with
   // an epoch that moved earlier (a router that unmounts the chat) does not
   // wipe a fresh draft.
+  //
+  // A draft the host asked for (`setDraft`) is taken from the store here:
+  // on mount when it waited for the composer (a fresh thread's composer
+  // mounts after the switch, the chat page after its profiles load), else
+  // on the update that set it. Taking it clears it, so a rerender or a
+  // remount never applies it twice. The epoch is handled first: a switch
+  // and a draft arriving in one update leave the draft, not an empty box.
   const { reset: resetHistory } = history;
-  useEffect(
-    () =>
-      useThreadsStore.subscribe((state, prev) => {
-        if (state._draftEpoch === prev._draftEpoch) return;
+  useEffect(() => {
+    const applyPendingDraft = () => {
+      const draft = useThreadsStore.getState().takePendingDraft();
+      if (draft === null) return;
+      composerRuntime.setText(draft);
+      resetHistory();
+      caretParkedByHistory.current = false;
+      // The caret goes to the end, where the request is typed next; the
+      // input takes the focus only where it may autofocus at all.
+      requestAnimationFrame(() => {
+        const textarea = rootRef.current?.querySelector("textarea");
+        if (!textarea) return;
+        if (!HAS_COARSE_POINTER) textarea.focus();
+        textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+      });
+    };
+    applyPendingDraft();
+    return useThreadsStore.subscribe((state, prev) => {
+      if (state._draftEpoch !== prev._draftEpoch) {
         composerRuntime.setText("");
         resetHistory();
         caretParkedByHistory.current = false;
-      }),
-    [useThreadsStore, composerRuntime, resetHistory]
-  );
+      }
+      if (state.pendingDraft !== null) applyPendingDraft();
+    });
+  }, [useThreadsStore, composerRuntime, resetHistory]);
 
   useEffect(() => {
     if (!composerBridge) return;
