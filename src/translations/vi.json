@@ -111,7 +111,7 @@
   "ThinkingLevelMedium": "Trung bình",
   "ThinkingLevelHigh": "Cao",
   "ThinkingLevelMax": "Tối đa",
-  "SaveAIPrompt": "Lưu AI Prompt",
+  "SaveAIPrompt": "Lưu AI prompt",
   "SaveAIPromptToFolder": "Lưu AI prompt vào thư mục",
   "NewFolder": "Thư mục mới",
   "NewAIPromptFolder": "Thư mục AI Prompt mới",
@@ -199,5 +199,8 @@
   "ManageSkillSets": "Quản lý bộ kỹ năng...",
   "ManageKnowledgeBases": "Quản lý cơ sở tri thức...",
   "ManageDataSources": "Quản lý nguồn...",
-  "SkillSetsHint": "Trợ lý tự chọn kỹ năng. Hãy chọn một kỹ năng để sử dụng nó một cách rõ ràng."
+  "SkillSetsHint": "Trợ lý tự chọn kỹ năng. Hãy chọn một kỹ năng để sử dụng nó một cách rõ ràng.",
+  "Download": "Tải xuống",
+  "GeneratedImage": "Hình ảnh đã tạo",
+  "GeneratedMark": "đã tạo"
 }

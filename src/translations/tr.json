@@ -111,7 +111,7 @@
   "ThinkingLevelMedium": "Orta",
   "ThinkingLevelHigh": "Yüksek",
   "ThinkingLevelMax": "En yüksek",
-  "SaveAIPrompt": "AI İstemini Kaydet",
+  "SaveAIPrompt": "AI istemini kaydet",
   "SaveAIPromptToFolder": "AI istemini klasöre kaydet",
   "NewFolder": "Yeni klasör",
   "NewAIPromptFolder": "Yeni AI İstemi klasörü",
@@ -199,5 +199,8 @@
   "ManageSkillSets": "Beceri setlerini yönet...",
   "ManageKnowledgeBases": "Bilgi tabanlarını yönet...",
   "ManageDataSources": "Kaynakları yönet...",
-  "SkillSetsHint": "Asistan beceriyi kendisi seçer. Açıkça kullanmak için bir beceri seçin."
+  "SkillSetsHint": "Asistan beceriyi kendisi seçer. Açıkça kullanmak için bir beceri seçin.",
+  "Download": "İndir",
+  "GeneratedImage": "Oluşturulan görsel",
+  "GeneratedMark": "oluşturuldu"
 }

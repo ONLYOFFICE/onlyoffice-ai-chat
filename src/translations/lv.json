@@ -199,5 +199,8 @@
   "ManageSkillSets": "Pārvaldīt prasmju kopas...",
   "ManageKnowledgeBases": "Pārvaldīt zināšanu bāzes...",
   "ManageDataSources": "Pārvaldīt avotus...",
-  "SkillSetsHint": "Asistents prasmi izvēlas pats. Izvēlieties prasmi, lai to izmantotu tieši."
+  "SkillSetsHint": "Asistents prasmi izvēlas pats. Izvēlieties prasmi, lai to izmantotu tieši.",
+  "Download": "Lejupielādēt",
+  "GeneratedImage": "Ģenerēts attēls",
+  "GeneratedMark": "ģenerēts"
 }

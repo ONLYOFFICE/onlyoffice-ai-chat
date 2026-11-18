@@ -98,6 +98,9 @@ vi.mock("../../../hooks/useEnsureTools", () => ({
 vi.mock("../../../hooks/useRoundContextEntityId", () => ({
   default: () => undefined,
 }));
+vi.mock("../../../hooks/useHostOwnedSources", () => ({
+  default: () => {},
+}));
 
 vi.mock("../../initial-setup", () => ({
   default: () => <div data-testid="initial-setup" />,

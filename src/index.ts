@@ -60,9 +60,22 @@ export type {
 
 export type { ComposerAction } from "./ui/pages/chat/composer-actions";
 
-export type { ComposerMenuItem } from "./ui/pages/chat/composer-menu-items";
+export type {
+  ComposerMenuItem,
+  ComposerMenuItemAction,
+} from "./ui/pages/chat/composer-menu-items";
+
+export type {
+  GeneratedImage,
+  GeneratedImageAction,
+} from "./ui/pages/chat/generated-image-actions";
 
 export type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
+
+export type {
+  ToolResultRenderProps,
+  ToolResultRenderer,
+} from "./ui/pages/chat/tool-result-renderers";
 
 export type { Suggestion } from "./ui/pages/chat/suggestions";
 
@@ -317,6 +330,7 @@ export type {
   AttachmentsStorage,
   ContextFolder,
   ContextRoom,
+  ContextRoomKind,
   McpServerConfig,
   McpServersStorage,
   MessagesCursor,
@@ -361,6 +375,9 @@ export type {
   Stores,
   ThemeStoreState,
   ThreadsStoreState,
+  ThreadSourceList,
+  ThreadSources,
+  ThreadSourcesConfig,
   TPendingAttachment,
 } from "./ui/store";
 export { FOLDER_CONTEXTS_LIMIT } from "./ui/store/create-clouds-store";

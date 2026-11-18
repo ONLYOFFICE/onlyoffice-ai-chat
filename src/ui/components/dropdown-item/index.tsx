@@ -5,6 +5,7 @@ import { cn } from "../../../shared/utils";
 import { useTheme } from "../../providers/ThemeProvider/context";
 import { DropdownMenu } from "../dropdown";
 import { HelpButton } from "../help-button";
+import { Icon } from "../icon";
 import { IconButton } from "../icon-button";
 import { ToggleButton } from "../toggle-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
@@ -13,6 +14,9 @@ import { useWidgetConfig } from "../../../widget-config";
 import type { DropDownItemProps } from "./DropDownItem.types";
 
 const SUBMENU_WIDTH = 300;
+
+// The colour of a `tone: "link"` row's label and icon.
+const LINK_COLOR = "var(--drop-down-menu-item-link-color,var(--text-link))";
 const SUBMENU_MARGIN = 8;
 
 // Horizontal padding per row layout, as overridable CSS tokens (see
@@ -83,9 +87,13 @@ const DropDownItem = ({
   trailingIcon,
   trailingIconSize = 16,
   trailingText,
+  trailingAction,
+  tone = "default",
   subMenu,
+  subMenuContent,
   subMenuClassName,
   subMenuMaxHeight,
+  subMenuMaxWidth,
   subMenuIcon,
   subMenuIconSize,
   checked,
@@ -136,6 +144,8 @@ const DropDownItem = ({
     );
 
   const isDrill = navigation === "drilldown";
+  // A level of rows, or one the caller draws (`subMenuContent`).
+  const opensLevel = Boolean(subMenu || subMenuContent);
 
   const onSelect = (e: Event) => {
     if (withToggle) {
@@ -146,7 +156,7 @@ const DropDownItem = ({
     // Drill-down: a folder row (has subMenu, no explicit "more" icon) descends
     // in place instead of running a leaf action; keep the menu open. A
     // subMenuIcon row keeps its own leaf onClick and drills via the icon only.
-    if (isDrill && subMenu && !subMenuIcon) {
+    if (isDrill && opensLevel && !subMenuIcon) {
       e.preventDefault();
       onDrill?.();
       return;
@@ -154,7 +164,7 @@ const DropDownItem = ({
     // Flyout: a click (or Enter) on such a row opens its flyout, as hovering
     // does, and must not select the row — Radix would close the whole menu
     // the row sits in.
-    if (subMenu && !subMenuIcon) {
+    if (opensLevel && !subMenuIcon) {
       e.preventDefault();
       handleMouseEnter();
       return;
@@ -248,7 +258,7 @@ const DropDownItem = ({
   };
 
   const handleMouseEnter = () => {
-    if (isSubMenuOpen || !subMenu) return;
+    if (isSubMenuOpen || !opensLevel) return;
     if (!itemRef.current) return;
 
     const rect = itemRef.current.getBoundingClientRect();
@@ -291,7 +301,8 @@ const DropDownItem = ({
   const hasTrailingControl = Boolean(
     trailingIcon ||
     trailingText ||
-    subMenu ||
+    trailingAction ||
+    opensLevel ||
     checked ||
     (withToggle && onToggleChange) ||
     withAbout
@@ -323,12 +334,17 @@ const DropDownItem = ({
 
   const paddingClass = cn(START_PADDING[startKind], END_PADDING[endKind]);
 
+  const isLink = tone === "link";
+
   const labelText = (
     <span
       ref={withTruncateTooltip ? labelRef : undefined}
       dir="auto"
       className={cn(
-        "truncate font-normal text-[var(--drop-down-menu-item-color)]",
+        "truncate [font-weight:var(--dropdown-item-font-weight,400)]",
+        isLink
+          ? "text-[var(--drop-down-menu-item-link-color,var(--text-link))]"
+          : "text-[var(--drop-down-menu-item-color)]",
         withSpace ? "ms-[var(--dropdown-item-label-space,28px)]" : "",
         isElementIcon
           ? "[.dd-leading:empty+&]:ms-[var(--dropdown-item-label-space,28px)]"
@@ -371,7 +387,7 @@ const DropDownItem = ({
         "outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 focus-visible:ring-0 border-0",
         "hover:bg-[var(--drop-down-menu-item-hover-color)] hover:text-[var(--drop-down-menu-item-hover-color)]",
         "data-[disabled]:opacity-50 data-[disabled]:pointer-events-none",
-        isActive || (subMenu && isSubMenuOpen)
+        isActive || (opensLevel && isSubMenuOpen)
           ? "bg-[var(--drop-down-menu-item-active-color)] text-[var(--drop-down-menu-item-active-color)]"
           : ""
       )}
@@ -393,7 +409,12 @@ const DropDownItem = ({
             so it produces no box (no stray gap) and matches `:empty`. */}
         <span className="dd-leading contents">
           {icon && typeof icon === "string" ? (
-            <IconButton iconName={icon} size={iconSize} disableHover />
+            <IconButton
+              iconName={icon}
+              size={iconSize}
+              disableHover
+              color={isLink ? LINK_COLOR : undefined}
+            />
           ) : (
             (icon ?? null)
           )}
@@ -429,7 +450,7 @@ const DropDownItem = ({
         ) : null}
       </div>
 
-      {subMenu && isDrill ? (
+      {opensLevel && isDrill ? (
         subMenuIcon ? (
           // "More"-style row: reveal on row hover/focus, click drills in.
           // stopPropagation so the row's own onSelect (leaf action) doesn't
@@ -462,7 +483,7 @@ const DropDownItem = ({
         )
       ) : null}
 
-      {subMenu && !isDrill ? (
+      {opensLevel && !isDrill ? (
         <div
           onClick={subMenuIcon ? (e) => e.stopPropagation() : undefined}
           // The "more" trigger only reveals on row hover/focus (or while its
@@ -487,7 +508,8 @@ const DropDownItem = ({
                 data-testid={`${dataTestId}-submenu-button`}
               />
             }
-            items={subMenu}
+            items={subMenu ?? []}
+            content={subMenuContent}
             side={submenuSide}
             align={submenuAlign}
             // Above the row the flyout sits flush against it: the hover
@@ -505,6 +527,7 @@ const DropDownItem = ({
             modal={subMenuIcon ? undefined : false}
             contentClassName={subMenuClassName}
             maxHeight={subMenuMaxHeight}
+            maxWidth={subMenuMaxWidth}
             dropdownRef={submenuRef}
             data-testid={`${dataTestId}-submenu`}
           />
@@ -512,6 +535,29 @@ const DropDownItem = ({
       ) : null}
       {checked ? (
         <IconButton iconName="checked" size={24} disableHover isStroke />
+      ) : null}
+      {trailingAction ? (
+        <button
+          type="button"
+          aria-label={trailingAction.label}
+          title={trailingAction.label}
+          data-testid={trailingAction["data-testid"] ?? `${dataTestId}-action`}
+          className="flex size-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] outline-none hover:text-[var(--drop-down-menu-item-color)] [&_svg_path]:fill-current [&_svg_path[stroke]]:fill-none [&_svg_path[stroke]]:stroke-current"
+          // The row is a Radix item: a click that reached it would run the
+          // row and close the menu. Default-prevented and stopped here, the
+          // click is the control's alone.
+          onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            trailingAction.onClick();
+          }}
+        >
+          {typeof trailingAction.icon === "string" ? (
+            <Icon name={trailingAction.icon} size={16} noColor />
+          ) : (
+            trailingAction.icon
+          )}
+        </button>
       ) : null}
       {withToggle && onToggleChange ? (
         <div onClick={(e) => e.stopPropagation()}>

@@ -7,7 +7,17 @@ export type ContextRoom = {
   name: string;
   /** Where the folder sits, as the host shows it ("My documents / Reports"): a folder's pill names it in full. */
   path?: string;
+  /**
+   * Whether a connected data source is a room or a folder, for a host that
+   * tells them apart: the composer draws its icon and words its remove
+   * control by it. Optional - an entry without one (saved before the field
+   * existed, or from a host that does not say) is drawn as a folder.
+   */
+  kind?: ContextRoomKind;
 };
+
+/** What a {@link ContextRoom} connected as a data source is. */
+export type ContextRoomKind = "room" | "folder";
 
 /**
  * One cloud account's rooms, as listed in the composer's settings menu. `cloud`

@@ -774,6 +774,26 @@ describe("createCloudsStore - several context folders", () => {
     expect(store.getState().selectedFolderContext).toBeNull();
   });
 
+  it("keeps the kind a host gives a room, and takes it over for one picked again", () => {
+    const store = makeStore();
+    store.getState().addFolderContext("docspace", { id: "5", name: "Marketing" });
+    store.getState().addFolderContext("docspace", { id: "6", name: "Q3", kind: "folder" });
+    expect(store.getState().selectedFolderContexts[0].room.kind).toBeUndefined();
+
+    store.getState().addFolderContext("docspace", { id: "5", name: "Marketing", kind: "room" });
+    expect(store.getState().selectedFolderContexts.map((f) => f.room.kind)).toEqual([
+      "room",
+      "folder",
+    ]);
+
+    const before = store.getState().selectedFolderContexts;
+    store.getState().selectFolderContexts("docspace", [
+      { id: "5", name: "Marketing", kind: "room" },
+      { id: "6", name: "Q3", kind: "folder" },
+    ]);
+    expect(store.getState().selectedFolderContexts).toBe(before);
+  });
+
   it("makes a folder the only one for a host that picks a single folder", () => {
     const store = makeStore();
     store.getState().selectFolderContexts("docspace", [docs, reports]);
@@ -827,5 +847,57 @@ describe("createCloudsStore - folder context", () => {
         path: "Sales/Q3",
       });
     expect(store.getState().selectedFolderContext).toBe(before);
+  });
+});
+
+describe("createCloudsStore - restoring a conversation's sources", () => {
+  const legal = { id: "10", name: "Legal" };
+  const sales = { id: "11", name: "Sales" };
+
+  it("replaces the lists it is given, leaves the others, and reads the skills again", async () => {
+    const getRoomSkills = vi.fn().mockResolvedValue([{ id: "s1", name: "summary", description: "" }]);
+    const store = makeStore(null, { getRoomSkills });
+    store.getState().selectKnowledgeFolder("docspace", { id: "20", name: "Policies" });
+    store.getState().restoreSources({
+      skillSets: [{ cloud: "docspace", room: legal }],
+      dataSources: [{ cloud: "docspace", room: { id: "30", name: "11", kind: "room" } }],
+    });
+    expect(store.getState().selectedContextFolders.map((f) => f.room.id)).toEqual(["10"]);
+    expect(store.getState().selectedKnowledgeFolders.map((f) => f.room.id)).toEqual(["20"]);
+    expect(store.getState().selectedFolderContext?.room.kind).toBe("room");
+    await vi.waitFor(() => expect(store.getState().roomSkills.map((s) => s.id)).toEqual(["s1"]));
+    expect(getRoomSkills).toHaveBeenCalledWith("docspace", "10");
+  });
+
+  it("keeps the lists as they are when nothing changes, and cuts the data sources at the limit", () => {
+    const store = makeStore();
+    store.getState().selectContextFolders("docspace", [legal, sales]);
+    const before = store.getState().selectedContextFolders;
+    store.getState().restoreSources({
+      skillSets: [
+        { cloud: "docspace", room: legal },
+        { cloud: "docspace", room: sales },
+      ],
+    });
+    expect(store.getState().selectedContextFolders).toBe(before);
+
+    store.getState().restoreSources({
+      dataSources: Array.from({ length: FOLDER_CONTEXTS_LIMIT + 2 }, (_, i) => ({
+        cloud: "docspace",
+        room: { id: String(i), name: `F${i}` },
+      })),
+    });
+    expect(store.getState().selectedFolderContexts).toHaveLength(FOLDER_CONTEXTS_LIMIT);
+  });
+
+  it("takes the lists the host owns, and ignores a repeat of the same ones", () => {
+    const store = makeStore();
+    expect(store.getState().hostOwnedSources).toEqual([]);
+    store.getState().setHostOwnedSources(["skillSets", "knowledgeBases"]);
+    const before = store.getState().hostOwnedSources;
+    store.getState().setHostOwnedSources(["knowledgeBases", "skillSets"]);
+    expect(store.getState().hostOwnedSources).toBe(before);
+    store.getState().setHostOwnedSources([]);
+    expect(store.getState().hostOwnedSources).toEqual([]);
   });
 });

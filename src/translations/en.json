@@ -111,7 +111,7 @@
   "ThinkingLevelMedium": "Medium",
   "ThinkingLevelHigh": "High",
   "ThinkingLevelMax": "Maximum",
-  "SaveAIPrompt": "Save AI Prompt",
+  "SaveAIPrompt": "Save AI prompt",
   "SaveAIPromptToFolder": "Save AI prompt to folder",
   "NewFolder": "New folder",
   "NewAIPromptFolder": "New AI Prompt folder",
@@ -195,9 +195,12 @@
   "Prompts": "Prompts",
   "SkillSets": "Skill sets",
   "KnowledgeBases": "Knowledge bases",
-  "DataSources": "Data sources",
+  "DataSources": "Data Sources",
   "ManageSkillSets": "Manage skill sets...",
   "ManageKnowledgeBases": "Manage knowledge bases...",
   "ManageDataSources": "Manage sources...",
-  "SkillSetsHint": "The assistant picks a skill itself. Choose one to use it explicitly."
+  "SkillSetsHint": "The assistant picks a skill itself. Choose one to use it explicitly.",
+  "Download": "Download",
+  "GeneratedImage": "Generated image",
+  "GeneratedMark": "generated"
 }

@@ -313,6 +313,7 @@ vi.mock("../sub-components/ComposerActionPrompts", () => ({
 }));
 
 import { UserMessage } from "../sub-components/UserMessage";
+import { WidgetConfigProvider } from "../../../../widget-config";
 
 describe("UserMessage", () => {
   beforeEach(() => {
@@ -488,6 +489,145 @@ describe("UserMessage", () => {
     const { container } = render(<UserMessage />);
     expect(container.querySelectorAll("img")).toHaveLength(1);
     expect(screen.getAllByTestId("file-item")).toHaveLength(1);
+  });
+
+  describe("attachments inside the bubble", () => {
+    const renderInside = () =>
+      render(
+        <WidgetConfigProvider config={{ userAttachmentsPlacement: "inside" }}>
+          <UserMessage />
+        </WidgetConfigProvider>
+      );
+
+    it("keeps them above the bubble by default", () => {
+      mockMessageContent.current = [
+        { type: "text", text: "Both" },
+        { type: "image", image: "data:image/png;base64,img1" },
+      ];
+      render(<UserMessage />);
+      const attachments = screen.getByTestId("user-message-attachments");
+      expect(attachments.getAttribute("data-placement")).toBeNull();
+      expect(
+        screen.getByTestId("user-message-content").contains(attachments)
+      ).toBe(false);
+    });
+
+    it("puts the image preview with its name and the file chip under the text", () => {
+      mockMessageContent.current = [
+        { type: "text", text: "Here are the notes" },
+        {
+          type: "image",
+          image: JSON.stringify({
+            ref: "att-img",
+            title: "Whiteboard notes.jpg",
+            kind: "image",
+          }),
+          name: "Whiteboard notes.jpg",
+        },
+        {
+          type: "file",
+          data: "",
+          mimeType: JSON.stringify({
+            ref: "att-doc",
+            title: "Service agreement v3.docx",
+            kind: "file",
+            path: "",
+            type: 65,
+          }),
+        },
+      ];
+      renderInside();
+
+      const bubble = screen.getByTestId("user-message-content");
+      const attachments = screen.getByTestId("user-message-attachments");
+      expect(attachments.getAttribute("data-placement")).toBe("inside");
+      expect(bubble.contains(attachments)).toBe(true);
+      // Text first, attachments after it.
+      const text = screen.getByTestId("message-content");
+      expect(
+        text.compareDocumentPosition(attachments) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+
+      expect(
+        screen.getByTestId("user-message-image-attachment")
+      ).toBeInTheDocument();
+      expect(screen.getByTestId("user-message-image-name").textContent).toBe(
+        "Whiteboard notes.jpg"
+      );
+      expect(screen.getByTestId("file-item").getAttribute("data-path")).toBe(
+        "Service agreement v3.docx"
+      );
+    });
+
+    it("names a legacy inline image by its block's name", () => {
+      mockMessageContent.current = [
+        { type: "text", text: "Look" },
+        {
+          type: "image",
+          image: "data:image/png;base64,abc",
+          name: "chart.png",
+        },
+      ];
+      const { container } = renderInside();
+      expect(container.querySelector("img")?.getAttribute("src")).toBe(
+        "data:image/png;base64,abc"
+      );
+      expect(container.querySelector("img")?.getAttribute("alt")).toBe(
+        "chart.png"
+      );
+      expect(screen.getByTestId("user-message-image-name").textContent).toBe(
+        "chart.png"
+      );
+    });
+
+    it("gives an image with no name no caption", () => {
+      mockMessageContent.current = [
+        { type: "text", text: "Look" },
+        { type: "image", image: "data:image/png;base64,abc" },
+      ];
+      renderInside();
+      expect(
+        screen.queryByTestId("user-message-image-name")
+      ).not.toBeInTheDocument();
+    });
+
+    it("keeps the box of an image that is still loading", () => {
+      mockMessageContent.current = [
+        { type: "text", text: "Look" },
+        {
+          type: "image",
+          image: JSON.stringify({
+            ref: "att-1",
+            title: "a.png",
+            kind: "image",
+          }),
+        },
+      ];
+      const { container } = renderInside();
+      expect(container.querySelector("img")).toBeNull();
+      expect(screen.getByTestId("user-message-image").className).toContain(
+        "aspect-[8/5]"
+      );
+    });
+
+    it("keeps a bubble for a message of attachments alone, without the text or its actions", () => {
+      mockMessageContent.current = [
+        {
+          type: "file",
+          data: "content",
+          mimeType: JSON.stringify({ type: 7, path: "/doc.docx" }),
+        },
+        { type: "text", text: "" },
+      ];
+      renderInside();
+      const bubble = screen.getByTestId("user-message-content");
+      expect(
+        bubble.contains(screen.getByTestId("user-message-attachments"))
+      ).toBe(true);
+      expect(screen.queryByTestId("message-content")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("action-bar")).not.toBeInTheDocument();
+    });
   });
 
   it("renders copy button with tooltip", () => {

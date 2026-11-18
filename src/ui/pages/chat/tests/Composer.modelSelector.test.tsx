@@ -41,7 +41,10 @@ vi.mock("../../../store/context", () => {
       useProfilesStore: () => profile,
       useMessageStore: (selector: (s: typeof messageState) => unknown) =>
         selector(messageState),
-      useThreadsStore: { subscribe: () => () => undefined },
+      useThreadsStore: {
+        subscribe: () => () => undefined,
+        getState: () => ({ takePendingDraft: () => null }),
+      },
       selectCurrentChatProfile: () => profile,
     }),
   };
@@ -70,6 +73,9 @@ vi.mock("../sub-components/ComposerInputHighlights", () => ({
 
 vi.mock("../sub-components/ComposerSkillsMenu", () => ({
   ComposerSkillsMenu: () => null,
+  SkillPicksProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
 }));
 
 vi.mock("../sub-components/ComposerAction", async () => {

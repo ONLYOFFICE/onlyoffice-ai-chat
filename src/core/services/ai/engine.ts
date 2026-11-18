@@ -8,6 +8,7 @@ import {
   collectRefIds,
   extractRefIdsFromMessage,
   resolveAttachmentRefs,
+  toTitleMessage,
 } from "../../actions/attachment-resolution";
 import {
   drainPages,
@@ -463,9 +464,28 @@ export class AIEngine {
         };
       }
 
-      // The real-title request is kicked off below, after attachment
-      // refs are hydrated — it shares the resolved messages with the
-      // chat request instead of paying a second attachments read.
+      // The title is built from the message text and the names of its
+      // attachments, never from the hydrated files: a document or a picture
+      // sent to the title model made the request of a conversation started
+      // with a file slow enough to lose the race with the reply, and the
+      // thread then stayed "New chat" until the next read of the thread
+      // list. Started here, before the attachments are read for the chat
+      // request, so it does not wait for them either.
+      titlePromise = generateTitle({
+        ...meta,
+        profile,
+        messages: [toTitleMessage(userMessage)],
+        fetch: this.pickFetch(profile),
+      })
+        .then((t) => t || PLACEHOLDER_TITLE)
+        // The round must survive a title the provider would not produce, but
+        // the reason has to be recoverable: swallowed silently, a refused or
+        // unreachable title request is indistinguishable from a thread whose
+        // name simply never arrived.
+        .catch((e) => {
+          logger.error(`[title] generation failed for thread ${threadId}`, e);
+          return PLACEHOLDER_TITLE;
+        });
     }
 
     // The room's skills travel with the request; the index rides the prompt
@@ -489,36 +509,13 @@ export class AIEngine {
 
     const proxiedFetch = this.pickFetch(profile);
 
-    // Single hydration point for the round: image/file refs become inline
-    // base64 here, and BOTH provider-bound requests below (title + chat)
-    // consume the resolved list. Title generation is the only request
-    // built from the bare user message, and it fires exactly once per
-    // thread — on the first message — so without this it would ship the
-    // ref JSON instead of the image.
+    // Single hydration point for the chat request: image/file refs become
+    // inline base64 here. The title request of a new thread is built from
+    // the bare message above and never reads them.
     const resolvedMessages = await resolveAttachmentRefs(
       [...priorMessages, requestUserMessage],
       this.deps.storage.attachments
     );
-
-    if (isNewThread) {
-      // priorMessages is empty on a new thread — the last (only) element
-      // is the hydrated user message.
-      titlePromise = generateTitle({
-        ...meta,
-        profile,
-        messages: [resolvedMessages[resolvedMessages.length - 1]],
-        fetch: proxiedFetch,
-      })
-        .then((t) => t || PLACEHOLDER_TITLE)
-        // The round must survive a title the provider would not produce, but
-        // the reason has to be recoverable: swallowed silently, a refused or
-        // unreachable title request is indistinguishable from a thread whose
-        // name simply never arrived.
-        .catch((e) => {
-          logger.error(`[title] generation failed for thread ${threadId}`, e);
-          return PLACEHOLDER_TITLE;
-        });
-    }
 
     const actionArgs: ActionArgs = {
       ...input.actionArgs,

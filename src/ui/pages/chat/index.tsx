@@ -17,6 +17,7 @@ import { useMessages, useSanitizedCopy } from "../../hooks";
 import useEnsureProfiles from "../../hooks/useEnsureProfiles";
 import useEnsureTools from "../../hooks/useEnsureTools";
 import useRoundContextEntityId from "../../hooks/useRoundContextEntityId";
+import useHostOwnedSources from "../../hooks/useHostOwnedSources";
 import { ManageToolDialog } from "../../components/manage-tool-dialog";
 import { AskUserAnswerContext } from "../../components/ask-user-question/context";
 import { Icon } from "../../components/icon";
@@ -29,6 +30,7 @@ import { Suggestions } from "./sub-components/Suggestions";
 import { SuggestionsHeader } from "./sub-components/SuggestionsHeader";
 import { OlderMessages } from "./sub-components/OlderMessages";
 import { PreserveScrollOnHide } from "./sub-components/PreserveScrollOnHide";
+import { FollowImageLoads } from "./sub-components/FollowImageLoads";
 import { UserMessage } from "./sub-components/UserMessage";
 import { useChatDropAttachments } from "./useChatDropAttachments";
 
@@ -167,6 +169,10 @@ const ThreadInner = memo(() => {
                   with `display: none` — see `PreserveScrollOnHide`. */}
               <PreserveScrollOnHide viewportRef={viewportRef} />
 
+              {/* Keeps a following reader at the end when a picture loads
+                  and grows the thread — see `FollowImageLoads`. */}
+              <FollowImageLoads viewportRef={viewportRef} />
+
               <ThreadPrimitive.Messages
                 components={{
                   UserMessage,
@@ -263,6 +269,7 @@ const Thread = () => {
   // attachments menu or the first round asks for them.
   useEnsureProfiles();
   useEnsureTools({ toolsEntityId: useRoundContextEntityId(), lazy: true });
+  useHostOwnedSources();
   const messages = useMessageStore((s) => s.messages);
   const stopMessage = useMessageStore((s) => s.stopMessage);
   // `isStreamRunning` spans the whole round (request → stream → tool calls);
