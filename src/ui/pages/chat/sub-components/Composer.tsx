@@ -2,12 +2,17 @@ import { ComposerPrimitive, useComposerRuntime } from "@assistant-ui/react";
 import { useEffect, useRef } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
+import {
+  AskUserQuestionPanel,
+  useIsAskingUser,
+} from "../../../components/ask-user-question";
 import { FileItem } from "../../../components/file-item";
 import { PendingFileItem } from "../../../components/file-item/PendingFileItem";
 import { useStores } from "../../../store/context";
 import { usePromptHistory } from "../../../hooks/usePromptHistory";
 import { useComposerBridge } from "../../../providers/ImperativeProvider";
 import { useWidgetConfig } from "../../../../widget-config";
+import { cn } from "../../../../shared/utils";
 import { useChatPasteAttachments } from "../useChatPasteAttachments";
 import { ComposerAction } from "./ComposerAction";
 import { ComposerInputHighlights } from "./ComposerInputHighlights";
@@ -51,6 +56,9 @@ const Composer = () => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const history = usePromptHistory();
   const { onPaste } = useChatPasteAttachments();
+  // A pending clarifying question takes the composer's place. The composer
+  // stays mounted underneath, so the draft and attachments survive.
+  const isAskingUser = useIsAskingUser();
 
   // Set while the caret sits where a recall parked it rather than where the
   // user put it. It makes the *opposite* arrow a history step too: after an
@@ -156,6 +164,7 @@ const Composer = () => {
       data-testid="composer"
       className="relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-[var(--chat-composer-wrapper-gap,8px)] px-[var(--chat-composer-wrapper-padding-x,12px)] pb-[var(--chat-composer-wrapper-padding-bottom,4px)]"
     >
+      <AskUserQuestionPanel />
       <ComposerSkillsMenu
         inputRef={inputRef}
         onPick={(draft) => {
@@ -194,13 +203,15 @@ const Composer = () => {
           e.preventDefault();
           composerRuntime.send();
         }}
-        inert={composerDisabled}
+        inert={composerDisabled || isAskingUser}
         aria-disabled={composerDisabled || undefined}
-        className={`composer-root relative flex w-full flex-col gap-[6px] rounded-[4px] border px-[var(--chat-composer-padding-x,8px)] pt-[var(--chat-composer-padding-top,10px)] pb-[var(--chat-composer-padding-bottom,6px)] box-border ${
+        className={cn(
+          "composer-root relative flex w-full flex-col gap-[6px] rounded-[4px] border px-[var(--chat-composer-padding-x,8px)] pt-[var(--chat-composer-padding-top,10px)] pb-[var(--chat-composer-padding-bottom,6px)] box-border",
           composerDisabled
             ? "composer-disabled pointer-events-none cursor-not-allowed opacity-60"
-            : "cursor-text"
-        }`}
+            : "cursor-text",
+          isAskingUser && "hidden"
+        )}
       >
         {attachmentFiles.length ||
         attachmentImages.length ||

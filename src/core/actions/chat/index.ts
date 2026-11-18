@@ -6,6 +6,7 @@ import type { ActionArgs } from "../types";
 import { isFallbackProfile, streamWithTextProtocol } from "./fallback-tools";
 import { systemPrompt } from "./prompt";
 import { appendServerInstructions } from "./server-instructions";
+import { appendAskUserSection } from "./ask-user-prompt";
 
 /**
  * Streaming chat action — yields every delta as the provider produces it.
@@ -24,7 +25,10 @@ export async function* chat(
   // says "always answer in French" still has the last word over whatever
   // a registered MCP server decided to put in its `instructions`.
   const baseSystem = appendServerInstructions(
-    resolveSystemPrompt(systemPrompt, args.prompt),
+    appendAskUserSection(
+      resolveSystemPrompt(systemPrompt, args.prompt),
+      args.tools
+    ),
     args.toolInstructions,
     args.tools
   );

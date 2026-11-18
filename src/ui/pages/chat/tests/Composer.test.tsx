@@ -3,6 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { createPortal } from "react-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
 
+vi.mock("../../../components/ask-user-question", () => ({
+  AskUserQuestionPanel: () => null,
+  useIsAskingUser: () => false,
+}));
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
 }));

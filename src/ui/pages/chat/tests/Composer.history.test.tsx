@@ -10,6 +10,11 @@ import {
 import { create } from "zustand";
 import type { ThreadMessageLike } from "@assistant-ui/react";
 
+vi.mock("../../../components/ask-user-question", () => ({
+  AskUserQuestionPanel: () => null,
+  useIsAskingUser: () => false,
+}));
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
 }));

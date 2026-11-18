@@ -318,6 +318,13 @@ export interface WidgetConfig {
    */
   hideToolAllowAlways?: boolean | string[];
   /**
+   * Stop offering the model the built-in `ask_user_question` tool. By
+   * default the chat sends it with every round, so the model can pause and
+   * ask a multiple-choice clarifying question (e.g. "edit the original or
+   * work on a copy?") that the user answers in a panel in place of the composer before it acts.
+   */
+  disableAskUserTool?: boolean;
+  /**
    * Fully takes over the click on the header settings button. When provided,
    * the default behavior (`router.setCurrentPage("settings" | "chat")`) is
    * NOT invoked — the host is responsible for any navigation, modal, etc.

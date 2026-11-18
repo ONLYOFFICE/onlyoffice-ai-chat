@@ -23,6 +23,8 @@ import { Icon } from "../../../components/icon";
 import { LoadingDots } from "../../../components/loading-dots";
 import { MarkdownContent, MarkdownText } from "../../../components/markdown";
 import { ToolFallback } from "../../../components/tool-fallback";
+import { AskUserQuestionCall } from "../../../components/ask-user-question";
+import { ASK_USER_TOOL } from "../../../../shared/ask-user";
 import {
   cn,
   convertMessagesToMd,
@@ -719,7 +721,10 @@ export const AssistantMessage = memo(() => {
         >
           <MessagePrimitive.Content
             components={{
-              tools: { Fallback: ToolFallback },
+              tools: {
+                by_name: { [ASK_USER_TOOL]: AskUserQuestionCall },
+                Fallback: ToolFallback,
+              },
               Reasoning: ThinkingMarkdownText,
               // Normal streaming text uses the block-memoized markdown
               // primitive (same one the static user message uses) so only the

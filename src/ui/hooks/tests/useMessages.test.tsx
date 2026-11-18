@@ -79,6 +79,10 @@ const stores = {
   serversState: {
     setManageToolData: vi.fn(),
     setIsApprovingTool: vi.fn(),
+    pendingQuestion: undefined as unknown,
+    setPendingQuestion: vi.fn((data: unknown) => {
+      stores.serversState.pendingQuestion = data;
+    }),
     tools: [] as unknown[],
     manageToolData: undefined as unknown,
     getTools: vi.fn().mockResolvedValue(undefined),
@@ -216,6 +220,10 @@ vi.mock("../../../widget-config", () => ({
 }));
 
 import useMessages from "../useMessages";
+import {
+  ASK_USER_TOOL,
+  ASK_USER_TOOL_DEFINITION,
+} from "../../../shared/ask-user";
 
 const profile = { id: "p1", name: "P", providerType: "x" } as never;
 
@@ -234,6 +242,7 @@ beforeEach(() => {
   stores.threadsState.threads = [];
   stores.serversState.tools = [];
   stores.serversState.manageToolData = undefined;
+  stores.serversState.pendingQuestion = undefined;
   for (const key of Object.keys(widgetConfig)) delete widgetConfig[key];
   stores.attachmentsState.attachmentFiles = [];
   stores.attachmentsState.attachmentImages = [];
@@ -1769,7 +1778,10 @@ describe("useMessages.regenerate", () => {
     const arg = apiAi.regenerateStream.mock.calls[0][0];
     expect(arg.actionArgs.isReasoning).toBe(true);
     expect(arg.actionArgs.reasoningLevel).toBe("high");
-    expect(arg.actionArgs.tools).toEqual([{ name: "foo" }]);
+    expect(arg.actionArgs.tools).toEqual([
+      { name: "foo" },
+      ASK_USER_TOOL_DEFINITION,
+    ]);
     // No room connected: the field is absent, not an empty object.
     expect(arg.actionArgs.contextRooms).toBeUndefined();
     expect(arg.actionArgs.knowledgeRooms).toBeUndefined();
@@ -2292,5 +2304,162 @@ describe("useMessages delta coalescing", () => {
           (payload as { message: { content: string } }).message.content
       );
     expect(deltas).toEqual(["a", "ab", "abc", "abcd"]);
+  });
+});
+
+describe("useMessages ask_user_question", () => {
+  const pendingEvent = {
+    type: "tool-call-pending",
+    message: { role: "assistant", content: [] },
+    idx: 0,
+    messageId: "m1",
+    threadId: "t1",
+    // Even an auto-allowed round must stop and wait for the user.
+    autoAllow: true,
+  };
+
+  it("ships the tool with every send, after the round's own tools", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.serversState.tools = [{ name: "foo" }];
+    apiAi.sendWithStream.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+    expect(apiAi.sendWithStream.mock.calls[0][0].actionArgs.tools).toEqual([
+      { name: "foo" },
+      ASK_USER_TOOL_DEFINITION,
+    ]);
+  });
+
+  it("leaves the tool out when the host disables it", async () => {
+    widgetConfig.disableAskUserTool = true;
+    stores.profilesState.chatProfile = profile;
+    apiAi.sendWithStream.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+    expect(
+      apiAi.sendWithStream.mock.calls[0][0].actionArgs.tools
+    ).toBeUndefined();
+  });
+
+  it("pauses on the question instead of dispatching or opening the dialog", async () => {
+    stores.messageState.isStreamRunning = true;
+    stores.profilesState.chatProfile = profile;
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: ASK_USER_TOOL,
+      toolCallId: "c1",
+      args: { questions: ["Copy?"] },
+    });
+    apiAi.sendWithStream.mockReturnValue(arr([pendingEvent]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+    expect(stores.serversState.setPendingQuestion).toHaveBeenCalledWith(
+      expect.objectContaining({ threadId: "t1", messageId: "m1", idx: 0 })
+    );
+    expect(stores.serversState.setManageToolData).not.toHaveBeenCalled();
+    expect(servers.callTools).not.toHaveBeenCalled();
+    expect(apiAi.approveToolCall).not.toHaveBeenCalled();
+  });
+
+  it("answerQuestion resumes the round with the answer as the result", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.serversState.pendingQuestion = {
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      message: { role: "assistant", content: [] },
+    };
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: ASK_USER_TOOL,
+      args: { questions: ["Which document?", "Copy?"] },
+    });
+    apiAi.approveToolCall.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.answerQuestion([["Report"], ["Work on a copy"]]);
+    });
+    const expected = {
+      answers: [
+        { question: "Which document?", answer: ["Report"] },
+        { question: "Copy?", answer: ["Work on a copy"] },
+      ],
+    };
+    expect(stores.serversState.pendingQuestion).toBeUndefined();
+    expect(patchToolCallResultMock).toHaveBeenCalledWith(
+      expect.anything(),
+      0,
+      expected
+    );
+    expect(apiAi.approveToolCall).toHaveBeenCalledWith(
+      expect.objectContaining({
+        threadId: "t1",
+        messageId: "m1",
+        idx: 0,
+        result: expected,
+        profileId: "p1",
+      })
+    );
+    // The engine resumes from the stored message (Bug 84608).
+    expect(apiAi.approveToolCall.mock.calls[0][0]).not.toHaveProperty(
+      "message"
+    );
+    expect(servers.callTools).not.toHaveBeenCalled();
+  });
+
+  it("answerQuestion(null) resumes with a skipped result", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.serversState.pendingQuestion = {
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      message: { role: "assistant", content: [] },
+    };
+    apiAi.approveToolCall.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.answerQuestion(null);
+    });
+    expect(apiAi.approveToolCall.mock.calls[0][0].result).toEqual(
+      expect.objectContaining({ skipped: true })
+    );
+  });
+
+  it("answerQuestion no-ops without a pending question", async () => {
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.answerQuestion([["x"]]);
+    });
+    expect(apiAi.approveToolCall).not.toHaveBeenCalled();
+  });
+
+  it("a new message supersedes an unanswered question", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.serversState.pendingQuestion = {
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      message: { role: "assistant", content: [] },
+    };
+    apiAi.sendWithStream.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "just make a copy" }],
+      } as never);
+    });
+    expect(stores.serversState.pendingQuestion).toBeUndefined();
   });
 });

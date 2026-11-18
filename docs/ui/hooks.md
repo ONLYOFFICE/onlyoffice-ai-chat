@@ -73,9 +73,8 @@ the chat profile is resolved per-entity (if the host has set
 one up).
 
 ```ts
-const { onNew, regenerate, approveToolCall, denyToolCall } = useMessages({
-  isReady,
-});
+const { onNew, regenerate, approveToolCall, denyToolCall, answerQuestion } =
+  useMessages({ isReady });
 ```
 
 | Returned | Description |
@@ -84,6 +83,7 @@ const { onNew, regenerate, approveToolCall, denyToolCall } = useMessages({
 | `regenerate(parentIndex)` | Re-roll the assistant reply that follows `messages[parentIndex]` (a user message). Wired into the built-in `Reload` button under each assistant message — the host can also call it programmatically. No-ops if a stream is already running, the parent isn't a user message, or there's no active thread. |
 | `approveToolCall(allowAlways?)` | Approve the pending tool call. Pass `true` to add it to the persistent allow list. |
 | `denyToolCall()` | Deny the pending tool call and continue the conversation. |
+| `answerQuestion(answers)` | Answer the pending `ask_user_question` call (`servers` store `pendingQuestion`) and resume the round. `answers` holds one list per question, in the order asked; the tool result pairs each with its question (`{ answers: [{ question, answer }] }`). `null` skips the questions. The built-in question panel, shown in place of the composer, calls it; a host rendering its own UI can too. |
 
 - Required providers: `StoresProvider`, `EventsProvider`, `ApiProvider`
 

@@ -2,6 +2,8 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 import { ActionType } from "../../../shared/action-type";
 import logger from "../../../shared/logger";
 import type { SendMessageResult } from "../../../shared/send-message-args";
+import { isAskUserTool } from "../../../shared/ask-user";
+import type { TMCPItem } from "../../../shared/mcp-item";
 import {
   collectRefIds,
   extractRefIdsFromMessage,
@@ -234,6 +236,24 @@ export class AIEngine {
     return typeof value === "function" ? value() : (value ?? false);
   }
 
+  /** Resolve the `disableAskUserTool` switch (lazy or static). */
+  private isAskUserToolDisabled(): boolean {
+    const value = this.deps.disableAskUserTool;
+    return typeof value === "function" ? value() : (value ?? false);
+  }
+
+  /**
+   * The caller-supplied tools for a round, minus the built-in
+   * `ask_user_question` tool when the host switched it off via
+   * {@link AIEngineDeps.disableAskUserTool}.
+   */
+  private callerTools(tools: TMCPItem[] | undefined): TMCPItem[] {
+    const list = tools ?? [];
+    return this.isAskUserToolDisabled()
+      ? list.filter((tool) => !isAskUserTool(tool.name))
+      : list;
+  }
+
   /**
    * Resolve the custom fetch (if any) to wire into the provider
    * request for the given profile. Two independent code paths:
@@ -457,7 +477,7 @@ export class AIEngine {
     const toolCtx = await buildToolContext(
       this.deps.storage,
       this.deps.toolsAdapter,
-      input.actionArgs?.tools ?? [],
+      this.callerTools(input.actionArgs?.tools),
       contextScope,
       {
         attachmentId: collectRefIds([...priorMessages, userMessage]),
@@ -883,7 +903,7 @@ export class AIEngine {
     const toolCtx = await buildToolContext(
       this.deps.storage,
       this.deps.toolsAdapter,
-      input.actionArgs?.tools ?? [],
+      this.callerTools(input.actionArgs?.tools),
       contextScope,
       { attachmentId: collectRefIds(priorMessages) },
       this.getSystemServerTypes(),
@@ -981,7 +1001,7 @@ export class AIEngine {
         ? await buildToolContext(
             this.deps.storage,
             this.deps.toolsAdapter,
-            input.actionArgs?.tools ?? [],
+            this.callerTools(input.actionArgs?.tools),
             contextScope,
             undefined,
             systemServerTypes,
@@ -1120,7 +1140,7 @@ export class AIEngine {
     const toolCtx = await buildToolContext(
       this.deps.storage,
       this.deps.toolsAdapter,
-      input.actionArgs?.tools ?? [],
+      this.callerTools(input.actionArgs?.tools),
       contextScope,
       undefined,
       this.getSystemServerTypes(),

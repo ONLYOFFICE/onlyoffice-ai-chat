@@ -128,6 +128,16 @@ export type AIEngineDeps = {
   disableBuiltinImageTool?: boolean | (() => boolean);
 
   /**
+   * Host opt-out for the built-in `ask_user_question` clarifying-question
+   * tool. The chat UI sends that tool with every round as a caller-supplied
+   * tool; when this is true the engine drops it from `actionArgs.tools`
+   * before the round, so the model is never offered it (nor told about it
+   * in the system prompt), whichever client sent the request. Default false.
+   * Pass a function to resolve lazily at request time.
+   */
+  disableAskUserTool?: boolean | (() => boolean);
+
+  /**
    * Live progress of tools the engine runs itself (adapter and system
    * tools), in the shape of MCP progress. When on, `ToolsAdapter.callTool`
    * gets an `onprogress` callback (system MCP servers get a

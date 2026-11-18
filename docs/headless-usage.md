@@ -189,6 +189,30 @@ writes), pass them through `actionArgs.tools` — those surface as
 `tool-call-pending` events for you to handle, and resume via
 `ai.approveToolCall({ ..., result })` / `ai.denyToolCall(...)`.
 
+The chat UI uses this to ask clarifying questions. It sends the
+built-in `ask_user_question` tool (`ASK_USER_TOOL_DEFINITION` in
+`src/shared/ask-user.ts`) with every round. Instead of running anything,
+it shows up to 4 multiple-choice questions in a panel in place of the
+composer (the call itself renders nothing in the thread) and
+resumes with `ai.approveToolCall({ ..., result: { answers: [...] } })`.
+While the tool is in the round, the chat action also appends a short rule
+to the system prompt (`ASK_USER_PROMPT_SECTION`) telling the model to ask
+through the tool rather than in its reply — even under a host `replace`
+prompt. Because it travels as a caller-supplied tool, it works with every
+provider — natively, or through the text tool protocol for profiles with
+`canUseTool: false` — and the engine pauses on it like on any other
+caller tool. A headless consumer that does not render the questions just
+doesn't send the tool; the widget drops it with `disableAskUserTool`.
+The host that owns the engine can switch it off for every client with
+`AIEngineDeps.disableAskUserTool` (a boolean or a lazy function): the
+engine strips `ask_user_question` from `actionArgs.tools` before the
+round, so the model neither sees the tool nor gets the prompt rule — useful
+for a server-side engine whose clients would otherwise send it:
+
+```ts
+const ai = new AIEngine({ storage, toolsAdapter, disableAskUserTool: true });
+```
+
 ### Parallel tool calls
 
 By default every provider that has a switch is asked for one tool call

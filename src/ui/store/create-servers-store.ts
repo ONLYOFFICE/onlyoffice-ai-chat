@@ -81,6 +81,19 @@ export interface ServersStoreState {
     serverExecuted?: boolean;
   };
   /**
+   * The `ask_user_question` call the round is paused on, waiting for the
+   * user to answer the question card in the thread. Same shape as
+   * {@link ServersStoreState.manageToolData} — the answer resumes the stream
+   * through `approveToolCall` with the answer as the result.
+   */
+  pendingQuestion?: {
+    threadId: string;
+    message: ThreadMessageLike;
+    idx: number;
+    messageId: string;
+  };
+  setPendingQuestion: (data: ServersStoreState["pendingQuestion"]) => void;
+  /**
    * `true` from the moment the user clicks "Allow" in the tool-confirmation
    * dialog until the tool result has been resolved (for server-executed
    * tools: the result emerges from the core stream). Drives the dialog's
@@ -458,6 +471,7 @@ export function createServersStore(deps: {
     disabledTools: {},
     toolPrefsScope: undefined,
     manageToolData: undefined,
+    pendingQuestion: undefined,
     isApprovingTool: false,
     webSearchEnabled: false,
     toolPermissionMode: DEFAULT_TOOL_PERMISSION_MODE,
@@ -628,6 +642,7 @@ export function createServersStore(deps: {
     },
 
     setManageToolData: (data) => set({ manageToolData: data }),
+    setPendingQuestion: (data) => set({ pendingQuestion: data }),
     setIsApprovingTool: (value) => set({ isApprovingTool: value }),
 
     getConfig: async () => api.tools.listCustomServers(entity()),
