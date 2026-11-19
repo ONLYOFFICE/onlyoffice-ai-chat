@@ -147,7 +147,18 @@ const UserActionBar = () => {
   const addPrompt = usePromptsStore((s) => s.addPrompt);
   const addFolder = usePromptsStore((s) => s.addFolder);
   const folders = usePromptsStore((s) => s.folders);
+  const ensurePrompts = usePromptsStore((s) => s.ensurePrompts);
   const [isOpen, setIsOpen] = useState(false);
+  // The folders the menu lists are read lazily, and nothing but the
+  // composer's + menu reads them otherwise: without this the submenu would
+  // offer "New folder" alone until that menu had been opened once.
+  const onOpenChange = useCallback(
+    (next: boolean) => {
+      setIsOpen(next);
+      if (next) void ensurePrompts().catch(() => undefined);
+    },
+    [ensurePrompts]
+  );
   const [isNewFolderDialogVisible, setIsNewFolderDialogVisible] =
     useState(false);
   const notifySaved = useSavedPromptToast();
@@ -293,7 +304,7 @@ const UserActionBar = () => {
         </TooltipIconButton>
         <DropdownMenu
           open={isOpen}
-          onOpenChange={setIsOpen}
+          onOpenChange={onOpenChange}
           trigger={
             <IconButton
               iconName="btn-more.small"
