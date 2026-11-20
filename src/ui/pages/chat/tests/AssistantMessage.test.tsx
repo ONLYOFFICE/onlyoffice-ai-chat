@@ -193,14 +193,16 @@ vi.mock("@assistant-ui/react", () => ({
       <span data-testid="error-message" />
     ),
   },
-  useMessage: () => ({
-    isLast: mockIsLast,
-    status: mockMessageStatus,
-    parentId: mockMessageParentId,
-    content: mockMessageContent,
-  }),
-  useAssistantState: (selector: (s: unknown) => unknown) =>
-    selector({ message: { isCopied: mockIsCopied } }),
+  useAuiState: (selector: (s: unknown) => unknown) =>
+    selector({
+      message: {
+        isLast: mockIsLast,
+        status: mockMessageStatus,
+        parentId: mockMessageParentId,
+        content: mockMessageContent,
+        isCopied: mockIsCopied,
+      },
+    }),
 }));
 
 vi.mock("framer-motion", () => ({

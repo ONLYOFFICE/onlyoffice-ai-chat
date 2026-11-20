@@ -59,7 +59,14 @@ vi.mock("@assistant-ui/react", () => ({
       <textarea data-testid={props["data-testid"] as string} />
     ),
   },
-  useComposerRuntime: () => ({ setText: vi.fn(), send: vi.fn() }),
+  useAui: (
+    (aui) => () =>
+      aui
+  )({
+    get composer() {
+      return { setText: vi.fn(), send: vi.fn() };
+    },
+  }),
 }));
 
 // The real ComboBox (and through it the real Radix menu) stands in for the

@@ -1440,7 +1440,8 @@ class CustomServers {
       throw new Error("No result in response");
     } catch (error) {
       throw new Error(
-        `Error calling HTTP MCP tool ${toolName} on server ${serverType}: ${error}`
+        `Error calling HTTP MCP tool ${toolName} on server ${serverType}: ${error}`,
+        { cause: error }
       );
     }
   };

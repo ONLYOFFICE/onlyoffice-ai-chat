@@ -111,7 +111,14 @@ vi.mock("@assistant-ui/react", () => ({
     <div data-testid="runtime-provider">{children}</div>
   ),
   useExternalStoreRuntime: () => ({}),
-  useComposerRuntime: () => ({ setText: vi.fn() }),
+  useAui: (
+    (aui) => () =>
+      aui
+  )({
+    get composer() {
+      return { setText: vi.fn() };
+    },
+  }),
   CompositeAttachmentAdapter: class {},
   SimpleImageAttachmentAdapter: class {},
   SimpleTextAttachmentAdapter: class {},

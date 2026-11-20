@@ -1,4 +1,6 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
+import { readStepUsage } from "../../providers/usage";
+import type { StepUsage } from "../../providers/usage";
 
 /**
  * What a compaction message carries in `metadata.custom.compaction`: which
@@ -200,19 +202,9 @@ function timeOf(message: ThreadMessageLike): number | undefined {
 }
 
 /** The usage of an assistant message's last provider round, if it carries one. */
-function usageOf(
-  message: ThreadMessageLike
-): { promptTokens: number; completionTokens: number } | undefined {
+function usageOf(message: ThreadMessageLike): StepUsage | undefined {
   const steps = message.metadata?.steps;
-  const usage = steps?.[steps.length - 1]?.usage;
-  if (
-    !usage ||
-    typeof usage.promptTokens !== "number" ||
-    typeof usage.completionTokens !== "number"
-  ) {
-    return undefined;
-  }
-  return usage as { promptTokens: number; completionTokens: number };
+  return readStepUsage(steps?.[steps.length - 1]?.usage);
 }
 
 /**
@@ -237,7 +229,7 @@ export function lastReportedUsage(
   messages: ThreadMessageLike[]
 ): { index: number; tokens: number } | undefined {
   let index = messages.length - 1;
-  let usage: { promptTokens: number; completionTokens: number } | undefined;
+  let usage: StepUsage | undefined;
   for (; index >= 0; index--) {
     if (messages[index].role !== "assistant") continue;
     usage = usageOf(messages[index]);
@@ -257,7 +249,7 @@ export function lastReportedUsage(
       return undefined;
     }
   }
-  return { index, tokens: usage.promptTokens + usage.completionTokens };
+  return { index, tokens: usage.inputTokens + usage.outputTokens };
 }
 
 /**

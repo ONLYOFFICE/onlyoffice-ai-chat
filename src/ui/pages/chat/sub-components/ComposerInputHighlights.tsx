@@ -1,4 +1,4 @@
-import { useComposer } from "@assistant-ui/react";
+import { useAuiState } from "@assistant-ui/react";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 import { SKILL_REF_CLASS } from "../../../components/markdown/SkillRefs";
@@ -26,7 +26,7 @@ const ComposerInputHighlights = ({
   const { useCloudsStore } = useStores();
   const roomSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
-  const text = useComposer((s) => s.text);
+  const text = useAuiState((s) => s.composer.text);
   const copyRef = useRef<HTMLDivElement>(null);
 
   const names = useMemo(() => {

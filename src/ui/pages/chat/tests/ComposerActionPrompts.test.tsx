@@ -49,9 +49,13 @@ vi.mock("../../../../hooks/useDirection", () => ({
 
 let mockDraft = "";
 vi.mock("@assistant-ui/react", () => ({
-  useComposerRuntime: () => ({
-    setText: mockSetText,
-    getState: () => ({ text: mockDraft }),
+  useAui: (
+    (aui) => () =>
+      aui
+  )({
+    get composer() {
+      return { setText: mockSetText, getState: () => ({ text: mockDraft }) };
+    },
   }),
 }));
 

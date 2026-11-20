@@ -34,9 +34,16 @@ vi.mock("@assistant-ui/react", () => ({
       <div data-testid="thread-if">{children}</div>
     ),
   },
-  useComposerRuntime: () => ({ send: mockSend }),
-  useComposer: (selector: (s: { text: string }) => unknown) =>
-    mockUseComposer(selector),
+  useAui: (
+    (aui) => () =>
+      aui
+  )({
+    get composer() {
+      return { send: mockSend };
+    },
+  }),
+  useAuiState: (selector: (s: { composer: { text: string } }) => unknown) =>
+    mockUseComposer((composer: { text: string }) => selector({ composer })),
 }));
 
 vi.mock("../../../components/icon-button", () => ({

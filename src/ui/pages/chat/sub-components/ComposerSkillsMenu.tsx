@@ -1,4 +1,4 @@
-import { useComposer, useComposerRuntime } from "@assistant-ui/react";
+import { useAui, useAuiState } from "@assistant-ui/react";
 import {
   createContext,
   useContext,
@@ -749,14 +749,14 @@ const keepFocus = (e: ReactMouseEvent) => e.preventDefault();
  * slash menu. "Manage skill sets..." runs `onManage` when given.
  */
 export const ComposerSkillsList = ({ onManage }: { onManage?: () => void }) => {
-  const composerRuntime = useComposerRuntime();
-  const text = useComposer((s) => s.text);
+  const aui = useAui();
+  const text = useAuiState((s) => s.composer.text);
   const listboxId = useId();
   const list = useSkillList({
     query: "",
     text,
     addCall: appendSkillCall,
-    onDraft: (draft) => composerRuntime.setText(draft),
+    onDraft: (draft) => aui.composer.setText(draft),
   });
   return (
     <div
@@ -848,7 +848,7 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
     (s) => s.selectedFolderContexts
   );
   const deselectFolderContext = useCloudsStore((s) => s.deselectFolderContext);
-  const text = useComposer((s) => s.text);
+  const text = useAuiState((s) => s.composer.text);
   const query = getSlashQuery(text);
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);

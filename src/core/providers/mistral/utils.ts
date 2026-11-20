@@ -1,7 +1,7 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import type {
   AssistantMessage,
-  Messages,
+  ChatCompletionRequestMessage,
   Tool,
   ToolMessage,
   UserMessage,
@@ -22,13 +22,13 @@ export const convertToolsToModelFormat = (tools: TMCPItem[]): Tool[] => {
 
 export const convertMessagesToModelFormat = (
   messages: ThreadMessageLike[]
-): Messages[] => {
-  const result: Messages[] = [];
+): ChatCompletionRequestMessage[] => {
+  const result: ChatCompletionRequestMessage[] = [];
 
   for (const msg of messages) {
     if (msg.role === "user") {
       const content: UserMessage["content"] = [];
-      const toolContent: ToolMessage = { content: null };
+      const toolContent: ToolMessage = { role: "tool", content: null };
       if (msg.attachments && msg.attachments.length > 0) {
         msg.attachments.forEach((attachment) => {
           if (attachment.type === "file") {
@@ -87,10 +87,7 @@ export const convertMessagesToModelFormat = (
       });
 
       if (toolContent.content) {
-        result.push({
-          role: "tool",
-          ...toolContent,
-        });
+        result.push(toolContent);
       }
       continue;
     }

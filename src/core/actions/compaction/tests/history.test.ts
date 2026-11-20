@@ -23,7 +23,7 @@ const user = (id: string, text = "q"): ThreadMessageLike => ({
 const assistant = (
   id: string,
   text = "a",
-  usage?: { promptTokens: number; completionTokens: number }
+  usage?: { inputTokens: number; outputTokens: number }
 ): ThreadMessageLike => ({
   id,
   role: "assistant",
@@ -161,9 +161,9 @@ describe("estimates", () => {
   it("reads the last reported usage off the newest assistant step", () => {
     const msgs = [
       user("u1"),
-      assistant("a1", "a", { promptTokens: 10, completionTokens: 5 }),
+      assistant("a1", "a", { inputTokens: 10, outputTokens: 5 }),
       user("u2"),
-      assistant("a2", "a", { promptTokens: 50, completionTokens: 7 }),
+      assistant("a2", "a", { inputTokens: 50, outputTokens: 7 }),
       user("u3", "z".repeat(80)),
     ];
     expect(lastReportedUsage(msgs)).toEqual({ index: 3, tokens: 57 });
@@ -173,7 +173,7 @@ describe("estimates", () => {
   it("falls back to the newest assistant message that carries usage", () => {
     const msgs = [
       user("u1"),
-      assistant("a1", "a", { promptTokens: 500, completionTokens: 5 }),
+      assistant("a1", "a", { inputTokens: 500, outputTokens: 5 }),
       user("u2"),
       // A stopped reply: no usage of its own.
       assistant("a2", "b".repeat(40)),
@@ -185,7 +185,7 @@ describe("estimates", () => {
 
   it("ignores usage reported before the summary in front of it was made", () => {
     const stale: ThreadMessageLike = {
-      ...assistant("a1", "a", { promptTokens: 500, completionTokens: 5 }),
+      ...assistant("a1", "a", { inputTokens: 500, outputTokens: 5 }),
       createdAt: new Date(0),
     };
     const s = summary("s", "x");
@@ -210,7 +210,7 @@ describe("estimates", () => {
       role: "assistant",
       content: parts,
       metadata: {
-        steps: [{ usage: { promptTokens: 100, completionTokens: 10 } }],
+        steps: [{ usage: { inputTokens: 100, outputTokens: 10 } }],
       },
     } as unknown as ThreadMessageLike);
     const call = (id: string, result?: string) => ({

@@ -27,9 +27,16 @@ const mockPick = vi.fn();
 
 const mockSetText = vi.fn();
 vi.mock("@assistant-ui/react", () => ({
-  useComposer: (selector: (s: { text: string }) => unknown) =>
-    selector({ text: mockText }),
-  useComposerRuntime: () => ({ setText: mockSetText }),
+  useAuiState: (selector: (s: { composer: { text: string } }) => unknown) =>
+    selector({ composer: { text: mockText } }),
+  useAui: (
+    (aui) => () =>
+      aui
+  )({
+    get composer() {
+      return { setText: mockSetText };
+    },
+  }),
 }));
 
 vi.mock("../../../providers/LocalesProvider", () => ({

@@ -1,9 +1,8 @@
 import {
   ActionBarPrimitive,
   MessagePrimitive,
-  useAssistantState,
-  useMessage,
   type ThreadMessageLike,
+  useAuiState,
 } from "@assistant-ui/react";
 import type { ChatErrorPayload } from "../../../../core/services";
 import { motion } from "framer-motion";
@@ -158,7 +157,7 @@ const MessageError = () => {
   const providerType = useProfilesStore(
     (s) => selectCurrentChatProfile(s)?.providerType
   );
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
   const status = message.status as
     | { type?: string; reason?: string; error?: ChatErrorPayload | unknown }
     | undefined;
@@ -484,7 +483,7 @@ const RuntimeCopyButton = () => {
   const { IconButton, TooltipIconButton } = useComponents();
   const { t } = useI18n();
   const { chatMessageActionsIconSize = 24 } = useWidgetConfig();
-  const isCopied = useAssistantState(({ message }) => message.isCopied);
+  const isCopied = useAuiState((s) => s.message.isCopied);
 
   return (
     <ActionBarPrimitive.Copy asChild>
@@ -531,7 +530,7 @@ const getAttachmentTitle = (message?: ThreadMessageLike): string => {
     if (!part || typeof part !== "object" || !("type" in part)) continue;
     if (part.type !== "file" || !("mimeType" in part)) continue;
 
-    let raw = "";
+    let raw: unknown;
     try {
       const meta = JSON.parse(part.mimeType);
       raw = typeof meta.title === "string" ? meta.title : (meta.path ?? "");
@@ -567,7 +566,7 @@ const AssistantActionBar = () => {
   const { assistantActions, chatMessageActionsIconSize = 24 } =
     useWidgetConfig();
 
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
 
   if (message.status?.type === "incomplete" && message.status?.error) return;
 
@@ -711,7 +710,7 @@ function hasRenderableContent(content: unknown): boolean {
 }
 
 export const AssistantMessage = memo(() => {
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
   const status = message.status as
     | { type?: string; reason?: string }
     | undefined;

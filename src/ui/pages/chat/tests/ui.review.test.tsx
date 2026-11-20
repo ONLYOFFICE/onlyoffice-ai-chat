@@ -21,7 +21,7 @@ import {
  */
 
 // ---------------------------------------------------------------------------
-// @assistant-ui/react: real module, with `useMessage` / primitives stubbed.
+// @assistant-ui/react: real module, with `useAuiState` / primitives stubbed.
 // The message handed to the component goes through the real
 // `fromThreadMessageLike`, so the test also proves the compaction marker in
 // `metadata.custom` survives assistant-ui's conversion.
@@ -46,7 +46,8 @@ vi.mock("@assistant-ui/react", async (importOriginal) => {
         <div data-testid="user-message-actions">{children}</div>
       ),
     },
-    useMessage: () => current.message,
+    useAuiState: (selector: (s: unknown) => unknown) =>
+      selector({ message: current.message }),
   };
 });
 
@@ -213,10 +214,10 @@ vi.mock("../../../../widget-config", () => ({
 import { UserMessage } from "../sub-components/UserMessage";
 import { CompactionDivider } from "../sub-components/CompactionDivider";
 import useMessages from "../../../hooks/useMessages";
-import { INTERNAL } from "@assistant-ui/react";
+import { fromThreadMessageLike } from "@assistant-ui/react";
 
 const asThreadMessage = (like: ThreadMessageLike) =>
-  INTERNAL.fromThreadMessageLike(like, like.id ?? "x", {
+  fromThreadMessageLike(like, like.id ?? "x", {
     type: "complete",
     reason: "unknown",
   });

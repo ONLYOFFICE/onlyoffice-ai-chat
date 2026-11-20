@@ -98,6 +98,7 @@ const defaultProps = {
   args: { query: "hello" },
   addResult: vi.fn(),
   resume: vi.fn(),
+  respondToApproval: vi.fn(),
 };
 
 describe("ToolFallback", () => {

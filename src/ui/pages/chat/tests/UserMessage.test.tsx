@@ -105,10 +105,13 @@ vi.mock("@assistant-ui/react", () => ({
       asChild?: boolean;
     }) => <div data-testid="action-copy">{children}</div>,
   },
-  useMessage: () => ({
-    content: mockMessageContent.current,
-    status: { type: "complete" },
-  }),
+  useAuiState: (selector: (s: unknown) => unknown) =>
+    selector({
+      message: {
+        content: mockMessageContent.current,
+        status: { type: "complete" },
+      },
+    }),
 }));
 
 vi.mock("framer-motion", () => ({

@@ -369,7 +369,6 @@ export class AIEngine {
     let priorMessages: ThreadMessageLike[] = [];
     const isNewThread = !threadId;
 
-    let storedUserMessage: ThreadMessageLike | null = null;
     // The user message as the request carries it: attachments inline. An
     // existing thread hydrates it early, for compaction to measure.
     let requestUserMessage: ThreadMessageLike = userMessage;
@@ -378,7 +377,7 @@ export class AIEngine {
       priorMessages = stripUnresolvedToolCalls(
         splitAtCompaction(await this.readAllMessages(threadId))
       ).filter(hasSendableContent);
-      storedUserMessage = await this.threads.appendUserMessage(
+      const storedUserMessage = await this.threads.appendUserMessage(
         threadId,
         userMessage,
         profileId
@@ -438,7 +437,6 @@ export class AIEngine {
         threadId,
         userMessage
       );
-      storedUserMessage = stored;
       if (stored.id) {
         await this.attachments.linkToMessage(
           extractRefIdsFromMessage(userMessage),
@@ -689,7 +687,6 @@ export class AIEngine {
       // exists to avoid.
       if (pendingTitle) {
         this.persistDetachedTitle(pendingTitle, threadId);
-        pendingTitle = null;
       }
       // Forward early termination (consumer `return`/`throw`) to the
       // inner stream so the provider request is torn down — `yield*`
