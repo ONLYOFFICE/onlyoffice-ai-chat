@@ -482,7 +482,9 @@ const ComposerActionAttachment = () => {
     onClick: () => {
       // ignore
     },
-    icon: <IconButton iconName="btn-web-search" size={24} disableHover />,
+    // The globe in the weight of the menu's other rows; the hairline
+    // "btn-web-search" stays on a web search's tool call in the thread.
+    icon: <IconButton iconName="source-web-search" size={24} disableHover />,
     withToggle: true,
     toggleChecked: webSearchActive,
     toggleDisabled: !webSearchEnabled,

@@ -511,8 +511,9 @@ const useSourceMenus = (closeMenu: () => void) => {
 
   const dataSourcesText = t("DataSources");
   // The sliders, as on the boards: the folder icon belongs to a connected
-  // folder, not to the list of every source.
-  const dataSourcesIcon = "btn-settings";
+  // folder, not to the list of every source. Drawn in the weight of the
+  // menu's other rows, not the hairline "btn-settings" of the header.
+  const dataSourcesIcon = "source-data";
   let dataSources: DropDownItemProps | null;
   if (composerDataSources) {
     dataSources = sectionRow(
