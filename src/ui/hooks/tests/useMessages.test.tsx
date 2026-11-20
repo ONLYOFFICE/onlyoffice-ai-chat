@@ -2107,6 +2107,87 @@ describe("useMessages orphaned rounds", () => {
     expect(drainedToEnd).toBe(true);
   });
 
+  // Regression: on a first send the servers and the thinking depth are
+  // read over the network before the stream starts. A thread opened from
+  // the history meanwhile took the new chat's reply, because the round
+  // read its epoch only after those reads.
+  it("orphans a round whose thread changed while the first send was prepared", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.serversState.ensureServers.mockImplementationOnce(async () => {
+      // The user opens another thread: orphanStreams + its messages.
+      stores.messageState._streamEpoch += 1;
+      stores.messageState.messages = [];
+    });
+    async function* stream() {
+      yield {
+        type: "message-start",
+        message: { role: "assistant", content: "reply" },
+        messageId: "m1",
+      };
+      yield {
+        type: "message-end",
+        message: { role: "assistant", content: "reply, done" },
+        messageId: "m1",
+      };
+      yield { type: "thread-title", threadId: "t-new", title: "New chat" };
+    }
+    apiAi.sendWithStream.mockReturnValue(stream());
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hello" }],
+      } as never);
+    });
+
+    // The round is still sent, so the engine persists it.
+    expect(apiAi.sendWithStream).toHaveBeenCalledTimes(1);
+    // Only the optimistic user bubble reached the list; the reply did not.
+    expect(stores.messageState.addMessage).toHaveBeenCalledTimes(1);
+    expect(stores.messageState.updateLastMessage).not.toHaveBeenCalled();
+    expect(stores.messageState.claimThreadId).not.toHaveBeenCalledWith("t-new");
+    expect(stores.threadsState.insertThread).not.toHaveBeenCalled();
+    // The opened thread is not shown as busy for a round it does not own.
+    expect(stores.messageState.setIsStreamRunning).not.toHaveBeenCalled();
+    expect(stores.messageState.setIsRequestRunning).not.toHaveBeenCalled();
+  });
+
+  it("orphans a regenerated round whose thread changed while it was prepared", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.threadsState.threadId = "t1";
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: [{ type: "text", text: "hi" }] },
+      { id: "a1", role: "assistant", content: [{ type: "text", text: "old" }] },
+    ];
+    stores.serversState.ensureServers.mockImplementationOnce(async () => {
+      stores.messageState._streamEpoch += 1;
+      stores.messageState.messages = [];
+    });
+    async function* stream() {
+      yield {
+        type: "message-start",
+        message: { role: "assistant", content: "again" },
+        messageId: "m2",
+      };
+      yield {
+        type: "message-end",
+        message: { role: "assistant", content: "again, done" },
+        messageId: "m2",
+      };
+    }
+    apiAi.regenerateStream.mockReturnValue(stream());
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+
+    expect(apiAi.regenerateStream).toHaveBeenCalledTimes(1);
+    expect(stores.messageState.addMessage).not.toHaveBeenCalled();
+    expect(stores.messageState.updateLastMessage).not.toHaveBeenCalled();
+    expect(stores.messageState.setIsStreamRunning).not.toHaveBeenCalled();
+  });
+
   it("does not clobber the busy flags a newer round owns", async () => {
     stores.profilesState.chatProfile = profile;
     async function* stream() {

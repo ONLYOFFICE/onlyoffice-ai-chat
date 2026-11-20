@@ -34,6 +34,7 @@
 
 ### Fixed
 
+- A reply no longer lands in another conversation opened while the first message of a new chat was being prepared. On a first send, and on a regenerate, the servers, the thinking depth and the tools are read over the network before the stream starts; a thread opened from the history in that window took the new chat's reply into its list, and the new thread's title moved the active thread away from it. The round now reads its epoch before the first of those reads, so `orphanStreams` detaches it: it is still sent and stored, and shows up in the history as its own conversation.
 - A picture that finishes loading in the thread - a generated image, a tool's screenshot, an attached image - keeps a reader who follows the chat at its end. The runtime's autoscroll reacts to DOM changes, not to an image growing once its bytes arrive, so the reply under a generated image stayed below the fold until the reader scrolled. A reader who scrolled up is left where they are.
 - The English label of the data sources, in the "+" menu and over their section of the slash menu, reads "Data Sources", as on the design boards; the other languages are unchanged.
 - "Save AI prompt" on a user's message is in sentence case, like "Save AI prompt to folder" under it (also in Indonesian, Turkish and Vietnamese).
