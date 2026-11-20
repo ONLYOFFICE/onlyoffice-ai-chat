@@ -193,5 +193,7 @@
   "ManageSkillSets": "Készségcsomagok kezelése...",
   "ManageKnowledgeBases": "Tudásbázisok kezelése...",
   "ManageDataSources": "Források kezelése...",
-  "SkillSetsHint": "Az asszisztens maga választ készséget. Válasszon egyet, ha kifejezetten azt szeretné használni."
+  "SkillSetsHint": "Az asszisztens maga választ készséget. Válasszon egyet, ha kifejezetten azt szeretné használni.",
+  "KnowledgeBasesHint": "Az asszisztens a csatlakoztatott tudásbázisokban keres válaszokat.",
+  "DataSourcesHint": "Az asszisztens a csatlakoztatott mappák és szobák fájljaival dolgozik."
 }

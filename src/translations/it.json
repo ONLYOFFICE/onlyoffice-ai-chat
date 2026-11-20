@@ -193,5 +193,7 @@
   "ManageSkillSets": "Gestisci set di competenze...",
   "ManageKnowledgeBases": "Gestisci basi di conoscenza...",
   "ManageDataSources": "Gestisci origini...",
-  "SkillSetsHint": "L'assistente sceglie da solo una competenza. Scegline una per usarla esplicitamente."
+  "SkillSetsHint": "L'assistente sceglie da solo una competenza. Scegline una per usarla esplicitamente.",
+  "KnowledgeBasesHint": "L'assistente cerca le risposte nelle basi di conoscenza collegate.",
+  "DataSourcesHint": "L'assistente lavora con i file delle cartelle e delle stanze collegate."
 }

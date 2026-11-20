@@ -193,5 +193,7 @@
   "ManageSkillSets": "Upravljanje skupovima veština...",
   "ManageKnowledgeBases": "Upravljanje bazama znanja...",
   "ManageDataSources": "Upravljanje izvorima...",
-  "SkillSetsHint": "Asistent sam bira veštinu. Izaberite veštinu da biste je izričito koristili."
+  "SkillSetsHint": "Asistent sam bira veštinu. Izaberite veštinu da biste je izričito koristili.",
+  "KnowledgeBasesHint": "Asistent traži odgovore u povezanim bazama znanja.",
+  "DataSourcesHint": "Asistent radi sa datotekama u povezanim fasciklama i sobama."
 }

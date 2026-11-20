@@ -193,5 +193,7 @@
   "ManageSkillSets": "スキルセットを管理...",
   "ManageKnowledgeBases": "ナレッジベースを管理...",
   "ManageDataSources": "ソースを管理...",
-  "SkillSetsHint": "アシスタントはスキルを自動で選択します。明示的に使用するにはスキルを選択してください。"
+  "SkillSetsHint": "アシスタントはスキルを自動で選択します。明示的に使用するにはスキルを選択してください。",
+  "KnowledgeBasesHint": "アシスタントは接続されたナレッジベースから回答を探します。",
+  "DataSourcesHint": "アシスタントは接続されたフォルダーとルームのファイルを扱います。"
 }

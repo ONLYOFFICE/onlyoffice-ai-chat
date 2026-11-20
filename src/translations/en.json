@@ -193,5 +193,7 @@
   "ManageSkillSets": "Manage skill sets...",
   "ManageKnowledgeBases": "Manage knowledge bases...",
   "ManageDataSources": "Manage sources...",
-  "SkillSetsHint": "The assistant picks a skill itself. Choose one to use it explicitly."
+  "SkillSetsHint": "The assistant picks a skill itself. Choose one to use it explicitly.",
+  "KnowledgeBasesHint": "The assistant looks for answers in the connected knowledge bases.",
+  "DataSourcesHint": "The assistant works with the files in the connected folders and rooms."
 }

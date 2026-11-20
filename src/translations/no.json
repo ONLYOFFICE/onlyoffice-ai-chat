@@ -193,5 +193,7 @@
   "ManageSkillSets": "Administrer ferdighetssett...",
   "ManageKnowledgeBases": "Administrer kunnskapsbaser...",
   "ManageDataSources": "Administrer kilder...",
-  "SkillSetsHint": "Assistenten velger selv en ferdighet. Velg en for å bruke den eksplisitt."
+  "SkillSetsHint": "Assistenten velger selv en ferdighet. Velg en for å bruke den eksplisitt.",
+  "KnowledgeBasesHint": "Assistenten leter etter svar i de tilkoblede kunnskapsbasene.",
+  "DataSourcesHint": "Assistenten arbeider med filene i de tilkoblede mappene og rommene."
 }

@@ -193,5 +193,7 @@
   "ManageSkillSets": "Gestionar conjuntos de habilidades...",
   "ManageKnowledgeBases": "Gestionar bases de conocimiento...",
   "ManageDataSources": "Gestionar fuentes...",
-  "SkillSetsHint": "El asistente elige una habilidad por sí mismo. Elija una para usarla explícitamente."
+  "SkillSetsHint": "El asistente elige una habilidad por sí mismo. Elija una para usarla explícitamente.",
+  "KnowledgeBasesHint": "El asistente busca respuestas en las bases de conocimiento conectadas.",
+  "DataSourcesHint": "El asistente trabaja con los archivos de las carpetas y salas conectadas."
 }

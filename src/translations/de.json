@@ -193,5 +193,7 @@
   "ManageSkillSets": "Skill-Sets verwalten...",
   "ManageKnowledgeBases": "Wissensdatenbanken verwalten...",
   "ManageDataSources": "Quellen verwalten...",
-  "SkillSetsHint": "Der Assistent wählt einen Skill selbst aus. Wählen Sie einen aus, um ihn ausdrücklich zu verwenden."
+  "SkillSetsHint": "Der Assistent wählt einen Skill selbst aus. Wählen Sie einen aus, um ihn ausdrücklich zu verwenden.",
+  "KnowledgeBasesHint": "Der Assistent sucht in den verbundenen Wissensdatenbanken nach Antworten.",
+  "DataSourcesHint": "Der Assistent arbeitet mit den Dateien in den verbundenen Ordnern und Räumen."
 }

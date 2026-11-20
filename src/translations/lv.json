@@ -193,5 +193,7 @@
   "ManageSkillSets": "Pārvaldīt prasmju kopas...",
   "ManageKnowledgeBases": "Pārvaldīt zināšanu bāzes...",
   "ManageDataSources": "Pārvaldīt avotus...",
-  "SkillSetsHint": "Asistents prasmi izvēlas pats. Izvēlieties prasmi, lai to izmantotu tieši."
+  "SkillSetsHint": "Asistents prasmi izvēlas pats. Izvēlieties prasmi, lai to izmantotu tieši.",
+  "KnowledgeBasesHint": "Asistents meklē atbildes pievienotajās zināšanu bāzēs.",
+  "DataSourcesHint": "Asistents strādā ar failiem pievienotajās mapēs un istabās."
 }

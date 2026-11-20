@@ -193,5 +193,7 @@
   "ManageSkillSets": "Gestionar conjunts d'habilitats...",
   "ManageKnowledgeBases": "Gestionar bases de coneixement...",
   "ManageDataSources": "Gestionar fonts...",
-  "SkillSetsHint": "L'assistent tria una habilitat per si mateix. Trieu-ne una per utilitzar-la explícitament."
+  "SkillSetsHint": "L'assistent tria una habilitat per si mateix. Trieu-ne una per utilitzar-la explícitament.",
+  "KnowledgeBasesHint": "L'assistent cerca respostes a les bases de coneixement connectades.",
+  "DataSourcesHint": "L'assistent treballa amb els fitxers de les carpetes i sales connectades."
 }

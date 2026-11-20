@@ -193,5 +193,7 @@
   "ManageSkillSets": "Hantera färdighetsuppsättningar...",
   "ManageKnowledgeBases": "Hantera kunskapsbaser...",
   "ManageDataSources": "Hantera källor...",
-  "SkillSetsHint": "Assistenten väljer själv en färdighet. Välj en för att använda den uttryckligen."
+  "SkillSetsHint": "Assistenten väljer själv en färdighet. Välj en för att använda den uttryckligen.",
+  "KnowledgeBasesHint": "Assistenten söker efter svar i de anslutna kunskapsbaserna.",
+  "DataSourcesHint": "Assistenten arbetar med filerna i de anslutna mapparna och rummen."
 }
