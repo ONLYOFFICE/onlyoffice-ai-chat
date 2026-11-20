@@ -64,6 +64,12 @@ export type DropDownItemProps = {
    * content's own: a click there neither selects a row nor closes the menu.
    */
   subMenuContent?: React.ReactNode;
+  /**
+   * Drawn above the rows of this row's `subMenu` level - a caption and a
+   * line saying what the list is for. It is not a row: it takes no hover,
+   * no selection and no place in the keyboard walk.
+   */
+  subMenuHeader?: React.ReactNode;
   subMenuClassName?: string;
   /**
    * Height cap for this row's `subMenu` only, replacing the menu's default

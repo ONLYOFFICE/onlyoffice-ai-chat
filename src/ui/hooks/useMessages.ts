@@ -487,8 +487,18 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // within that window the indicator reappears until the next chunk.
       // Note: during tool execution the chat UI gates "Analyzing" on
       // `isToolPending`, so we don't need any special handling here.
-      setIsStreamRunning(true);
-      setIsRequestRunning(false);
+      //
+      // A round handed an epoch the store has already left was orphaned
+      // while it was being prepared (a thread opened during the reads of a
+      // first send): the list and its busy flags belong to that thread now,
+      // so the round arms nothing and is only drained.
+      const startsOrphaned =
+        options?.epoch !== undefined &&
+        useMessageStore.getState()._streamEpoch !== options.epoch;
+      if (!startsOrphaned) {
+        setIsStreamRunning(true);
+        setIsRequestRunning(false);
+      }
 
       let idleTimer: ReturnType<typeof setTimeout> | null = null;
       const markChunk = () => {
@@ -1292,6 +1302,13 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     // resolution, the storage write, a possibly-remote core) happens off
     // this critical path; the matching `user-message-stored` event later
     // reconciles this same message in place via `optimisticUserMessageId`.
+    //
+    // The round belongs to the list this bubble lands in, so its epoch is
+    // read here, before the first await below: the servers, the thinking
+    // depth and the tools are read over the network on a first send, and a
+    // thread opened meanwhile must find this round orphaned instead of
+    // taking its reply.
+    const streamEpoch = useMessageStore.getState()._streamEpoch;
     addMessage(userMessage);
 
     callbacksManager.emit("onMessageSent", {
@@ -1350,7 +1367,10 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       },
     });
 
-    await processStream(stream, threadId, { optimisticUserMessageId });
+    await processStream(stream, threadId, {
+      optimisticUserMessageId,
+      epoch: streamEpoch,
+    });
   };
 
   const approveToolCall = useCallback(
@@ -1635,6 +1655,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       const parent = parentIndex >= 0 ? msgs[parentIndex] : undefined;
       if (!parent || parent.role !== "user") return;
 
+      // Read before the awaits below, as on the send path: a thread opened
+      // while the servers and the depth are read orphans this round.
+      const streamEpoch = state._streamEpoch;
       truncateMessagesAfter(parentIndex);
 
       const controller = new AbortController();
@@ -1686,7 +1709,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         },
       });
 
-      await processStream(stream, threadId);
+      await processStream(stream, threadId, { epoch: streamEpoch });
     },
     [
       api,

@@ -5,10 +5,6 @@ import type { SystemPromptOverride } from "./core/actions";
 import type { AssistantAction } from "./ui/pages/chat/assistant-actions";
 import type { ComposerAction } from "./ui/pages/chat/composer-actions";
 import type { ComposerMenuItem } from "./ui/pages/chat/composer-menu-items";
-import type {
-  GeneratedImage,
-  GeneratedImageAction,
-} from "./ui/pages/chat/generated-image-actions";
 import type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
 import type { ToolResultRenderer } from "./ui/pages/chat/tool-result-renderers";
 import type { Suggestion } from "./ui/pages/chat/suggestions";
@@ -390,33 +386,6 @@ export interface WidgetConfig {
    * and the reply keeps the column's full width.
    */
   assistantLogo?: string | React.ReactElement;
-  /**
-   * Where a sent message shows its attachments:
-   * - `"above"` (default) — a row of chips above the message bubble, an
-   *   image as a small square thumbnail.
-   * - `"inside"` — inside the bubble, under the text: an image as a larger
-   *   preview (`--chat-user-message-image-width`, 240px; at most
-   *   `--chat-user-message-image-max-height`, 240px, high) with its file
-   *   name under it, any other file as a chip with its type icon and name.
-   *   A message with attachments and no text still gets a bubble.
-   */
-  userAttachmentsPlacement?: "above" | "inside";
-  /**
-   * Buttons in the footer of a generated image's card, after the built-in
-   * Download — such as "Save to room…". A picture the `generate_image` tool
-   * returns is drawn in a card whose footer names the file ("<name> ·
-   * generated") and offers Download; each action gets the
-   * {@link GeneratedImage} (its name, `data:` URL, stored ref and path). A
-   * throw or a rejected promise is caught and logged.
-   */
-  generatedImageActions?: GeneratedImageAction[];
-  /**
-   * Replaces the built-in Download of a generated image's card, which saves
-   * the picture through the browser under the card's file name — for a host
-   * whose web view cannot save a `data:` URL, or that downloads the stored
-   * file instead.
-   */
-  onDownloadGeneratedImage?: (image: GeneratedImage) => void | Promise<void>;
   /**
    * The host's drawing of the result of named tools, such as a card for a
    * document a tool created that opens it on a click. Keyed by the tool's

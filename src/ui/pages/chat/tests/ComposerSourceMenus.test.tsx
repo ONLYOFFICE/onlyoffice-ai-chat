@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 vi.mock("react-i18next", () => ({
@@ -122,6 +122,34 @@ describe("useSourceMenus", () => {
         "data-testid": "attachment-menu-skills-item",
       });
       expect(skills?.subMenu?.[1].checked).toBeUndefined();
+    });
+
+    it("heads the Knowledge bases and Data sources levels with a caption and a hint", async () => {
+      const { skills, knowledge, dataSources } = await renderMenus({
+        composerSkills: [{ id: "a", text: "Legal" }],
+        composerKnowledge: [{ id: "a", text: "Wiki" }],
+        composerDataSources: [{ id: "a", text: "Reports" }],
+      });
+      // The Skill sets level is headed only as the slash menu's list.
+      expect(skills?.subMenuHeader).toBeUndefined();
+      render(
+        <>
+          {knowledge?.subMenuHeader}
+          {dataSources?.subMenuHeader}
+        </>
+      );
+      expect(
+        screen.getByTestId("attachment-menu-knowledge-title")
+      ).toHaveTextContent("KnowledgeBases");
+      expect(
+        screen.getByTestId("attachment-menu-knowledge-hint")
+      ).toHaveTextContent("KnowledgeBasesHint");
+      expect(
+        screen.getByTestId("attachment-menu-data-sources-title")
+      ).toHaveTextContent("DataSources");
+      expect(
+        screen.getByTestId("attachment-menu-data-sources-hint")
+      ).toHaveTextContent("DataSourcesHint");
     });
 
     it("closes the menu and runs the row's click", async () => {
@@ -517,11 +545,11 @@ describe("useSourceMenus", () => {
 
     it("carries the sliders icon, whatever builds the list", async () => {
       const builtIn = await renderMenus({ onPickFolderContext: vi.fn() });
-      expect(builtIn.dataSources?.icon).toBe("btn-settings");
+      expect(builtIn.dataSources?.icon).toBe("source-data");
       const fromHost = await renderMenus({
         composerDataSources: [{ id: "a", text: "Reports" }],
       });
-      expect(fromHost.dataSources?.icon).toBe("btn-settings");
+      expect(fromHost.dataSources?.icon).toBe("source-data");
     });
 
     it("opens the host's folder picker from the row", async () => {

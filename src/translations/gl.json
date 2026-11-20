@@ -202,7 +202,6 @@
   "ManageKnowledgeBases": "Xestionar bases de coñecemento...",
   "ManageDataSources": "Xestionar fontes...",
   "SkillSetsHint": "O asistente escolle unha habilidade por si mesmo. Escolla unha para usala explicitamente.",
-  "Download": "Descargar",
-  "GeneratedImage": "Imaxe xerada",
-  "GeneratedMark": "xerada"
+  "KnowledgeBasesHint": "O asistente busca respostas nas bases de coñecemento conectadas.",
+  "DataSourcesHint": "O asistente traballa cos ficheiros dos cartafoles e das salas conectadas."
 }

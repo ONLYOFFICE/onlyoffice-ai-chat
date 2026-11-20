@@ -202,7 +202,6 @@
   "ManageKnowledgeBases": "Spravovat znalostní báze...",
   "ManageDataSources": "Spravovat zdroje...",
   "SkillSetsHint": "Asistent si dovednost vybírá sám. Vyberte dovednost, chcete-li ji použít výslovně.",
-  "Download": "Stáhnout",
-  "GeneratedImage": "Vygenerovaný obrázek",
-  "GeneratedMark": "vygenerováno"
+  "KnowledgeBasesHint": "Asistent hledá odpovědi v připojených znalostních bázích.",
+  "DataSourcesHint": "Asistent pracuje se soubory v připojených složkách a místnostech."
 }

@@ -202,7 +202,6 @@
   "ManageKnowledgeBases": "Upravljanje bazama znanja...",
   "ManageDataSources": "Upravljanje izvorima...",
   "SkillSetsHint": "Asistent sam odabire vještinu. Odaberite vještinu da biste je izričito upotrijebili.",
-  "Download": "Preuzmi",
-  "GeneratedImage": "Generirana slika",
-  "GeneratedMark": "generirano"
+  "KnowledgeBasesHint": "Asistent traži odgovore u povezanim bazama znanja.",
+  "DataSourcesHint": "Asistent radi s datotekama u povezanim mapama i sobama."
 }

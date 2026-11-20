@@ -25,6 +25,7 @@ vi.mock("../../store/context", () => ({
 }));
 
 import { usePromptHistory } from "../usePromptHistory";
+import { buildCompactionMessage } from "../../../core/actions/compaction/history";
 
 const user = (text: string): ThreadMessageLike => ({
   role: "user",
@@ -47,6 +48,27 @@ beforeEach(() => {
 });
 
 describe("usePromptHistory", () => {
+  it("steps over a compaction summary, which the user never typed", async () => {
+    state.messages = [
+      ...thread("first"),
+      buildCompactionMessage("the recap", {
+        coversUntil: "m-2",
+        coveredCount: 2,
+        estimatedTokens: 10,
+        contextWindow: 100,
+      }),
+      ...thread("second"),
+    ];
+    const { result } = renderHook(() => usePromptHistory());
+
+    await act(async () => {
+      expect(await result.current.previous("")).toEqual({ text: "second" });
+    });
+    await act(async () => {
+      expect(await result.current.previous("")).toEqual({ text: "first" });
+    });
+  });
+
   it("walks back through the thread's own user messages", async () => {
     state.messages = thread("first", "second", "third");
     const { result } = renderHook(() => usePromptHistory());

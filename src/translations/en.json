@@ -202,7 +202,6 @@
   "ManageKnowledgeBases": "Manage knowledge bases...",
   "ManageDataSources": "Manage sources...",
   "SkillSetsHint": "The assistant picks a skill itself. Choose one to use it explicitly.",
-  "Download": "Download",
-  "GeneratedImage": "Generated image",
-  "GeneratedMark": "generated"
+  "KnowledgeBasesHint": "The assistant looks for answers in the connected knowledge bases.",
+  "DataSourcesHint": "The assistant works with the files in the connected folders and rooms."
 }

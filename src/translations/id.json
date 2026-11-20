@@ -202,7 +202,6 @@
   "ManageKnowledgeBases": "Kelola basis pengetahuan...",
   "ManageDataSources": "Kelola sumber...",
   "SkillSetsHint": "Asisten memilih keterampilan sendiri. Pilih salah satu untuk menggunakannya secara eksplisit.",
-  "Download": "Unduh",
-  "GeneratedImage": "Gambar yang dibuat",
-  "GeneratedMark": "dibuat"
+  "KnowledgeBasesHint": "Asisten mencari jawaban di basis pengetahuan yang terhubung.",
+  "DataSourcesHint": "Asisten bekerja dengan file di folder dan ruangan yang terhubung."
 }

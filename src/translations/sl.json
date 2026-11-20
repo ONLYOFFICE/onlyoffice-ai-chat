@@ -202,7 +202,6 @@
   "ManageKnowledgeBases": "Upravljanje baz znanja...",
   "ManageDataSources": "Upravljanje virov...",
   "SkillSetsHint": "Pomočnik sam izbere veščino. Izberite veščino, če jo želite uporabiti izrecno.",
-  "Download": "Prenesi",
-  "GeneratedImage": "Ustvarjena slika",
-  "GeneratedMark": "ustvarjeno"
+  "KnowledgeBasesHint": "Pomočnik išče odgovore v povezanih bazah znanja.",
+  "DataSourcesHint": "Pomočnik dela z datotekami v povezanih mapah in sobah."
 }

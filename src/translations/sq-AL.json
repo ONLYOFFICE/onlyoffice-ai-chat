@@ -202,7 +202,6 @@
   "ManageKnowledgeBases": "Menaxho bazat e njohurive...",
   "ManageDataSources": "Menaxho burimet...",
   "SkillSetsHint": "Asistenti e zgjedh vetë aftësinë. Zgjidhni një për ta përdorur në mënyrë të qartë.",
-  "Download": "Shkarko",
-  "GeneratedImage": "Imazh i gjeneruar",
-  "GeneratedMark": "i gjeneruar"
+  "KnowledgeBasesHint": "Asistenti kërkon përgjigje në bazat e lidhura të njohurive.",
+  "DataSourcesHint": "Asistenti punon me skedarët në dosjet dhe dhomat e lidhura."
 }

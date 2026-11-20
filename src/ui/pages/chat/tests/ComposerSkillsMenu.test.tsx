@@ -471,6 +471,25 @@ describe("ComposerSkillsMenu", () => {
     }
   });
 
+  it("says under each sources caption what the assistant does with them", () => {
+    mockText = "/";
+    mockPickKnowledge = vi.fn();
+    mockPickFolder = vi.fn();
+    render(<Menu />);
+    expect(
+      screen.getByTestId("composer-skills-menu-knowledge-title")
+    ).toHaveTextContent("KnowledgeBases");
+    expect(
+      screen.getByTestId("composer-skills-menu-knowledge-hint")
+    ).toHaveTextContent("KnowledgeBasesHint");
+    expect(
+      screen.getByTestId("composer-skills-menu-data-sources-title")
+    ).toHaveTextContent("DataSources");
+    expect(
+      screen.getByTestId("composer-skills-menu-data-sources-hint")
+    ).toHaveTextContent("DataSourcesHint");
+  });
+
   it("leaves out a sources section with nothing connected and no picker", () => {
     mockText = "/";
     render(<Menu />);

@@ -202,7 +202,6 @@
   "ManageKnowledgeBases": "Hallitse tietopankkeja...",
   "ManageDataSources": "Hallitse lähteitä...",
   "SkillSetsHint": "Avustaja valitsee taidon itse. Valitse taito käyttääksesi sitä nimenomaisesti.",
-  "Download": "Lataa",
-  "GeneratedImage": "Luotu kuva",
-  "GeneratedMark": "luotu"
+  "KnowledgeBasesHint": "Avustaja etsii vastauksia yhdistetyistä tietopankeista.",
+  "DataSourcesHint": "Avustaja työskentelee yhdistettyjen kansioiden ja huoneiden tiedostojen kanssa."
 }

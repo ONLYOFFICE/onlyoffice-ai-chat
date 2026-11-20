@@ -91,6 +91,7 @@ const DropDownItem = ({
   tone = "default",
   subMenu,
   subMenuContent,
+  subMenuHeader,
   subMenuClassName,
   subMenuMaxHeight,
   subMenuMaxWidth,
@@ -510,6 +511,7 @@ const DropDownItem = ({
             }
             items={subMenu ?? []}
             content={subMenuContent}
+            headerContent={subMenuHeader}
             side={submenuSide}
             align={submenuAlign}
             // Above the row the flyout sits flush against it: the hover

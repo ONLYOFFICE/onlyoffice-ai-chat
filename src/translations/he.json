@@ -202,7 +202,6 @@
   "ManageKnowledgeBases": "ניהול מאגרי ידע...",
   "ManageDataSources": "ניהול מקורות...",
   "SkillSetsHint": "העוזר בוחר מיומנות בעצמו. בחר מיומנות כדי להשתמש בה במפורש.",
-  "Download": "הורדה",
-  "GeneratedImage": "תמונה שנוצרה",
-  "GeneratedMark": "נוצרה"
+  "KnowledgeBasesHint": "העוזר מחפש תשובות במאגרי הידע המחוברים.",
+  "DataSourcesHint": "העוזר עובד עם הקבצים בתיקיות ובחדרים המחוברים."
 }

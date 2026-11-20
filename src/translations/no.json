@@ -202,7 +202,6 @@
   "ManageKnowledgeBases": "Administrer kunnskapsbaser...",
   "ManageDataSources": "Administrer kilder...",
   "SkillSetsHint": "Assistenten velger selv en ferdighet. Velg en for å bruke den eksplisitt.",
-  "Download": "Last ned",
-  "GeneratedImage": "Generert bilde",
-  "GeneratedMark": "generert"
+  "KnowledgeBasesHint": "Assistenten leter etter svar i de tilkoblede kunnskapsbasene.",
+  "DataSourcesHint": "Assistenten arbeider med filene i de tilkoblede mappene og rommene."
 }

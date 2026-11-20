@@ -202,7 +202,6 @@
   "ManageKnowledgeBases": "Pārvaldīt zināšanu bāzes...",
   "ManageDataSources": "Pārvaldīt avotus...",
   "SkillSetsHint": "Asistents prasmi izvēlas pats. Izvēlieties prasmi, lai to izmantotu tieši.",
-  "Download": "Lejupielādēt",
-  "GeneratedImage": "Ģenerēts attēls",
-  "GeneratedMark": "ģenerēts"
+  "KnowledgeBasesHint": "Asistents meklē atbildes pievienotajās zināšanu bāzēs.",
+  "DataSourcesHint": "Asistents strādā ar failiem pievienotajās mapēs un istabās."
 }
