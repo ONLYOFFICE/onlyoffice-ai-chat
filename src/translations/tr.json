@@ -193,8 +193,5 @@
   "ManageSkillSets": "Beceri setlerini yönet...",
   "ManageKnowledgeBases": "Bilgi tabanlarını yönet...",
   "ManageDataSources": "Kaynakları yönet...",
-  "SkillSetsHint": "Asistan beceriyi kendisi seçer. Açıkça kullanmak için bir beceri seçin.",
-  "Download": "İndir",
-  "GeneratedImage": "Oluşturulan görsel",
-  "GeneratedMark": "oluşturuldu"
+  "SkillSetsHint": "Asistan beceriyi kendisi seçer. Açıkça kullanmak için bir beceri seçin."
 }

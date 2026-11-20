@@ -193,8 +193,5 @@
   "ManageSkillSets": "إدارة مجموعات المهارات...",
   "ManageKnowledgeBases": "إدارة قواعد المعرفة...",
   "ManageDataSources": "إدارة المصادر...",
-  "SkillSetsHint": "يختار المساعد المهارة بنفسه. اختر مهارة لاستخدامها بشكل صريح.",
-  "Download": "تنزيل",
-  "GeneratedImage": "صورة مُنشأة",
-  "GeneratedMark": "مُنشأة"
+  "SkillSetsHint": "يختار المساعد المهارة بنفسه. اختر مهارة لاستخدامها بشكل صريح."
 }

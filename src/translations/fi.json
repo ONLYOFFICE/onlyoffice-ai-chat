@@ -193,8 +193,5 @@
   "ManageSkillSets": "Hallitse taitokokoelmia...",
   "ManageKnowledgeBases": "Hallitse tietopankkeja...",
   "ManageDataSources": "Hallitse lähteitä...",
-  "SkillSetsHint": "Avustaja valitsee taidon itse. Valitse taito käyttääksesi sitä nimenomaisesti.",
-  "Download": "Lataa",
-  "GeneratedImage": "Luotu kuva",
-  "GeneratedMark": "luotu"
+  "SkillSetsHint": "Avustaja valitsee taidon itse. Valitse taito käyttääksesi sitä nimenomaisesti."
 }

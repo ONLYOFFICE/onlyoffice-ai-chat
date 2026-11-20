@@ -193,8 +193,5 @@
   "ManageSkillSets": "Hantera färdighetsuppsättningar...",
   "ManageKnowledgeBases": "Hantera kunskapsbaser...",
   "ManageDataSources": "Hantera källor...",
-  "SkillSetsHint": "Assistenten väljer själv en färdighet. Välj en för att använda den uttryckligen.",
-  "Download": "Ladda ner",
-  "GeneratedImage": "Genererad bild",
-  "GeneratedMark": "genererad"
+  "SkillSetsHint": "Assistenten väljer själv en färdighet. Välj en för att använda den uttryckligen."
 }

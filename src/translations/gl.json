@@ -193,8 +193,5 @@
   "ManageSkillSets": "Xestionar conxuntos de habilidades...",
   "ManageKnowledgeBases": "Xestionar bases de coñecemento...",
   "ManageDataSources": "Xestionar fontes...",
-  "SkillSetsHint": "O asistente escolle unha habilidade por si mesmo. Escolla unha para usala explicitamente.",
-  "Download": "Descargar",
-  "GeneratedImage": "Imaxe xerada",
-  "GeneratedMark": "xerada"
+  "SkillSetsHint": "O asistente escolle unha habilidade por si mesmo. Escolla unha para usala explicitamente."
 }

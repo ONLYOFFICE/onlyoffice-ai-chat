@@ -193,8 +193,5 @@
   "ManageSkillSets": "Gestisci set di competenze...",
   "ManageKnowledgeBases": "Gestisci basi di conoscenza...",
   "ManageDataSources": "Gestisci origini...",
-  "SkillSetsHint": "L'assistente sceglie da solo una competenza. Scegline una per usarla esplicitamente.",
-  "Download": "Scarica",
-  "GeneratedImage": "Immagine generata",
-  "GeneratedMark": "generata"
+  "SkillSetsHint": "L'assistente sceglie da solo una competenza. Scegline una per usarla esplicitamente."
 }

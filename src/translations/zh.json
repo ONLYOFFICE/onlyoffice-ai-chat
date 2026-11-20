@@ -193,8 +193,5 @@
   "ManageSkillSets": "管理技能集...",
   "ManageKnowledgeBases": "管理知识库...",
   "ManageDataSources": "管理数据源...",
-  "SkillSetsHint": "助手会自行选择技能。选择一项技能即可明确使用它。",
-  "Download": "下载",
-  "GeneratedImage": "生成的图片",
-  "GeneratedMark": "已生成"
+  "SkillSetsHint": "助手会自行选择技能。选择一项技能即可明确使用它。"
 }

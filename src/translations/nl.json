@@ -193,8 +193,5 @@
   "ManageSkillSets": "Vaardighedensets beheren...",
   "ManageKnowledgeBases": "Kennisbanken beheren...",
   "ManageDataSources": "Bronnen beheren...",
-  "SkillSetsHint": "De assistent kiest zelf een vaardigheid. Kies er een om deze expliciet te gebruiken.",
-  "Download": "Downloaden",
-  "GeneratedImage": "Gegenereerde afbeelding",
-  "GeneratedMark": "gegenereerd"
+  "SkillSetsHint": "De assistent kiest zelf een vaardigheid. Kies er een om deze expliciet te gebruiken."
 }

@@ -193,8 +193,5 @@
   "ManageSkillSets": "Administrer ferdighetssett...",
   "ManageKnowledgeBases": "Administrer kunnskapsbaser...",
   "ManageDataSources": "Administrer kilder...",
-  "SkillSetsHint": "Assistenten velger selv en ferdighet. Velg en for å bruke den eksplisitt.",
-  "Download": "Last ned",
-  "GeneratedImage": "Generert bilde",
-  "GeneratedMark": "generert"
+  "SkillSetsHint": "Assistenten velger selv en ferdighet. Velg en for å bruke den eksplisitt."
 }

@@ -193,8 +193,5 @@
   "ManageSkillSets": "ניהול ערכות מיומנויות...",
   "ManageKnowledgeBases": "ניהול מאגרי ידע...",
   "ManageDataSources": "ניהול מקורות...",
-  "SkillSetsHint": "העוזר בוחר מיומנות בעצמו. בחר מיומנות כדי להשתמש בה במפורש.",
-  "Download": "הורדה",
-  "GeneratedImage": "תמונה שנוצרה",
-  "GeneratedMark": "נוצרה"
+  "SkillSetsHint": "העוזר בוחר מיומנות בעצמו. בחר מיומנות כדי להשתמש בה במפורש."
 }

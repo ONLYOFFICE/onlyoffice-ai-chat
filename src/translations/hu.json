@@ -193,8 +193,5 @@
   "ManageSkillSets": "Készségcsomagok kezelése...",
   "ManageKnowledgeBases": "Tudásbázisok kezelése...",
   "ManageDataSources": "Források kezelése...",
-  "SkillSetsHint": "Az asszisztens maga választ készséget. Válasszon egyet, ha kifejezetten azt szeretné használni.",
-  "Download": "Letöltés",
-  "GeneratedImage": "Generált kép",
-  "GeneratedMark": "generált"
+  "SkillSetsHint": "Az asszisztens maga választ készséget. Válasszon egyet, ha kifejezetten azt szeretné használni."
 }
