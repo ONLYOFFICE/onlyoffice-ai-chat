@@ -379,17 +379,6 @@ export interface WidgetConfig {
    */
   assistantLogo?: string | React.ReactElement;
   /**
-   * Where a sent message shows its attachments:
-   * - `"above"` (default) — a row of chips above the message bubble, an
-   *   image as a small square thumbnail.
-   * - `"inside"` — inside the bubble, under the text: an image as a larger
-   *   preview (`--chat-user-message-image-width`, 240px; at most
-   *   `--chat-user-message-image-max-height`, 240px, high) with its file
-   *   name under it, any other file as a chip with its type icon and name.
-   *   A message with attachments and no text still gets a bubble.
-   */
-  userAttachmentsPlacement?: "above" | "inside";
-  /**
    * Buttons in the footer of a generated image's card, after the built-in
    * Download — such as "Save to room…". A picture the `generate_image` tool
    * returns is drawn in a card whose footer names the file ("<name> ·
