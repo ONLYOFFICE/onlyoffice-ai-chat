@@ -2672,6 +2672,86 @@ describe("useMessages ask_user_question", () => {
     );
   });
 
+  it("an answer given while the paused round drains its title keeps its own Stop and busy state", async () => {
+    // A first send pauses on the question, then waits for the new thread's
+    // title. The user answers in that window: the answer's round must not
+    // share the paused round's controller, or the tail's release clears
+    // it and the busy flags in the middle of the answer's round.
+    const ticks = async () => {
+      for (let i = 0; i < 10; i += 1) await new Promise((r) => setTimeout(r, 0));
+    };
+    stores.messageState.isStreamRunning = true;
+    stores.messageState._currentThreadId = "t1";
+    stores.profilesState.chatProfile = profile;
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: ASK_USER_TOOL,
+      toolCallId: "c1",
+      args: { questions: ["Copy?"] },
+    });
+    let releaseTitle = () => {};
+    const titleGate = new Promise<void>((r) => (releaseTitle = r));
+    apiAi.sendWithStream.mockReturnValue(
+      (async function* () {
+        yield pendingEvent;
+        await titleGate;
+        yield { type: "thread-title", threadId: "t1", title: "Copies" };
+      })()
+    );
+    let endAnswerRound = () => {};
+    const answerGate = new Promise<void>((r) => (endAnswerRound = r));
+    apiAi.approveToolCall.mockReturnValue(
+      (async function* () {
+        await answerGate;
+        yield* [];
+      })()
+    );
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+
+    let sent: Promise<void> = Promise.resolve();
+    await act(async () => {
+      sent = result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+      await ticks();
+    });
+    expect(stores.serversState.pendingQuestion).toBeDefined();
+    const pausedSignal = stores.messageState._abortController?.signal;
+
+    let answered: Promise<void> = Promise.resolve();
+    await act(async () => {
+      answered = result.current.answerQuestion([["Yes"]]);
+      await ticks();
+    });
+    const answerSignal =
+      apiAi.approveToolCall.mock.calls[0][0].actionArgs.signal;
+    expect(answerSignal).not.toBe(pausedSignal);
+    const flagCallsBeforeTail =
+      stores.messageState.setIsStreamRunning.mock.calls.length;
+
+    // The paused round drains its title in the middle of the answer's round.
+    await act(async () => {
+      releaseTitle();
+      await sent;
+    });
+    expect(
+      stores.messageState.setIsStreamRunning.mock.calls.slice(
+        flagCallsBeforeTail
+      )
+    ).not.toContainEqual([false]);
+    expect(stores.messageState._abortController?.signal).toBe(answerSignal);
+
+    // The answer's round ends and releases what is its own.
+    await act(async () => {
+      endAnswerRound();
+      await answered;
+    });
+    expect(stores.messageState.setIsStreamRunning).toHaveBeenLastCalledWith(
+      false
+    );
+    expect(stores.messageState._abortController).toBeUndefined();
+  });
+
   it("answerQuestion(null) stores the skipped result as a string", async () => {
     // Nothing resumes, so `resumeChat` never serializes it: the widget
     // stores it in the form every resumed result is stored in.

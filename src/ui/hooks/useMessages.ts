@@ -180,11 +180,10 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     const map = useServersStore.getState().getToolInstructions();
     return Object.keys(map).length > 0 ? map : undefined;
   }, [useServersStore]);
-  // Signal for a resume round (approve / deny). Reuses the live controller
-  // when the resume runs inside the original stream, but dialog-driven
-  // approve/deny fires after that stream ended and cleared its controller —
-  // without arming a fresh one here, `stopMessage()` would have nothing to
-  // abort during the continuation.
+  // Signal for a resume that runs inside the original stream (a tool the
+  // widget runs on its own, an error answer to a question it cannot show):
+  // it reuses the round's live controller, so Stop aborts the continuation
+  // too. Arms a fresh one when the store holds none.
   const ensureAbortSignal = useCallback((): AbortSignal => {
     const existing = useMessageStore.getState()._abortController;
     if (existing && !existing.signal.aborted) return existing.signal;
@@ -192,6 +191,17 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     setAbortController(controller);
     return controller.signal;
   }, [useMessageStore, setAbortController]);
+  // Signal for a resume the user starts: the tool dialog's approve / deny
+  // and an answer in the question panel. It always gets a controller of its
+  // own. The round it continues may still be draining its tail (a new
+  // thread's `thread-title`) with its controller in the store, and sharing
+  // that controller let the tail's release clear it and the busy flags in
+  // the middle of this round: Stop disappeared and the composer unlocked.
+  const armRoundSignal = useCallback((): AbortSignal => {
+    const controller = new AbortController();
+    setAbortController(controller);
+    return controller.signal;
+  }, [setAbortController]);
   const attachmentFiles = useAttachmentsStore((s) => s.attachmentFiles);
   const clearAttachmentFiles = useAttachmentsStore(
     (s) => s.clearAttachmentFiles
@@ -308,7 +318,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   // (the bug this centralisation prevents from recurring). Same `actionArgs`
   // the original `sendWithStream` sent, so the resumed round is identical.
   const resumeCommon = useCallback(
-    () => ({
+    // `signal` is set by a resume the user starts (`armRoundSignal`); the
+    // in-stream resumes leave it out and share the round's controller.
+    (signal?: AbortSignal) => ({
       entityId,
       contextEntityId,
       profileId: currentProfile?.id,
@@ -322,7 +334,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         knowledgeRooms,
         folderContext,
         folderContexts,
-        signal: ensureAbortSignal(),
+        signal: signal ?? ensureAbortSignal(),
       },
     }),
     [
@@ -540,16 +552,21 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           clearTimeout(idleTimer);
           idleTimer = null;
         }
-        // An orphaned round must not touch the busy flags: `orphanStreams`
-        // already reset them at the switch, and a newer round may own
-        // them by now.
-        if (!isOrphaned()) {
+        // The flags and the controller belong to whichever round armed the
+        // controller in the store. Another one there means a newer round
+        // took over while this one drained its tail — an answer to a
+        // question or a dialog approve started meanwhile — and clearing
+        // either would drop that round's Stop and unlock the composer
+        // under it. No controller left means the round ended or was stopped.
+        const current = useMessageStore.getState()._abortController;
+        const ownsRound = !current || current.signal === abortSignal;
+        // An orphaned round must not touch the busy flags either:
+        // `orphanStreams` already reset them at the switch, and a newer
+        // round may own them by now.
+        if (ownsRound && !isOrphaned()) {
           setIsStreamRunning(false);
           setIsRequestRunning(false);
         }
-        // Clear only our own controller — a newer round may have armed
-        // its own since, and wiping it would break that round's Stop.
-        const current = useMessageStore.getState()._abortController;
         if (current && current.signal === abortSignal) {
           setAbortController(undefined);
         }
@@ -1463,7 +1480,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           idx: data.idx,
           result: undefined,
           allowAlways,
-          ...resumeCommon(),
+          ...resumeCommon(armRoundSignal()),
         });
         await processStream(stream, data.threadId, {
           hasAssistantPlaceholder: true,
@@ -1558,7 +1575,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         idx: data.idx,
         result,
         allowAlways,
-        ...resumeCommon(),
+        ...resumeCommon(armRoundSignal()),
       });
       await processStream(stream, data.threadId, {
         hasAssistantPlaceholder: true,
@@ -1566,6 +1583,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     },
     [
       api,
+      armRoundSignal,
       callbacksManager,
       middlewareRunner,
       onToolCallApproveResult,
@@ -1594,7 +1612,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       threadId: data.threadId,
       messageId: data.messageId,
       idx: data.idx,
-      ...resumeCommon(),
+      ...resumeCommon(armRoundSignal()),
     });
     await processStream(stream, data.threadId, {
       hasAssistantPlaceholder: true,
@@ -1606,6 +1624,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     setManageToolData,
     useServersStore,
     resumeCommon,
+    armRoundSignal,
   ]);
 
   /**
@@ -1661,7 +1680,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         messageId: data.messageId,
         idx: data.idx,
         result,
-        ...resumeCommon(),
+        ...resumeCommon(armRoundSignal()),
       });
       await processStream(stream, data.threadId, {
         hasAssistantPlaceholder: true,
@@ -1677,6 +1696,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       useMessageStore,
       useServersStore,
       resumeCommon,
+      armRoundSignal,
     ]
   );
 
