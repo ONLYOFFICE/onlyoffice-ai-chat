@@ -69,12 +69,10 @@
   --dropdown-separator-margin-y: 4px; /* vertical margin of a separator row */
 
   /* The composer's own menus, as the boards draw them: the "+" menu's rows
-     are taller and semibold, the lists it opens (Prompts, Skill sets,
-     Knowledge bases, Data sources, Recent files) a little lower and in the
-     regular weight. They set the row tokens above on their own panels, so
-     other menus keep the defaults. */
+     are taller, the lists it opens (Prompts, Skill sets, Knowledge bases,
+     Data sources, Recent files) a little lower. They set the row tokens
+     above on their own panels, so other menus keep the defaults. */
   --composer-menu-item-height: 36px;
-  --composer-menu-item-font-weight: 600;
   --composer-submenu-item-height: 32px;
 
   /* Drill-down "back" row (only shown in `dropdownNavigation: "drilldown"`

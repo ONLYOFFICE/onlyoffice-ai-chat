@@ -35,11 +35,11 @@ const hasPath = (
   typeof entry.path === "string" && entry.path !== "";
 
 // The density of the boards (the `--composer-*` tokens in index.css): the
-// menu's own rows are taller and semibold, the lists it opens a little lower
-// in the regular weight. The ten-row cap is worked out again from the row
-// height of each panel, or the taller rows would scroll the menu.
+// menu's own rows are taller, the lists it opens a little lower. The ten-row
+// cap is worked out again from the row height of each panel, or the taller
+// rows would scroll the menu.
 const MENU_DENSITY =
-  "[--dropdown-item-height:var(--composer-menu-item-height,36px)] [--dropdown-item-font-weight:var(--composer-menu-item-font-weight,600)] [--dropdown-menu-max-height:calc(10.5*var(--dropdown-item-height)+2*var(--dropdown-menu-padding-y,5px))]";
+  "[--dropdown-item-height:var(--composer-menu-item-height,36px)] [--dropdown-menu-max-height:calc(10.5*var(--dropdown-item-height)+2*var(--dropdown-menu-padding-y,5px))]";
 const SUBMENU_DENSITY =
   "[--dropdown-item-height:var(--composer-submenu-item-height,32px)] [--dropdown-menu-max-height:calc(10.5*var(--dropdown-item-height)+2*var(--dropdown-menu-padding-y,5px))]";
 

@@ -401,7 +401,7 @@ describe("ComposerActionAttachment", () => {
     expect(menu.getAttribute("data-align")).toBe("start");
   });
 
-  it("draws its rows taller and semibold, and the lists it opens lower", () => {
+  it("draws its rows taller in the regular weight, and the lists it opens lower", () => {
     mockSourceMenus = {
       skills: {
         id: "skills",
@@ -417,6 +417,9 @@ describe("ComposerActionAttachment", () => {
     expect(
       screen.getByTestId("dropdown-menu").getAttribute("data-content-class")
     ).toContain("--composer-menu-item-height");
+    expect(
+      screen.getByTestId("dropdown-menu").getAttribute("data-content-class")
+    ).not.toContain("--dropdown-item-font-weight");
     type Row = MockRow & { subMenu?: Row[]; subMenuClassName?: string };
     const skills = (mockDropdownItems as Row[]).find((r) => r.id === "skills");
     expect(skills?.subMenuClassName).toContain(
