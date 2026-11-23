@@ -429,7 +429,8 @@ closed panel — into the tool result. On a skipped result
 thread. The
 system-prompt rule that goes with the tool lives in
 [`core/actions/chat/ask-user-prompt.ts`](../../src/core/actions/chat/ask-user-prompt.ts).
-All of it is exported from the package root for headless consumers — see
+All of it is exported from `./services` and `./core` for headless
+consumers, Node included, and from the package root — see
 [headless usage](../headless-usage.md).
 
 ---

@@ -202,7 +202,8 @@ through the tool rather than in its reply — even under a host `replace`
 prompt.
 
 A headless consumer can offer the same tool with the helpers exported
-from the package root:
+from `./services` and `./core`, which load no React and run in Node (the
+package root exports them too, along with the widget):
 
 ```ts
 import {
@@ -213,7 +214,7 @@ import {
   isAskUserSkipped,
   isAskUserTool,
   readAskUserQuestionsFromCall,
-} from "@onlyoffice/ai-chat";
+} from "@onlyoffice/ai-chat/services";
 
 // Send it with the round's tools…
 const actionArgs = { tools: [...myTools, ASK_USER_TOOL_DEFINITION] };
