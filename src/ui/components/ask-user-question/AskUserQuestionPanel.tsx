@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import type { AskUserAnswers, AskUserQuestion } from "../../../shared/ask-user";
 import { cn } from "../../../shared/utils";
+import { useWidgetConfig } from "../../../widget-config";
 import { useComponents } from "../../providers/ComponentsProvider";
 import { useI18n } from "../../providers/LocalesProvider";
 import { useStores } from "../../store/context";
@@ -48,6 +49,24 @@ const isComposing = (e: KeyboardEvent): boolean =>
  */
 const makeInert = (el: HTMLElement | null) => {
   el?.setAttribute("inert", "");
+};
+
+/**
+ * Whether the panel may take the focus: the user is in the chat (the
+ * composer the panel replaces, or anywhere else in the widget) or nowhere
+ * at all. A question restored on opening a thread, or one that arrives
+ * while the user works in the host page around the widget, must not pull
+ * the caret out of the host's own editor — a stray Escape would then
+ * close the questions.
+ */
+const isFocusOurs = (panel: HTMLElement | null): boolean => {
+  if (!panel || !document.hasFocus()) return false;
+  const active = document.activeElement;
+  if (!active || active === document.body) return true;
+  // The widget's root when it renders its own layout; in a headless
+  // layout, the container the panel shares with the composer.
+  const scope = panel.closest(".aui-root") ?? panel.parentElement;
+  return !!scope?.contains(active);
 };
 
 type QuestionRowProps = {
@@ -150,10 +169,19 @@ type QuestionStepsProps = {
  *
  * Keyboard: the arrow keys move between the rows, Space or Enter picks
  * one, the digit keys pick the n-th row directly, Escape closes.
+ *
+ * The panel stands in for the composer, so it follows the host's gates on
+ * it: under `composerDisabled` it is dimmed and takes no input at all, and
+ * under a `composerNotice` that `blocksSending` Submit stays off, since it
+ * starts a round. Closing starts none and stays available there.
  */
 const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
   const { t, isRTL } = useI18n();
   const { Button, IconButton } = useComponents();
+  const { composerDisabled, composerNotice } = useWidgetConfig();
+  const isDisabled = !!composerDisabled;
+  const isSendBlocked = !!composerNotice?.blocksSending;
+  const panelRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
 
   const [step, setStep] = useState(0);
@@ -178,17 +206,28 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
         ? current.options.length
         : 0;
 
-  // The composer the panel replaces held the focus. Hand it to the group on
-  // every step so the keyboard keeps working, unless the "Other" field is
-  // open and takes it itself. The group, not a row: the user usually got
-  // here by pressing Enter, so a focused row would light up its focus ring
-  // before they touched the panel. The first arrow key moves on to a row.
+  // The composer the panel replaces usually held the focus. Hand it to the
+  // group on every step so the keyboard keeps working, unless the "Other"
+  // field is open and takes it itself, or the focus is somewhere else on
+  // the host's page (see `isFocusOurs`). The group, not a row: the user
+  // usually got here by pressing Enter, so a focused row would light up its
+  // focus ring before they touched the panel. The first arrow key moves on
+  // to a row.
   useEffect(() => {
-    if ((choices[step] ?? EMPTY_CHOICE).isOther) return;
+    if (isDisabled || (choices[step] ?? EMPTY_CHOICE).isOther) return;
+    if (!isFocusOurs(panelRef.current)) return;
     groupRef.current?.focus();
     // Only a new step moves the focus, not every pick within it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
+
+  // `inert` through the DOM, for the reason given at `makeInert`.
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el) return;
+    if (isDisabled) el.setAttribute("inert", "");
+    else el.removeAttribute("inert");
+  }, [isDisabled]);
 
   const update = (next: Partial<Choice>) =>
     setChoices((prev) => ({
@@ -217,7 +256,9 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
   };
 
   const submit = (answers: AskUserAnswers | null) => {
-    if (isSubmitted) return;
+    if (isSubmitted || isDisabled) return;
+    // Answers resume the round; a blocked send would only fail again.
+    if (answers !== null && isSendBlocked) return;
     setIsSubmitted(true);
     answerQuestion(answers);
   };
@@ -264,7 +305,7 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
   // n-th row, the last of them being "Other", except while typing in the
   // "Other" field.
   const onPanelKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (isSubmitted || isComposing(e)) return;
+    if (isSubmitted || isDisabled || isComposing(e)) return;
     if (e.key === "Escape") {
       e.preventDefault();
       submit(null);
@@ -289,9 +330,15 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
 
   return (
     <div
+      ref={panelRef}
       data-testid="ask-user-question-panel"
       onKeyDown={onPanelKeyDown}
-      className="flex w-full flex-col gap-[var(--ask-user-question-gap)] rounded-[4px] border border-[var(--border-divider)] bg-[var(--layout-background-color)] p-[var(--ask-user-question-padding)] text-[var(--ask-user-question-color)]"
+      aria-disabled={isDisabled || undefined}
+      className={cn(
+        "flex w-full flex-col gap-[var(--ask-user-question-gap)] rounded-[4px] border border-[var(--border-divider)] bg-[var(--layout-background-color)] p-[var(--ask-user-question-padding)] text-[var(--ask-user-question-color)]",
+        // The composer's own disabled look (see `composerDisabled`).
+        isDisabled && "pointer-events-none cursor-not-allowed opacity-60"
+      )}
     >
       {/* The question is the header; the step arrows and Close sit at the
           end, level with its first line when it wraps. */}
@@ -413,7 +460,7 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
         ) : null}
         <Button
           data-testid="ask-user-question-submit"
-          disabled={isSubmitted || !isAnswered}
+          disabled={isSubmitted || !isAnswered || (isLast && isSendBlocked)}
           onClick={goNext}
         >
           {isLast ? t("QuestionSubmit") : t("QuestionNext")}

@@ -554,7 +554,8 @@ export interface WidgetConfig {
   /**
    * Disable the composer entirely. The input becomes non-editable (no
    * typing, no Enter-to-send) and every composer control — attachments,
-   * prompts, model selector, send — is made non-interactive and dimmed.
+   * prompts, model selector, send — is made non-interactive and dimmed, as
+   * is the clarifying-question panel shown in the composer's place.
    * Pair it with {@link WidgetConfig.composerHeader} to explain why (e.g.
    * an "AI features aren't active" banner). The composer root also carries
    * a `composer-disabled` class for host CSS targeting. Defaults to `false`.
@@ -619,9 +620,10 @@ export interface WidgetConfig {
    * past-tense note in the history.
    *
    * With `blocksSending` the user can still type, but the Send button,
-   * Enter and the Retry of an interrupted answer are off until the notice
-   * is cleared — every send would only fail the same way again. Omit or
-   * pass `null` to render nothing.
+   * Enter, the Retry of an interrupted answer and the Submit of the
+   * clarifying-question panel are off until the notice is cleared — every
+   * send would only fail the same way again. Closing the questions starts
+   * no round and stays available. Omit or pass `null` to render nothing.
    */
   composerNotice?: ComposerNotice | null;
   /**

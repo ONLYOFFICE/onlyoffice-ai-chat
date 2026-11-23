@@ -57,12 +57,36 @@ function readFromLastMessage(
 }
 
 /**
+ * Whether the thread's newest message shows that the live call no longer
+ * waits: it is another message (the thread went on, e.g. the question was
+ * answered in another tab and the list was read again), or the same one
+ * with the call settled. With no newest message there is no such sign.
+ */
+function isLiveSuperseded(
+  live: PendingQuestion,
+  message: ThreadMessageLike | undefined
+): boolean {
+  if (!message) return false;
+  if (message.id !== undefined && message.id !== live.messageId) return true;
+  const part = Array.isArray(message.content)
+    ? message.content[live.idx]
+    : undefined;
+  return (
+    (part as { type?: string } | undefined)?.type !== "tool-call" ||
+    isToolCallSettled(part)
+  );
+}
+
+/**
  * The `ask_user_question` call the open thread waits on, if any.
  *
- * The call the stream paused on in this session comes first. Otherwise
- * the call is read off the thread's newest message. That covers a reload,
- * a round that lost the screen to another thread while it ran, and a
- * thread whose question was asked on another device. Nothing is read
+ * The call the stream paused on in this session comes first, unless the
+ * thread's newest message shows it was settled or passed meanwhile (see
+ * {@link isLiveSuperseded}): answering that stale copy would put the old
+ * message back on screen for a call the engine no longer accepts.
+ * Otherwise the call is read off the thread's newest message. That covers
+ * a reload, a round that lost the screen to another thread while it ran,
+ * and a thread whose question was asked on another device. Nothing is read
  * while a round runs: the newest message is still being written.
  *
  * @param servers - The servers store state (`pendingQuestion`).
@@ -75,9 +99,17 @@ export function selectPendingQuestion(
 ): PendingQuestion | undefined {
   const threadId = messages._currentThreadId;
   if (!threadId) return undefined;
+  const isRunning = messages.isStreamRunning || messages.isRequestRunning;
   const live = servers.pendingQuestion;
-  if (live?.threadId === threadId) return live;
-  if (messages.isStreamRunning || messages.isRequestRunning) return undefined;
+  if (
+    live?.threadId === threadId &&
+    // While a round runs, the list is still being written: the call the
+    // stream just paused on stands.
+    (isRunning || !isLiveSuperseded(live, messages.lastMessage))
+  ) {
+    return live;
+  }
+  if (isRunning) return undefined;
   return readFromLastMessage(threadId, messages.lastMessage);
 }
 
