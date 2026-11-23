@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "تم حفظ مفتاح API.",
   "WebSearchAvailable": "البحث على الويب متاح في محادثة الذكاء الاصطناعي.",
   "Close": "إغلاق",
+  "QuestionOther": "خيار آخر",
+  "QuestionOtherAnswer": "اكتب إجابتك…",
+  "QuestionSubmit": "إرسال",
+  "QuestionNext": "التالي",
+  "QuestionPrevious": "السابق",
+  "QuestionAnswered": "إجاباتك",
+  "QuestionDeclined": "أغلقت الأسئلة دون إجابة",
   "AddKnowledgeContext": "قاعدة المعرفة",
   "AddKnowledgeContextDescription": "اربط غرفة معرفة ليتمكن الذكاء الاصطناعي من البحث في ملفاتها والاستشهاد بها عند الإجابة في هذه المحادثة.",
   "DisconnectKnowledge": "فصل قاعدة المعرفة",
@@ -196,5 +203,7 @@
   "ManageDataSources": "إدارة المصادر...",
   "SkillSetsHint": "يختار المساعد المهارة بنفسه. اختر مهارة لاستخدامها بشكل صريح.",
   "PreviousResponse": "الرد السابق",
-  "NextResponse": "الرد التالي"
+  "NextResponse": "الرد التالي",
+  "KnowledgeBasesHint": "يبحث المساعد عن الإجابات في قواعد المعرفة المتصلة.",
+  "DataSourcesHint": "يعمل المساعد مع الملفات في المجلدات والغرف المتصلة."
 }

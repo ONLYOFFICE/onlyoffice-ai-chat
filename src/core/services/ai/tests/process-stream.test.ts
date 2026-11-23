@@ -600,7 +600,7 @@ describe("processStream", () => {
       role: "assistant",
       content: [{ type: "text", text: "final" }],
       metadata: {
-        steps: [{ usage: { promptTokens: 7, completionTokens: 2 } }],
+        steps: [{ usage: { inputTokens: 7, outputTokens: 2 } }],
       },
     } as ThreadMessageLike;
     const stream = feed([
@@ -617,7 +617,7 @@ describe("processStream", () => {
     };
     expect(last.type).toBe("message-end");
     expect(last.message.metadata?.steps).toEqual([
-      { usage: { promptTokens: 7, completionTokens: 2 } },
+      { usage: { inputTokens: 7, outputTokens: 2 } },
     ]);
     expect(update).toHaveBeenLastCalledWith(
       "m1",
@@ -701,7 +701,7 @@ describe("processStream", () => {
       ],
       metadata: {
         custom: { keep: true },
-        steps: [{ usage: { promptTokens: 1, completionTokens: 2 } }],
+        steps: [{ usage: { inputTokens: 1, outputTokens: 2 } }],
       },
     } as ThreadMessageLike;
     const stream = feed([
@@ -712,7 +712,7 @@ describe("processStream", () => {
           role: "assistant",
           content: [{ type: "text", text: "after-final" }],
           metadata: {
-            steps: [{ usage: { promptTokens: 3, completionTokens: 4 } }],
+            steps: [{ usage: { inputTokens: 3, outputTokens: 4 } }],
           },
         } as ThreadMessageLike,
       },
@@ -730,13 +730,13 @@ describe("processStream", () => {
     const [delta, last] = events as { message: ThreadMessageLike }[];
     // A delta of the new round has no step of its own yet: only the base's.
     expect(delta.message.metadata?.steps).toEqual([
-      { usage: { promptTokens: 1, completionTokens: 2 } },
+      { usage: { inputTokens: 1, outputTokens: 2 } },
     ]);
     expect(last.message.metadata).toEqual({
       custom: { keep: true },
       steps: [
-        { usage: { promptTokens: 1, completionTokens: 2 } },
-        { usage: { promptTokens: 3, completionTokens: 4 } },
+        { usage: { inputTokens: 1, outputTokens: 2 } },
+        { usage: { inputTokens: 3, outputTokens: 4 } },
       ],
     });
   });

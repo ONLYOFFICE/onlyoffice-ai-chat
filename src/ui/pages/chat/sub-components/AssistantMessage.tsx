@@ -1,9 +1,8 @@
 import {
   ActionBarPrimitive,
   MessagePrimitive,
-  useAssistantState,
-  useMessage,
   type ThreadMessageLike,
+  useAuiState,
 } from "@assistant-ui/react";
 import type { ChatErrorPayload } from "../../../../core/services";
 import { getReplyVersionPosition } from "../../../../core/services/ai/reply-versions";
@@ -24,6 +23,8 @@ import { Icon } from "../../../components/icon";
 import { LoadingDots } from "../../../components/loading-dots";
 import { MarkdownContent, MarkdownText } from "../../../components/markdown";
 import { ToolFallback } from "../../../components/tool-fallback";
+import { AskUserQuestionCall } from "../../../components/ask-user-question";
+import { ASK_USER_TOOL } from "../../../../shared/ask-user";
 import {
   cn,
   convertMessagesToMd,
@@ -157,7 +158,7 @@ const MessageError = () => {
   const providerType = useProfilesStore(
     (s) => selectCurrentChatProfile(s)?.providerType
   );
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
   const status = message.status as
     | { type?: string; reason?: string; error?: ChatErrorPayload | unknown }
     | undefined;
@@ -483,7 +484,7 @@ const RuntimeCopyButton = () => {
   const { IconButton, TooltipIconButton } = useComponents();
   const { t } = useI18n();
   const { chatMessageActionsIconSize = 24 } = useWidgetConfig();
-  const isCopied = useAssistantState(({ message }) => message.isCopied);
+  const isCopied = useAuiState((s) => s.message.isCopied);
 
   return (
     <ActionBarPrimitive.Copy asChild>
@@ -530,7 +531,7 @@ const getAttachmentTitle = (message?: ThreadMessageLike): string => {
     if (!part || typeof part !== "object" || !("type" in part)) continue;
     if (part.type !== "file" || !("mimeType" in part)) continue;
 
-    let raw = "";
+    let raw: unknown;
     try {
       const meta = JSON.parse(part.mimeType);
       raw = typeof meta.title === "string" ? meta.title : (meta.path ?? "");
@@ -567,7 +568,7 @@ const ReplyVersionPicker = () => {
   const { t, isRTL } = useI18n();
   const { useMessageStore } = useStores();
   const selectVersion = useMessageStore((s) => s.selectReplyVersion);
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
   const position = getReplyVersionPosition(message);
 
   if (!position || !message.id) return null;
@@ -625,7 +626,7 @@ const AssistantActionBar = () => {
   const { assistantActions, chatMessageActionsIconSize = 24 } =
     useWidgetConfig();
 
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
 
   if (message.status?.type === "incomplete" && message.status?.error) {
     // An errored regeneration still carries the versions it replaced —
@@ -741,6 +742,35 @@ const AssistantActionBar = () => {
 };
 
 /**
+ * The host's logo at the start of the reply ({@link WidgetConfig.assistantLogo}),
+ * in the grid's first column. It sits on the first line of the reply: the
+ * default 24px box, 2px down, is centred on the 28px line of the text
+ * (`leading-7`).
+ */
+const AssistantLogo = () => {
+  const { assistantLogo } = useWidgetConfig();
+  if (!assistantLogo) return null;
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="assistant-message-logo"
+      className="col-start-1 row-start-1 me-[var(--chat-assistant-logo-gap,10px)] mt-[var(--chat-assistant-logo-offset-top,2px)] flex size-[var(--chat-assistant-logo-size,24px)] shrink-0 items-center justify-center overflow-hidden rounded-[var(--chat-assistant-logo-radius,6px)]"
+    >
+      {typeof assistantLogo === "string" ? (
+        <img
+          src={assistantLogo}
+          alt=""
+          draggable={false}
+          className="block size-full object-cover"
+        />
+      ) : (
+        assistantLogo
+      )}
+    </div>
+  );
+};
+
+/**
  * Whether the message has anything worth rendering — non-empty text /
  * reasoning, or any non-text part (tool call, image, …).
  */
@@ -757,7 +787,7 @@ function hasRenderableContent(content: unknown): boolean {
 }
 
 export const AssistantMessage = memo(() => {
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
   const status = message.status as
     | { type?: string; reason?: string }
     | undefined;
@@ -790,13 +820,17 @@ export const AssistantMessage = memo(() => {
         data-role="assistant"
         data-testid="assistant-message"
       >
+        <AssistantLogo />
         <div
           data-testid="assistant-message-content"
           className="col-span-2 col-start-2 row-start-1 min-w-0 break-words leading-7 text-[var(--chat-message-color)] select-text"
         >
           <MessagePrimitive.Content
             components={{
-              tools: { Fallback: ToolFallback },
+              tools: {
+                by_name: { [ASK_USER_TOOL]: AskUserQuestionCall },
+                Fallback: ToolFallback,
+              },
               Reasoning: ThinkingMarkdownText,
               // Normal streaming text uses the block-memoized markdown
               // primitive (same one the static user message uses) so only the

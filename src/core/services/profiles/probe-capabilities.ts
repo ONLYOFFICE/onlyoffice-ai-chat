@@ -39,7 +39,7 @@ export async function probeCapabilities(
   // `false` without a network call for every non-OpenAI backend (base-class
   // default), so we skip a probe that would otherwise 404 against
   // `/v1/responses` on every profile save for the 15 other providers.
-  let supportsResponses = false;
+  let supportsResponses: boolean;
   try {
     const Provider = await providerFor(profile.providerType);
     supportsResponses = await new Provider(creds).checkResponsesApi(

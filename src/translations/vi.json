@@ -111,7 +111,7 @@
   "ThinkingLevelMedium": "Trung bình",
   "ThinkingLevelHigh": "Cao",
   "ThinkingLevelMax": "Tối đa",
-  "SaveAIPrompt": "Lưu AI Prompt",
+  "SaveAIPrompt": "Lưu AI prompt",
   "SaveAIPromptToFolder": "Lưu AI prompt vào thư mục",
   "NewFolder": "Thư mục mới",
   "NewAIPromptFolder": "Thư mục AI Prompt mới",
@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "Đã lưu khóa API.",
   "WebSearchAvailable": "Tìm kiếm web đã khả dụng trong AI Chat.",
   "Close": "Đóng",
+  "QuestionOther": "Lựa chọn khác",
+  "QuestionOtherAnswer": "Nhập câu trả lời của bạn…",
+  "QuestionSubmit": "Gửi",
+  "QuestionNext": "Tiếp",
+  "QuestionPrevious": "Trước",
+  "QuestionAnswered": "Câu trả lời của bạn",
+  "QuestionDeclined": "Bạn đã đóng câu hỏi mà không trả lời",
   "AddKnowledgeContext": "Cơ sở tri thức",
   "AddKnowledgeContextDescription": "Kết nối phòng tri thức để AI có thể tìm kiếm trong các tệp của phòng và trích dẫn chúng khi trả lời trong cuộc trò chuyện này.",
   "DisconnectKnowledge": "Ngắt kết nối cơ sở tri thức",
@@ -196,5 +203,7 @@
   "ManageDataSources": "Quản lý nguồn...",
   "SkillSetsHint": "Trợ lý tự chọn kỹ năng. Hãy chọn một kỹ năng để sử dụng nó một cách rõ ràng.",
   "PreviousResponse": "Câu trả lời trước",
-  "NextResponse": "Câu trả lời tiếp theo"
+  "NextResponse": "Câu trả lời tiếp theo",
+  "KnowledgeBasesHint": "Trợ lý tìm câu trả lời trong các cơ sở tri thức đã kết nối.",
+  "DataSourcesHint": "Trợ lý làm việc với các tệp trong thư mục và phòng đã kết nối."
 }

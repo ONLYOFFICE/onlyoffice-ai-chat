@@ -1,4 +1,4 @@
-import { MessagePrimitive, useMessage } from "@assistant-ui/react";
+import { MessagePrimitive, useAuiState } from "@assistant-ui/react";
 import { memo, useState } from "react";
 import { compactionSummaryOf } from "../../../../core/actions/compaction";
 import { cn } from "../../../../shared/utils";
@@ -13,7 +13,7 @@ import { useI18n } from "../../../providers/LocalesProvider";
  * save as a prompt.
  */
 const CompactionDivider = memo(() => {
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
   const { t, isRTL } = useI18n();
   const [open, setOpen] = useState(false);
   const summary = compactionSummaryOf(message);

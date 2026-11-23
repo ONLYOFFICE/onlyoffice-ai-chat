@@ -60,9 +60,17 @@ export type {
 
 export type { ComposerAction } from "./ui/pages/chat/composer-actions";
 
-export type { ComposerMenuItem } from "./ui/pages/chat/composer-menu-items";
+export type {
+  ComposerMenuItem,
+  ComposerMenuItemAction,
+} from "./ui/pages/chat/composer-menu-items";
 
 export type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
+
+export type {
+  ToolResultRenderProps,
+  ToolResultRenderer,
+} from "./ui/pages/chat/tool-result-renderers";
 
 export type { Suggestion } from "./ui/pages/chat/suggestions";
 
@@ -308,6 +316,31 @@ export {
 } from "./shared/tool-progress";
 
 // ---------------------------------------------------------------------------
+// Clarifying questions (the built-in `ask_user_question` tool) — for a
+// headless consumer that sends the tool and answers the paused call itself
+// ---------------------------------------------------------------------------
+
+export {
+  ASK_USER_MAX_OPTIONS,
+  ASK_USER_MAX_QUESTIONS,
+  ASK_USER_TOOL,
+  ASK_USER_TOOL_DEFINITION,
+  askUserCallProblem,
+  buildAskUserErrorResult,
+  buildAskUserResult,
+  isAskUserSkipped,
+  isAskUserTool,
+  readAskUserQuestions,
+  readAskUserQuestionsFromCall,
+  readAskUserResult,
+  type AskUserAnswer,
+  type AskUserAnswers,
+  type AskUserOption,
+  type AskUserQuestion,
+  type AskUserResult,
+} from "./shared/ask-user";
+
+// ---------------------------------------------------------------------------
 // Storage (core adapter contract — concrete implementations are host-supplied)
 // ---------------------------------------------------------------------------
 
@@ -317,6 +350,7 @@ export type {
   AttachmentsStorage,
   ContextFolder,
   ContextRoom,
+  ContextRoomKind,
   McpServerConfig,
   McpServersStorage,
   MessagesCursor,
@@ -353,6 +387,7 @@ export type {
   MessageStoreState,
   Page,
   PendingAttachmentInput,
+  PendingQuestion,
   ProfilesStoreState,
   PromptsStoreState,
   RouterStoreState,
@@ -361,10 +396,19 @@ export type {
   Stores,
   ThemeStoreState,
   ThreadsStoreState,
+  ThreadSourceList,
+  ThreadSources,
+  ThreadSourcesConfig,
   TPendingAttachment,
 } from "./ui/store";
 export { FOLDER_CONTEXTS_LIMIT } from "./ui/store/create-clouds-store";
-export { createStores, StoresProvider, useStores } from "./ui/store";
+export {
+  createStores,
+  messageViewOf,
+  selectPendingQuestion,
+  StoresProvider,
+  useStores,
+} from "./ui/store";
 
 // ---------------------------------------------------------------------------
 // Tools

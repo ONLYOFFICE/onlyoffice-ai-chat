@@ -1,7 +1,7 @@
 import {
   ActionBarPrimitive,
   MessagePrimitive,
-  useMessage,
+  useAuiState,
 } from "@assistant-ui/react";
 import { motion } from "framer-motion";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -140,7 +140,7 @@ const NewFolderDialog = ({ messageText, onClose }: NewFolderDialogProps) => {
 const UserActionBar = () => {
   const { DropdownMenu, IconButton, TooltipIconButton } = useComponents();
   const { t } = useI18n();
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
   const { usePromptsStore } = useStores();
   const { copyToClipboard: platformCopy } = usePlatform();
   const {
@@ -151,7 +151,18 @@ const UserActionBar = () => {
   const addPrompt = usePromptsStore((s) => s.addPrompt);
   const addFolder = usePromptsStore((s) => s.addFolder);
   const folders = usePromptsStore((s) => s.folders);
+  const ensurePrompts = usePromptsStore((s) => s.ensurePrompts);
   const [isOpen, setIsOpen] = useState(false);
+  // The folders the menu lists are read lazily, and nothing but the
+  // composer's + menu reads them otherwise: without this the submenu would
+  // offer "New folder" alone until that menu had been opened once.
+  const onOpenChange = useCallback(
+    (next: boolean) => {
+      setIsOpen(next);
+      if (next) void ensurePrompts().catch(() => undefined);
+    },
+    [ensurePrompts]
+  );
   const [isNewFolderDialogVisible, setIsNewFolderDialogVisible] =
     useState(false);
   const notifySaved = useSavedPromptToast();
@@ -302,7 +313,7 @@ const UserActionBar = () => {
         </TooltipIconButton>
         <DropdownMenu
           open={isOpen}
-          onOpenChange={setIsOpen}
+          onOpenChange={onOpenChange}
           trigger={
             <IconButton
               iconName="btn-more.small"
@@ -367,7 +378,7 @@ const UserActionBar = () => {
 };
 
 export const UserMessage = memo(() => {
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
   const { isRTL } = useI18n();
   const { useCloudsStore } = useStores();
   // The skills of the chat, so a "/name" the user called reads as a skill

@@ -4,6 +4,7 @@ import { render, screen, fireEvent, act } from "@testing-library/react";
 
 const mockAddPrompt = vi.fn();
 const mockAddFolder = vi.fn().mockResolvedValue("new-folder-id");
+const mockEnsurePrompts = vi.fn().mockResolvedValue(undefined);
 let mockFolders: { id: string; name: string }[] = [];
 const mockMessageContent = {
   current: [{ type: "text", text: "Hello world" }] as unknown[],
@@ -25,6 +26,7 @@ vi.mock("../../../store/context", () => ({
       const state = {
         addPrompt: mockAddPrompt,
         addFolder: mockAddFolder,
+        ensurePrompts: mockEnsurePrompts,
         folders: mockFolders,
       };
       return typeof selector === "function" ? selector(state) : state;
@@ -103,10 +105,13 @@ vi.mock("@assistant-ui/react", () => ({
       asChild?: boolean;
     }) => <div data-testid="action-copy">{children}</div>,
   },
-  useMessage: () => ({
-    content: mockMessageContent.current,
-    status: { type: "complete" },
-  }),
+  useAuiState: (selector: (s: unknown) => unknown) =>
+    selector({
+      message: {
+        content: mockMessageContent.current,
+        status: { type: "complete" },
+      },
+    }),
 }));
 
 vi.mock("framer-motion", () => ({
@@ -318,6 +323,7 @@ describe("UserMessage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockFolders = [];
+    mockEnsurePrompts.mockResolvedValue(undefined);
     mockMessageContent.current = [{ type: "text", text: "Hello world" }];
     mockDropdownItems = [];
   });
@@ -533,6 +539,25 @@ describe("UserMessage", () => {
   });
 
   describe("UserActionBar dropdown items", () => {
+    // Nothing else reads the folders before the composer's + menu is opened.
+    it("reads the prompt folders when the menu opens, not when it closes", () => {
+      render(<UserMessage />);
+      expect(mockEnsurePrompts).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByTestId("dropdown-toggle"));
+      expect(mockEnsurePrompts).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByTestId("dropdown-toggle"));
+      expect(mockEnsurePrompts).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens the menu when the folders cannot be read", () => {
+      mockEnsurePrompts.mockRejectedValue(new Error("offline"));
+      render(<UserMessage />);
+      fireEvent.click(screen.getByTestId("dropdown-toggle"));
+      expect(mockDropdownItems).toHaveLength(2);
+    });
+
     it("has SaveAIPrompt and SaveAIPromptToFolder items", () => {
       render(<UserMessage />);
       expect(mockDropdownItems).toHaveLength(2);

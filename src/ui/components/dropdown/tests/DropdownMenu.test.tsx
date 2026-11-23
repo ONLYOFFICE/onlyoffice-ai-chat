@@ -41,6 +41,19 @@ vi.mock("../../tooltip", () => ({
 import { DropdownMenu } from "../index";
 
 describe("DropdownMenu", () => {
+  it("draws the caller's content instead of the rows", () => {
+    render(
+      <DropdownMenu
+        trigger={<button>Open</button>}
+        items={[{ text: "Row", onClick: vi.fn() }]}
+        content={<div data-testid="own-level">Skills</div>}
+        open
+      />
+    );
+    expect(screen.getByTestId("own-level")).toHaveTextContent("Skills");
+    expect(screen.queryByText("Row")).toBeNull();
+  });
+
   it("renders trigger", () => {
     render(
       <DropdownMenu

@@ -85,6 +85,8 @@ vi.mock("../../markdown/hooks/useCopyToClipboard", () => ({
 }));
 
 import { ToolFallback } from "../index";
+import { WidgetConfigProvider } from "../../../../widget-config";
+import type { ToolResultRenderProps } from "../../../pages/chat/tool-result-renderers";
 
 const defaultProps = {
   toolName: "custom_my_tool",
@@ -96,6 +98,7 @@ const defaultProps = {
   args: { query: "hello" },
   addResult: vi.fn(),
   resume: vi.fn(),
+  respondToApproval: vi.fn(),
 };
 
 describe("ToolFallback", () => {
@@ -880,6 +883,167 @@ describe("ToolFallback", () => {
       );
       expect(screen.queryByTestId("tool-call-generated-image")).toBeNull();
       expect(screen.queryByLabelText("CreatingImage")).toBeNull();
+    });
+  });
+
+  describe("host renderers of named tools", () => {
+    const DocCard = (props: ToolResultRenderProps) =>
+      props.isRunning ? null : (
+        <div data-testid="doc-card">
+          {(props.parsedResult as { title?: string }).title}
+        </div>
+      );
+
+    it("draws the host's renderer under the row, keyed by the full name", () => {
+      serverTypeSpy.mockImplementation(() => "docspace");
+      const spy = vi.fn(DocCard);
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { docspace_create_file: spy } }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            toolName="docspace_create_file"
+            toolCallId="call-1"
+            argsText={JSON.stringify({
+              aiChatIntent: "Creating the proposal",
+              title: "Proposal for Acme Corp.docx",
+            })}
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({
+              id: 42,
+              title: "Proposal for Acme Corp.docx",
+            })}
+          />
+        </WidgetConfigProvider>
+      );
+
+      expect(screen.getByTestId("doc-card")).toHaveTextContent(
+        "Proposal for Acme Corp.docx"
+      );
+      // The call's row stays above the card.
+      expect(screen.getByTestId("tool-call-header")).toBeInTheDocument();
+      expect(spy.mock.calls.at(-1)?.[0]).toEqual({
+        toolName: "docspace_create_file",
+        name: "create_file",
+        serverType: "docspace",
+        toolCallId: "call-1",
+        args: { title: "Proposal for Acme Corp.docx" },
+        result: JSON.stringify({
+          id: 42,
+          title: "Proposal for Acme Corp.docx",
+        }),
+        parsedResult: { id: 42, title: "Proposal for Acme Corp.docx" },
+        isRunning: false,
+        isError: false,
+      });
+    });
+
+    it("finds the renderer by the bare name too, and tells it the call still runs", () => {
+      serverTypeSpy.mockImplementation(() => "docspace");
+      const spy = vi.fn(DocCard);
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { create_file: spy } }}
+        >
+          <ToolFallback {...defaultProps} toolName="docspace_create_file" />
+        </WidgetConfigProvider>
+      );
+      expect(spy).toHaveBeenCalled();
+      expect(spy.mock.calls.at(-1)?.[0]).toMatchObject({
+        isRunning: true,
+        result: undefined,
+      });
+      expect(screen.queryByTestId("doc-card")).toBeNull();
+    });
+
+    it("reports an error result to the renderer", () => {
+      const spy = vi.fn((_props: ToolResultRenderProps) => null);
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { my_tool: spy } }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({
+              isError: true,
+              content: [{ type: "text", text: "no rights" }],
+            })}
+          />
+        </WidgetConfigProvider>
+      );
+      expect(spy.mock.calls.at(-1)?.[0]).toMatchObject({ isError: true });
+    });
+
+    it("draws in place of the widget's pictures for that tool", () => {
+      render(
+        <WidgetConfigProvider
+          config={{
+            toolResultRenderers: {
+              generate_image: () => <div data-testid="host-image" />,
+            },
+          }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            toolName="generate_image"
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({ data: { base64: "BBBB" } })}
+          />
+        </WidgetConfigProvider>
+      );
+      expect(screen.getByTestId("host-image")).toBeInTheDocument();
+      expect(screen.queryByTestId("tool-call-generated-image")).toBeNull();
+    });
+
+    it("leaves other tools to the widget", () => {
+      render(
+        <WidgetConfigProvider
+          config={{
+            toolResultRenderers: {
+              other_tool: () => <div data-testid="host-other" />,
+            },
+          }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            toolName="generate_image"
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({ data: { base64: "BBBB" } })}
+          />
+        </WidgetConfigProvider>
+      );
+      expect(screen.queryByTestId("host-other")).toBeNull();
+      expect(
+        screen.getByTestId("tool-call-generated-image")
+      ).toBeInTheDocument();
+    });
+
+    it("falls back to the widget's drawing when the renderer throws", () => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const Broken = () => {
+        throw new Error("boom");
+      };
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { generate_image: Broken } }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            toolName="generate_image"
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({ data: { base64: "BBBB" } })}
+          />
+        </WidgetConfigProvider>
+      );
+      expect(
+        screen.getByTestId("tool-call-generated-image")
+      ).toBeInTheDocument();
+      expect(screen.getByTestId("tool-call-header")).toBeInTheDocument();
+      consoleError.mockRestore();
     });
   });
 

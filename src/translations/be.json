@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API-ключ захаваны.",
   "WebSearchAvailable": "Вэб-пошук даступны ў AI Chat.",
   "Close": "Закрыць",
+  "QuestionOther": "Іншы варыянт",
+  "QuestionOtherAnswer": "Увядзіце свой адказ…",
+  "QuestionSubmit": "Адправіць",
+  "QuestionNext": "Далей",
+  "QuestionPrevious": "Назад",
+  "QuestionAnswered": "Вашыя адказы",
+  "QuestionDeclined": "Вы закрылі пытанні, не адказаўшы",
   "AddKnowledgeContext": "База ведаў",
   "AddKnowledgeContextDescription": "Падключыце пакой ведаў, каб ШІ мог шукаць у яго файлах і спасылацца на іх у адказах гэтага чата.",
   "DisconnectKnowledge": "Адключыць базу ведаў",
@@ -196,5 +203,7 @@
   "ManageDataSources": "Кіраванне крыніцамі...",
   "SkillSetsHint": "Асістэнт сам выбірае навык. Выберыце навык, каб выкарыстаць яго яўна.",
   "PreviousResponse": "Папярэдні адказ",
-  "NextResponse": "Наступны адказ"
+  "NextResponse": "Наступны адказ",
+  "KnowledgeBasesHint": "Асістэнт шукае адказы ў падключаных базах ведаў.",
+  "DataSourcesHint": "Асістэнт працуе з файламі ў падключаных папках і пакоях."
 }

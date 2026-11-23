@@ -186,18 +186,28 @@ const findStep = (level: DropDownItemProps[], step: string) => {
 // user at the same depth with fresh data instead of snapshotting a stale level.
 // Any step that no longer points at a submenu truncates the path, so a
 // structurally changed tree falls back to the deepest still-valid level.
+// A row whose level is drawn by the caller (`subMenuContent`) ends the walk:
+// that level has no rows to step into.
 function resolveLevel(root: DropDownItemProps[], path: string[]) {
   let level = root;
   let parent: DropDownItemProps | undefined;
+  let content: React.ReactNode = null;
   const validPath: string[] = [];
   for (const step of path) {
     const item = findStep(level, step);
+    if (item?.subMenuContent) {
+      level = [];
+      parent = item;
+      content = item.subMenuContent;
+      validPath.push(step);
+      break;
+    }
     if (!item?.subMenu?.length) break;
     level = item.subMenu;
     parent = item;
     validPath.push(step);
   }
-  return { level, parent, validPath };
+  return { level, parent, content, validPath };
 }
 
 // Drill-down "back" row: the whole row is the target. By default it shows
@@ -246,6 +256,7 @@ const BackRow = ({ onBack, label }: { onBack: () => void; label?: string }) => {
 const DropdownMenuComponent = ({
   trigger,
   items,
+  content: ownContent,
   footerItems,
   side,
   align,
@@ -280,10 +291,19 @@ const DropdownMenuComponent = ({
     () => (footerItems?.length ? [...items, ...footerItems] : items),
     [items, footerItems]
   );
-  const { level, parent, validPath } = useMemo(
+  const {
+    level,
+    parent,
+    content: drilledContent,
+    validPath,
+  } = useMemo(
     () => resolveLevel(tree, isDrill ? path : []),
     [tree, path, isDrill]
   );
+  // The caller's own level: a flyout opened on content, or a drilled-in row
+  // that carries it.
+  const content =
+    drilledContent ?? (validPath.length === 0 ? ownContent : null);
   const canGoBack = isDrill && validPath.length > 0;
   const atRoot = validPath.length === 0;
   const pinned = atRoot && footerItems?.length ? footerItems : null;
@@ -377,11 +397,11 @@ const DropdownMenuComponent = ({
       sideOffset={sideOffset}
       alignOffset={alignOffset}
       contentClassName={contentClassName}
-      maxWidth={maxWidth}
       // A drilled-in level reuses this Content too, so a row that wants a
       // taller submenu (`subMenuMaxHeight`) has to raise the cap here; every
       // other level keeps the default.
       maxHeight={maxHeight ?? parent?.subMenuMaxHeight}
+      maxWidth={maxWidth ?? parent?.subMenuMaxWidth}
       matchTriggerWidth={matchTriggerWidth}
       dropdownRef={dropdownRef}
       onContentKeyDown={onContentKeyDown}
@@ -403,7 +423,12 @@ const DropdownMenuComponent = ({
         )
       ) : null}
       {headerAtRootOnly && !atRoot ? null : headerContent}
-      {pinned ? (
+      {/* A drilled-in level is headed by the row it was opened from; a
+          flyout gets the same header as its own `headerContent`. */}
+      {canGoBack && !content ? parent?.subMenuHeader : null}
+      {content ? (
+        content
+      ) : pinned ? (
         <>
           <div
             className="min-h-0 max-h-[var(--dropdown-list-max-height,273px)] overflow-y-auto flex flex-col"

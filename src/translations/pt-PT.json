@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "Chave API guardada.",
   "WebSearchAvailable": "A pesquisa na web está disponível no AI Chat.",
   "Close": "Fechar",
+  "QuestionOther": "Outra opção",
+  "QuestionOtherAnswer": "Escreva a sua própria resposta…",
+  "QuestionSubmit": "Enviar",
+  "QuestionNext": "Seguinte",
+  "QuestionPrevious": "Anterior",
+  "QuestionAnswered": "As suas respostas",
+  "QuestionDeclined": "Fechou as perguntas sem responder",
   "AddKnowledgeContext": "Base de conhecimento",
   "AddKnowledgeContextDescription": "Ligue uma sala de conhecimento para que a IA possa pesquisar nos seus ficheiros e citá-los ao responder neste chat.",
   "DisconnectKnowledge": "Desligar base de conhecimento",
@@ -196,5 +203,7 @@
   "ManageDataSources": "Gerir fontes...",
   "SkillSetsHint": "O assistente escolhe uma competência por si próprio. Escolha uma para a utilizar explicitamente.",
   "PreviousResponse": "Resposta anterior",
-  "NextResponse": "Resposta seguinte"
+  "NextResponse": "Resposta seguinte",
+  "KnowledgeBasesHint": "O assistente procura respostas nas bases de conhecimento ligadas.",
+  "DataSourcesHint": "O assistente trabalha com os ficheiros das pastas e salas ligadas."
 }

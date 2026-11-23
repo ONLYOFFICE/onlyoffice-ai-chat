@@ -2,10 +2,13 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 import { ActionType } from "../../../shared/action-type";
 import logger from "../../../shared/logger";
 import type { SendMessageResult } from "../../../shared/send-message-args";
+import { isAskUserTool } from "../../../shared/ask-user";
+import type { TMCPItem } from "../../../shared/mcp-item";
 import {
   collectRefIds,
   extractRefIdsFromMessage,
   resolveAttachmentRefs,
+  toTitleMessage,
 } from "../../actions/attachment-resolution";
 import {
   drainPages,
@@ -69,6 +72,13 @@ import type {
  * carrying anything else has a name of its own.
  */
 const PLACEHOLDER_TITLE = "New chat";
+
+/**
+ * Resolve an {@link AIEngineDeps} switch given either as a boolean or as a
+ * getter read at request time. Unset is off.
+ */
+const resolveFlag = (flag: boolean | (() => boolean) | undefined): boolean =>
+  typeof flag === "function" ? flag() : (flag ?? false);
 
 /**
  * Thin orchestrator that binds the AI actions layer to a
@@ -217,26 +227,39 @@ export class AIEngine {
 
   /** Resolve the global `forceProxy` switch (lazy or static). */
   private isProxyForced(): boolean {
-    const value = this.deps.forceProxy;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.forceProxy);
   }
 
   /** Resolve the `toolProgress` switch (lazy or static). */
   private isToolProgressEnabled(): boolean {
-    const value = this.deps.toolProgress;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.toolProgress);
   }
 
   /** Resolve the `parallelToolCalls` switch (lazy or static). */
   private isParallelToolCallsEnabled(): boolean {
-    const value = this.deps.parallelToolCalls;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.parallelToolCalls);
   }
 
   /** Resolve the `disableBuiltinImageTool` switch (lazy or static). */
   private isBuiltinImageToolDisabled(): boolean {
-    const value = this.deps.disableBuiltinImageTool;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.disableBuiltinImageTool);
+  }
+
+  /** Resolve the `disableAskUserTool` switch (lazy or static). */
+  private isAskUserToolDisabled(): boolean {
+    return resolveFlag(this.deps.disableAskUserTool);
+  }
+
+  /**
+   * The caller-supplied tools for a round, minus the built-in
+   * `ask_user_question` tool when the host switched it off via
+   * {@link AIEngineDeps.disableAskUserTool}.
+   */
+  private callerTools(tools: TMCPItem[] | undefined): TMCPItem[] {
+    const list = tools ?? [];
+    return this.isAskUserToolDisabled()
+      ? list.filter((tool) => !isAskUserTool(tool.name))
+      : list;
   }
 
   /**
@@ -351,7 +374,6 @@ export class AIEngine {
     let priorMessages: ThreadMessageLike[] = [];
     const isNewThread = !threadId;
 
-    let storedUserMessage: ThreadMessageLike | null = null;
     // The user message as the request carries it: attachments inline. An
     // existing thread hydrates it early, for compaction to measure.
     let requestUserMessage: ThreadMessageLike = userMessage;
@@ -360,7 +382,7 @@ export class AIEngine {
       priorMessages = stripUnresolvedToolCalls(
         splitAtCompaction(await this.readAllMessages(threadId))
       ).filter(hasSendableContent);
-      storedUserMessage = await this.threads.appendUserMessage(
+      const storedUserMessage = await this.threads.appendUserMessage(
         threadId,
         userMessage,
         profileId
@@ -420,7 +442,6 @@ export class AIEngine {
         threadId,
         userMessage
       );
-      storedUserMessage = stored;
       if (stored.id) {
         await this.attachments.linkToMessage(
           extractRefIdsFromMessage(userMessage),
@@ -448,51 +469,18 @@ export class AIEngine {
         };
       }
 
-      // The real-title request is kicked off below, after attachment
-      // refs are hydrated — it shares the resolved messages with the
-      // chat request instead of paying a second attachments read.
-    }
-
-    // The room's skills travel with the request; the index rides the prompt
-    // override, the tool the tool list, and both are absent when nothing is
-    // enabled.
-    const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
-    const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
-
-    const toolCtx = await buildToolContext(
-      this.deps.storage,
-      this.deps.toolsAdapter,
-      input.actionArgs?.tools ?? [],
-      contextScope,
-      {
-        attachmentId: collectRefIds([...priorMessages, userMessage]),
-      },
-      this.getSystemServerTypes(),
-      this.isBuiltinImageToolDisabled(),
-      skills
-    );
-
-    const proxiedFetch = this.pickFetch(profile);
-
-    // Single hydration point for the round: image/file refs become inline
-    // base64 here, and BOTH provider-bound requests below (title + chat)
-    // consume the resolved list. Title generation is the only request
-    // built from the bare user message, and it fires exactly once per
-    // thread — on the first message — so without this it would ship the
-    // ref JSON instead of the image.
-    const resolvedMessages = await resolveAttachmentRefs(
-      [...priorMessages, requestUserMessage],
-      this.deps.storage.attachments
-    );
-
-    if (isNewThread) {
-      // priorMessages is empty on a new thread — the last (only) element
-      // is the hydrated user message.
+      // The title is built from the message text and the names of its
+      // attachments, never from the hydrated files: a document or a picture
+      // sent to the title model made the request of a conversation started
+      // with a file slow enough to lose the race with the reply, and the
+      // thread then stayed "New chat" until the next read of the thread
+      // list. Started here, before the attachments are read for the chat
+      // request, so it does not wait for them either.
       titlePromise = generateTitle({
         ...meta,
         profile,
-        messages: [resolvedMessages[resolvedMessages.length - 1]],
-        fetch: proxiedFetch,
+        messages: [toTitleMessage(userMessage)],
+        fetch: this.pickFetch(profile),
       })
         .then((t) => t || PLACEHOLDER_TITLE)
         // The round must survive a title the provider would not produce, but
@@ -504,6 +492,35 @@ export class AIEngine {
           return PLACEHOLDER_TITLE;
         });
     }
+
+    // The room's skills travel with the request; the index rides the prompt
+    // override, the tool the tool list, and both are absent when nothing is
+    // enabled.
+    const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
+    const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
+
+    const toolCtx = await buildToolContext(
+      this.deps.storage,
+      this.deps.toolsAdapter,
+      this.callerTools(input.actionArgs?.tools),
+      contextScope,
+      {
+        attachmentId: collectRefIds([...priorMessages, userMessage]),
+      },
+      this.getSystemServerTypes(),
+      this.isBuiltinImageToolDisabled(),
+      skills
+    );
+
+    const proxiedFetch = this.pickFetch(profile);
+
+    // Single hydration point for the chat request: image/file refs become
+    // inline base64 here. The title request of a new thread is built from
+    // the bare message above and never reads them.
+    const resolvedMessages = await resolveAttachmentRefs(
+      [...priorMessages, requestUserMessage],
+      this.deps.storage.attachments
+    );
 
     const actionArgs: ActionArgs = {
       ...input.actionArgs,
@@ -675,7 +692,6 @@ export class AIEngine {
       // exists to avoid.
       if (pendingTitle) {
         this.persistDetachedTitle(pendingTitle, threadId);
-        pendingTitle = null;
       }
       // Forward early termination (consumer `return`/`throw`) to the
       // inner stream so the provider request is torn down — `yield*`
@@ -906,7 +922,7 @@ export class AIEngine {
     const toolCtx = await buildToolContext(
       this.deps.storage,
       this.deps.toolsAdapter,
-      input.actionArgs?.tools ?? [],
+      this.callerTools(input.actionArgs?.tools),
       contextScope,
       { attachmentId: collectRefIds(priorMessages) },
       this.getSystemServerTypes(),
@@ -1012,7 +1028,7 @@ export class AIEngine {
         ? await buildToolContext(
             this.deps.storage,
             this.deps.toolsAdapter,
-            input.actionArgs?.tools ?? [],
+            this.callerTools(input.actionArgs?.tools),
             contextScope,
             undefined,
             systemServerTypes,
@@ -1151,7 +1167,7 @@ export class AIEngine {
     const toolCtx = await buildToolContext(
       this.deps.storage,
       this.deps.toolsAdapter,
-      input.actionArgs?.tools ?? [],
+      this.callerTools(input.actionArgs?.tools),
       contextScope,
       undefined,
       this.getSystemServerTypes(),

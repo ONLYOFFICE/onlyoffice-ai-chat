@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API atslēga saglabāta.",
   "WebSearchAvailable": "Tīmekļa meklēšana ir pieejama: AI tērzēšana.",
   "Close": "Aizvērt",
+  "QuestionOther": "Cits variants",
+  "QuestionOtherAnswer": "Ierakstiet savu atbildi…",
+  "QuestionSubmit": "Iesniegt",
+  "QuestionNext": "Tālāk",
+  "QuestionPrevious": "Atpakaļ",
+  "QuestionAnswered": "Jūsu atbildes",
+  "QuestionDeclined": "Jūs aizvērāt jautājumus, neatbildot",
   "AddKnowledgeContext": "Zināšanu bāze",
   "AddKnowledgeContextDescription": "Pievienojiet zināšanu istabu, lai MI varētu meklēt tās failos un atsaukties uz tiem, atbildot šajā tērzēšanā.",
   "DisconnectKnowledge": "Atvienot zināšanu bāzi",
@@ -196,5 +203,7 @@
   "ManageDataSources": "Pārvaldīt avotus...",
   "SkillSetsHint": "Asistents prasmi izvēlas pats. Izvēlieties prasmi, lai to izmantotu tieši.",
   "PreviousResponse": "Iepriekšējā atbilde",
-  "NextResponse": "Nākamā atbilde"
+  "NextResponse": "Nākamā atbilde",
+  "KnowledgeBasesHint": "Asistents meklē atbildes pievienotajās zināšanu bāzēs.",
+  "DataSourcesHint": "Asistents strādā ar failiem pievienotajās mapēs un istabās."
 }

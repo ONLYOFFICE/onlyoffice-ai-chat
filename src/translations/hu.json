@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API kulcs mentve.",
   "WebSearchAvailable": "A webes keresés elérhető az AI Chat szolgáltatásban.",
   "Close": "Bezárás",
+  "QuestionOther": "Egyéb válasz",
+  "QuestionOtherAnswer": "Írja be a saját válaszát…",
+  "QuestionSubmit": "Küldés",
+  "QuestionNext": "Tovább",
+  "QuestionPrevious": "Előző",
+  "QuestionAnswered": "Az Ön válaszai",
+  "QuestionDeclined": "Válasz nélkül bezárta a kérdéseket",
   "AddKnowledgeContext": "Tudásbázis",
   "AddKnowledgeContextDescription": "Csatlakoztasson egy tudásszobát, hogy az MI kereshessen a fájljai között és hivatkozhasson rájuk ebben a csevegésben.",
   "DisconnectKnowledge": "Tudásbázis leválasztása",
@@ -196,5 +203,7 @@
   "ManageDataSources": "Források kezelése...",
   "SkillSetsHint": "Az asszisztens maga választ készséget. Válasszon egyet, ha kifejezetten azt szeretné használni.",
   "PreviousResponse": "Előző válasz",
-  "NextResponse": "Következő válasz"
+  "NextResponse": "Következő válasz",
+  "KnowledgeBasesHint": "Az asszisztens a csatlakoztatott tudásbázisokban keres válaszokat.",
+  "DataSourcesHint": "Az asszisztens a csatlakoztatott mappák és szobák fájljaival dolgozik."
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 vi.mock("react-i18next", () => ({
@@ -124,6 +124,34 @@ describe("useSourceMenus", () => {
       expect(skills?.subMenu?.[1].checked).toBeUndefined();
     });
 
+    it("heads the Knowledge bases and Data sources levels with a caption and a hint", async () => {
+      const { skills, knowledge, dataSources } = await renderMenus({
+        composerSkills: [{ id: "a", text: "Legal" }],
+        composerKnowledge: [{ id: "a", text: "Wiki" }],
+        composerDataSources: [{ id: "a", text: "Reports" }],
+      });
+      // The Skill sets level is headed only as the slash menu's list.
+      expect(skills?.subMenuHeader).toBeUndefined();
+      render(
+        <>
+          {knowledge?.subMenuHeader}
+          {dataSources?.subMenuHeader}
+        </>
+      );
+      expect(
+        screen.getByTestId("attachment-menu-knowledge-title")
+      ).toHaveTextContent("KnowledgeBases");
+      expect(
+        screen.getByTestId("attachment-menu-knowledge-hint")
+      ).toHaveTextContent("KnowledgeBasesHint");
+      expect(
+        screen.getByTestId("attachment-menu-data-sources-title")
+      ).toHaveTextContent("DataSources");
+      expect(
+        screen.getByTestId("attachment-menu-data-sources-hint")
+      ).toHaveTextContent("DataSourcesHint");
+    });
+
     it("closes the menu and runs the row's click", async () => {
       const onClick = vi.fn();
       const { knowledge } = await renderMenus({
@@ -150,6 +178,71 @@ describe("useSourceMenus", () => {
       click(dataSources?.subMenu?.[0]);
       await flush();
       expect(mockLoggerError).toHaveBeenCalled();
+    });
+
+    it("hands a row's trailing action to the dropdown, keeping the menu open", async () => {
+      const onRemove = vi.fn();
+      const onOpen = vi.fn();
+      const { dataSources } = await renderMenus({
+        composerDataSources: [
+          {
+            id: "a",
+            text: "Reports",
+            onClick: onOpen,
+            trailingAction: {
+              icon: "btn-remove",
+              label: "Remove Reports",
+              onClick: onRemove,
+            },
+          },
+        ],
+      });
+      const row = dataSources?.subMenu?.[0];
+      expect(row?.trailingAction).toMatchObject({
+        icon: "btn-remove",
+        label: "Remove Reports",
+        "data-testid": "attachment-menu-data-sources-item-action",
+      });
+      act(() => row?.trailingAction?.onClick());
+      await flush();
+      expect(onRemove).toHaveBeenCalledTimes(1);
+      expect(onOpen).not.toHaveBeenCalled();
+      expect(closeMenu).not.toHaveBeenCalled();
+    });
+
+    it("logs a trailing action that fails", async () => {
+      const { knowledge } = await renderMenus({
+        composerKnowledge: [
+          {
+            id: "a",
+            text: "Wiki",
+            trailingAction: {
+              icon: "btn-remove",
+              label: "Remove Wiki",
+              onClick: () => Promise.reject(new Error("x")),
+            },
+          },
+        ],
+      });
+      act(() => knowledge?.subMenu?.[0].trailingAction?.onClick());
+      await flush();
+      expect(mockLoggerError).toHaveBeenCalled();
+    });
+
+    it("passes the link tone of a Manage row", async () => {
+      const onManage = vi.fn();
+      const { skills } = await renderMenus({
+        composerSkills: [
+          { id: "a", text: "Legal" },
+          { id: "manage", text: "Manage", tone: "link", onClick: onManage },
+        ],
+      });
+      expect(skills?.subMenu?.[0].tone).toBeUndefined();
+      expect(skills?.subMenu?.[1].tone).toBe("link");
+      click(skills?.subMenu?.[1]);
+      await flush();
+      expect(closeMenu).toHaveBeenCalledTimes(1);
+      expect(onManage).toHaveBeenCalledTimes(1);
     });
 
     it("opens a second level and stops there", async () => {
@@ -241,6 +334,56 @@ describe("useSourceMenus", () => {
       expect(knowledge).toBeNull();
       expect(dataSources).toBeNull();
       expect(mockFetchContextFolders).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the shared skill list", () => {
+    const sales = { cloud: "docspace", room: { id: "10", name: "Sales" } };
+    type ListProps = { onManage?: () => void };
+    const listProps = (row: DropDownItemProps | null) =>
+      (row?.subMenuContent as { props: ListProps } | undefined)?.props;
+
+    it("opens the slash menu's list instead of the host's rows, and reads nothing", async () => {
+      mockClouds.selectedContextFolders = [sales];
+      const { skills } = await renderMenus({
+        composerSkillList: true,
+        composerSkills: [{ id: "a", text: "Ignored" }],
+      });
+      expect(skills?.text).toBe("SkillSets");
+      expect(skills?.subMenu).toBeUndefined();
+      expect(
+        (skills?.subMenuContent as { type?: { name?: string } }).type?.name
+      ).toBe("ComposerSkillsList");
+      expect(skills?.subMenuMaxWidth).toContain("--chat-skills-menu-width");
+      expect(mockFetchContextFolders).not.toHaveBeenCalled();
+      expect(listProps(skills)?.onManage).toBeUndefined();
+    });
+
+    it("closes the menu before Manage skill sets opens the host's form, else its picker", async () => {
+      const onManageSkillSets = vi.fn();
+      const onPickContextRooms = vi.fn();
+      const own = await renderMenus({
+        composerSkillList: true,
+        onManageSkillSets,
+        onPickContextRooms,
+      });
+      listProps(own.skills)?.onManage?.();
+      expect(closeMenu).toHaveBeenCalledTimes(1);
+      expect(onManageSkillSets).toHaveBeenCalledTimes(1);
+      expect(onPickContextRooms).not.toHaveBeenCalled();
+
+      const picker = await renderMenus({
+        composerSkillList: true,
+        onPickContextRooms,
+      });
+      listProps(picker.skills)?.onManage?.();
+      expect(onPickContextRooms).toHaveBeenCalledTimes(1);
+    });
+
+    it("has no row with no set connected and nothing to connect one", async () => {
+      expect(
+        (await renderMenus({ composerSkillList: true })).skills
+      ).toBeNull();
     });
   });
 
@@ -398,6 +541,15 @@ describe("useSourceMenus", () => {
 
     it("has no row without a folder or a picker", async () => {
       expect((await renderMenus()).dataSources).toBeNull();
+    });
+
+    it("carries the sliders icon, whatever builds the list", async () => {
+      const builtIn = await renderMenus({ onPickFolderContext: vi.fn() });
+      expect(builtIn.dataSources?.icon).toBe("source-data");
+      const fromHost = await renderMenus({
+        composerDataSources: [{ id: "a", text: "Reports" }],
+      });
+      expect(fromHost.dataSources?.icon).toBe("source-data");
     });
 
     it("opens the host's folder picker from the row", async () => {

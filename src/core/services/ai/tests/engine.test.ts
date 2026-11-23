@@ -520,40 +520,66 @@ describe("AIEngine.sendWithStream", () => {
     expect(errored).toBeDefined();
   });
 
-  it("hydrates image refs before the first-message title request", async () => {
+  it("titles a first message from its text and attachment names, without reading the files", async () => {
     sendMessageSyncMock.mockResolvedValueOnce("Titled");
     sendMessageMock.mockReturnValueOnce(arrayToStream([]));
     const { storage } = makeStorage();
     const engine = new AIEngine({ storage });
-    const imageRefMessage: ThreadMessageLike = {
+    const refMessage: ThreadMessageLike = {
       role: "user",
       content: [
         {
           type: "image",
           image: JSON.stringify({
             ref: "att-1",
-            title: "img",
+            title: "Whiteboard notes.jpg",
             kind: "image",
           }),
-          name: "img",
+          name: "Whiteboard notes.jpg",
         } as unknown as Extract<
           Exclude<ThreadMessageLike["content"], string>[number],
           { type: "image" }
+        >,
+        {
+          type: "file",
+          mimeType: JSON.stringify({
+            ref: "att-2",
+            title: "Service agreement v3.docx",
+            kind: "file",
+          }),
+          data: "",
+        } as unknown as Extract<
+          Exclude<ThreadMessageLike["content"], string>[number],
+          { type: "file" }
         >,
         { type: "text", text: "what is this?" },
       ],
     };
     for await (const _ of engine.sendWithStream({
-      userMessage: imageRefMessage,
+      userMessage: refMessage,
     })) {
       // drain
     }
     const sent = sendMessageSyncMock.mock.calls[0][0]
       .messages as ThreadMessageLike[];
-    const part = (
-      sent[0].content as Array<{ type: string; image?: string }>
+    expect(sent).toHaveLength(1);
+    expect(sent[0].content).toEqual([
+      {
+        type: "text",
+        text:
+          "what is this?\n" +
+          "[attached image: Whiteboard notes.jpg]\n" +
+          "[attached file: Service agreement v3.docx]",
+      },
+    ]);
+    // The chat request still gets the hydrated picture.
+    const chatPart = (
+      sendMessageMock.mock.calls[0][0].messages[0].content as Array<{
+        type: string;
+        image?: string;
+      }>
     )[0];
-    expect(part.image).toBe("data:image/png;base64,AAAA");
+    expect(chatPart.image).toBe("data:image/png;base64,AAAA");
   });
 
   it("reads existing-thread history in pages when pagination is on", async () => {

@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API ključ je shranjen.",
   "WebSearchAvailable": "Spletno iskanje je na voljo v storitvi AI klepet.",
   "Close": "Zapri",
+  "QuestionOther": "Druga možnost",
+  "QuestionOtherAnswer": "Vnesite svoj odgovor…",
+  "QuestionSubmit": "Pošlji",
+  "QuestionNext": "Naprej",
+  "QuestionPrevious": "Nazaj",
+  "QuestionAnswered": "Vaši odgovori",
+  "QuestionDeclined": "Vprašanja ste zaprli brez odgovora",
   "AddKnowledgeContext": "Baza znanja",
   "AddKnowledgeContextDescription": "Povežite sobo znanja, da lahko UI išče po njenih datotekah in jih navaja v odgovorih v tem klepetu.",
   "DisconnectKnowledge": "Odklopi bazo znanja",
@@ -196,5 +203,7 @@
   "ManageDataSources": "Upravljanje virov...",
   "SkillSetsHint": "Pomočnik sam izbere veščino. Izberite veščino, če jo želite uporabiti izrecno.",
   "PreviousResponse": "Prejšnji odgovor",
-  "NextResponse": "Naslednji odgovor"
+  "NextResponse": "Naslednji odgovor",
+  "KnowledgeBasesHint": "Pomočnik išče odgovore v povezanih bazah znanja.",
+  "DataSourcesHint": "Pomočnik dela z datotekami v povezanih mapah in sobah."
 }

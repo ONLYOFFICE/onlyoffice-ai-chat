@@ -5,6 +5,11 @@ export type DropdownMenuProps = {
   trigger: React.ReactNode;
   items: DropDownItemProps[];
   /**
+   * A level drawn by the caller instead of `items` (which are then left
+   * out): a row's `subMenuContent` opened as a flyout.
+   */
+  content?: React.ReactNode;
+  /**
    * Rows pinned below the list, on top of the list's own row cap
    * (`--dropdown-list-max-height`). `items` scroll inside the menu's height
    * cap; these stay in view at the bottom, so a long list (many profiles)

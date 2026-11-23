@@ -20,6 +20,7 @@ let mockIsCopied = false;
 let mockCopyToClipboard: unknown = undefined;
 let mockMessageMetadata: unknown = undefined;
 const mockSelectReplyVersion = vi.fn();
+let mockAssistantLogo: unknown = undefined;
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -195,16 +196,18 @@ vi.mock("@assistant-ui/react", () => ({
       <span data-testid="error-message" />
     ),
   },
-  useMessage: () => ({
-    id: "msg-1",
-    metadata: mockMessageMetadata,
-    isLast: mockIsLast,
-    status: mockMessageStatus,
-    parentId: mockMessageParentId,
-    content: mockMessageContent,
-  }),
-  useAssistantState: (selector: (s: unknown) => unknown) =>
-    selector({ message: { isCopied: mockIsCopied } }),
+  useAuiState: (selector: (s: unknown) => unknown) =>
+    selector({
+      message: {
+        id: "msg-1",
+        metadata: mockMessageMetadata,
+        isLast: mockIsLast,
+        status: mockMessageStatus,
+        parentId: mockMessageParentId,
+        content: mockMessageContent,
+        isCopied: mockIsCopied,
+      },
+    }),
 }));
 
 vi.mock("framer-motion", () => ({
@@ -321,6 +324,7 @@ vi.mock("../../../../widget-config", () => ({
     assistantActions: mockAssistantActions,
     formatChatError: mockFormatChatError,
     composerNotice: mockComposerNotice,
+    assistantLogo: mockAssistantLogo,
   }),
 }));
 
@@ -347,6 +351,7 @@ describe("AssistantMessage", () => {
     mockIsCopied = false;
     mockCopyToClipboard = undefined;
     mockMessageMetadata = undefined;
+    mockAssistantLogo = undefined;
   });
 
   it("renders without crash", () => {
@@ -1371,6 +1376,59 @@ describe("AssistantMessage", () => {
         screen.getByTestId("assistant-message-versions")
       ).toBeInTheDocument();
       expect(screen.queryByTestId("action-reload")).toBeInTheDocument();
+    });
+  });
+
+  describe("logo beside the reply", () => {
+    it("draws no logo without the option, as for the default agent", () => {
+      render(<AssistantMessage />);
+      expect(
+        screen.queryByTestId("assistant-message-logo")
+      ).not.toBeInTheDocument();
+    });
+
+    it("starts the reply with the logo of an image URL", () => {
+      mockAssistantLogo = "https://portal.example/logo.png";
+      const { container } = render(<AssistantMessage />);
+      const logo = screen.getByTestId("assistant-message-logo");
+      expect(logo.getAttribute("aria-hidden")).toBe("true");
+      expect(logo.className).toContain("col-start-1");
+      expect(logo.querySelector("img")?.getAttribute("src")).toBe(
+        "https://portal.example/logo.png"
+      );
+      // The logo comes first in the reply, before its content.
+      const root = container.querySelector('[data-testid="assistant-message"]');
+      expect(root?.firstElementChild).toBe(logo);
+    });
+
+    it("draws the host's own element as is", () => {
+      mockAssistantLogo = <span data-testid="host-logo">LR</span>;
+      render(<AssistantMessage />);
+      const logo = screen.getByTestId("assistant-message-logo");
+      expect(logo.querySelector('[data-testid="host-logo"]')).not.toBeNull();
+      expect(logo.querySelector("img")).toBeNull();
+    });
+
+    it("keeps the logo on an errored reply with no content", () => {
+      mockAssistantLogo = "logo.png";
+      mockMessageContent = [];
+      mockMessageStatus = {
+        type: "incomplete",
+        reason: "error",
+        error: { code: "network", message: "down" },
+      };
+      render(<AssistantMessage />);
+      expect(screen.getByTestId("assistant-message-logo")).toBeInTheDocument();
+    });
+
+    it("draws nothing at all for an empty running placeholder", () => {
+      mockAssistantLogo = "logo.png";
+      mockMessageContent = [];
+      mockMessageStatus = { type: "running" };
+      render(<AssistantMessage />);
+      expect(
+        screen.queryByTestId("assistant-message-logo")
+      ).not.toBeInTheDocument();
     });
   });
 });

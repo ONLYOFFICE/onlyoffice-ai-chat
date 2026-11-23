@@ -17,7 +17,9 @@ import { useMessages, useSanitizedCopy } from "../../hooks";
 import useEnsureProfiles from "../../hooks/useEnsureProfiles";
 import useEnsureTools from "../../hooks/useEnsureTools";
 import useRoundContextEntityId from "../../hooks/useRoundContextEntityId";
+import useHostOwnedSources from "../../hooks/useHostOwnedSources";
 import { ManageToolDialog } from "../../components/manage-tool-dialog";
+import { AskUserAnswerContext } from "../../components/ask-user-question/context";
 import { Icon } from "../../components/icon";
 import { AssistantMessage } from "./sub-components/AssistantMessage";
 import { ThreadWelcome } from "./sub-components/Welcome";
@@ -28,6 +30,7 @@ import { Suggestions } from "./sub-components/Suggestions";
 import { SuggestionsHeader } from "./sub-components/SuggestionsHeader";
 import { OlderMessages } from "./sub-components/OlderMessages";
 import { PreserveScrollOnHide } from "./sub-components/PreserveScrollOnHide";
+import { FollowImageLoads } from "./sub-components/FollowImageLoads";
 import { UserMessage } from "./sub-components/UserMessage";
 import { useChatDropAttachments } from "./useChatDropAttachments";
 
@@ -179,6 +182,10 @@ const ThreadInner = memo(() => {
                   with `display: none` — see `PreserveScrollOnHide`. */}
               <PreserveScrollOnHide viewportRef={viewportRef} />
 
+              {/* Keeps a following reader at the end when a picture loads
+                  and grows the thread — see `FollowImageLoads`. */}
+              <FollowImageLoads viewportRef={viewportRef} />
+
               <ThreadPrimitive.Messages
                 components={{
                   UserMessage,
@@ -275,11 +282,12 @@ const Thread = () => {
   // attachments menu or the first round asks for them.
   useEnsureProfiles();
   useEnsureTools({ toolsEntityId: useRoundContextEntityId(), lazy: true });
+  useHostOwnedSources();
   const messages = useMessageStore((s) => s.messages);
   const stopMessage = useMessageStore((s) => s.stopMessage);
   // `isStreamRunning` spans the whole round (request → stream → tool calls);
   // feeding it to the runtime as `isRunning` lets assistant-ui emit
-  // `thread.run-start`, which drives its built-in scroll-to-bottom on send.
+  // `thread.runStart`, which drives its built-in scroll-to-bottom on send.
   const isStreamRunning = useMessageStore((s) => s.isStreamRunning);
   const profilesInitialized = useProfilesStore((s) => s.initialized);
   const hasProfiles = useProfilesStore((s) => s.hasProfiles);
@@ -287,9 +295,10 @@ const Thread = () => {
   const setCurrentPage = useRouter((s) => s.setCurrentPage);
   const manageToolData = useServersStore((s) => s.manageToolData);
   const setManageToolData = useServersStore((s) => s.setManageToolData);
-  const { onNew, regenerate, approveToolCall, denyToolCall } = useMessages({
-    isReady: true,
-  });
+  const { onNew, regenerate, approveToolCall, denyToolCall, answerQuestion } =
+    useMessages({
+      isReady: true,
+    });
 
   // Keep `router.currentPage` in sync with what the Thread actually
   // renders. When profiles are missing, this component shows the
@@ -360,7 +369,10 @@ const Thread = () => {
           needs a viewport, not just `AIChatWidget`. Nesting is a no-op when
           the widget already mounted one above. */}
       <ToastProvider>
-        <ThreadInner />
+        {/* Hands the clarifying-question panel the answer path. */}
+        <AskUserAnswerContext.Provider value={answerQuestion}>
+          <ThreadInner />
+        </AskUserAnswerContext.Provider>
         {/* Tool-approval dialog lives with the chat surface so every
             consumer of ChatPage (not just AIChatWidget) shows it — e.g.
             server-side system tools that pause for approval. */}

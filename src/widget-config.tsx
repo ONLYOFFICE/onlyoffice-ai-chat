@@ -6,12 +6,14 @@ import type { AssistantAction } from "./ui/pages/chat/assistant-actions";
 import type { ComposerAction } from "./ui/pages/chat/composer-actions";
 import type { ComposerMenuItem } from "./ui/pages/chat/composer-menu-items";
 import type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
+import type { ToolResultRenderer } from "./ui/pages/chat/tool-result-renderers";
 import type { Suggestion } from "./ui/pages/chat/suggestions";
 import type { ModelFormValues } from "./ui/components/model-config-cards/sub-components/ModelConfigForm";
 import type { ChatErrorPayload } from "./core/services";
 import type { Profile, Thread } from "./types";
 import type { ProviderType } from "./shared/provider-type";
 import type { SettingsTab } from "./ui/store/create-router-store";
+import type { ThreadSourceList } from "./ui/store/create-clouds-store";
 
 export interface WidgetConfig {
   /**
@@ -101,6 +103,16 @@ export interface WidgetConfig {
    * come back.
    */
   hideKnowledgeDisconnect?: boolean;
+  /**
+   * The source lists the host sets itself for every conversation - DocSpace
+   * sets an agent's skill sets and knowledge bases while the chat runs on
+   * one. Where the stores remember each conversation's sources
+   * (`CreateStoresConfig.threadSources`), a conversation opened again does
+   * not bring back its own copy of these lists; the others come back as it
+   * left them. Handed to the clouds store's `hostOwnedSources` by the chat
+   * page.
+   */
+  hostOwnedSources?: ThreadSourceList[];
   /**
    * Opens the host's folder picker from the built-in Data sources list (used
    * while {@link WidgetConfig.composerDataSources} is unset): the row itself
@@ -318,6 +330,13 @@ export interface WidgetConfig {
    */
   hideToolAllowAlways?: boolean | string[];
   /**
+   * Stop offering the model the built-in `ask_user_question` tool. By
+   * default the chat sends it with every round, so the model can pause and
+   * ask a multiple-choice clarifying question (e.g. "edit the original or
+   * work on a copy?") that the user answers in a panel in place of the composer before it acts.
+   */
+  disableAskUserTool?: boolean;
+  /**
    * Fully takes over the click on the header settings button. When provided,
    * the default behavior (`router.setCurrentPage("settings" | "chat")`) is
    * NOT invoked — the host is responsible for any navigation, modal, etc.
@@ -357,6 +376,30 @@ export interface WidgetConfig {
    */
   assistantActions?: AssistantAction[];
   /**
+   * A logo at the start of every assistant reply, such as the agent the
+   * chat runs on. A string is an image URL; an element (the host's own
+   * logo, a tile with initials) is drawn as is. Either sits in a box of
+   * `--chat-assistant-logo-size` (24px) with `--chat-assistant-logo-radius`
+   * (6px) corners and `--chat-assistant-logo-gap` (10px) before the reply,
+   * and is hidden from assistive technology, as the agent is named
+   * elsewhere. Unset (a chat with no agent, or its default one) → no logo,
+   * and the reply keeps the column's full width.
+   */
+  assistantLogo?: string | React.ReactElement;
+  /**
+   * The host's drawing of the result of named tools, such as a card for a
+   * document a tool created that opens it on a click. Keyed by the tool's
+   * name as the model calls it (`docspace_create_file`) or by the bare name
+   * the MCP Servers page lists (`create_file`); the full name wins. The
+   * renderer is drawn under the tool call's row, in place of the pictures
+   * the widget would draw for that result, while the call runs as well as
+   * once it has a result (see {@link ToolResultRenderProps.isRunning}), and
+   * again when the conversation is opened later, from the stored result. It
+   * may draw `null`. One that throws is logged and the widget's own drawing
+   * is shown instead. Keep the record stable between renders.
+   */
+  toolResultRenderers?: Record<string, ToolResultRenderer>;
+  /**
    * Extra items appended to the composer's "+" menu, in its first group
    * after the built-in file entries (the place for "Add files from …").
    * Each item is an onClick-only entry; toggles and submenus are not
@@ -374,6 +417,29 @@ export interface WidgetConfig {
    * "Change rooms" row that opens the host's picker.
    */
   composerSkills?: ComposerMenuItem[];
+  /**
+   * Make the "+" menu's Skill sets entry open the slash menu's skill list
+   * instead of rows: the "Skill sets" caption and its hint, every connected
+   * skill set as a group that folds (a set with no skill as an empty one)
+   * with its skills, a bin per set that disconnects it (not with
+   * {@link WidgetConfig.hideContextRoomDisconnect}; the host hears of it
+   * through {@link WidgetConfig.onDisconnectContextRoom}) and "Manage skill
+   * sets..." in the link colour. A click on a skill adds its call to the
+   * end of the draft, or takes out a call the draft already has, and the
+   * menu stays open on the tick; the slash menu ticks the same skill.
+   * {@link WidgetConfig.composerSkills} is then ignored. The entry is left
+   * out while no set is connected and nothing can connect one.
+   */
+  composerSkillList?: boolean;
+  /**
+   * What "Manage skill sets..." of the "+" menu's skill list
+   * ({@link WidgetConfig.composerSkillList}) opens, where it differs from
+   * the slash menu's - DocSpace opens an agent's edit form there for those
+   * who may change the agent. The menu closes first. Omitted →
+   * {@link WidgetConfig.onPickContextRooms}; with neither, there is no such
+   * row.
+   */
+  onManageSkillSets?: () => void;
   /**
    * The rows of the "+" menu's Knowledge bases submenu, built by the host,
    * as {@link WidgetConfig.composerSkills} does for the skills. Unset → the

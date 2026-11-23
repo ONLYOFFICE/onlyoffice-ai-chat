@@ -6,9 +6,17 @@ import { useWidgetConfig } from "../../../../widget-config";
 import type { ContextFolder, ContextRoom } from "../../../../core/storage";
 import type { ComposerMenuItem } from "../composer-menu-items";
 import logger from "../../../../shared/logger";
+import { ComposerSkillsList, SourceListHeader } from "./ComposerSkillsMenu";
 
 /** How deep a host list may go below its section row. */
 const MAX_DEPTH = 2;
+
+// The skill list's flyout takes the slash menu's width and height, bound by
+// the room Radix measured beside the menu.
+const SKILL_LIST_MAX_WIDTH =
+  "min(var(--chat-skills-menu-width,320px),var(--radix-dropdown-menu-content-available-width))";
+const SKILL_LIST_MAX_HEIGHT =
+  "min(var(--chat-skills-menu-max-height,min(560px,60vh)),var(--radix-dropdown-menu-content-available-height))";
 
 type Section = "skills" | "knowledge" | "data-sources";
 
@@ -59,13 +67,24 @@ const toRows = (
         ? toRows(item.items, section, depth + 1, closeMenu)
         : [];
     const opensLevel = children.length > 0;
+    const action = item.trailingAction;
     return {
       id: `${section}:${item.id}`,
       text: item.text,
       icon: item.icon,
       checked: item.checked,
+      tone: item.tone,
       withTruncateTooltip: true,
       "data-testid": `attachment-menu-${section}-item`,
+      // The control keeps the menu open: the host drops the row itself.
+      trailingAction: action
+        ? {
+            icon: action.icon,
+            label: action.label,
+            "data-testid": `attachment-menu-${section}-item-action`,
+            onClick: () => run(action.onClick),
+          }
+        : undefined,
       onClick: opensLevel
         ? () => undefined
         : () => {
@@ -85,7 +104,10 @@ const sameRoom = (a: RoomRef, cloud: string, roomId: string) =>
  * The "+" menu's Skill sets, Knowledge bases and Data sources rows. Each one
  * lists what the host passes in `composerSkills` / `composerKnowledge` /
  * `composerDataSources`; while a list is unset the widget builds it from the
- * clouds store, as the composer's source pills used to. A row is `null` when
+ * clouds store, as the composer's source pills used to. With
+ * `composerSkillList` Skill sets opens the slash menu's skill list instead.
+ * The levels of Knowledge bases and Data sources are headed as that list is:
+ * the caption and the line saying what the assistant does with them. A row is `null` when
  * it has nothing to offer, and all three are while `hideComposerContext` is
  * on.
  *
@@ -97,6 +119,8 @@ const useSourceMenus = (closeMenu: () => void) => {
   const {
     hideComposerContext,
     composerSkills,
+    composerSkillList,
+    onManageSkillSets,
     composerKnowledge,
     composerDataSources,
     hideContextClouds,
@@ -140,7 +164,10 @@ const useSourceMenus = (closeMenu: () => void) => {
   // there (or already absent) the first time the menu opens. A host with its
   // own list or picker needs no read.
   const skillsFromEngine =
-    !hideComposerContext && !composerSkills && !onPickContextRooms;
+    !hideComposerContext &&
+    !composerSkillList &&
+    !composerSkills &&
+    !onPickContextRooms;
   const knowledgeFromEngine =
     !hideComposerContext &&
     !composerKnowledge &&
@@ -195,11 +222,15 @@ const useSourceMenus = (closeMenu: () => void) => {
     onClick: () => undefined,
   });
 
+  // `hint` heads the level with the section's caption and the line saying
+  // what the assistant does with its sources, as the skill list is headed;
+  // the level then takes the skill list's width, so the line wraps as there.
   const sectionRow = (
     section: Section,
     text: string,
     icon: string,
-    rows: DropDownItemProps[]
+    rows: DropDownItemProps[],
+    hint?: string
   ): DropDownItemProps | null =>
     rows.length === 0
       ? null
@@ -210,6 +241,20 @@ const useSourceMenus = (closeMenu: () => void) => {
           "data-testid": `attachment-menu-${section}`,
           onClick: () => undefined,
           subMenu: rows,
+          ...(hint
+            ? {
+                subMenuHeader: (
+                  <div className="flex w-[var(--chat-skills-menu-width,320px)] max-w-full shrink-0 flex-col">
+                    <SourceListHeader
+                      title={text}
+                      hint={hint}
+                      testId={`attachment-menu-${section}`}
+                    />
+                  </div>
+                ),
+                subMenuMaxWidth: SKILL_LIST_MAX_WIDTH,
+              }
+            : {}),
         };
 
   // A row that opens the host's picker straight away: the section while
@@ -324,7 +369,35 @@ const useSourceMenus = (closeMenu: () => void) => {
   const skillsText = t("SkillSets");
   const skillsIcon = "source-skills";
   let skills: DropDownItemProps | null;
-  if (composerSkills) {
+  if (composerSkillList) {
+    // The slash menu's list, as a level of its own; "Manage skill sets..."
+    // closes the menu before it opens the host's picker or form.
+    const onManage = onManageSkillSets ?? onPickContextRooms;
+    skills =
+      selectedContextFolders.length > 0 || onManage
+        ? {
+            id: "skills",
+            text: skillsText,
+            icon: skillsIcon,
+            "data-testid": "attachment-menu-skills",
+            onClick: () => undefined,
+            subMenuContent: (
+              <ComposerSkillsList
+                onManage={
+                  onManage
+                    ? () => {
+                        closeMenu();
+                        onManage();
+                      }
+                    : undefined
+                }
+              />
+            ),
+            subMenuMaxWidth: SKILL_LIST_MAX_WIDTH,
+            subMenuMaxHeight: SKILL_LIST_MAX_HEIGHT,
+          }
+        : null;
+  } else if (composerSkills) {
     skills = sectionRow(
       "skills",
       skillsText,
@@ -386,13 +459,15 @@ const useSourceMenus = (closeMenu: () => void) => {
 
   const knowledgeText = t("KnowledgeBases");
   const knowledgeIcon = "source-knowledge";
+  const knowledgeHint = t("KnowledgeBasesHint");
   let knowledge: DropDownItemProps | null;
   if (composerKnowledge) {
     knowledge = sectionRow(
       "knowledge",
       knowledgeText,
       knowledgeIcon,
-      toRows(composerKnowledge, "knowledge", 1, closeMenu)
+      toRows(composerKnowledge, "knowledge", 1, closeMenu),
+      knowledgeHint
     );
   } else if (onPickKnowledgeRooms) {
     const single =
@@ -424,7 +499,8 @@ const useSourceMenus = (closeMenu: () => void) => {
           selectedKnowledgeFolders,
           onOpenKnowledgeRoom,
           footer
-        )
+        ),
+        knowledgeHint
       );
     } else {
       knowledge = hideKnowledgePicker
@@ -452,19 +528,25 @@ const useSourceMenus = (closeMenu: () => void) => {
           if (connected) deselectKnowledgeFolder(cloud, room.id);
           else selectKnowledgeFolder(cloud, room);
         }
-      )
+      ),
+      knowledgeHint
     );
   }
 
   const dataSourcesText = t("DataSources");
-  const dataSourcesIcon = "source-context";
+  // The sliders, as on the boards: the folder icon belongs to a connected
+  // folder, not to the list of every source. Drawn in the weight of the
+  // menu's other rows, not the hairline "btn-settings" of the header.
+  const dataSourcesIcon = "source-data";
+  const dataSourcesHint = t("DataSourcesHint");
   let dataSources: DropDownItemProps | null;
   if (composerDataSources) {
     dataSources = sectionRow(
       "data-sources",
       dataSourcesText,
       dataSourcesIcon,
-      toRows(composerDataSources, "data-sources", 1, closeMenu)
+      toRows(composerDataSources, "data-sources", 1, closeMenu),
+      dataSourcesHint
     );
   } else if (selectedFolderContexts.length > 0) {
     const footer: DropDownItemProps[] = [];
@@ -489,7 +571,8 @@ const useSourceMenus = (closeMenu: () => void) => {
         selectedFolderContexts,
         onOpenFolderContext,
         footer
-      )
+      ),
+      dataSourcesHint
     );
   } else {
     dataSources = onPickFolderContext

@@ -10,6 +10,11 @@ import {
 import { create } from "zustand";
 import type { ThreadMessageLike } from "@assistant-ui/react";
 
+vi.mock("../../../components/ask-user-question", () => ({
+  AskUserQuestionPanel: () => null,
+  useIsAskingUser: () => false,
+}));
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
 }));
@@ -50,7 +55,14 @@ vi.mock("@assistant-ui/react", () => ({
       />
     ),
   },
-  useComposerRuntime: () => ({ setText: mockSetText, send: mockSend }),
+  useAui: (
+    (aui) => () =>
+      aui
+  )({
+    get composer() {
+      return { setText: mockSetText, send: mockSend };
+    },
+  }),
 }));
 
 vi.mock("../sub-components/ComposerAction", () => ({
@@ -63,6 +75,9 @@ vi.mock("../sub-components/ComposerInputHighlights", () => ({
 
 vi.mock("../sub-components/ComposerSkillsMenu", () => ({
   ComposerSkillsMenu: () => null,
+  SkillPicksProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
 }));
 
 vi.mock("../../../components/file-item", () => ({
@@ -111,18 +126,36 @@ type MessageState = {
 };
 
 let messageState: MessageState;
-// Only the slice the composer watches — see `ThreadsStoreState._draftEpoch`.
-const createThreadsStub = () => create(() => ({ _draftEpoch: 0 }));
+// Only the slice the composer watches — see `ThreadsStoreState._draftEpoch`
+// and `ThreadsStoreState.pendingDraft`.
+type ThreadsStub = {
+  _draftEpoch: number;
+  pendingDraft: string | null;
+  takePendingDraft: () => string | null;
+};
+const createThreadsStub = (pendingDraft: string | null = null) =>
+  create<ThreadsStub>((set, get) => ({
+    _draftEpoch: 0,
+    pendingDraft,
+    takePendingDraft: () => {
+      const draft = get().pendingDraft;
+      if (draft !== null) set({ pendingDraft: null });
+      return draft;
+    },
+  }));
 let threadsStore: ReturnType<typeof createThreadsStub>;
 
-function setup(messages: ThreadMessageLike[] = []) {
+function setup(
+  messages: ThreadMessageLike[] = [],
+  pendingDraft: string | null = null
+) {
   const attachmentsState = {
     attachmentFiles: [],
     attachmentImages: [],
     pendingAttachments: [],
     cancelPendingAttachment: vi.fn(),
   };
-  threadsStore = createThreadsStub();
+  threadsStore = createThreadsStub(pendingDraft);
   messageState = {
     isStreamRunning: false,
     messages,
@@ -206,6 +239,87 @@ describe("Composer draft on thread switch", () => {
     await expectRecalled("newest");
 
     switchThread();
+    // Without the reset the next Up would continue to "older".
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    await expectRecalled("newest");
+  });
+});
+
+describe("Composer draft set by the host", () => {
+  const switchThread = () =>
+    threadsStore.setState((s) => ({ _draftEpoch: s._draftEpoch + 1 }));
+
+  it("takes a draft that waited for it when it mounts", () => {
+    setup([], "/document-summary ");
+    render(<Composer />);
+    expect(mockSetText).toHaveBeenCalledTimes(1);
+    expect(mockSetText).toHaveBeenCalledWith("/document-summary ");
+    expect(threadsStore.getState().pendingDraft).toBeNull();
+  });
+
+  it("takes a draft set while it is mounted", () => {
+    renderComposer();
+    act(() => {
+      threadsStore.setState({ pendingDraft: "/translate " });
+    });
+    expect(mockSetText).toHaveBeenCalledTimes(1);
+    expect(mockSetText).toHaveBeenCalledWith("/translate ");
+    expect(threadsStore.getState().pendingDraft).toBeNull();
+  });
+
+  it("applies the draft once, however often it renders or remounts", () => {
+    setup([], "/document-summary ");
+    const { rerender, unmount } = render(<Composer />);
+    rerender(<Composer />);
+    // An unrelated update of the store reaches the subscription too.
+    act(() => {
+      threadsStore.setState({});
+    });
+    unmount();
+    render(<Composer />);
+    expect(mockSetText).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the draft, not an empty box, when a switch and the draft come in one update", () => {
+    renderComposer();
+    act(() => {
+      threadsStore.setState((s) => ({
+        _draftEpoch: s._draftEpoch + 1,
+        pendingDraft: "/document-summary ",
+      }));
+    });
+    expect(mockSetText.mock.calls).toEqual([[""], ["/document-summary "]]);
+  });
+
+  it("leaves the draft when it is set right after the switch to a fresh thread", () => {
+    renderComposer();
+    act(() => {
+      switchThread();
+      threadsStore.setState({ pendingDraft: "/document-summary " });
+    });
+    expect(mockSetText).toHaveBeenLastCalledWith("/document-summary ");
+  });
+
+  it("puts the caret at the end of the draft and focuses the input", async () => {
+    const input = renderComposer();
+    act(() => {
+      threadsStore.setState({ pendingDraft: "/translate " });
+    });
+    // The mocked runtime does not write the textarea; play its part.
+    setValue(input, "/translate ", 0);
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(input.selectionStart).toBe("/translate ".length);
+  });
+
+  it("restarts the history walk for the draft", async () => {
+    const input = renderComposer(thread("older", "newest"));
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    await expectRecalled("newest");
+
+    act(() => {
+      threadsStore.setState({ pendingDraft: "/translate " });
+    });
+    setValue(input, "", 0);
     // Without the reset the next Up would continue to "older".
     fireEvent.keyDown(input, { key: "ArrowUp" });
     await expectRecalled("newest");

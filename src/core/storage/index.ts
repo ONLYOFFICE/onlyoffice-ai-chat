@@ -5,6 +5,7 @@ export type {
   ConnectedRoomSkill,
   ContextFolder,
   ContextRoom,
+  ContextRoomKind,
   ContextRoomRef,
   FolderContextRef,
   KnowledgeRoomRef,

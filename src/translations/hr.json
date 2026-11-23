@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "API ključ je spremljen.",
   "WebSearchAvailable": "Pretraživanje weba dostupno je u AI Chat.",
   "Close": "Zatvori",
+  "QuestionOther": "Druga opcija",
+  "QuestionOtherAnswer": "Upišite vlastiti odgovor…",
+  "QuestionSubmit": "Pošalji",
+  "QuestionNext": "Dalje",
+  "QuestionPrevious": "Prethodno",
+  "QuestionAnswered": "Vaši odgovori",
+  "QuestionDeclined": "Zatvorili ste pitanja bez odgovora",
   "AddKnowledgeContext": "Baza znanja",
   "AddKnowledgeContextDescription": "Povežite sobu znanja kako bi AI mogao pretraživati njezine datoteke i citirati ih u odgovorima u ovom razgovoru.",
   "DisconnectKnowledge": "Odspoji bazu znanja",
@@ -196,5 +203,7 @@
   "ManageDataSources": "Upravljanje izvorima...",
   "SkillSetsHint": "Asistent sam odabire vještinu. Odaberite vještinu da biste je izričito upotrijebili.",
   "PreviousResponse": "Prethodni odgovor",
-  "NextResponse": "Sljedeći odgovor"
+  "NextResponse": "Sljedeći odgovor",
+  "KnowledgeBasesHint": "Asistent traži odgovore u povezanim bazama znanja.",
+  "DataSourcesHint": "Asistent radi s datotekama u povezanim mapama i sobama."
 }

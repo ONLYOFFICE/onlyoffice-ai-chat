@@ -111,7 +111,7 @@
   "ThinkingLevelMedium": "Sedang",
   "ThinkingLevelHigh": "Tinggi",
   "ThinkingLevelMax": "Maksimum",
-  "SaveAIPrompt": "Simpan Prompt AI",
+  "SaveAIPrompt": "Simpan prompt AI",
   "SaveAIPromptToFolder": "Simpan prompt AI ke folder",
   "NewFolder": "Folder baru",
   "NewAIPromptFolder": "Folder Prompt AI baru",
@@ -160,6 +160,13 @@
   "WebSearchKeySaved": "Kunci API disimpan.",
   "WebSearchAvailable": "Pencarian web tersedia di AI Chat.",
   "Close": "Tutup",
+  "QuestionOther": "Pilihan lain",
+  "QuestionOtherAnswer": "Ketik jawaban Anda sendiri…",
+  "QuestionSubmit": "Kirim",
+  "QuestionNext": "Berikutnya",
+  "QuestionPrevious": "Sebelumnya",
+  "QuestionAnswered": "Jawaban Anda",
+  "QuestionDeclined": "Anda menutup pertanyaan tanpa menjawab",
   "AddKnowledgeContext": "Basis pengetahuan",
   "AddKnowledgeContextDescription": "Hubungkan ruang pengetahuan agar AI dapat mencari di berkasnya dan mengutipnya saat menjawab di obrolan ini.",
   "DisconnectKnowledge": "Putuskan basis pengetahuan",
@@ -196,5 +203,7 @@
   "ManageDataSources": "Kelola sumber...",
   "SkillSetsHint": "Asisten memilih keterampilan sendiri. Pilih salah satu untuk menggunakannya secara eksplisit.",
   "PreviousResponse": "Respons sebelumnya",
-  "NextResponse": "Respons berikutnya"
+  "NextResponse": "Respons berikutnya",
+  "KnowledgeBasesHint": "Asisten mencari jawaban di basis pengetahuan yang terhubung.",
+  "DataSourcesHint": "Asisten bekerja dengan file di folder dan ruangan yang terhubung."
 }

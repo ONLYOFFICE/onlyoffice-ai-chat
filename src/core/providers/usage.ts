@@ -4,13 +4,33 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
  * Token usage of one provider round, in assistant-ui's own spelling
  * (`ThreadStep.usage`).
  *
- * `promptTokens` is the size of the whole prompt, cached tokens included:
+ * `inputTokens` is the size of the whole prompt, cached tokens included:
  * compaction reads it as the size the next request starts from, so a
  * provider whose transport reports the cached prefix separately must add it.
+ * Replies stored before assistant-ui 0.15 carry the same two counts as
+ * `promptTokens` / `completionTokens`; see {@link readStepUsage}.
  */
 export type StepUsage = {
-  promptTokens: number;
-  completionTokens: number;
+  inputTokens: number;
+  outputTokens: number;
+};
+
+/**
+ * Read a stored `metadata.steps[].usage` entry, in the current spelling or
+ * the `promptTokens` / `completionTokens` one older replies were saved with.
+ *
+ * @param usage - The entry as stored.
+ * @returns The counts, or `undefined` unless both are numbers.
+ */
+export const readStepUsage = (usage: unknown): StepUsage | undefined => {
+  if (!usage || typeof usage !== "object") return undefined;
+  const u = usage as Record<string, unknown>;
+  const inputTokens = u.inputTokens ?? u.promptTokens;
+  const outputTokens = u.outputTokens ?? u.completionTokens;
+  if (typeof inputTokens !== "number" || typeof outputTokens !== "number") {
+    return undefined;
+  }
+  return { inputTokens, outputTokens };
 };
 
 /**
@@ -52,5 +72,5 @@ export const toStepUsage = (
 ): StepUsage | null => {
   if (typeof promptTokens !== "number" || typeof completionTokens !== "number")
     return null;
-  return { promptTokens, completionTokens };
+  return { inputTokens: promptTokens, outputTokens: completionTokens };
 };
