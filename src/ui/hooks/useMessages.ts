@@ -17,6 +17,7 @@ import type {
   KnowledgeRoomRef,
 } from "../../core/storage";
 import {
+  normalizeToolResult,
   patchToolCallArgs,
   patchToolCallProgress,
   patchToolCallResult,
@@ -1048,10 +1049,18 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         const patched = patchToolCallResult(event.message, event.idx, result);
         if (!isOrphaned()) updateLastMessage(patched);
         // After Stop, or once the round is orphaned, nothing resumes. The
-        // result is still stored so the call does not wait forever.
+        // result is still stored so the call does not wait forever, as the
+        // string `resumeChat` would have stored.
         if (!useMessageStore.getState().isStreamRunning || isOrphaned()) {
           try {
-            await api.threads.updateMessage(event.messageId, patched);
+            await api.threads.updateMessage(
+              event.messageId,
+              patchToolCallResult(
+                event.message,
+                event.idx,
+                normalizeToolResult(result)
+              )
+            );
           } catch (err) {
             logger.error("Failed to persist ask_user_question error:", err);
           }
@@ -1157,10 +1166,20 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // this path, so without this the tool-call stays result-less in
         // storage and shows as "running" when the thread is reopened.
         // Orphaned rounds pause the same way (the flag alone can't be
-        // trusted: a newer round may have set it again).
+        // trusted: a newer round may have set it again). The result is
+        // stored as the string `resumeChat` would have stored: an object
+        // would be replayed to the provider as is (Bug 82862), and an
+        // empty one would read as still running.
         if (!useMessageStore.getState().isStreamRunning || isOrphaned()) {
           try {
-            await api.threads.updateMessage(event.messageId, patched);
+            await api.threads.updateMessage(
+              event.messageId,
+              patchToolCallResult(
+                event.message,
+                event.idx,
+                normalizeToolResult(result)
+              )
+            );
           } catch (err) {
             logger.error("Failed to persist cancelled tool result:", err);
           }
@@ -1623,9 +1642,14 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         result,
       });
 
+      // Closed without an answer: nothing resumes, so the result is stored
+      // here, as the string `resumeChat` stores on the answered path.
       if (isAskUserSkipped(result)) {
         try {
-          await api.threads.updateMessage(data.messageId, patched);
+          await api.threads.updateMessage(
+            data.messageId,
+            patchToolCallResult(data.message, data.idx, normalizeToolResult(result))
+          );
         } catch (err) {
           logger.error("Failed to store the closed questions:", err);
         }

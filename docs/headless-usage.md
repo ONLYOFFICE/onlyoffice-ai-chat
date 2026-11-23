@@ -243,9 +243,11 @@ if (event.type === "tool-call-pending") {
       const answers = await askMyUser(questions); // string[] per question, or null
       const result = buildAskUserResult(questions, answers);
       if (isAskUserSkipped(result)) {
-        // Closed without answering: store the result, start no round.
+        // Closed without answering: store the result, start no round. Store
+        // it as a string, as the engine stores every result it resumes with:
+        // the stored call is replayed to the provider on later rounds.
         const parts = [...content];
-        parts[event.idx] = { ...part, result };
+        parts[event.idx] = { ...part, result: JSON.stringify(result) };
         await threads.updateMessage(event.messageId, { ...event.message, content: parts });
       } else {
         const resumed = ai.approveToolCall({ ...call, result });

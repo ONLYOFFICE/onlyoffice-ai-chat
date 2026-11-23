@@ -10,18 +10,35 @@ const {
 } = vi.hoisted(() => ({
   readToolCallMock: vi.fn(),
   patchToolCallArgsMock: vi.fn((m) => m),
-  patchToolCallResultMock: vi.fn((m) => m),
+  patchToolCallResultMock: vi.fn(
+    (m: unknown, _idx?: number, _result?: unknown): unknown => m
+  ),
   patchToolCallProgressMock: vi.fn(
     (_m: unknown, _idx: number, progress: unknown[]) => ({ progress })
   ),
 }));
 
-vi.mock("../../../core/services/ai/tool-call", () => ({
+vi.mock("../../../core/services/ai/tool-call", async (importOriginal) => ({
   readToolCall: readToolCallMock,
   patchToolCallArgs: patchToolCallArgsMock,
   patchToolCallResult: patchToolCallResultMock,
   patchToolCallProgress: patchToolCallProgressMock,
+  normalizeToolResult: (
+    await importOriginal<typeof import("../../../core/services/ai/tool-call")>()
+  ).normalizeToolResult,
 }));
+
+/**
+ * Make `patchToolCallResult` return a copy that records the result it was
+ * given, so a test can tell which patched message reached storage.
+ */
+const recordPatchedResults = () =>
+  patchToolCallResultMock.mockImplementation(
+    (m: unknown, _idx?: number, result?: unknown) => ({
+      ...(m as object),
+      patchedWith: result,
+    })
+  );
 
 const stores = {
   cloudsState: {
@@ -264,6 +281,7 @@ beforeEach(() => {
   apiAi.approveToolCall.mockReset();
   apiAi.denyToolCall.mockReset();
   readToolCallMock.mockReset();
+  patchToolCallResultMock.mockImplementation((m) => m);
 });
 
 async function* arr(items: unknown[]) {
@@ -846,6 +864,29 @@ describe("useMessages tool progress", () => {
     });
     expect(patchToolCallProgressMock).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ["an object", { cancelled: true }, '{"cancelled":true}'],
+    ["nothing", undefined, "(empty result)"],
+  ])(
+    "stores %s a tool returned after Stop as the string a resume would",
+    async (_label, returned, expected) => {
+      recordPatchedResults();
+      servers.callTools.mockImplementationOnce(async () => {
+        // Stop pressed while the tool ran: the round does not resume.
+        stores.messageState.isStreamRunning = false;
+        return returned;
+      });
+
+      await runAutoAllowedTool();
+
+      expect(apiAi.approveToolCall).not.toHaveBeenCalled();
+      expect(apiThreads.updateMessage).toHaveBeenCalledWith(
+        "m1",
+        expect.objectContaining({ patchedWith: expected })
+      );
+    }
+  );
 
   it("ignores progress a tool reports after it has returned", async () => {
     widgetConfig.toolProgress = true;
@@ -2629,6 +2670,49 @@ describe("useMessages ask_user_question", () => {
       "onToolCallResult",
       expect.objectContaining({ toolName: ASK_USER_TOOL, result: skipped })
     );
+  });
+
+  it("answerQuestion(null) stores the skipped result as a string", async () => {
+    // Nothing resumes, so `resumeChat` never serializes it: the widget
+    // stores it in the form every resumed result is stored in.
+    recordPatchedResults();
+    stores.profilesState.chatProfile = profile;
+    stores.messageState._currentThreadId = "t1";
+    stores.serversState.pendingQuestion = livePending();
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.answerQuestion(null);
+    });
+    const [, stored] = apiThreads.updateMessage.mock.calls[0];
+    expect(typeof stored.patchedWith).toBe("string");
+    expect(JSON.parse(stored.patchedWith)).toMatchObject({ skipped: true });
+  });
+
+  it("stores the error for a call it cannot show as a string after Stop", async () => {
+    recordPatchedResults();
+    stores.messageState.isStreamRunning = false;
+    stores.profilesState.chatProfile = profile;
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: ASK_USER_TOOL,
+      toolCallId: "c1",
+      args: { questions: ["Q1?", "Q2?", "Q3?", "Q4?", "Q5?"] },
+    });
+    apiAi.sendWithStream.mockReturnValue(arr([pendingEvent]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+    expect(apiAi.approveToolCall).not.toHaveBeenCalled();
+    expect(apiThreads.updateMessage).toHaveBeenCalledTimes(1);
+    const [messageId, stored] = apiThreads.updateMessage.mock.calls[0];
+    expect(messageId).toBe("m1");
+    expect(typeof stored.patchedWith).toBe("string");
+    expect(JSON.parse(stored.patchedWith)).toEqual({
+      error: expect.stringContaining("at most 4"),
+    });
   });
 
   it("answerQuestion answers a call restored from the thread's newest message", async () => {
