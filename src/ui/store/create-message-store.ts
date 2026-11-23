@@ -100,14 +100,23 @@ export interface MessageStoreState {
    * Show another version of a regenerated reply (the `‹ 1/2 ›` picker).
    * The chosen version becomes the message's content — on screen at once,
    * and in storage right after, so the next round sends it as history.
-   * No-op while a round streams, for an unknown id, or for the version
-   * already shown. A failed write puts the previous version back and is
-   * reported on `onError`.
+   * No-op while a round streams, for an unknown id, for a reply that is
+   * not the thread's last message (the turns after it answered the version
+   * shown — the thread is linear and has no branch to move them to), or
+   * for the version already shown. A failed write puts the previous
+   * version back and is reported on `onError`.
    *
    * @param messageId - Storage id of the assistant message.
    * @param index - Zero-based position of the version to show.
    */
   selectReplyVersion: (messageId: string, index: number) => Promise<void>;
+  /**
+   * Resolves once every version switch made so far is stored. A new round
+   * awaits it before the engine reads the thread, so the round answers the
+   * version on screen rather than the one a still-pending write replaces.
+   * Never rejects — a failed switch is rolled back and reported on its own.
+   */
+  settleReplyVersionWrites: () => Promise<void>;
   /**
    * Whether the loaded window may be preceded by older messages. Always
    * `false` without pagination — then the list is the whole thread.
@@ -378,8 +387,8 @@ export function createMessageStore(deps: {
     selectReplyVersion: (messageId, index) => {
       const { messages, isStreamRunning } = get();
       if (isStreamRunning) return Promise.resolve();
-      const current = messages.find((m) => m.id === messageId);
-      if (!current) return Promise.resolve();
+      const current = messages[messages.length - 1];
+      if (current?.id !== messageId) return Promise.resolve();
       const next = selectReplyVersion(current, index);
       if (next === current) return Promise.resolve();
 
@@ -405,6 +414,8 @@ export function createMessageStore(deps: {
       });
       return versionWrites;
     },
+
+    settleReplyVersionWrites: () => versionWrites,
 
     stopMessage: () => {
       const { _abortController } = get();

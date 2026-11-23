@@ -1377,6 +1377,15 @@ describe("AssistantMessage", () => {
       ).toBeInTheDocument();
       expect(screen.queryByTestId("action-reload")).toBeInTheDocument();
     });
+
+    it("shows no picker on a reply later turns follow", () => {
+      mockMessageMetadata = withVersions(1, 2);
+      mockIsLast = false;
+      render(<AssistantMessage />);
+      expect(
+        screen.queryByTestId("assistant-message-versions")
+      ).not.toBeInTheDocument();
+    });
   });
 
   describe("logo beside the reply", () => {

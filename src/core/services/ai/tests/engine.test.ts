@@ -920,9 +920,12 @@ describe("AIEngine.regenerateStream", () => {
     const deletedIds = (
       storage.messages.delete as ReturnType<typeof vi.fn>
     ).mock.calls.map((c: unknown[]) => c[0]);
-    // The turn's reply goes last: it is deleted only once the new reply
-    // exists, the rest of the tail before the round starts.
-    expect(deletedIds).toEqual(["tool-result", "asst-final", "asst-tool"]);
+    // A turn stored as several rows has no single reply to version, so the
+    // whole tail goes before the round, as before versions existed.
+    expect(deletedIds).toEqual(["asst-tool", "tool-result", "asst-final"]);
+    const created = (storage.messages.create as ReturnType<typeof vi.fn>).mock
+      .calls[0][1] as ThreadMessageLike;
+    expect(created.metadata?.custom?.replyVersions).toBeUndefined();
   });
 
   describe("reply versions", () => {
@@ -944,10 +947,12 @@ describe("AIEngine.regenerateStream", () => {
 
     const run = async (
       old: ThreadMessageLike,
-      results: SendMessageResult[] = freshReply()
+      results: SendMessageResult[] = freshReply(),
+      setup?: (storage: ReturnType<typeof makeStorage>["storage"]) => void
     ) => {
       sendMessageMock.mockReturnValueOnce(arrayToStream(results));
       const fixture = makeStorage();
+      setup?.(fixture.storage);
       (
         fixture.storage.messages.readByThread as ReturnType<typeof vi.fn>
       ).mockResolvedValueOnce([user, old]);
@@ -1034,6 +1039,113 @@ describe("AIEngine.regenerateStream", () => {
       );
 
       expect(storage.messages.delete).not.toHaveBeenCalled();
+    });
+
+    it("keeps the old reply and drops the shell of a round stopped before its first token", async () => {
+      const { storage, events } = await run(
+        {
+          id: "asst-old",
+          role: "assistant",
+          content: [{ type: "text", text: "old" }],
+        },
+        [
+          {
+            isEnd: true,
+            responseMessage: {
+              role: "assistant",
+              content: "",
+              status: { type: "incomplete", reason: "cancelled" },
+            },
+          },
+        ]
+      );
+
+      const deletedIds = (
+        storage.messages.delete as ReturnType<typeof vi.fn>
+      ).mock.calls.map((c: unknown[]) => c[0]);
+      expect(deletedIds).toEqual([NEW_ID]);
+      expect(events.some((e) => e.type === "message-incomplete")).toBe(false);
+    });
+
+    it("retires the old reply when a round is stopped after its first token", async () => {
+      const { storage } = await run(
+        {
+          id: "asst-old",
+          role: "assistant",
+          content: [{ type: "text", text: "old" }],
+        },
+        [
+          { role: "assistant", content: [{ type: "text", text: "par" }] },
+          {
+            isEnd: true,
+            responseMessage: {
+              role: "assistant",
+              content: "",
+              status: { type: "incomplete", reason: "cancelled" },
+            },
+          },
+        ]
+      );
+
+      expect(storage.messages.delete).toHaveBeenCalledWith("asst-old");
+      expect(storage.messages.delete).not.toHaveBeenCalledWith(NEW_ID);
+    });
+
+    it("finishes the round when deleting the old reply fails", async () => {
+      const { events } = await run(
+        {
+          id: "asst-old",
+          role: "assistant",
+          content: [{ type: "text", text: "old" }],
+        },
+        [
+          { role: "assistant", content: [{ type: "text", text: "fr" }] },
+          ...freshReply(),
+        ],
+        (storage) => {
+          (
+            storage.messages.delete as ReturnType<typeof vi.fn>
+          ).mockRejectedValueOnce(new Error("down"));
+        }
+      );
+
+      expect(events.map((e) => e.type)).toEqual([
+        "message-start",
+        "message-end",
+      ]);
+    });
+
+    it("moves only the kept versions' attachments", async () => {
+      const imageCall = (ref: string) => ({
+        type: "tool-call" as const,
+        toolCallId: ref,
+        toolName: "generate_image",
+        args: {},
+        result: JSON.stringify({ data: { ref } }),
+      });
+      const { storage } = await run({
+        id: "asst-old",
+        role: "assistant",
+        content: [imageCall("img-errored")],
+        status: {
+          type: "incomplete",
+          reason: "error",
+          error: { code: "network", message: "x" },
+        },
+        metadata: {
+          custom: {
+            replyVersions: {
+              index: 1,
+              others: [{ content: [imageCall("img-kept")] }],
+            },
+          },
+        },
+      });
+
+      expect(storage.attachments.updateManyByIds).toHaveBeenCalledWith(
+        ["img-kept"],
+        { messageId: NEW_ID }
+      );
     });
 
     it("re-homes a kept version's generated image onto the new reply", async () => {

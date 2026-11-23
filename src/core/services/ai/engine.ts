@@ -40,7 +40,10 @@ import { allowAlwaysToken, isAllowAlwaysListed } from "../tools/allow-always";
 import { compactThread, resolveCompactionOptions } from "./compaction";
 import { loadPendingToolCall, readToolCall, resumeChat } from "./tool-call";
 import {
+  type ReplyVersionsCustom,
   collectReplyVersionRefIds,
+  findReplacedReply,
+  isArchivableReply,
   stampReplyVersions,
   versionsForRegenerate,
 } from "./reply-versions";
@@ -153,6 +156,31 @@ function entityMetaOf(
     entityTitle: actionArgs?.entityTitle,
     ...(source ? { source } : {}),
   };
+}
+
+/** Storage id of the reply an event belongs to, when the event carries one. */
+function newReplyIdOf(event: ChatEvent): string | undefined {
+  switch (event.type) {
+    case "message-start":
+    case "message-end":
+    case "tool-call-pending":
+      return event.messageId;
+    case "message-incomplete":
+      return event.message.id;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Whether an event is the empty shell a provider yields when the round is
+ * stopped before its first token — stored by `processStream`, yet with
+ * nothing in it worth replacing a reply with.
+ */
+function isStoppedShell(event: ChatEvent): boolean {
+  if (event.type !== "message-incomplete") return false;
+  const status = event.message.status as { reason?: string } | undefined;
+  return status?.reason === "cancelled" && !isArchivableReply(event.message);
 }
 
 export class AIEngine {
@@ -786,7 +814,8 @@ export class AIEngine {
    * (`metadata.custom.replyVersions`, see `reply-versions.ts`). It stays in
    * storage until the new reply's message exists, then hands its image
    * attachments over and is deleted — so a round that dies before
-   * producing anything leaves the old reply where it was.
+   * producing anything, or is stopped before its first token, leaves the
+   * old reply where it was.
    */
   async *regenerateStream(
     input: RegenerateStreamInput
@@ -860,16 +889,11 @@ export class AIEngine {
     const kept = stored.slice(0, userIdx + 1);
     const keptIds = new Set(kept.map((m) => m.id));
     const tail = stored.slice(userIdx + 1);
-    // The turn's own reply: the first assistant message after the user
-    // message, before the next user turn. Its versions carry over.
-    let replaced: ThreadMessageLike | undefined;
-    for (const m of tail) {
-      if (m.role === "user" && !compactionMetaOf(m)) break;
-      if (m.role === "assistant") {
-        replaced = m.id ? m : undefined;
-        break;
-      }
-    }
+    // The turn's own reply, whose versions carry over. The UI picks the
+    // same row through the same helper, so both keep it until the new
+    // reply exists.
+    const turnReply = findReplacedReply(stored, userIdx);
+    const replaced = turnReply?.id ? turnReply : undefined;
     const keptSummaries: ThreadMessageLike[] = [];
     for (const m of tail) {
       const meta = compactionMetaOf(m);
@@ -965,8 +989,8 @@ export class AIEngine {
       }
     );
 
-    const handedOff = replaced
-      ? this.retireReplacedReply(stream, replaced)
+    const handedOff = replaced?.id
+      ? this.retireReplacedReply(stream, replaced.id, versions)
       : stream;
 
     yield* this.runChatStream(handedOff, toolCtx, {
@@ -1234,44 +1258,58 @@ export class AIEngine {
    * first event carrying its id. The new message already holds the old
    * reply as a version, so from then on the old row is a duplicate; until
    * then it is the only copy, and a round that ends with nothing stored
-   * (stopped before the first token) leaves it in place.
+   * leaves it in place.
    *
-   * Before the delete, the attachments the kept versions point at move to
-   * the new message: the delete cascades to whatever the old message owns,
-   * and a generated image would otherwise vanish from its version.
+   * A round stopped before its first token still stores something: the
+   * provider's empty "stopped" shell. Keeping that shell as the active
+   * reply would push the real answer behind an arrow, and the UI — which
+   * stops reading at Stop and never sees the shell — puts the old reply
+   * back on screen. So the shell is deleted instead, its event is not
+   * passed on, and storage ends where the screen does: on the old reply.
+   *
+   * The hand-off runs beside the stream rather than ahead of the event, so
+   * the first token is not held up by two storage writes, and is awaited
+   * before the generator finishes — on a Stop too, since `finally` runs on
+   * `return()`.
    */
   private async *retireReplacedReply(
     stream: AsyncGenerator<ChatEvent>,
-    replaced: ThreadMessageLike
+    replacedId: string,
+    versions: ReplyVersionsCustom | undefined
   ): AsyncGenerator<ChatEvent> {
-    const replacedId = replaced.id;
-    let retired = !replacedId;
-    for await (const event of stream) {
-      if (!retired && replacedId) {
-        const newId =
-          event.type === "message-start" ||
-          event.type === "message-end" ||
-          event.type === "tool-call-pending"
-            ? event.messageId
-            : event.type === "message-incomplete"
-              ? event.message.id
-              : undefined;
-        if (newId && newId !== replacedId) {
-          retired = true;
-          await this.handOffReply(replaced, replacedId, newId);
+    let handOff: Promise<void> | undefined;
+    try {
+      for await (const event of stream) {
+        if (!handOff) {
+          const newId = newReplyIdOf(event);
+          if (newId && newId !== replacedId) {
+            if (isStoppedShell(event)) {
+              handOff = this.dropStoppedShell(newId);
+              continue;
+            }
+            handOff = this.handOffReply(replacedId, newId, versions);
+          }
         }
+        yield event;
       }
-      yield event;
+    } finally {
+      await handOff;
     }
   }
 
-  /** Re-home the versions' attachments onto `newId`, then delete the old reply. */
+  /**
+   * Re-home the kept versions' attachments onto `newId`, then delete the
+   * old reply. Never rejects: it runs beside a live stream, and a storage
+   * failure here must not end a round that is producing its answer.
+   */
   private async handOffReply(
-    replaced: ThreadMessageLike,
     replacedId: string,
-    newId: string
+    newId: string,
+    versions: ReplyVersionsCustom | undefined
   ): Promise<void> {
-    const refIds = collectReplyVersionRefIds(replaced);
+    // Only the kept versions' files move. A dropped version (errored,
+    // empty) takes its own with it through the delete's cascade.
+    const refIds = versions ? collectReplyVersionRefIds(versions.others) : [];
     if (refIds.length > 0) {
       try {
         await this.deps.storage.attachments.updateManyByIds(refIds, {
@@ -1286,7 +1324,22 @@ export class AIEngine {
         );
       }
     }
-    await this.deps.storage.messages.delete(replacedId);
+    try {
+      await this.deps.storage.messages.delete(replacedId);
+    } catch (e) {
+      // The old row stays as a duplicate of the version the new reply
+      // carries — untidy, but the answer being streamed is intact.
+      logger.warn(`[regenerate] failed to delete replaced ${replacedId}`, e);
+    }
+  }
+
+  /** Delete the empty shell of a round stopped before its first token. */
+  private async dropStoppedShell(shellId: string): Promise<void> {
+    try {
+      await this.deps.storage.messages.delete(shellId);
+    } catch (e) {
+      logger.warn(`[regenerate] failed to delete stopped shell ${shellId}`, e);
+    }
   }
 
   /**

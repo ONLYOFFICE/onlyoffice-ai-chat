@@ -1,13 +1,16 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import { describe, expect, it } from "vitest";
 import {
+  carryReplyVersions,
   collectReplyVersionRefIds,
+  findReplacedReply,
   getReplyVersionPosition,
   getReplyVersions,
   isArchivableReply,
   selectReplyVersion,
   versionsForRegenerate,
   withReplyVersions,
+  withoutReplyVersions,
 } from "../reply-versions";
 
 const text = (t: string) => [{ type: "text" as const, text: t }];
@@ -200,9 +203,67 @@ describe("reply versions", () => {
         ],
       }
     );
-    expect(collectReplyVersionRefIds(message).sort()).toEqual([
+    const kept = getReplyVersions(message)?.versions ?? [];
+    expect(collectReplyVersionRefIds(kept).sort()).toEqual([
       "r-old",
       "r-shown",
     ]);
+  });
+
+  describe("findReplacedReply", () => {
+    const user = { id: "u1", role: "user", content: text("q") } as const;
+    const summary = {
+      id: "s1",
+      role: "user",
+      content: text("summary"),
+      metadata: { custom: { compaction: { coversUntil: "u0" } } },
+    } as ThreadMessageLike;
+
+    it("finds the turn's reply past a summary and stops at the next turn", () => {
+      const next = { id: "u2", role: "user", content: text("q2") } as const;
+      expect(
+        findReplacedReply([user, summary, reply("a"), next, reply("b")], 0)?.id
+      ).toBe("a1");
+    });
+
+    it("finds nothing in a turn stored as several rows", () => {
+      expect(
+        findReplacedReply([user, reply("hop"), reply("final")], 0)
+      ).toBeUndefined();
+      expect(findReplacedReply([user], 0)).toBeUndefined();
+    });
+  });
+
+  it("drops an errored version the user stepped away from", () => {
+    const erroredShown = withReplyVersions(
+      reply("", { status: { type: "incomplete", reason: "error" } }),
+      { index: 1, others: [{ content: text("a") }] }
+    );
+    const steppedAway = selectReplyVersion(erroredShown, 0);
+    expect(versionsForRegenerate(steppedAway)).toEqual({
+      index: 1,
+      others: [{ content: text("a") }],
+    });
+  });
+
+  describe("delta transport", () => {
+    it("takes the bookkeeping off and leaves a plain reply as it is", () => {
+      const plain = reply("x");
+      expect(withoutReplyVersions(plain)).toBe(plain);
+      const stripped = withoutReplyVersions(threeVersions());
+      expect(getReplyVersions(stripped)).toBeNull();
+      expect(stripped.content).toEqual(text("b"));
+    });
+
+    it("carries the bookkeeping over only onto the same reply", () => {
+      const shown = threeVersions();
+      const delta = reply("b+");
+      expect(getReplyVersionPosition(carryReplyVersions(shown, delta))).toEqual(
+        { index: 1, total: 3 }
+      );
+      const other = reply("b+", { id: "a2" });
+      expect(carryReplyVersions(shown, other)).toBe(other);
+      expect(carryReplyVersions(undefined, delta)).toBe(delta);
+    });
   });
 });

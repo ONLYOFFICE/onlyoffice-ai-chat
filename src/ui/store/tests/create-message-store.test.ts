@@ -595,6 +595,38 @@ describe("selectReplyVersion", () => {
     ]);
   });
 
+  it("does nothing for a reply later turns follow", async () => {
+    const { store, updateMessage } = setup();
+    store.setState((s) => ({
+      messages: [...s.messages, makeMsg("user", "next")],
+    }));
+    await store.getState().selectReplyVersion("a1", 0);
+    expect(updateMessage).not.toHaveBeenCalled();
+    expect(store.getState().messages[1].content).toEqual([
+      { type: "text", text: "new" },
+    ]);
+  });
+
+  it("settles once the pending switch is stored", async () => {
+    let finish: () => void = () => undefined;
+    const updateMessage = vi.fn(
+      () => new Promise<void>((resolve) => (finish = resolve))
+    );
+    const { store } = setup(updateMessage);
+    void store.getState().selectReplyVersion("a1", 0);
+    let settled = false;
+    const settling = store
+      .getState()
+      .settleReplyVersionWrites()
+      .then(() => (settled = true));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    finish();
+    await settling;
+    expect(settled).toBe(true);
+  });
+
   it("puts the previous version back and reports when the write fails", async () => {
     const { store, ctx } = setup(vi.fn().mockRejectedValue(new Error("down")));
     await store.getState().selectReplyVersion("a1", 0);

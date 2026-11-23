@@ -111,6 +111,7 @@ const stores = vi.hoisted(() => ({
     reconcileMessage: (() => undefined) as (id: string, m: unknown) => void,
     updateLastMessage: (() => undefined) as (m: unknown) => void,
     truncateMessagesAfter: (() => undefined) as (i: number) => void,
+    settleReplyVersionWrites: (async () => undefined) as () => Promise<void>,
     fetchPrevMessages: (async () => undefined) as (id: string) => Promise<void>,
     claimThreadId: (() => undefined) as (id: string) => void,
   },

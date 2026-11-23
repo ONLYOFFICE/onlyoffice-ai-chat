@@ -65,6 +65,7 @@ const stores = {
     reconcileMessage: vi.fn(),
     updateLastMessage: vi.fn(),
     truncateMessagesAfter: vi.fn(),
+    settleReplyVersionWrites: vi.fn().mockResolvedValue(undefined),
     fetchPrevMessages: vi.fn().mockResolvedValue(undefined),
     claimThreadId: vi.fn(),
     _currentThreadId: "" as string | null,
@@ -506,6 +507,52 @@ describe("useMessages.onNew", () => {
     expect(callbacksManager.emit).not.toHaveBeenCalledWith(
       "onStreamEnd",
       expect.any(Object)
+    );
+  });
+
+  it("keeps a reply's versions on a Stop stamped after a delta", async () => {
+    stores.profilesState.chatProfile = profile;
+    const versions = {
+      replyVersions: { index: 1, others: [{ content: "old" }] },
+    };
+    async function* stream() {
+      yield {
+        type: "message-start",
+        message: {
+          id: "m1",
+          role: "assistant",
+          content: "par",
+          metadata: { custom: versions },
+        },
+        messageId: "m1",
+      };
+      // Deltas travel without the versions (see `withoutReplyVersions`).
+      yield {
+        type: "message-delta",
+        message: { id: "m1", role: "assistant", content: "partial" },
+        messageId: "m1",
+      };
+      stores.messageState._abortController?.abort();
+      stores.messageState._abortController = undefined;
+      yield {
+        type: "message-delta",
+        message: { id: "m1", role: "assistant", content: "partial more" },
+        messageId: "m1",
+      };
+    }
+    apiAi.sendWithStream.mockReturnValue(stream());
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hello" }],
+      } as never);
+    });
+    expect(stores.messageState.updateLastMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        content: "partial",
+        status: { type: "incomplete", reason: "cancelled" },
+        metadata: { custom: versions },
+      })
     );
   });
 

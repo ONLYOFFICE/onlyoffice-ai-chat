@@ -559,9 +559,20 @@ const getAttachmentTitle = (message?: ThreadMessageLike): string => {
 };
 
 /**
+ * Where the shown version of a reply sits, when the picker may step
+ * through them: only on the thread's last message — the turns after an
+ * older reply answered the version it shows, and the linear thread has
+ * nowhere to move them.
+ */
+const getPickableVersionPosition = (
+  message: Parameters<typeof getReplyVersionPosition>[0] & { isLast?: boolean }
+) => (message.isLast ? getReplyVersionPosition(message) : null);
+
+/**
  * `‹ 2/3 ›` — steps through the versions Regenerate kept of this reply.
- * Renders nothing for a reply with a single version. The arrows point the
- * reading direction, so they swap sides with it in RTL.
+ * Renders nothing for a reply with a single version or one that is not
+ * the thread's last message. The arrows point the reading direction, so
+ * they swap sides with it in RTL.
  */
 const ReplyVersionPicker = () => {
   const { IconButton, TooltipIconButton } = useComponents();
@@ -569,7 +580,7 @@ const ReplyVersionPicker = () => {
   const { useMessageStore } = useStores();
   const selectVersion = useMessageStore((s) => s.selectReplyVersion);
   const message = useAuiState((s) => s.message);
-  const position = getReplyVersionPosition(message);
+  const position = getPickableVersionPosition(message);
 
   if (!position || !message.id) return null;
   const { index, total } = position;
@@ -631,15 +642,12 @@ const AssistantActionBar = () => {
   if (message.status?.type === "incomplete" && message.status?.error) {
     // An errored regeneration still carries the versions it replaced —
     // without the picker they would be out of reach until a Retry works.
-    if (!getReplyVersionPosition(message)) return null;
+    if (!getPickableVersionPosition(message)) return null;
     return (
       <ActionBarPrimitive.Root
         hidden={isStreamRunning}
         data-testid="assistant-message-actions"
-        className={cn(
-          "col-span-2 col-start-2 row-start-2 mt-[4px] flex h-fit items-center self-start gap-[var(--chat-assistant-message-actions-gap,2px)]",
-          !message.isLast && HIDDEN_UNTIL_HOVER_CLASS
-        )}
+        className="col-span-2 col-start-2 row-start-2 mt-[4px] flex h-fit items-center self-start gap-[var(--chat-assistant-message-actions-gap,2px)]"
       >
         <ReplyVersionPicker />
       </ActionBarPrimitive.Root>

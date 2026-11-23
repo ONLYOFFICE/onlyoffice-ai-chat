@@ -6,7 +6,10 @@ import {
   buildImageRefBlock,
 } from "../../core/actions/attachment-resolution";
 import { toChatError } from "../../core/services";
-import { isCompactionMessage } from "../../core/actions/compaction/history";
+import {
+  carryReplyVersions,
+  findReplacedReply,
+} from "../../core/services/ai/reply-versions";
 import type { ChatErrorPayload, ChatEvent } from "../../core/services";
 import type {
   ContextRoomRef,
@@ -818,8 +821,19 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           // as the engine streams it back, before the chunk is rendered.
           await maybeFireWatch(chunk);
 
-          const display = await applyMiddlewareDisplay(chunk, !isTerminal);
+          let display = await applyMiddlewareDisplay(chunk, !isTerminal);
           if (!display) continue;
+          // Deltas arrive without a regenerated reply's earlier versions;
+          // keep the ones already on screen so a Stop stamped on a delta
+          // leaves the picker in place. A resume round's first event is a
+          // delta, so the store's copy stands in until one is displayed.
+          if (event.type === "message-delta") {
+            const shownList = useMessageStore.getState().messages;
+            display = carryReplyVersions(
+              lastDisplayedMessage ?? shownList[shownList.length - 1],
+              display
+            );
+          }
           lastDisplayedMessage = display;
 
           if (!assistantPlaceholderAdded) {
@@ -1341,6 +1355,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     await Promise.all([
       useServersStore.getState().ensureServers(),
       useProfilesStore.getState().ensureReasoningLevel(),
+      // A reply version picked just before this send must reach storage
+      // before the engine reads the history the new turn answers.
+      useMessageStore.getState().settleReplyVersionWrites(),
     ]);
     const freshTools = await useServersStore.getState().getUserTools();
     const { extendedThinking: isReasoning, reasoningLevel: depth } =
@@ -1656,17 +1673,11 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       const parent = parentIndex >= 0 ? msgs[parentIndex] : undefined;
       if (!parent || parent.role !== "user") return;
 
-      // The reply being replaced. The engine keeps it in storage until the
-      // new reply exists, so a round that produces nothing (stopped before
-      // the first token, transport failure) must put it back on screen too.
-      let replaced: ThreadMessageLike | undefined;
-      for (const m of msgs.slice(parentIndex + 1)) {
-        if (m.role === "user" && !isCompactionMessage(m)) break;
-        if (m.role === "assistant") {
-          replaced = m;
-          break;
-        }
-      }
+      // The reply being replaced — the same row the engine picks. The engine
+      // keeps it in storage until the new reply exists, so a round that
+      // produces nothing (stopped before the first token, transport
+      // failure) must put it back on screen too.
+      const replaced = findReplacedReply(msgs, parentIndex);
       // Read before the awaits below, as on the send path: a thread opened
       // while the servers and the depth are read orphans this round.
       const streamEpoch = state._streamEpoch;
@@ -1710,6 +1721,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         await Promise.all([
           useServersStore.getState().ensureServers(),
           useProfilesStore.getState().ensureReasoningLevel(),
+          // The engine versions the reply it reads from storage, so a
+          // version picked just before must be stored first.
+          useMessageStore.getState().settleReplyVersionWrites(),
         ]);
         const tools = await useServersStore.getState().getUserTools();
         const { extendedThinking, reasoningLevel } =

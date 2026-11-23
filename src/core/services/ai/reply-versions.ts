@@ -1,6 +1,7 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { collectRefIds } from "../../actions/attachment-resolution";
+import { isCompactionMessage } from "../../actions/compaction/history";
 
 /**
  * Key under `metadata.custom` that carries an assistant reply's earlier
@@ -128,15 +129,45 @@ export function getReplyVersions(
 }
 
 /**
+ * The reply Regenerate replaces in the turn of the user message at
+ * `userIdx`: the turn's only message, compaction summaries aside. A turn
+ * stored as several rows (tool hops as separate messages, as older threads
+ * keep them) yields nothing — a version built from one of its rows would
+ * show a tool call without the answer it led to — and is re-rolled without
+ * versions. The engine and the UI both call this, so they agree on which
+ * row stays until the new reply exists.
+ *
+ * @param messages - The thread, oldest first, as stored or as shown.
+ * @param userIdx - Position of the user message being re-rolled.
+ * @returns The replaced reply, or `undefined` when there is none to version.
+ */
+export function findReplacedReply(
+  messages: readonly ThreadMessageLike[],
+  userIdx: number
+): ThreadMessageLike | undefined {
+  let reply: ThreadMessageLike | undefined;
+  for (let i = userIdx + 1; i < messages.length; i++) {
+    const m = messages[i];
+    if (isCompactionMessage(m)) continue;
+    if (m.role === "user") break;
+    if (reply || m.role !== "assistant") return undefined;
+    reply = m;
+  }
+  return reply;
+}
+
+/**
  * Whether a reply is worth keeping as a version when Regenerate replaces
  * it. An errored reply is what Retry exists to throw away, an empty one
  * (stopped before the first token) has nothing to show, and one paused on
  * an unresolved tool call would come back with a call that never
  * resolves — none of them earns an arrow.
  *
- * @param message - The reply about to be replaced.
+ * @param message - The reply about to be replaced, or one of its versions.
  */
-export function isArchivableReply(message: ThreadMessageLike): boolean {
+export function isArchivableReply(
+  message: Pick<ThreadMessageLike, "content" | "status">
+): boolean {
   const status = message.status as
     | { type?: string; reason?: string }
     | undefined;
@@ -160,9 +191,11 @@ export function isArchivableReply(message: ThreadMessageLike): boolean {
 
 /**
  * The bookkeeping a regenerated reply starts with: every version of the
- * reply it replaces — the replaced one included when
- * {@link isArchivableReply} allows — with the new reply appended as the
- * newest and active version.
+ * reply it replaces that {@link isArchivableReply} allows, with the new
+ * reply appended as the newest and active version. Every version is
+ * checked, not only the one shown: an errored regeneration the user
+ * stepped away from sits among the others by then, and would otherwise
+ * outlive the Retry meant to throw it away.
  *
  * @param replaced - The reply Regenerate is about to replace, if any.
  * @returns The value for `metadata.custom.replyVersions`, or `undefined`
@@ -173,9 +206,8 @@ export function versionsForRegenerate(
 ): ReplyVersionsCustom | undefined {
   if (!replaced) return undefined;
   const view = getReplyVersions(replaced);
-  const others = view ? [...view.versions] : [toVersion(replaced)];
-  const activeIndex = view ? view.index : 0;
-  if (!isArchivableReply(replaced)) others.splice(activeIndex, 1);
+  const all = view ? view.versions : [toVersion(replaced)];
+  const others = all.filter(isArchivableReply);
   if (others.length === 0) return undefined;
   return { index: others.length, others };
 }
@@ -197,6 +229,58 @@ export function withReplyVersions(
     metadata: {
       ...message.metadata,
       custom: { ...message.metadata?.custom, [REPLY_VERSIONS_KEY]: versions },
+    },
+  };
+}
+
+/**
+ * The message without its version bookkeeping. `processStream` sends
+ * `message-delta` events through this: each delta carries the whole
+ * message, and the earlier versions riding along would multiply a
+ * transport's traffic by the number of chunks while the picker, hidden
+ * during a round, has no use for them. Storage writes and the terminal
+ * event keep the bookkeeping.
+ *
+ * @param message - Any message.
+ * @returns The message minus `metadata.custom.replyVersions`, or the same
+ *   object when it carries none.
+ */
+export function withoutReplyVersions(
+  message: ThreadMessageLike
+): ThreadMessageLike {
+  const custom = message.metadata?.custom;
+  if (!custom || !(REPLY_VERSIONS_KEY in custom)) return message;
+  const { [REPLY_VERSIONS_KEY]: dropped, ...rest } = custom;
+  void dropped;
+  return { ...message, metadata: { ...message.metadata, custom: rest } };
+}
+
+/**
+ * Put back the bookkeeping {@link withoutReplyVersions} took off a delta,
+ * from the copy of the same message already on screen. Without it, a round
+ * stopped mid-stream would be stamped "Stopped" on a delta and lose its
+ * picker until a reload.
+ *
+ * @param shown - The message currently shown for this reply, if any.
+ * @param next - The incoming snapshot of the same reply.
+ * @returns `next` with `shown`'s bookkeeping, or `next` itself when the ids
+ *   differ, `shown` has none, or `next` already carries its own.
+ */
+export function carryReplyVersions(
+  shown: ThreadMessageLike | null | undefined,
+  next: ThreadMessageLike
+): ThreadMessageLike {
+  if (!shown || shown.id === undefined || shown.id !== next.id) return next;
+  const versions = shown.metadata?.custom?.[REPLY_VERSIONS_KEY];
+  if (versions === undefined) return next;
+  if (next.metadata?.custom && REPLY_VERSIONS_KEY in next.metadata.custom) {
+    return next;
+  }
+  return {
+    ...next,
+    metadata: {
+      ...next.metadata,
+      custom: { ...next.metadata?.custom, [REPLY_VERSIONS_KEY]: versions },
     },
   };
 }
@@ -260,19 +344,20 @@ export function selectReplyVersion(
 }
 
 /**
- * Attachment ids the reply's versions point at: file / image refs, MCP
- * image blocks inside tool results, and the `{ data: { ref } }` envelope a
+ * Attachment ids the given versions point at: file / image refs, MCP image
+ * blocks inside tool results, and the `{ data: { ref } }` envelope a
  * generated image is persisted as. Regenerate re-homes these onto the new
  * reply before deleting the old one, whose delete would otherwise cascade
- * them away and leave the kept versions with broken images.
+ * them away and leave the kept versions with broken images. Pass only the
+ * versions kept ({@link versionsForRegenerate}): a dropped version's files
+ * should go with the old row, not linger on the new one with nothing
+ * pointing at them.
  *
- * @param message - The reply about to be replaced.
+ * @param versions - The versions the new reply keeps.
  */
 export function collectReplyVersionRefIds(
-  message: ThreadMessageLike
+  versions: readonly ReplyVersion[]
 ): string[] {
-  const view = getReplyVersions(message);
-  const versions = view ? view.versions : [toVersion(message)];
   const asMessages = versions.map(
     (v) => ({ role: "assistant", content: v.content }) as ThreadMessageLike
   );
