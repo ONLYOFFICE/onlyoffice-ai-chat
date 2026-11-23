@@ -34,7 +34,11 @@ The prefixes in use, by frequency over the last 400 commits:
 | `perf:` | 1 | performance |
 | `build:` | 1 | build config |
 
-Scopes (`feat(chat):`) are not used — the bare prefix only.
+Scopes are optional. About a quarter of recent subjects carry one, named
+after the UI area or subsystem: `composer` by far the most, then
+`engine`, `messages`, `chat`, `core`, a provider (`openai`, `anthropic`),
+`compaction`. Use one when the change sits in a single such area; the bare
+prefix otherwise.
 
 **A caveat when you read `git log`:** a run of about ten commits starting
 2026-08-14 dropped the prefix and used a bare capitalized imperative
@@ -93,7 +97,8 @@ history is intentionally non-linear — don't rewrite it.
 
 ## Before committing
 
-There is no CI and no pre-commit hook — nothing runs automatically:
+There is no pre-commit hook, and CI only tags and publishes releases (see
+the `release` skill) — no tests or lint run automatically:
 
 ```
 npm run typecheck && npm run lint && npm run test:run

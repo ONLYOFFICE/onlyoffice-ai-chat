@@ -5,10 +5,11 @@ description: Add, rename, or remove anything in the library's exported surface. 
 
 # Changing the public API
 
-Nothing verifies this surface automatically. There is **no CI** (no
-`.github/workflows/`), no pre-commit hook, and since the sample apps were
-removed there is no integration consumer either — so a broken export
-first shows up in someone else's build.
+Nothing verifies this surface automatically. There is no pre-commit hook,
+the only CI (`.github/workflows/`) builds and publishes a release without
+looking at what it exports, and since the sample apps were removed there
+is no integration consumer either — so a broken export first shows up in
+someone else's build.
 
 ## The four places that must agree
 

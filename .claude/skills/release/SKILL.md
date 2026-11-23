@@ -56,7 +56,8 @@ Never write a commit whose subject is *about* the bump ("Bump version to
 X") — the version is a marker on a real change, not a change itself. See
 the `git-workflow` skill for the prefix set.
 
-The repo has **no git tags**; don't create one unless asked.
+Don't create a git tag by hand: `create-tag.yml` tags `v<version>` itself
+when the change reaches `master` (see Publishing).
 
 ## Verify before cutting
 
@@ -90,5 +91,26 @@ it; they are not gitignored.
 ## Publishing
 
 `files` limits the package to `dist`, `README.md`, `LICENSE`,
-`CHANGELOG.md`. Publishing to npm is not scripted here — don't run
-`npm publish` unless explicitly asked.
+`CHANGELOG.md`.
+
+Publishing is automatic, through the GitHub workflows:
+
+1. A push to `master` that changes anything besides Markdown, `LICENSE`,
+   `.gitignore` or `.github/` runs `create-tag.yml`, which tags
+   `v<version>` with the version of the **first** `## x.y.z` heading in
+   `CHANGELOG.md`.
+2. The tag runs `release.yml`: `npm ci`, `npm run build`,
+   `npm publish --provenance --access public`, and a GitHub release whose
+   body is that CHANGELOG section.
+
+Consequences:
+
+- Merging a new version at the top of `CHANGELOG.md` into `master` **is**
+  the release — run the checks above before the merge, since neither
+  workflow runs tests or lint.
+- A code change merged while the top version is already tagged fails the
+  tag job, and nothing is published.
+- `npm ci` fails the release when `package-lock.json` is out of step with
+  `package.json`.
+
+Never run `npm publish` by hand unless explicitly asked.

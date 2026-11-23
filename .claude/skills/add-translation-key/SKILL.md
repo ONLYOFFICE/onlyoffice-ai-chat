@@ -1,15 +1,16 @@
 ---
 name: add-translation-key
-description: Add, rename, or remove a UI translation key. All 41 locale files must stay in lockstep and the TranslationKey type is generated from en.json — nothing enforces either mechanically. Load whenever a user-visible string changes.
+description: Add, rename, or remove a UI translation key. All 41 locale files must stay in lockstep and the TranslationKey type is generated from en.json — only a test you have to run checks either. Load whenever a user-visible string changes.
 ---
 
 # Translation keys
 
 ## The invariant
 
-`src/translations/` holds **41 locale files with 136 keys each, currently
-in perfect lockstep** — no locale has a missing or extra key. No test,
-lint rule, or CI check enforces this. Keep it true by hand.
+`src/translations/` holds **41 locale files with exactly the same keys**.
+`src/tests/translations-parity.test.ts` checks it — and only when someone
+runs `npm run test:run`; no hook or CI job does (see
+`.claude/rules/source-checks.md` for what it catches).
 
 `en.json` is the source of truth: `TranslationKey` and `Translations` in
 `src/ui/providers/LocalesProvider/generated-types.ts` are generated from
@@ -41,26 +42,20 @@ shows up as an untranslated UI.
 
 Do it across all 41 files in the same change, regenerate, then
 `npm run typecheck` — the generated union turns every stale `t("OldKey")`
-call site into a compile error, which is the only automated safety net
-you get here.
+call site into a compile error.
 
 ## Checking parity
 
 Before committing any translation change:
 
 ```
-python3 - <<'PY'
-import json,glob,os
-en=json.load(open('src/translations/en.json'))
-for f in sorted(glob.glob('src/translations/*.json')):
-    d=json.load(open(f))
-    miss,extra=set(en)-set(d),set(d)-set(en)
-    if miss or extra:
-        print(os.path.basename(f),'missing',sorted(miss),'extra',sorted(extra))
-PY
+npx vitest run src/tests/translations-parity.test.ts
 ```
 
-Silence means all 41 are in lockstep.
+It fails on a missing or extra key in any locale, a key declared twice in
+one file (which `JSON.parse` would silently collapse — the usual result of
+two branches adding the same key), an empty value, and a `TranslationKey`
+union that was not regenerated after `en.json` changed.
 
 ## Notes
 
