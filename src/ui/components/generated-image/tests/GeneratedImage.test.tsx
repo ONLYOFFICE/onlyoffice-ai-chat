@@ -11,9 +11,12 @@ vi.mock("../../../providers/PlatformProvider", () => ({
 
 const mockDownloadImage = vi.fn();
 
-vi.mock("../../image-viewer/save-image", () => ({
+vi.mock("../../image-viewer/save-image", async (importOriginal) => ({
   imageFileName: () => "image.png",
   downloadImage: (src: string, name: string) => mockDownloadImage(src, name),
+  isSaveableImageSrc: (
+    await importOriginal<typeof import("../../image-viewer/save-image")>()
+  ).isSaveableImageSrc,
 }));
 
 vi.mock("../../icon-button", () => ({
@@ -111,6 +114,21 @@ describe("GeneratedImage", () => {
       expect(saveImage).toHaveBeenCalledWith(SRC, "image.png")
     );
     expect(mockDownloadImage).not.toHaveBeenCalled();
+  });
+
+  it("saves nothing from a source that is not a picture's", async () => {
+    // An image delta from a hostile OpenAI-compatible endpoint.
+    const saveImage = vi.fn(() => Promise.resolve());
+    const hostile = "javascript:alert(document.cookie)";
+    render(<GeneratedImage src={hostile} />);
+    fireEvent.click(screen.getByTestId("generated-image-download-button"));
+    mockFile = { saveImage };
+    const { unmount } = render(<GeneratedImage src={hostile} />);
+    fireEvent.click(screen.getAllByTestId("generated-image-download-button")[1]);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockDownloadImage).not.toHaveBeenCalled();
+    expect(saveImage).not.toHaveBeenCalled();
+    unmount();
   });
 
   it("swallows a failed host save", async () => {

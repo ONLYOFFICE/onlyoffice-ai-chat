@@ -932,7 +932,7 @@ describe("CustomServers", () => {
       // Line 473: console.error should be called
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         expect.stringContaining("Error getting tools from HTTP MCP server"),
-        expect.any(Error)
+        "Error: HTTP 404"
       );
 
       consoleErrorSpy.mockRestore();
@@ -988,7 +988,7 @@ describe("CustomServers", () => {
 
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         expect.stringContaining("Error getting tools from MCP server"),
-        expect.any(Error)
+        "Error: stdin error"
       );
 
       consoleErrorSpy.mockRestore();
@@ -2365,11 +2365,16 @@ describe("CustomServers", () => {
       "arg-secret",
       "query-secret",
       "userinfo-secret",
+      "path-secret",
+      "command-secret",
     ];
+    // Zapier-style: the secret is a path segment.
+    const SECRET_URL =
+      "https://me:userinfo-secret@mcp.example.com/api/mcp/s/path-secret/mcp?api_key=query-secret";
     const SECRET_SERVERS = {
       mcpServers: {
         remote: {
-          url: "https://me:userinfo-secret@mcp.example.com/mcp?api_key=query-secret",
+          url: SECRET_URL,
           headers: { Authorization: "Bearer header-secret" },
         },
         local: {
@@ -2377,8 +2382,15 @@ describe("CustomServers", () => {
           args: ["mcp-x", "--api-key", "arg-secret"],
           env: { MCP_TOKEN: "env-secret" },
         },
+        // The whole command line pasted into `command`.
+        inline: { command: "/usr/local/bin/mcp-y --token command-secret" },
       },
     };
+    // What a browser's fetch rejects a URL with userinfo with.
+    const credentialsError = () =>
+      new TypeError(
+        `Failed to execute 'fetch' on 'Window': Request cannot be constructed from a URL that includes credentials: ${SECRET_URL}`
+      );
 
     let printed: unknown[][];
 
@@ -2395,13 +2407,21 @@ describe("CustomServers", () => {
       vi.restoreAllMocks();
     });
 
-    const expectNoSecrets = () => {
-      const output = JSON.stringify(printed);
+    // `JSON.stringify` writes an Error as `{}`; the console prints its
+    // message, stack and cause, so the check must see them too.
+    const serialize = (value: unknown) =>
+      JSON.stringify(value, (_key, v: unknown) =>
+        v instanceof Error
+          ? { name: v.name, message: v.message, stack: v.stack, cause: v.cause }
+          : v
+      );
+
+    const expectNoSecrets = (output = serialize(printed)) => {
       for (const secret of SECRETS) expect(output).not.toContain(secret);
     };
 
     it("never prints a credential from a server's config", async () => {
-      mockFetch.mockRejectedValue(new Error("offline"));
+      mockFetch.mockRejectedValue(credentialsError());
 
       customServers.setCustomServers(SECRET_SERVERS);
       customServers.startCustomServers();
@@ -2412,9 +2432,57 @@ describe("CustomServers", () => {
 
       expectNoSecrets();
       // Still enough to tell which server a line is about.
-      const output = JSON.stringify(printed);
-      expect(output).toContain("https://mcp.example.com/mcp");
+      const output = serialize(printed);
+      expect(output).toContain("https://mcp.example.com/…");
       expect(output).toContain("MCP_TOKEN");
+      expect(output).toContain('"command":"mcp-y"');
+      // The fetch failure itself is reported, cut down.
+      expect(output).toContain(
+        "includes credentials: https://mcp.example.com/…"
+      );
+    });
+
+    it("keeps a credential out of a failed tool call's error", async () => {
+      customServers.httpServers.remote = { url: SECRET_URL };
+      customServers.tools.remote = [
+        { name: "search", description: "", inputSchema: {} },
+      ];
+      mockFetch.mockRejectedValue(credentialsError());
+
+      const failure = await customServers
+        .callToolFromHttpMCP("remote", "search", {})
+        .catch((e: unknown) => e);
+
+      // The message reaches the tool result the model reads.
+      expect(failure).toBeInstanceOf(Error);
+      expectNoSecrets(serialize(failure));
+      expect((failure as Error).message).toContain("https://mcp.example.com/…");
+    });
+
+    it("passes an error the server answered a tool call with as it came", async () => {
+      customServers.httpServers.remote = { url: "https://mcp.example.com/mcp" };
+      customServers.tools.remote = [
+        { name: "search", description: "", inputSchema: {} },
+      ];
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: { get: () => "application/json" },
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: "x",
+              error: { code: -32000, message: "https://docs.example.com/a/b gone" },
+            })
+          ),
+      });
+
+      const failure = (await customServers
+        .callToolFromHttpMCP("remote", "search", {})
+        .catch((e: unknown) => e)) as Error;
+
+      expect(failure.message).toContain("https://docs.example.com/a/b gone");
     });
 
     it("never prints a credential when the host cannot create the process", () => {
