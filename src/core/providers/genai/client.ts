@@ -9,19 +9,20 @@ import type { ProviderCredentials } from "../../../shared/provider-credentials";
  * slightly different shape and normalizes a missing API key to an empty
  * string (GenAI requires a string).
  *
+ * The API version is pinned to `v1beta`: SDK 3 moved its default to `v1`,
+ * where the `*-latest` aliases and the preview models users pick are not
+ * served.
+ *
  * @param creds - Base URL and optional API key.
  * @returns A ready-to-use `GoogleGenAI` client.
  */
 export const createGenAIClient = (creds: ProviderCredentials): GoogleGenAI => {
-  const httpOptions =
-    creds.baseUrl || creds.fetch
-      ? {
-          ...(creds.baseUrl ? { baseUrl: creds.baseUrl } : {}),
-          ...(creds.fetch ? { fetch: creds.fetch } : {}),
-        }
-      : undefined;
   return new GoogleGenAI({
     apiKey: creds.apiKey ?? "",
-    httpOptions,
+    apiVersion: "v1beta",
+    httpOptions: {
+      ...(creds.baseUrl ? { baseUrl: creds.baseUrl } : {}),
+      ...(creds.fetch ? { fetch: creds.fetch } : {}),
+    },
   });
 };

@@ -199,6 +199,7 @@
   "ZoomOut": "Tālināt",
   "RotateLeft": "Pagriezt pa kreisi",
   "RotateRight": "Pagriezt pa labi",
+  "Download": "Lejupielādēt",
   "Prompts": "Uzvednes",
   "SkillSets": "Prasmju kopas",
   "KnowledgeBases": "Zināšanu bāzes",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Pārvaldīt zināšanu bāzes...",
   "ManageDataSources": "Pārvaldīt avotus...",
   "SkillSetsHint": "Asistents prasmi izvēlas pats. Izvēlieties prasmi, lai to izmantotu tieši.",
-  "Download": "Lejupielādēt",
-  "GeneratedImage": "Ģenerēts attēls",
-  "GeneratedMark": "ģenerēts"
+  "PreviousResponse": "Iepriekšējā atbilde",
+  "NextResponse": "Nākamā atbilde",
+  "KnowledgeBasesHint": "Asistents meklē atbildes pievienotajās zināšanu bāzēs.",
+  "DataSourcesHint": "Asistents strādā ar failiem pievienotajās mapēs un istabās."
 }

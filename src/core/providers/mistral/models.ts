@@ -1,3 +1,7 @@
+import type {
+  BaseModelCard,
+  FTModelCard,
+} from "@mistralai/mistralai/models/components";
 import { CapabilitiesUI } from "../../../shared/capabilities-ui";
 import type { Model } from "../../../shared/model";
 import type { ProviderCredentials } from "../../../shared/provider-credentials";
@@ -70,7 +74,11 @@ export const listModels = async (
 ): Promise<Model[]> => {
   const client = createMistralClient(creds);
   const response = await client.models.list();
-  const models = response.data ?? [];
+  // The SDK keeps a card of a type it doesn't know as an opaque
+  // `{ isUnknown: true, raw }` entry with no model fields — skip those.
+  const models = (response.data ?? []).filter(
+    (m): m is BaseModelCard | FTModelCard => !("isUnknown" in m)
+  );
 
   return models.map((m) => ({
     id: m.id ?? "",

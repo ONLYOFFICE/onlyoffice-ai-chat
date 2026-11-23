@@ -35,7 +35,7 @@ const convertUserContent = (
     }
 
     if (part.type === "file") {
-      let meta: { path?: string } = {};
+      let meta: { path?: string };
       try {
         meta = JSON.parse(part.mimeType);
       } catch {

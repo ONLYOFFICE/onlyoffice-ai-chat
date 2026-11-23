@@ -295,28 +295,11 @@ describe("AIChatWidget", () => {
     });
   });
 
-  it("passes the image viewer and attachment props into the widget config", async () => {
+  it("passes onOpenImage into the widget config", async () => {
     const onOpenImage = vi.fn();
-    const generatedImageActions = [
-      { id: "save", label: "Save to room", onClick: vi.fn() },
-    ];
-    const onDownloadGeneratedImage = vi.fn();
-    render(
-      <AIChatWidget
-        {...defaultProps}
-        onOpenImage={onOpenImage}
-        userAttachmentsPlacement="inside"
-        generatedImageActions={generatedImageActions}
-        onDownloadGeneratedImage={onDownloadGeneratedImage}
-      />
-    );
+    render(<AIChatWidget {...defaultProps} onOpenImage={onOpenImage} />);
     await vi.waitFor(() => {
-      expect(mockWidgetConfig.current).toMatchObject({
-        onOpenImage,
-        userAttachmentsPlacement: "inside",
-        generatedImageActions,
-        onDownloadGeneratedImage,
-      });
+      expect(mockWidgetConfig.current).toMatchObject({ onOpenImage });
     });
   });
 

@@ -21,15 +21,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 type FileItemProps = {
   file: TAttachmentRef | TAttachmentFile;
   withoutClose?: boolean;
-  /** Extra classes for the chip, merged over its own. */
-  className?: string;
 };
 
 const isRef = (
   file: TAttachmentRef | TAttachmentFile
 ): file is TAttachmentRef => "id" in file && "kind" in file;
 
-const FileItem = ({ file, withoutClose, className }: FileItemProps) => {
+const FileItem = ({ file, withoutClose }: FileItemProps) => {
   const { isRTL } = useI18n();
   const platform = usePlatform();
   const { useAttachmentsStore, api } = useStores();
@@ -106,7 +104,7 @@ const FileItem = ({ file, withoutClose, className }: FileItemProps) => {
     <div
       data-testid="file-item"
       data-kind={isImage ? "image" : "file"}
-      className={cn(chipClassName({ isImage, withoutClose, isRTL }), className)}
+      className={chipClassName({ isImage, withoutClose, isRTL })}
       onClick={() => {
         if (!withoutClose) return;
         if (!filePath) return;

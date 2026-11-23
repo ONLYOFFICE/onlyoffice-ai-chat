@@ -26,8 +26,7 @@ type ImageViewerRequest = {
   /** Image URL or data URL to show. */
   src: string;
   /**
-   * File name, when the chat knows one: an attachment's, or the name a
-   * generated image's card shows.
+   * File name, when the chat knows one, such as an attachment's.
    */
   title?: string;
   /**
@@ -37,10 +36,8 @@ type ImageViewerRequest = {
   withToolbar?: boolean;
   /**
    * The download the built-in toolbar would run: saving through
-   * `useSaveImage` under the file name, or, for a generated image's card,
-   * the card's own Download (`WidgetConfig.onDownloadGeneratedImage`, else a
-   * browser download). The host's download button should call this rather
-   * than `useSaveImage`.
+   * `useSaveImage` under the file name. The host's download button should
+   * call this rather than `useSaveImage`.
    */
   onDownload?: () => void;
 };

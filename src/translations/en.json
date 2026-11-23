@@ -199,6 +199,7 @@
   "ZoomOut": "Zoom out",
   "RotateLeft": "Rotate left",
   "RotateRight": "Rotate right",
+  "Download": "Download",
   "Prompts": "Prompts",
   "SkillSets": "Skill sets",
   "KnowledgeBases": "Knowledge bases",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Manage knowledge bases...",
   "ManageDataSources": "Manage sources...",
   "SkillSetsHint": "The assistant picks a skill itself. Choose one to use it explicitly.",
-  "Download": "Download",
-  "GeneratedImage": "Generated image",
-  "GeneratedMark": "generated"
+  "PreviousResponse": "Previous response",
+  "NextResponse": "Next response",
+  "KnowledgeBasesHint": "The assistant looks for answers in the connected knowledge bases.",
+  "DataSourcesHint": "The assistant works with the files in the connected folders and rooms."
 }

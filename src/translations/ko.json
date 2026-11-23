@@ -199,6 +199,7 @@
   "ZoomOut": "축소",
   "RotateLeft": "왼쪽으로 회전",
   "RotateRight": "오른쪽으로 회전",
+  "Download": "다운로드",
   "Prompts": "프롬프트",
   "SkillSets": "스킬 세트",
   "KnowledgeBases": "지식 베이스",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "지식 베이스 관리...",
   "ManageDataSources": "소스 관리...",
   "SkillSetsHint": "어시스턴트가 스킬을 직접 선택합니다. 명시적으로 사용하려면 스킬을 선택하세요.",
-  "Download": "다운로드",
-  "GeneratedImage": "생성된 이미지",
-  "GeneratedMark": "생성됨"
+  "PreviousResponse": "이전 응답",
+  "NextResponse": "다음 응답",
+  "KnowledgeBasesHint": "어시스턴트가 연결된 지식 베이스에서 답을 찾습니다.",
+  "DataSourcesHint": "어시스턴트가 연결된 폴더와 룸의 파일로 작업합니다."
 }

@@ -199,6 +199,7 @@
   "ZoomOut": "Loitonna",
   "RotateLeft": "Kierrä vasemmalle",
   "RotateRight": "Kierrä oikealle",
+  "Download": "Lataa",
   "Prompts": "Kehotteet",
   "SkillSets": "Taitokokoelmat",
   "KnowledgeBases": "Tietopankit",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Hallitse tietopankkeja...",
   "ManageDataSources": "Hallitse lähteitä...",
   "SkillSetsHint": "Avustaja valitsee taidon itse. Valitse taito käyttääksesi sitä nimenomaisesti.",
-  "Download": "Lataa",
-  "GeneratedImage": "Luotu kuva",
-  "GeneratedMark": "luotu"
+  "PreviousResponse": "Edellinen vastaus",
+  "NextResponse": "Seuraava vastaus",
+  "KnowledgeBasesHint": "Avustaja etsii vastauksia yhdistetyistä tietopankeista.",
+  "DataSourcesHint": "Avustaja työskentelee yhdistettyjen kansioiden ja huoneiden tiedostojen kanssa."
 }

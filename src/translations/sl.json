@@ -199,6 +199,7 @@
   "ZoomOut": "Pomanjšaj",
   "RotateLeft": "Zasukaj levo",
   "RotateRight": "Zasukaj desno",
+  "Download": "Prenesi",
   "Prompts": "Pozivi",
   "SkillSets": "Nabori veščin",
   "KnowledgeBases": "Baze znanja",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Upravljanje baz znanja...",
   "ManageDataSources": "Upravljanje virov...",
   "SkillSetsHint": "Pomočnik sam izbere veščino. Izberite veščino, če jo želite uporabiti izrecno.",
-  "Download": "Prenesi",
-  "GeneratedImage": "Ustvarjena slika",
-  "GeneratedMark": "ustvarjeno"
+  "PreviousResponse": "Prejšnji odgovor",
+  "NextResponse": "Naslednji odgovor",
+  "KnowledgeBasesHint": "Pomočnik išče odgovore v povezanih bazah znanja.",
+  "DataSourcesHint": "Pomočnik dela z datotekami v povezanih mapah in sobah."
 }

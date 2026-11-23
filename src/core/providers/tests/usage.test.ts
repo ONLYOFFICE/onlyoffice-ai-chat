@@ -1,12 +1,12 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import { describe, expect, it } from "vitest";
-import { toStepUsage, withStepUsage } from "../usage";
+import { readStepUsage, toStepUsage, withStepUsage } from "../usage";
 
 describe("providers/usage/toStepUsage", () => {
   it("builds a step from two known counts", () => {
     expect(toStepUsage(10, 3)).toEqual({
-      promptTokens: 10,
-      completionTokens: 3,
+      inputTokens: 10,
+      outputTokens: 3,
     });
   });
 
@@ -17,7 +17,7 @@ describe("providers/usage/toStepUsage", () => {
   });
 
   it("keeps a legitimate zero", () => {
-    expect(toStepUsage(0, 0)).toEqual({ promptTokens: 0, completionTokens: 0 });
+    expect(toStepUsage(0, 0)).toEqual({ inputTokens: 0, outputTokens: 0 });
   });
 });
 
@@ -32,10 +32,10 @@ describe("providers/usage/withStepUsage", () => {
   });
 
   it("appends a step and leaves the input untouched", () => {
-    const out = withStepUsage(base, { promptTokens: 1, completionTokens: 2 });
+    const out = withStepUsage(base, { inputTokens: 1, outputTokens: 2 });
     expect(out).not.toBe(base);
     expect(out.metadata?.steps).toEqual([
-      { usage: { promptTokens: 1, completionTokens: 2 } },
+      { usage: { inputTokens: 1, outputTokens: 2 } },
     ]);
     expect(out.content).toBe(base.content);
     expect(base.metadata).toBeUndefined();
@@ -46,16 +46,40 @@ describe("providers/usage/withStepUsage", () => {
       ...base,
       metadata: {
         custom: { contextEntityId: "e" },
-        steps: [{ usage: { promptTokens: 1, completionTokens: 1 } }],
+        steps: [{ usage: { inputTokens: 1, outputTokens: 1 } }],
       },
     } as ThreadMessageLike;
-    const out = withStepUsage(seeded, { promptTokens: 5, completionTokens: 6 });
+    const out = withStepUsage(seeded, { inputTokens: 5, outputTokens: 6 });
     expect(out.metadata).toEqual({
       custom: { contextEntityId: "e" },
       steps: [
-        { usage: { promptTokens: 1, completionTokens: 1 } },
-        { usage: { promptTokens: 5, completionTokens: 6 } },
+        { usage: { inputTokens: 1, outputTokens: 1 } },
+        { usage: { inputTokens: 5, outputTokens: 6 } },
       ],
     });
+  });
+});
+
+describe("providers/usage/readStepUsage", () => {
+  it("reads the current spelling", () => {
+    expect(readStepUsage({ inputTokens: 7, outputTokens: 2 })).toEqual({
+      inputTokens: 7,
+      outputTokens: 2,
+    });
+  });
+
+  it("reads a reply stored before assistant-ui 0.15", () => {
+    expect(readStepUsage({ promptTokens: 7, completionTokens: 2 })).toEqual({
+      inputTokens: 7,
+      outputTokens: 2,
+    });
+  });
+
+  it("returns undefined unless both counts are numbers", () => {
+    expect(readStepUsage(undefined)).toBeUndefined();
+    expect(readStepUsage({ inputTokens: 7 })).toBeUndefined();
+    expect(
+      readStepUsage({ promptTokens: "7", completionTokens: 2 })
+    ).toBeUndefined();
   });
 });

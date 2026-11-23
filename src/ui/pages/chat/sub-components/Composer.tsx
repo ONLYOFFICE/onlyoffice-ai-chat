@@ -1,4 +1,4 @@
-import { ComposerPrimitive, useComposerRuntime } from "@assistant-ui/react";
+import { ComposerPrimitive, useAui } from "@assistant-ui/react";
 import { useEffect, useRef } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
@@ -50,7 +50,7 @@ const ComposerBody = () => {
     useWidgetConfig();
   // Typing stays open under a blocking notice; only sending is held back.
   const isSendBlocked = !!composerNotice?.blocksSending;
-  const composerRuntime = useComposerRuntime();
+  const aui = useAui();
   const composerBridge = useComposerBridge();
   const rootRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -78,7 +78,7 @@ const ComposerBody = () => {
     text: string,
     caret: "start" | "end"
   ) => {
-    composerRuntime.setText(text);
+    aui.composer.setText(text);
     caretParkedByHistory.current = true;
     requestAnimationFrame(() => {
       const position = caret === "start" ? 0 : textarea.value.length;
@@ -129,7 +129,7 @@ const ComposerBody = () => {
     const applyPendingDraft = () => {
       const draft = useThreadsStore.getState().takePendingDraft();
       if (draft === null) return;
-      composerRuntime.setText(draft);
+      aui.composer.setText(draft);
       resetHistory();
       caretParkedByHistory.current = false;
       // The caret goes to the end, where the request is typed next; the
@@ -144,30 +144,30 @@ const ComposerBody = () => {
     applyPendingDraft();
     return useThreadsStore.subscribe((state, prev) => {
       if (state._draftEpoch !== prev._draftEpoch) {
-        composerRuntime.setText("");
+        aui.composer.setText("");
         resetHistory();
         caretParkedByHistory.current = false;
       }
       if (state.pendingDraft !== null) applyPendingDraft();
     });
-  }, [useThreadsStore, composerRuntime, resetHistory]);
+  }, [useThreadsStore, aui, resetHistory]);
 
   useEffect(() => {
     if (!composerBridge) return;
     const bridge = composerBridge.current;
     bridge.setText = (text: string) => {
-      composerRuntime.setText(text);
+      aui.composer.setText(text);
     };
     // Same joining rule as a saved prompt (see `applyPrompt`). The caller sits
     // outside the composer (a button above it), so focus is brought back here;
     // `setText` re-renders the textarea, hence the post-paint placement.
     bridge.insertText = (text: string) => {
-      const draft = composerRuntime.getState().text;
+      const draft = aui.composer.getState().text;
       if (!draft.trim()) {
-        composerRuntime.setText(text);
+        aui.composer.setText(text);
       } else {
         const separator = draft.endsWith("\n") ? "" : "\n";
-        composerRuntime.setText(`${draft}${separator}${text}`);
+        aui.composer.setText(`${draft}${separator}${text}`);
       }
       requestAnimationFrame(() => {
         const textarea = rootRef.current?.querySelector("textarea");
@@ -180,7 +180,7 @@ const ComposerBody = () => {
       bridge.setText = null;
       bridge.insertText = null;
     };
-  }, [composerBridge, composerRuntime]);
+  }, [composerBridge, aui]);
 
   return (
     <div
@@ -194,7 +194,7 @@ const ComposerBody = () => {
           // The draft with the "/query" the menu was opened with replaced;
           // the caret goes after the space, where the request - or the next
           // "/" - is typed.
-          composerRuntime.setText(draft);
+          aui.composer.setText(draft);
           history.reset();
           requestAnimationFrame(() => {
             const textarea = rootRef.current?.querySelector("textarea");
@@ -224,7 +224,7 @@ const ComposerBody = () => {
           }
           if (!currentProfile || hasPending || !hasAttachments) return;
           e.preventDefault();
-          composerRuntime.send();
+          aui.composer.send();
         }}
         inert={composerDisabled || isAskingUser}
         aria-disabled={composerDisabled || undefined}

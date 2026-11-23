@@ -77,7 +77,7 @@ const user = (id: string, text = "q"): ThreadMessageLike => ({
 });
 const assistant = (
   id: string,
-  usage?: { promptTokens: number; completionTokens: number }
+  usage?: { inputTokens: number; outputTokens: number }
 ): ThreadMessageLike => ({
   id,
   role: "assistant",
@@ -91,7 +91,7 @@ const thread = () => [
   user("u2"),
   assistant("a2"),
   user("u3"),
-  assistant("a3", { promptTokens: 80, completionTokens: 10 }),
+  assistant("a3", { inputTokens: 80, outputTokens: 10 }),
 ];
 
 function makeStorage(profiles: Record<string, Profile> = {}) {

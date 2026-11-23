@@ -65,11 +65,6 @@ export type {
   ComposerMenuItemAction,
 } from "./ui/pages/chat/composer-menu-items";
 
-export type {
-  GeneratedImage,
-  GeneratedImageAction,
-} from "./ui/pages/chat/generated-image-actions";
-
 export type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
 
 export type {
@@ -174,7 +169,11 @@ export {
   composeToolsAdapters,
   defaultCanServe,
   meetsRequirements,
+  REPLY_VERSIONS_KEY,
+  getReplyVersionPosition,
+  getReplyVersions,
   resolveCompactionOptions,
+  selectReplyVersion,
   toChatError,
   toOpenAIChatCompletionStream,
 } from "./core/services";
@@ -241,6 +240,9 @@ export type {
   ContextEngineDeps,
   ContextEngineMethod,
   ResolvedRoomSkills,
+  ReplyVersion,
+  ReplyVersionsCustom,
+  ReplyVersionsView,
 } from "./core/services";
 
 // ---------------------------------------------------------------------------

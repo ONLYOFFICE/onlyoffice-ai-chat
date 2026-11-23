@@ -1,4 +1,5 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
+import { isCompactionMessage } from "./core/actions/compaction/history";
 import { stripToolIntent } from "./shared/tool-intent";
 
 /**
@@ -147,11 +148,13 @@ const formatVerbosePart = (part: Record<string, unknown>): string => {
 /**
  * Converts an array of thread messages into a Markdown string.
  * User messages are formatted as `##` headings; assistant messages as
- * plain paragraphs. Tool-call parts are skipped.
+ * plain paragraphs. Tool-call parts are skipped, and so is a compaction
+ * summary, which stands for messages the export already holds.
  *
  * In verbose mode (debug export — see {@link setVerboseExport}) nothing is
  * skipped: tool calls are written out with their arguments and results, and
- * reasoning blocks and attachments are included too.
+ * reasoning blocks and attachments are included too. A compaction summary
+ * is written as a plain paragraph there.
  *
  * @param messages - The messages to convert.
  * @param options - Per-call overrides; defaults to the global switch.
@@ -165,20 +168,23 @@ export const convertMessagesToMd = (
   let content = "";
 
   messages.forEach((message) => {
+    // A compaction summary is stored as a user message, but nobody said it,
+    // and the messages it covers are in the list too: it is left out, and
+    // the debug export writes it as plain text, never as a user heading.
+    const isSummary = isCompactionMessage(message);
+    if (isSummary && !verbose) return;
+    const isUser = message.role === "user" && !isSummary;
     if (Array.isArray(message.content)) {
       message.content.forEach((part: ThreadMessageLike["content"]) => {
         if (typeof part === "string") {
-          content += message.role === "user" ? `## ${part}\n\n` : `${part}\n\n`;
+          content += isUser ? `## ${part}\n\n` : `${part}\n\n`;
           return;
         }
 
         if (!part || typeof part !== "object" || !("type" in part)) return;
 
         if (part.type === "text" && "text" in part) {
-          content +=
-            message.role === "user"
-              ? `## ${part.text}\n\n`
-              : `${part.text}\n\n`;
+          content += isUser ? `## ${part.text}\n\n` : `${part.text}\n\n`;
         } else if (verbose) {
           content += formatVerbosePart(
             part as unknown as Record<string, unknown>
@@ -186,10 +192,9 @@ export const convertMessagesToMd = (
         }
       });
     } else if (typeof message.content === "string") {
-      content +=
-        message.role === "user"
-          ? `## ${message.content}\n\n`
-          : `${message.content}\n\n`;
+      content += isUser
+        ? `## ${message.content}\n\n`
+        : `${message.content}\n\n`;
     }
   });
 

@@ -542,3 +542,101 @@ describe("createMessageStore", () => {
     });
   });
 });
+
+describe("selectReplyVersion", () => {
+  /** A reply showing "new" with an earlier "old" version. */
+  const versioned = (): ThreadMessageLike => ({
+    id: "a1",
+    role: "assistant",
+    content: [{ type: "text", text: "new" }],
+    createdAt: new Date(5),
+    metadata: {
+      custom: {
+        replyVersions: {
+          index: 1,
+          others: [{ content: [{ type: "text", text: "old" }] }],
+        },
+      },
+    },
+  });
+
+  const setup = (updateMessage = vi.fn().mockResolvedValue(undefined)) => {
+    const ctx = makeCtx();
+    const api = {
+      threads: { readMessages: vi.fn(), updateMessage },
+    } as unknown as ServerAPI;
+    const store = createMessageStore({ ctx, api });
+    store.setState({ messages: [makeMsg("user", "q"), versioned()] });
+    return { store, ctx, updateMessage };
+  };
+
+  it("shows the chosen version at once and persists it without id/createdAt", async () => {
+    const { store, updateMessage } = setup();
+    await store.getState().selectReplyVersion("a1", 0);
+
+    const shown = store.getState().messages[1];
+    expect(shown.id).toBe("a1");
+    expect(shown.content).toEqual([{ type: "text", text: "old" }]);
+    expect(updateMessage).toHaveBeenCalledTimes(1);
+    const [id, body] = updateMessage.mock.calls[0];
+    expect(id).toBe("a1");
+    expect(body).not.toHaveProperty("id");
+    expect(body).not.toHaveProperty("createdAt");
+    expect(body.content).toEqual([{ type: "text", text: "old" }]);
+  });
+
+  it("does nothing while a round streams", async () => {
+    const { store, updateMessage } = setup();
+    store.setState({ isStreamRunning: true });
+    await store.getState().selectReplyVersion("a1", 0);
+    expect(updateMessage).not.toHaveBeenCalled();
+    expect(store.getState().messages[1].content).toEqual([
+      { type: "text", text: "new" },
+    ]);
+  });
+
+  it("does nothing for a reply later turns follow", async () => {
+    const { store, updateMessage } = setup();
+    store.setState((s) => ({
+      messages: [...s.messages, makeMsg("user", "next")],
+    }));
+    await store.getState().selectReplyVersion("a1", 0);
+    expect(updateMessage).not.toHaveBeenCalled();
+    expect(store.getState().messages[1].content).toEqual([
+      { type: "text", text: "new" },
+    ]);
+  });
+
+  it("settles once the pending switch is stored", async () => {
+    let finish: () => void = () => undefined;
+    const updateMessage = vi.fn(
+      () => new Promise<void>((resolve) => (finish = resolve))
+    );
+    const { store } = setup(updateMessage);
+    void store.getState().selectReplyVersion("a1", 0);
+    let settled = false;
+    const settling = store
+      .getState()
+      .settleReplyVersionWrites()
+      .then(() => (settled = true));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    finish();
+    await settling;
+    expect(settled).toBe(true);
+  });
+
+  it("puts the previous version back and reports when the write fails", async () => {
+    const { store, ctx } = setup(vi.fn().mockRejectedValue(new Error("down")));
+    await store.getState().selectReplyVersion("a1", 0);
+
+    expect(store.getState().messages[1].content).toEqual([
+      { type: "text", text: "new" },
+    ]);
+    expect(ctx.callbacksManager.emit).toHaveBeenCalledWith(
+      "onError",
+      expect.objectContaining({ context: "messages:select-version" })
+    );
+  });
+});

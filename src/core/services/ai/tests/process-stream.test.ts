@@ -600,7 +600,7 @@ describe("processStream", () => {
       role: "assistant",
       content: [{ type: "text", text: "final" }],
       metadata: {
-        steps: [{ usage: { promptTokens: 7, completionTokens: 2 } }],
+        steps: [{ usage: { inputTokens: 7, outputTokens: 2 } }],
       },
     } as ThreadMessageLike;
     const stream = feed([
@@ -617,7 +617,7 @@ describe("processStream", () => {
     };
     expect(last.type).toBe("message-end");
     expect(last.message.metadata?.steps).toEqual([
-      { usage: { promptTokens: 7, completionTokens: 2 } },
+      { usage: { inputTokens: 7, outputTokens: 2 } },
     ]);
     expect(update).toHaveBeenLastCalledWith(
       "m1",
@@ -657,6 +657,69 @@ describe("processStream", () => {
     expect(last.message.metadata).toEqual({ custom: { fresh: true } });
   });
 
+  it("keeps the base message's custom metadata when the resumed round has none", async () => {
+    // A regenerated reply's versions live in `custom`; a tool hop's provider
+    // snapshot carries no metadata and must not wipe them.
+    const { storage, update } = makeStorage();
+    const base = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "c", toolName: "x", args: {} },
+      ],
+      metadata: { custom: { replyVersions: { index: 1, others: [] } } },
+    } as ThreadMessageLike;
+    const stream = feed([
+      {
+        isEnd: true,
+        responseMessage: {
+          role: "assistant",
+          content: [{ type: "text", text: "after" }],
+        },
+      },
+    ]);
+    for await (const _ of processStream(stream, {
+      storage,
+      threadId: "t",
+      isResume: true,
+      resumeMessageId: "existing",
+      resumeBaseMessage: base,
+    })) {
+      // drain
+    }
+    const written = update.mock.calls.at(-1)?.[1] as ThreadMessageLike;
+    expect(written.metadata?.custom).toEqual({
+      replyVersions: { index: 1, others: [] },
+    });
+  });
+
+  it("sends deltas without a reply's versions but stores and ends with them", async () => {
+    const { storage, update } = makeStorage();
+    const versions = {
+      replyVersions: { index: 1, others: [{ content: "old" }] },
+    };
+    const snapshot = (text: string) =>
+      ({
+        role: "assistant",
+        content: [{ type: "text", text }],
+        metadata: { custom: versions },
+      }) as ThreadMessageLike;
+    const stream = feed([
+      snapshot("a"),
+      snapshot("ab"),
+      { isEnd: true, responseMessage: snapshot("abc") },
+    ]);
+    const events = [];
+    for await (const ev of processStream(stream, { storage, threadId: "t" })) {
+      events.push(ev);
+    }
+    const delta = events.find((e) => e.type === "message-delta");
+    expect(delta?.message.metadata?.custom).toEqual({});
+    const end = events.find((e) => e.type === "message-end");
+    expect(end?.message.metadata?.custom).toEqual(versions);
+    const written = update.mock.calls.at(-1)?.[1] as ThreadMessageLike;
+    expect(written.metadata?.custom).toEqual(versions);
+  });
+
   it("appends the resumed round's usage step after the base message's steps", async () => {
     const { storage } = makeStorage();
     const base: ThreadMessageLike = {
@@ -666,7 +729,7 @@ describe("processStream", () => {
       ],
       metadata: {
         custom: { keep: true },
-        steps: [{ usage: { promptTokens: 1, completionTokens: 2 } }],
+        steps: [{ usage: { inputTokens: 1, outputTokens: 2 } }],
       },
     } as ThreadMessageLike;
     const stream = feed([
@@ -677,7 +740,7 @@ describe("processStream", () => {
           role: "assistant",
           content: [{ type: "text", text: "after-final" }],
           metadata: {
-            steps: [{ usage: { promptTokens: 3, completionTokens: 4 } }],
+            steps: [{ usage: { inputTokens: 3, outputTokens: 4 } }],
           },
         } as ThreadMessageLike,
       },
@@ -695,13 +758,13 @@ describe("processStream", () => {
     const [delta, last] = events as { message: ThreadMessageLike }[];
     // A delta of the new round has no step of its own yet: only the base's.
     expect(delta.message.metadata?.steps).toEqual([
-      { usage: { promptTokens: 1, completionTokens: 2 } },
+      { usage: { inputTokens: 1, outputTokens: 2 } },
     ]);
     expect(last.message.metadata).toEqual({
       custom: { keep: true },
       steps: [
-        { usage: { promptTokens: 1, completionTokens: 2 } },
-        { usage: { promptTokens: 3, completionTokens: 4 } },
+        { usage: { inputTokens: 1, outputTokens: 2 } },
+        { usage: { inputTokens: 3, outputTokens: 4 } },
       ],
     });
   });

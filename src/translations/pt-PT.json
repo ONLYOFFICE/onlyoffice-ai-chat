@@ -199,6 +199,7 @@
   "ZoomOut": "Reduzir",
   "RotateLeft": "Rodar para a esquerda",
   "RotateRight": "Rodar para a direita",
+  "Download": "Transferir",
   "Prompts": "Prompts",
   "SkillSets": "Conjuntos de competências",
   "KnowledgeBases": "Bases de conhecimento",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Gerir bases de conhecimento...",
   "ManageDataSources": "Gerir fontes...",
   "SkillSetsHint": "O assistente escolhe uma competência por si próprio. Escolha uma para a utilizar explicitamente.",
-  "Download": "Transferir",
-  "GeneratedImage": "Imagem gerada",
-  "GeneratedMark": "gerada"
+  "PreviousResponse": "Resposta anterior",
+  "NextResponse": "Resposta seguinte",
+  "KnowledgeBasesHint": "O assistente procura respostas nas bases de conhecimento ligadas.",
+  "DataSourcesHint": "O assistente trabalha com os ficheiros das pastas e salas ligadas."
 }

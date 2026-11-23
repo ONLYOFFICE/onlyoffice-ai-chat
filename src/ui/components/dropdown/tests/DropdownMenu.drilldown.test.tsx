@@ -93,6 +93,26 @@ describe("DropdownMenu drill-down", () => {
     expect(screen.getByText("Leaf")).toBeInTheDocument();
   });
 
+  it("heads a drilled-in level with the header of the row it opened from", () => {
+    renderMenu({
+      items: [
+        { text: "Leaf", onClick: vi.fn() },
+        {
+          text: "Sources",
+          onClick: vi.fn(),
+          subMenu: [{ text: "Reports", onClick: vi.fn() }],
+          subMenuHeader: <p data-testid="level-header">What they are for</p>,
+        },
+      ],
+    });
+    expect(screen.queryByTestId("level-header")).toBeNull();
+    fireEvent.click(screen.getByTestId("drill-Sources"));
+    expect(screen.getByTestId("level-header")).toBeInTheDocument();
+    expect(screen.getByText("Reports")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("dropdown-back-button"));
+    expect(screen.queryByTestId("level-header")).toBeNull();
+  });
+
   it("renders the root level with no back row and navigation=drilldown", () => {
     renderMenu();
     expect(screen.getByText("Leaf")).toBeInTheDocument();

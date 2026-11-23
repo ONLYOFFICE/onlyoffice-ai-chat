@@ -16,28 +16,15 @@ import useCopyToClipboard from "../markdown/hooks/useCopyToClipboard";
 import { ImageGeneratingPlaceholder } from "./image-generating";
 import { ProgressThread } from "./progress-thread";
 import { readToolProgress } from "../../../shared/tool-progress";
-import { GeneratedImage as GeneratedImageView } from "../generated-image";
+import { GeneratedImage } from "../generated-image";
 import {
   collectResultImages,
   redactResultImages,
   toImageSrc,
 } from "./result-images";
 import { openExternalUrl, toExternalUrl } from "./external-url";
-import { GeneratedImageCard, generatedImageName } from "./generated-image-card";
 import { ToolRendererBoundary } from "./renderer-boundary";
-import type { GeneratedImage } from "../../pages/chat/generated-image-actions";
 import { useWidgetConfig } from "../../../widget-config";
-
-/** What a stored picture's attachment record gives the card. */
-type StoredImage = { base64: string; title?: string; path?: string };
-
-/** A picture ready to draw, with its stored record's details when it has one. */
-type ResolvedImage = {
-  src: string;
-  ref?: string;
-  title?: string;
-  path?: string;
-};
 
 const TOOL_CALL_COLOR = "var(--chat-message-tool-call-name-color)";
 // The header row (tool glyph + intent + chevron) reads as a muted aside, not
@@ -143,7 +130,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   const refKey = shownImages
     .map((img) => (img.kind === "ref" ? img.ref : ""))
     .join("|");
-  const [refImages, setRefImages] = useState<Record<string, StoredImage>>({});
+  const [refImages, setRefImages] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!refKey.replace(/\|/g, "")) {
@@ -158,20 +145,13 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
       refs.map((ref) =>
         api.attachments
           .get(ref)
-          .then((record) => [ref, record] as const)
-          .catch(() => [ref, null] as const)
+          .then((record) => [ref, record?.base64] as const)
+          .catch(() => [ref, undefined] as const)
       )
     ).then((entries) => {
       if (cancelled) return;
-      const next: Record<string, StoredImage> = {};
-      for (const [ref, record] of entries) {
-        if (!record?.base64) continue;
-        next[ref] = {
-          base64: record.base64,
-          title: record.title,
-          path: record.path,
-        };
-      }
+      const next: Record<string, string> = {};
+      for (const [ref, base64] of entries) if (base64) next[ref] = base64;
       setRefImages(next);
     });
     return () => {
@@ -179,22 +159,15 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     };
   }, [api, refKey]);
 
-  // Each shown picture once it can be drawn, with what its stored record
-  // says about it (a generated image's card names the file).
-  const resolvedImages = shownImages
-    .map((img): ResolvedImage | null => {
-      if (img.kind === "inline") return { src: img.src };
-      const stored = refImages[img.ref];
-      return stored
-        ? {
-            src: toImageSrc(stored.base64),
-            ref: img.ref,
-            title: stored.title,
-            path: stored.path,
-          }
-        : null;
-    })
-    .filter((img): img is ResolvedImage => img !== null);
+  const imageSources = shownImages
+    .map((img) =>
+      img.kind === "inline"
+        ? img.src
+        : refImages[img.ref]
+          ? toImageSrc(refImages[img.ref])
+          : undefined
+    )
+    .filter((src): src is string => Boolean(src));
 
   // While an image is being generated (or its stored ref is still hydrating)
   // show a placeholder box with a loader, then swap in the finished image —
@@ -204,7 +177,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     (img) => img.kind === "ref" && !refImages[img.ref]
   );
   const isImagePending =
-    resolvedImages.length === 0 &&
+    imageSources.length === 0 &&
     !parsedResult?.data?.error &&
     ((isImageGeneration && isLoading) || hasPendingRef);
 
@@ -226,33 +199,22 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   const chipLabel = toolIntent?.replace(/[.…\s]+$/, "") || undefined;
 
   const imageSlot =
-    resolvedImages.length > 0 ? (
+    imageSources.length > 0 ? (
       <div className="flex flex-col gap-[8px]">
-        {resolvedImages.map((img, i) => {
-          // A generated image is the answer itself: a card that names the
-          // file and offers Download and the host's actions. A picture
-          // another tool returns (a screenshot, a chart) is a preview,
-          // capped so a tall one doesn't push the reply away.
-          if (isImageGeneration) {
-            const image: GeneratedImage = {
-              name: generatedImageName(img.title, img.src, t("GeneratedImage")),
-              src: img.src,
-              ...(img.ref ? { ref: img.ref } : {}),
-              ...(img.path ? { path: img.path } : {}),
-              toolName,
-              ...(toolCallId ? { toolCallId } : {}),
-            };
-            return <GeneratedImageCard key={img.ref ?? i} image={image} />;
-          }
-          return (
-            <GeneratedImageView
-              key={img.ref ?? i}
-              src={img.src}
-              alt={t("ToolCallResult")}
-              maxHeightVar="--chat-message-tool-call-image-max-height"
-            />
-          );
-        })}
+        {imageSources.map((src, i) => (
+          // A generated image is the answer itself and keeps its size; a
+          // picture another tool returns (a screenshot, a chart) is a
+          // preview, capped so a tall one doesn't push the reply away.
+          // Either opens full size in the image viewer on a click.
+          <GeneratedImage
+            key={i}
+            src={src}
+            alt={t("ToolCallResult")}
+            {...(isImageGeneration
+              ? {}
+              : { maxHeightVar: "--chat-message-tool-call-image-max-height" })}
+          />
+        ))}
       </div>
     ) : isImagePending ? (
       <ImageGeneratingPlaceholder />

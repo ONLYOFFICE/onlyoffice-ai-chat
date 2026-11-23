@@ -203,7 +203,7 @@ describe("mistral/stream/processStream", () => {
       responseMessage: ThreadMessageLike;
     };
     expect(last.responseMessage.metadata?.steps).toEqual([
-      { usage: { promptTokens: 8, completionTokens: 2 } },
+      { usage: { inputTokens: 8, outputTokens: 2 } },
     ]);
   });
 

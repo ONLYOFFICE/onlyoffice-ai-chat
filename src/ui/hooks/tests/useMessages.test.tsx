@@ -65,6 +65,7 @@ const stores = {
     reconcileMessage: vi.fn(),
     updateLastMessage: vi.fn(),
     truncateMessagesAfter: vi.fn(),
+    settleReplyVersionWrites: vi.fn().mockResolvedValue(undefined),
     fetchPrevMessages: vi.fn().mockResolvedValue(undefined),
     claimThreadId: vi.fn(),
     _currentThreadId: "" as string | null,
@@ -506,6 +507,52 @@ describe("useMessages.onNew", () => {
     expect(callbacksManager.emit).not.toHaveBeenCalledWith(
       "onStreamEnd",
       expect.any(Object)
+    );
+  });
+
+  it("keeps a reply's versions on a Stop stamped after a delta", async () => {
+    stores.profilesState.chatProfile = profile;
+    const versions = {
+      replyVersions: { index: 1, others: [{ content: "old" }] },
+    };
+    async function* stream() {
+      yield {
+        type: "message-start",
+        message: {
+          id: "m1",
+          role: "assistant",
+          content: "par",
+          metadata: { custom: versions },
+        },
+        messageId: "m1",
+      };
+      // Deltas travel without the versions (see `withoutReplyVersions`).
+      yield {
+        type: "message-delta",
+        message: { id: "m1", role: "assistant", content: "partial" },
+        messageId: "m1",
+      };
+      stores.messageState._abortController?.abort();
+      stores.messageState._abortController = undefined;
+      yield {
+        type: "message-delta",
+        message: { id: "m1", role: "assistant", content: "partial more" },
+        messageId: "m1",
+      };
+    }
+    apiAi.sendWithStream.mockReturnValue(stream());
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hello" }],
+      } as never);
+    });
+    expect(stores.messageState.updateLastMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        content: "partial",
+        status: { type: "incomplete", reason: "cancelled" },
+        metadata: { custom: versions },
+      })
     );
   });
 
@@ -2121,6 +2168,95 @@ describe("useMessages orphaned rounds", () => {
     expect(stores.threadsState.insertThread).not.toHaveBeenCalled();
     // The stream was still consumed to completion (persistence path).
     expect(drainedToEnd).toBe(true);
+  });
+
+  // Regression: on a first send the servers and the thinking depth are
+  // read over the network before the stream starts. A thread opened from
+  // the history meanwhile took the new chat's reply, because the round
+  // read its epoch only after those reads.
+  it("orphans a round whose thread changed while the first send was prepared", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.serversState.ensureServers.mockImplementationOnce(async () => {
+      // The user opens another thread: orphanStreams + its messages.
+      stores.messageState._streamEpoch += 1;
+      stores.messageState.messages = [];
+    });
+    async function* stream() {
+      yield {
+        type: "message-start",
+        message: { role: "assistant", content: "reply" },
+        messageId: "m1",
+      };
+      yield {
+        type: "message-end",
+        message: { role: "assistant", content: "reply, done" },
+        messageId: "m1",
+      };
+      yield { type: "thread-title", threadId: "t-new", title: "New chat" };
+    }
+    apiAi.sendWithStream.mockReturnValue(stream());
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hello" }],
+      } as never);
+    });
+
+    // The round is still sent, so the engine persists it.
+    expect(apiAi.sendWithStream).toHaveBeenCalledTimes(1);
+    // Only the optimistic user bubble reached the list; the reply did not.
+    expect(stores.messageState.addMessage).toHaveBeenCalledTimes(1);
+    expect(stores.messageState.updateLastMessage).not.toHaveBeenCalled();
+    expect(stores.messageState.claimThreadId).not.toHaveBeenCalledWith("t-new");
+    expect(stores.threadsState.insertThread).not.toHaveBeenCalled();
+    // The opened thread is not shown as busy for a round it does not own.
+    expect(stores.messageState.setIsStreamRunning).not.toHaveBeenCalled();
+    expect(stores.messageState.setIsRequestRunning).not.toHaveBeenCalled();
+  });
+
+  it("orphans a regenerated round whose thread changed while it was prepared", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.threadsState.threadId = "t1";
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: [{ type: "text", text: "hi" }] },
+      { id: "a1", role: "assistant", content: [{ type: "text", text: "old" }] },
+    ];
+    let busyCallsAtSwitch = -1;
+    stores.serversState.ensureServers.mockImplementationOnce(async () => {
+      stores.messageState._streamEpoch += 1;
+      stores.messageState.messages = [];
+      busyCallsAtSwitch =
+        stores.messageState.setIsStreamRunning.mock.calls.length;
+    });
+    async function* stream() {
+      yield {
+        type: "message-start",
+        message: { role: "assistant", content: "again" },
+        messageId: "m2",
+      };
+      yield {
+        type: "message-end",
+        message: { role: "assistant", content: "again, done" },
+        messageId: "m2",
+      };
+    }
+    apiAi.regenerateStream.mockReturnValue(stream());
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+
+    expect(apiAi.regenerateStream).toHaveBeenCalledTimes(1);
+    expect(stores.messageState.addMessage).not.toHaveBeenCalled();
+    expect(stores.messageState.updateLastMessage).not.toHaveBeenCalled();
+    // The click marks the round busy while its own list is still on screen;
+    // once the thread changed, the opened thread's flags are left alone.
+    expect(busyCallsAtSwitch).toBeGreaterThanOrEqual(0);
+    expect(stores.messageState.setIsStreamRunning).toHaveBeenCalledTimes(
+      busyCallsAtSwitch
+    );
   });
 
   it("does not clobber the busy flags a newer round owns", async () => {

@@ -61,7 +61,7 @@ const user = (text: string): ThreadMessageLike => ({
 });
 const assistant = (
   text: string,
-  usage?: { promptTokens: number; completionTokens: number }
+  usage?: { inputTokens: number; outputTokens: number }
 ): ThreadMessageLike => ({
   role: "assistant",
   content: [{ type: "text", text }],
@@ -183,7 +183,7 @@ const longThread = () => [
   user("q2"),
   assistant("a2"),
   user("q3"),
-  assistant("a3", { promptTokens: 80, completionTokens: 10 }),
+  assistant("a3", { inputTokens: 80, outputTokens: 10 }),
 ];
 
 /**

@@ -199,6 +199,7 @@
   "ZoomOut": "縮小",
   "RotateLeft": "左に回転",
   "RotateRight": "右に回転",
+  "Download": "ダウンロード",
   "Prompts": "プロンプト",
   "SkillSets": "スキルセット",
   "KnowledgeBases": "ナレッジベース",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "ナレッジベースを管理...",
   "ManageDataSources": "ソースを管理...",
   "SkillSetsHint": "アシスタントはスキルを自動で選択します。明示的に使用するにはスキルを選択してください。",
-  "Download": "ダウンロード",
-  "GeneratedImage": "生成された画像",
-  "GeneratedMark": "生成済み"
+  "PreviousResponse": "前の回答",
+  "NextResponse": "次の回答",
+  "KnowledgeBasesHint": "アシスタントは接続されたナレッジベースから回答を探します。",
+  "DataSourcesHint": "アシスタントは接続されたフォルダーとルームのファイルを扱います。"
 }

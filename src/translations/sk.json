@@ -199,6 +199,7 @@
   "ZoomOut": "Oddialiť",
   "RotateLeft": "Otočiť doľava",
   "RotateRight": "Otočiť doprava",
+  "Download": "Stiahnuť",
   "Prompts": "Výzvy",
   "SkillSets": "Sady zručností",
   "KnowledgeBases": "Znalostné databázy",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Spravovať znalostné databázy...",
   "ManageDataSources": "Spravovať zdroje...",
   "SkillSetsHint": "Asistent si zručnosť vyberá sám. Vyberte zručnosť, ak ju chcete použiť výslovne.",
-  "Download": "Stiahnuť",
-  "GeneratedImage": "Vygenerovaný obrázok",
-  "GeneratedMark": "vygenerované"
+  "PreviousResponse": "Predchádzajúca odpoveď",
+  "NextResponse": "Ďalšia odpoveď",
+  "KnowledgeBasesHint": "Asistent hľadá odpovede v pripojených znalostných databázach.",
+  "DataSourcesHint": "Asistent pracuje so súbormi v pripojených priečinkoch a miestnostiach."
 }

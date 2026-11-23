@@ -199,6 +199,7 @@
   "ZoomOut": "Pomniejsz",
   "RotateLeft": "Obróć w lewo",
   "RotateRight": "Obróć w prawo",
+  "Download": "Pobierz",
   "Prompts": "Monity",
   "SkillSets": "Zestawy umiejętności",
   "KnowledgeBases": "Bazy wiedzy",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Zarządzaj bazami wiedzy...",
   "ManageDataSources": "Zarządzaj źródłami...",
   "SkillSetsHint": "Asystent sam wybiera umiejętność. Wybierz jedną, aby użyć jej wprost.",
-  "Download": "Pobierz",
-  "GeneratedImage": "Wygenerowany obraz",
-  "GeneratedMark": "wygenerowany"
+  "PreviousResponse": "Poprzednia odpowiedź",
+  "NextResponse": "Następna odpowiedź",
+  "KnowledgeBasesHint": "Asystent szuka odpowiedzi w podłączonych bazach wiedzy.",
+  "DataSourcesHint": "Asystent pracuje z plikami w podłączonych folderach i pokojach."
 }

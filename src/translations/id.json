@@ -199,6 +199,7 @@
   "ZoomOut": "Perkecil",
   "RotateLeft": "Putar ke kiri",
   "RotateRight": "Putar ke kanan",
+  "Download": "Unduh",
   "Prompts": "Prompt",
   "SkillSets": "Set keterampilan",
   "KnowledgeBases": "Basis pengetahuan",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Kelola basis pengetahuan...",
   "ManageDataSources": "Kelola sumber...",
   "SkillSetsHint": "Asisten memilih keterampilan sendiri. Pilih salah satu untuk menggunakannya secara eksplisit.",
-  "Download": "Unduh",
-  "GeneratedImage": "Gambar yang dibuat",
-  "GeneratedMark": "dibuat"
+  "PreviousResponse": "Respons sebelumnya",
+  "NextResponse": "Respons berikutnya",
+  "KnowledgeBasesHint": "Asisten mencari jawaban di basis pengetahuan yang terhubung.",
+  "DataSourcesHint": "Asisten bekerja dengan file di folder dan ruangan yang terhubung."
 }

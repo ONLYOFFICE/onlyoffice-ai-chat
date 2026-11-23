@@ -191,9 +191,9 @@ small for that sets `onOpenImage` and gets the picture instead:
 | `ImageViewerRequest` field | Meaning |
 | --- | --- |
 | `src` | Image URL or `data:` URL. |
-| `title?` | File name when the chat knows one: the attachment's, or the name a generated image's card shows. |
+| `title?` | File name when the chat knows one, such as the attachment's. |
 | `withToolbar?` | Show zoom, rotate and download. The chat sets it for every picture it opens, attachments included. |
-| `onDownload?` | The download the built-in toolbar would run: `useSaveImage` under the file name, or for a generated image's card the card's own Download (`onDownloadGeneratedImage`, else a browser download). Call it rather than `useSaveImage`. |
+| `onDownload?` | The download the built-in toolbar would run: `useSaveImage` under the file name. Call it rather than `useSaveImage`. |
 
 The host can show the picture with the exported `ImageViewer` (props:
 `src`, `title?`, `open`, `onOpenChange`, `withToolbar?`, `onDownload?`)

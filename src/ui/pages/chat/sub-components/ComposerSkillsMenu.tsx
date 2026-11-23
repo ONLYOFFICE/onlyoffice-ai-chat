@@ -1,4 +1,4 @@
-import { useComposer, useComposerRuntime } from "@assistant-ui/react";
+import { useAui, useAuiState } from "@assistant-ui/react";
 import {
   createContext,
   useContext,
@@ -206,6 +206,8 @@ type SourceRow = {
 type SourcesSectionProps = {
   kind: "knowledge" | "data-sources";
   title: string;
+  /** What the assistant does with the sources of the section. */
+  hint: string;
   icon: IconName;
   rows: SourceRow[];
   removeLabel: string;
@@ -215,14 +217,15 @@ type SourcesSectionProps = {
 };
 
 /**
- * A section of the slash menu below the skills: a divider, a caption, the
- * connected sources - each with a bin that disconnects it - and a row that
+ * A section of the slash menu below the skills: a divider, a caption with
+ * the line saying what the sources are for, the connected sources - each with a bin that disconnects it - and a row that
  * opens the host's picker. The rows are not options: the arrows walk the
  * skills only.
  */
 const SourcesSection = ({
   kind,
   title,
+  hint,
   icon,
   rows,
   removeLabel,
@@ -239,13 +242,11 @@ const SourcesSection = ({
       role="separator"
       className="my-[var(--chat-skills-menu-padding-y,8px)] h-px bg-[var(--drop-down-menu-border-color)]"
     />
-    <p
-      data-testid={`composer-skills-menu-${kind}-title`}
-      className="px-[var(--chat-skills-menu-padding-x,12px)] pb-[4px] text-[length:var(--chat-skills-menu-title-font-size,11px)] leading-[16px] font-semibold tracking-[0.04em] uppercase"
-      style={TERTIARY_TEXT}
-    >
-      {title}
-    </p>
+    <SourceListHeader
+      title={title}
+      hint={hint}
+      testId={`composer-skills-menu-${kind}`}
+    />
     {rows.map((row) => (
       <div
         key={row.key}
@@ -498,26 +499,50 @@ function useSkillList({ query, text, addCall, onDraft }: SkillListOptions) {
 
 type SkillList = ReturnType<typeof useSkillList>;
 
+type SourceListHeaderProps = {
+  title: string;
+  hint: string;
+  /** The prefix of the two test ids: `<testId>-title` and `<testId>-hint`. */
+  testId: string;
+};
+
+/**
+ * The caption of a list of the chat's sources and the line saying what the
+ * list is for - over the skill sets, the knowledge bases and the data
+ * sources alike, in the slash menu and in the "+" menu's levels.
+ */
+export const SourceListHeader = ({
+  title,
+  hint,
+  testId,
+}: SourceListHeaderProps) => (
+  <>
+    <p
+      data-testid={`${testId}-title`}
+      className="shrink-0 px-[var(--chat-skills-menu-padding-x,12px)] pt-[4px] text-[length:var(--chat-skills-menu-title-font-size,11px)] leading-[16px] font-semibold tracking-[0.04em] uppercase"
+      style={TERTIARY_TEXT}
+    >
+      {title}
+    </p>
+    <p
+      data-testid={`${testId}-hint`}
+      className="shrink-0 px-[var(--chat-skills-menu-padding-x,12px)] pt-[4px] pb-[6px] text-[length:var(--chat-skills-menu-hint-font-size,12px)] leading-[16px]"
+      style={TERTIARY_TEXT}
+    >
+      {hint}
+    </p>
+  </>
+);
+
 /** The "Skill sets" caption and the line saying what a pick does. */
 const SkillListHeader = () => {
   const { t } = useI18n();
   return (
-    <>
-      <p
-        data-testid="composer-skills-menu-title"
-        className="shrink-0 px-[var(--chat-skills-menu-padding-x,12px)] pt-[4px] text-[length:var(--chat-skills-menu-title-font-size,11px)] leading-[16px] font-semibold tracking-[0.04em] uppercase"
-        style={TERTIARY_TEXT}
-      >
-        {t("SkillSets")}
-      </p>
-      <p
-        data-testid="composer-skills-menu-hint"
-        className="shrink-0 px-[var(--chat-skills-menu-padding-x,12px)] pt-[4px] pb-[6px] text-[length:var(--chat-skills-menu-hint-font-size,12px)] leading-[16px]"
-        style={TERTIARY_TEXT}
-      >
-        {t("SkillSetsHint")}
-      </p>
-    </>
+    <SourceListHeader
+      title={t("SkillSets")}
+      hint={t("SkillSetsHint")}
+      testId="composer-skills-menu"
+    />
   );
 };
 
@@ -724,14 +749,14 @@ const keepFocus = (e: ReactMouseEvent) => e.preventDefault();
  * slash menu. "Manage skill sets..." runs `onManage` when given.
  */
 export const ComposerSkillsList = ({ onManage }: { onManage?: () => void }) => {
-  const composerRuntime = useComposerRuntime();
-  const text = useComposer((s) => s.text);
+  const aui = useAui();
+  const text = useAuiState((s) => s.composer.text);
   const listboxId = useId();
   const list = useSkillList({
     query: "",
     text,
     addCall: appendSkillCall,
-    onDraft: (draft) => composerRuntime.setText(draft),
+    onDraft: (draft) => aui.composer.setText(draft),
   });
   return (
     <div
@@ -783,7 +808,8 @@ type ComposerSkillsMenuProps = {
  * {@link getCalledSkillIds} and {@link SkillPicksProvider}). With a host room picker
  * (`onPickContextRooms`) the row after the skills, "Manage skill sets",
  * opens it and the list stays open under it. Below come the chat's other
- * sources, each in a section of its own: the connected knowledge bases and
+ * sources, each in a section of its own, under its caption and the line
+ * saying what the assistant does with them: the connected knowledge bases and
  * data sources, a bin on each that disconnects it (a base's not with
  * `hideKnowledgeDisconnect`), and a row that opens the host's picker -
  * "Manage knowledge bases" (`onPickKnowledgeRooms`, not with
@@ -822,7 +848,7 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
     (s) => s.selectedFolderContexts
   );
   const deselectFolderContext = useCloudsStore((s) => s.deselectFolderContext);
-  const text = useComposer((s) => s.text);
+  const text = useAuiState((s) => s.composer.text);
   const query = getSlashQuery(text);
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -985,6 +1011,7 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
           <SourcesSection
             kind="knowledge"
             title={t("KnowledgeBases")}
+            hint={t("KnowledgeBasesHint")}
             icon="source-knowledge"
             rows={knowledgeRows}
             removeLabel={t("DisconnectKnowledge")}
@@ -997,6 +1024,7 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
           <SourcesSection
             kind="data-sources"
             title={t("DataSources")}
+            hint={t("DataSourcesHint")}
             icon="source-context"
             rows={dataSourceRows}
             removeLabel={t("DisconnectFolderContext")}

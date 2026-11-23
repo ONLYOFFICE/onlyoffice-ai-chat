@@ -423,6 +423,9 @@ const DropdownMenuComponent = ({
         )
       ) : null}
       {headerAtRootOnly && !atRoot ? null : headerContent}
+      {/* A drilled-in level is headed by the row it was opened from; a
+          flyout gets the same header as its own `headerContent`. */}
+      {canGoBack && !content ? parent?.subMenuHeader : null}
       {content ? (
         content
       ) : pinned ? (

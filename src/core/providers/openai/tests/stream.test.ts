@@ -423,7 +423,7 @@ describe("openai/stream/processStream", () => {
       { type: "text", text: "hi" },
     ]);
     expect(last.responseMessage.metadata?.steps).toEqual([
-      { usage: { promptTokens: 20, completionTokens: 5 } },
+      { usage: { inputTokens: 20, outputTokens: 5 } },
     ]);
   });
 
@@ -441,7 +441,7 @@ describe("openai/stream/processStream", () => {
     };
     expect(last.isEnd).toBe(true);
     expect(last.responseMessage.metadata?.steps).toEqual([
-      { usage: { promptTokens: 4, completionTokens: 1 } },
+      { usage: { inputTokens: 4, outputTokens: 1 } },
     ]);
   });
 

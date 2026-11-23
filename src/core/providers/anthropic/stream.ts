@@ -276,7 +276,7 @@ type AnthropicUsageFrame = {
 /**
  * The full prompt size of a usage frame. With prompt caching, `input_tokens`
  * counts only the tokens after the last cache breakpoint; the cached prefix
- * is reported in the two cache fields. `StepUsage.promptTokens` is the whole
+ * is reported in the two cache fields. `StepUsage.inputTokens` is the whole
  * prompt (as every other provider reports it), so the three are summed.
  * Returns `null` when the frame carries no prompt count at all.
  */

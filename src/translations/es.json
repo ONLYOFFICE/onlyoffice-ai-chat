@@ -199,6 +199,7 @@
   "ZoomOut": "Alejar",
   "RotateLeft": "Girar a la izquierda",
   "RotateRight": "Girar a la derecha",
+  "Download": "Descargar",
   "Prompts": "Prompts",
   "SkillSets": "Conjuntos de habilidades",
   "KnowledgeBases": "Bases de conocimiento",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Gestionar bases de conocimiento...",
   "ManageDataSources": "Gestionar fuentes...",
   "SkillSetsHint": "El asistente elige una habilidad por sí mismo. Elija una para usarla explícitamente.",
-  "Download": "Descargar",
-  "GeneratedImage": "Imagen generada",
-  "GeneratedMark": "generada"
+  "PreviousResponse": "Respuesta anterior",
+  "NextResponse": "Respuesta siguiente",
+  "KnowledgeBasesHint": "El asistente busca respuestas en las bases de conocimiento conectadas.",
+  "DataSourcesHint": "El asistente trabaja con los archivos de las carpetas y salas conectadas."
 }

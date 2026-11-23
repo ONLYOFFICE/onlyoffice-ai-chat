@@ -199,6 +199,7 @@
   "ZoomOut": "Kicsinyítés",
   "RotateLeft": "Forgatás balra",
   "RotateRight": "Forgatás jobbra",
+  "Download": "Letöltés",
   "Prompts": "Promptok",
   "SkillSets": "Készségcsomagok",
   "KnowledgeBases": "Tudásbázisok",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Tudásbázisok kezelése...",
   "ManageDataSources": "Források kezelése...",
   "SkillSetsHint": "Az asszisztens maga választ készséget. Válasszon egyet, ha kifejezetten azt szeretné használni.",
-  "Download": "Letöltés",
-  "GeneratedImage": "Generált kép",
-  "GeneratedMark": "generált"
+  "PreviousResponse": "Előző válasz",
+  "NextResponse": "Következő válasz",
+  "KnowledgeBasesHint": "Az asszisztens a csatlakoztatott tudásbázisokban keres válaszokat.",
+  "DataSourcesHint": "Az asszisztens a csatlakoztatott mappák és szobák fájljaival dolgozik."
 }

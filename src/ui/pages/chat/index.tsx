@@ -96,21 +96,34 @@ const ThreadInner = memo(() => {
     );
   });
 
+  // No reply of the round on screen yet: the list ends on the question (or
+  // a compaction divider), as right after a send or a Regenerate.
+  const awaitingReply = useMessageStore((s) => {
+    const last = s.messages[s.messages.length - 1];
+    return !!last && last.role !== "assistant";
+  });
+
   const analyzingReady =
     !isRequestRunning && isStreamRunning && !isToolPending && !hasOwnLoader;
 
-  // Defer the "Analyzing" indicator by 400ms so it doesn't flash for
-  // very fast responses. When the condition flips off, hide
-  // immediately — only the show edge is debounced.
+  // Between chunks of a reply already on screen, defer the indicator by
+  // 400ms so a short pause doesn't flash it. Before the first chunk there
+  // is nothing on screen to flash over — Regenerate has just removed the
+  // old reply — so it shows at once and fills that space. When the
+  // condition flips off, hide immediately.
   const [showAnalyzing, setShowAnalyzing] = useState(false);
   useEffect(() => {
     if (!analyzingReady) {
       setShowAnalyzing(false);
       return;
     }
+    if (awaitingReply) {
+      setShowAnalyzing(true);
+      return;
+    }
     const id = setTimeout(() => setShowAnalyzing(true), 400);
     return () => clearTimeout(id);
-  }, [analyzingReady]);
+  }, [analyzingReady, awaitingReply]);
 
   return (
     <div
@@ -274,7 +287,7 @@ const Thread = () => {
   const stopMessage = useMessageStore((s) => s.stopMessage);
   // `isStreamRunning` spans the whole round (request → stream → tool calls);
   // feeding it to the runtime as `isRunning` lets assistant-ui emit
-  // `thread.run-start`, which drives its built-in scroll-to-bottom on send.
+  // `thread.runStart`, which drives its built-in scroll-to-bottom on send.
   const isStreamRunning = useMessageStore((s) => s.isStreamRunning);
   const profilesInitialized = useProfilesStore((s) => s.initialized);
   const hasProfiles = useProfilesStore((s) => s.hasProfiles);

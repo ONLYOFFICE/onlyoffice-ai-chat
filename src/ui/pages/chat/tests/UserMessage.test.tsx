@@ -4,6 +4,7 @@ import { render, screen, fireEvent, act } from "@testing-library/react";
 
 const mockAddPrompt = vi.fn();
 const mockAddFolder = vi.fn().mockResolvedValue("new-folder-id");
+const mockEnsurePrompts = vi.fn().mockResolvedValue(undefined);
 let mockFolders: { id: string; name: string }[] = [];
 const mockMessageContent = {
   current: [{ type: "text", text: "Hello world" }] as unknown[],
@@ -25,6 +26,7 @@ vi.mock("../../../store/context", () => ({
       const state = {
         addPrompt: mockAddPrompt,
         addFolder: mockAddFolder,
+        ensurePrompts: mockEnsurePrompts,
         folders: mockFolders,
       };
       return typeof selector === "function" ? selector(state) : state;
@@ -103,10 +105,13 @@ vi.mock("@assistant-ui/react", () => ({
       asChild?: boolean;
     }) => <div data-testid="action-copy">{children}</div>,
   },
-  useMessage: () => ({
-    content: mockMessageContent.current,
-    status: { type: "complete" },
-  }),
+  useAuiState: (selector: (s: unknown) => unknown) =>
+    selector({
+      message: {
+        content: mockMessageContent.current,
+        status: { type: "complete" },
+      },
+    }),
 }));
 
 vi.mock("framer-motion", () => ({
@@ -327,13 +332,14 @@ vi.mock("../sub-components/ComposerActionPrompts", () => ({
   PROMPT_DIALOG_CLASS: "mock-class",
 }));
 
-import { UserMessage } from "../sub-components/UserMessage";
 import { WidgetConfigProvider } from "../../../../widget-config";
+import { UserMessage } from "../sub-components/UserMessage";
 
 describe("UserMessage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockFolders = [];
+    mockEnsurePrompts.mockResolvedValue(undefined);
     mockMessageContent.current = [{ type: "text", text: "Hello world" }];
     mockDropdownItems = [];
   });
@@ -543,162 +549,6 @@ describe("UserMessage", () => {
     expect(screen.getAllByTestId("file-item")).toHaveLength(1);
   });
 
-  describe("attachments inside the bubble", () => {
-    const renderInside = () =>
-      render(
-        <WidgetConfigProvider config={{ userAttachmentsPlacement: "inside" }}>
-          <UserMessage />
-        </WidgetConfigProvider>
-      );
-
-    it("keeps them above the bubble by default", () => {
-      mockMessageContent.current = [
-        { type: "text", text: "Both" },
-        { type: "image", image: "data:image/png;base64,img1" },
-      ];
-      render(<UserMessage />);
-      const attachments = screen.getByTestId("user-message-attachments");
-      expect(attachments.getAttribute("data-placement")).toBeNull();
-      expect(
-        screen.getByTestId("user-message-content").contains(attachments)
-      ).toBe(false);
-    });
-
-    it("puts the image preview with its name and the file chip under the text", () => {
-      mockMessageContent.current = [
-        { type: "text", text: "Here are the notes" },
-        {
-          type: "image",
-          image: JSON.stringify({
-            ref: "att-img",
-            title: "Whiteboard notes.jpg",
-            kind: "image",
-          }),
-          name: "Whiteboard notes.jpg",
-        },
-        {
-          type: "file",
-          data: "",
-          mimeType: JSON.stringify({
-            ref: "att-doc",
-            title: "Service agreement v3.docx",
-            kind: "file",
-            path: "",
-            type: 65,
-          }),
-        },
-      ];
-      renderInside();
-
-      const bubble = screen.getByTestId("user-message-content");
-      const attachments = screen.getByTestId("user-message-attachments");
-      expect(attachments.getAttribute("data-placement")).toBe("inside");
-      expect(bubble.contains(attachments)).toBe(true);
-      // Text first, attachments after it.
-      const text = screen.getByTestId("message-content");
-      expect(
-        text.compareDocumentPosition(attachments) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
-
-      expect(
-        screen.getByTestId("user-message-image-attachment")
-      ).toBeInTheDocument();
-      expect(screen.getByTestId("user-message-image-name").textContent).toBe(
-        "Whiteboard notes.jpg"
-      );
-      expect(screen.getByTestId("file-item").getAttribute("data-path")).toBe(
-        "Service agreement v3.docx"
-      );
-    });
-
-    it("names a legacy inline image by its block's name", () => {
-      mockMessageContent.current = [
-        { type: "text", text: "Look" },
-        {
-          type: "image",
-          image: "data:image/png;base64,abc",
-          name: "chart.png",
-        },
-      ];
-      const { container } = renderInside();
-      expect(container.querySelector("img")?.getAttribute("src")).toBe(
-        "data:image/png;base64,abc"
-      );
-      expect(container.querySelector("img")?.getAttribute("alt")).toBe(
-        "chart.png"
-      );
-      expect(screen.getByTestId("user-message-image-name").textContent).toBe(
-        "chart.png"
-      );
-    });
-
-    it("opens the clicked image in the viewer", () => {
-      mockMessageContent.current = [
-        { type: "text", text: "Look" },
-        {
-          type: "image",
-          image: "data:image/png;base64,abc",
-          name: "chart.png",
-        },
-      ];
-      renderInside();
-      expect(screen.queryByTestId("image-viewer")).toBeNull();
-      fireEvent.click(screen.getByTestId("user-message-image-button"));
-      const viewer = screen.getByTestId("image-viewer");
-      expect(viewer.getAttribute("data-src")).toBe("data:image/png;base64,abc");
-      expect(viewer.getAttribute("data-title")).toBe("chart.png");
-    });
-
-    it("gives an image with no name no caption", () => {
-      mockMessageContent.current = [
-        { type: "text", text: "Look" },
-        { type: "image", image: "data:image/png;base64,abc" },
-      ];
-      renderInside();
-      expect(
-        screen.queryByTestId("user-message-image-name")
-      ).not.toBeInTheDocument();
-    });
-
-    it("keeps the box of an image that is still loading", () => {
-      mockMessageContent.current = [
-        { type: "text", text: "Look" },
-        {
-          type: "image",
-          image: JSON.stringify({
-            ref: "att-1",
-            title: "a.png",
-            kind: "image",
-          }),
-        },
-      ];
-      const { container } = renderInside();
-      expect(container.querySelector("img")).toBeNull();
-      expect(screen.getByTestId("user-message-image").className).toContain(
-        "aspect-[8/5]"
-      );
-    });
-
-    it("keeps a bubble for a message of attachments alone, without the text or its actions", () => {
-      mockMessageContent.current = [
-        {
-          type: "file",
-          data: "content",
-          mimeType: JSON.stringify({ type: 7, path: "/doc.docx" }),
-        },
-        { type: "text", text: "" },
-      ];
-      renderInside();
-      const bubble = screen.getByTestId("user-message-content");
-      expect(
-        bubble.contains(screen.getByTestId("user-message-attachments"))
-      ).toBe(true);
-      expect(screen.queryByTestId("message-content")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("action-bar")).not.toBeInTheDocument();
-    });
-  });
-
   it("renders copy button with tooltip", () => {
     render(<UserMessage />);
     const tooltips = screen.getAllByTestId("tooltip-btn");
@@ -742,6 +592,25 @@ describe("UserMessage", () => {
   });
 
   describe("UserActionBar dropdown items", () => {
+    // Nothing else reads the folders before the composer's + menu is opened.
+    it("reads the prompt folders when the menu opens, not when it closes", () => {
+      render(<UserMessage />);
+      expect(mockEnsurePrompts).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByTestId("dropdown-toggle"));
+      expect(mockEnsurePrompts).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByTestId("dropdown-toggle"));
+      expect(mockEnsurePrompts).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens the menu when the folders cannot be read", () => {
+      mockEnsurePrompts.mockRejectedValue(new Error("offline"));
+      render(<UserMessage />);
+      fireEvent.click(screen.getByTestId("dropdown-toggle"));
+      expect(mockDropdownItems).toHaveLength(2);
+    });
+
     it("has SaveAIPrompt and SaveAIPromptToFolder items", () => {
       render(<UserMessage />);
       expect(mockDropdownItems).toHaveLength(2);

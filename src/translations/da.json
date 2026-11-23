@@ -199,6 +199,7 @@
   "ZoomOut": "Zoom ud",
   "RotateLeft": "Rotér til venstre",
   "RotateRight": "Rotér til højre",
+  "Download": "Download",
   "Prompts": "Prompts",
   "SkillSets": "Færdighedssæt",
   "KnowledgeBases": "Vidensbaser",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Administrer vidensbaser...",
   "ManageDataSources": "Administrer kilder...",
   "SkillSetsHint": "Assistenten vælger selv en færdighed. Vælg en for at bruge den udtrykkeligt.",
-  "Download": "Download",
-  "GeneratedImage": "Genereret billede",
-  "GeneratedMark": "genereret"
+  "PreviousResponse": "Forrige svar",
+  "NextResponse": "Næste svar",
+  "KnowledgeBasesHint": "Assistenten søger efter svar i de tilsluttede vidensbaser.",
+  "DataSourcesHint": "Assistenten arbejder med filerne i de tilsluttede mapper og rum."
 }

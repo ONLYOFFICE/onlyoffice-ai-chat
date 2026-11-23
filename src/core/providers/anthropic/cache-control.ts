@@ -97,7 +97,9 @@ const markMessage = (message: MessageParam): MessageParam => {
       ? ({ ...block, cache_control: EPHEMERAL } as ContentBlockParam)
       : block
   );
-  return { ...message, content };
+  // A `system` message may hold text blocks only; the converters never
+  // emit one (a system turn is demoted to `user`), so it is left as is.
+  return message.role === "system" ? message : { ...message, content };
 };
 
 /**

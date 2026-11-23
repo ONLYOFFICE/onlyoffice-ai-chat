@@ -6,6 +6,10 @@ import {
   buildImageRefBlock,
 } from "../../core/actions/attachment-resolution";
 import { toChatError } from "../../core/services";
+import {
+  carryReplyVersions,
+  findReplacedReply,
+} from "../../core/services/ai/reply-versions";
 import type { ChatErrorPayload, ChatEvent } from "../../core/services";
 import type {
   ContextRoomRef,
@@ -487,8 +491,18 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // within that window the indicator reappears until the next chunk.
       // Note: during tool execution the chat UI gates "Analyzing" on
       // `isToolPending`, so we don't need any special handling here.
-      setIsStreamRunning(true);
-      setIsRequestRunning(false);
+      //
+      // A round handed an epoch the store has already left was orphaned
+      // while it was being prepared (a thread opened during the reads of a
+      // first send): the list and its busy flags belong to that thread now,
+      // so the round arms nothing and is only drained.
+      const startsOrphaned =
+        options?.epoch !== undefined &&
+        useMessageStore.getState()._streamEpoch !== options.epoch;
+      if (!startsOrphaned) {
+        setIsStreamRunning(true);
+        setIsRequestRunning(false);
+      }
 
       let idleTimer: ReturnType<typeof setTimeout> | null = null;
       const markChunk = () => {
@@ -807,8 +821,19 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           // as the engine streams it back, before the chunk is rendered.
           await maybeFireWatch(chunk);
 
-          const display = await applyMiddlewareDisplay(chunk, !isTerminal);
+          let display = await applyMiddlewareDisplay(chunk, !isTerminal);
           if (!display) continue;
+          // Deltas arrive without a regenerated reply's earlier versions;
+          // keep the ones already on screen so a Stop stamped on a delta
+          // leaves the picker in place. A resume round's first event is a
+          // delta, so the store's copy stands in until one is displayed.
+          if (event.type === "message-delta") {
+            const shownList = useMessageStore.getState().messages;
+            display = carryReplyVersions(
+              lastDisplayedMessage ?? shownList[shownList.length - 1],
+              display
+            );
+          }
           lastDisplayedMessage = display;
 
           if (!assistantPlaceholderAdded) {
@@ -1292,6 +1317,13 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     // resolution, the storage write, a possibly-remote core) happens off
     // this critical path; the matching `user-message-stored` event later
     // reconciles this same message in place via `optimisticUserMessageId`.
+    //
+    // The round belongs to the list this bubble lands in, so its epoch is
+    // read here, before the first await below: the servers, the thinking
+    // depth and the tools are read over the network on a first send, and a
+    // thread opened meanwhile must find this round orphaned instead of
+    // taking its reply.
+    const streamEpoch = useMessageStore.getState()._streamEpoch;
     addMessage(userMessage);
 
     callbacksManager.emit("onMessageSent", {
@@ -1323,6 +1355,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     await Promise.all([
       useServersStore.getState().ensureServers(),
       useProfilesStore.getState().ensureReasoningLevel(),
+      // A reply version picked just before this send must reach storage
+      // before the engine reads the history the new turn answers.
+      useMessageStore.getState().settleReplyVersionWrites(),
     ]);
     const freshTools = await useServersStore.getState().getUserTools();
     const { extendedThinking: isReasoning, reasoningLevel: depth } =
@@ -1350,7 +1385,10 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       },
     });
 
-    await processStream(stream, threadId, { optimisticUserMessageId });
+    await processStream(stream, threadId, {
+      optimisticUserMessageId,
+      epoch: streamEpoch,
+    });
   };
 
   const approveToolCall = useCallback(
@@ -1635,19 +1673,83 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       const parent = parentIndex >= 0 ? msgs[parentIndex] : undefined;
       if (!parent || parent.role !== "user") return;
 
+      // The reply being replaced — the same row the engine picks. The engine
+      // keeps it in storage until the new reply exists, so a round that
+      // produces nothing (stopped before the first token, transport
+      // failure) must put it back on screen too.
+      const replaced = findReplacedReply(msgs, parentIndex);
+      // Read before the awaits below, as on the send path: a thread opened
+      // while the servers and the depth are read orphans this round.
+      const streamEpoch = state._streamEpoch;
+
+      // Put the old reply back when the round produced nothing to replace
+      // it, as long as the list still belongs to this round.
+      const restoreIfUnanswered = () => {
+        const after = useMessageStore.getState();
+        if (!replaced || after._streamEpoch !== streamEpoch) return;
+        const at = after.messages.findIndex((m) => m.id === parentId);
+        const answered =
+          at < 0 ||
+          after.messages.slice(at + 1).some((m) => m.role === "assistant");
+        if (!answered) addMessage(replaced);
+      };
+
       truncateMessagesAfter(parentIndex);
 
       const controller = new AbortController();
       setAbortController(controller);
+      // The reply is gone from the screen this instant, while the round
+      // itself starts only after the tool list is ready below — which can
+      // wait out a still-connecting MCP server. Mark the round busy now so
+      // "Analyzing" fills that gap instead of an empty space under the
+      // question, and a second click cannot start a parallel re-roll.
+      setIsStreamRunning(true);
+      setIsRequestRunning(false);
+
+      // Leave the busy state only if it is still this round's — Stop may
+      // have cleared it already, and a newer round may own it by now.
+      const releaseIfOwned = () => {
+        const current = useMessageStore.getState();
+        if (current._abortController?.signal !== controller.signal) return;
+        setIsStreamRunning(false);
+        setIsRequestRunning(false);
+        setAbortController(undefined);
+      };
 
       // Local build, no API round trip — see the send path above.
-      await Promise.all([
-        useServersStore.getState().ensureServers(),
-        useProfilesStore.getState().ensureReasoningLevel(),
-      ]);
-      const freshTools = await useServersStore.getState().getUserTools();
-      const { extendedThinking: isReasoning, reasoningLevel: depth } =
-        useProfilesStore.getState();
+      const prepare = async () => {
+        await Promise.all([
+          useServersStore.getState().ensureServers(),
+          useProfilesStore.getState().ensureReasoningLevel(),
+          // The engine versions the reply it reads from storage, so a
+          // version picked just before must be stored first.
+          useMessageStore.getState().settleReplyVersionWrites(),
+        ]);
+        const tools = await useServersStore.getState().getUserTools();
+        const { extendedThinking, reasoningLevel } =
+          useProfilesStore.getState();
+        return { tools, extendedThinking, reasoningLevel };
+      };
+      let prepared: Awaited<ReturnType<typeof prepare>>;
+      try {
+        prepared = await prepare();
+      } catch (error) {
+        releaseIfOwned();
+        restoreIfUnanswered();
+        throw error;
+      }
+      // Stop pressed while the tool list was loading: the round never
+      // starts, and the reply it was meant to replace comes back.
+      if (controller.signal.aborted) {
+        releaseIfOwned();
+        restoreIfUnanswered();
+        return;
+      }
+      const {
+        tools: freshTools,
+        extendedThinking: isReasoning,
+        reasoningLevel: depth,
+      } = prepared;
 
       const stream = api.ai.regenerateStream({
         threadId,
@@ -1686,9 +1788,14 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         },
       });
 
-      await processStream(stream, threadId);
+      try {
+        await processStream(stream, threadId, { epoch: streamEpoch });
+      } finally {
+        restoreIfUnanswered();
+      }
     },
     [
+      addMessage,
       api,
       currentProfile,
       currentToolInstructions,
@@ -1696,6 +1803,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       contextEntityId,
       processStream,
       setAbortController,
+      setIsRequestRunning,
+      setIsStreamRunning,
       systemPrompt,
       contextRooms,
       knowledgeRooms,

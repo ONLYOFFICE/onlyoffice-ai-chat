@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import type { ThreadMessageLike } from "@assistant-ui/react";
+import { isCompactionMessage } from "../../core/actions/compaction/history";
 import { useStores } from "../store/context";
 
 /**
@@ -28,12 +29,13 @@ function promptOf(message: ThreadMessageLike): string {
 /**
  * The thread's prompts, oldest first — the same order the composer walks
  * backwards through. Empty user messages (an attachment-only send) carry
- * nothing to recall, so they are not entries.
+ * nothing to recall, so they are not entries, and neither is a compaction
+ * summary: it is stored as a user message, but the user never typed it.
  */
 function promptsOf(messages: ThreadMessageLike[]): string[] {
   const prompts: string[] = [];
   for (const message of messages) {
-    if (message.role !== "user") continue;
+    if (message.role !== "user" || isCompactionMessage(message)) continue;
     const text = promptOf(message).trim();
     if (text) prompts.push(text);
   }

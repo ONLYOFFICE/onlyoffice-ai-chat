@@ -166,7 +166,7 @@ describe("AIEngine.approveToolCall", () => {
       role: "assistant",
       content: [{ type: "text", text: "after-tool" }],
       metadata: {
-        steps: [{ usage: { promptTokens: 30, completionTokens: 4 } }],
+        steps: [{ usage: { inputTokens: 30, outputTokens: 4 } }],
       },
     } as ThreadMessageLike;
     sendMessageMock.mockReturnValueOnce(
@@ -177,7 +177,7 @@ describe("AIEngine.approveToolCall", () => {
     const firstRound = {
       ...toolCallMessage,
       metadata: {
-        steps: [{ usage: { promptTokens: 10, completionTokens: 5 } }],
+        steps: [{ usage: { inputTokens: 10, outputTokens: 5 } }],
       },
     } as ThreadMessageLike;
     await storage.messages.create("t1", firstRound);
@@ -195,8 +195,8 @@ describe("AIEngine.approveToolCall", () => {
     }
     const end = events[events.length - 1] as { message: ThreadMessageLike };
     expect(end.message.metadata?.steps).toEqual([
-      { usage: { promptTokens: 10, completionTokens: 5 } },
-      { usage: { promptTokens: 30, completionTokens: 4 } },
+      { usage: { inputTokens: 10, outputTokens: 5 } },
+      { usage: { inputTokens: 30, outputTokens: 4 } },
     ]);
     // `store.messages` is a getter: `update` swaps the backing array, so
     // the lookup must run after the round, not on a reference taken before.

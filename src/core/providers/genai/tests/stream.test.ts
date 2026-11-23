@@ -229,7 +229,7 @@ describe("genai/stream/processStream", () => {
       responseMessage: ThreadMessageLike;
     };
     expect(last.responseMessage.metadata?.steps).toEqual([
-      { usage: { promptTokens: 10, completionTokens: 10 } },
+      { usage: { inputTokens: 10, outputTokens: 10 } },
     ]);
   });
 

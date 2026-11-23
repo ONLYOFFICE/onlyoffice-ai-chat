@@ -31,7 +31,7 @@ type GeneratedImageProps = {
   onDownload?: () => void;
   /**
    * Leaves out the download button over the picture's corner — for a
-   * container that offers its own, such as the generated image's card.
+   * container that offers its own.
    */
   hideDownloadButton?: boolean;
 };

@@ -478,8 +478,10 @@ const ComposerActionAttachment = () => {
     });
   }
 
+  // The globe in the weight of the menu's other rows; the hairline
+  // "btn-web-search" stays on a web search's tool call in the thread.
   const webSearchIcon = (
-    <IconButton iconName="btn-web-search" size={24} disableHover />
+    <IconButton iconName="source-web-search" size={24} disableHover />
   );
 
   if (webSearchEnabled) {

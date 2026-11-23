@@ -199,6 +199,7 @@
   "ZoomOut": "Umanji",
   "RotateLeft": "Rotiraj ulevo",
   "RotateRight": "Rotiraj udesno",
+  "Download": "Preuzmi",
   "Prompts": "Promptovi",
   "SkillSets": "Skupovi veština",
   "KnowledgeBases": "Baze znanja",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Upravljanje bazama znanja...",
   "ManageDataSources": "Upravljanje izvorima...",
   "SkillSetsHint": "Asistent sam bira veštinu. Izaberite veštinu da biste je izričito koristili.",
-  "Download": "Preuzmi",
-  "GeneratedImage": "Generisana slika",
-  "GeneratedMark": "generisano"
+  "PreviousResponse": "Prethodni odgovor",
+  "NextResponse": "Sledeći odgovor",
+  "KnowledgeBasesHint": "Asistent traži odgovore u povezanim bazama znanja.",
+  "DataSourcesHint": "Asistent radi sa datotekama u povezanim fasciklama i sobama."
 }

@@ -199,6 +199,7 @@
   "ZoomOut": "Zooma ut",
   "RotateLeft": "Rotera åt vänster",
   "RotateRight": "Rotera åt höger",
+  "Download": "Ladda ner",
   "Prompts": "Promptar",
   "SkillSets": "Färdighetsuppsättningar",
   "KnowledgeBases": "Kunskapsbaser",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Hantera kunskapsbaser...",
   "ManageDataSources": "Hantera källor...",
   "SkillSetsHint": "Assistenten väljer själv en färdighet. Välj en för att använda den uttryckligen.",
-  "Download": "Ladda ner",
-  "GeneratedImage": "Genererad bild",
-  "GeneratedMark": "genererad"
+  "PreviousResponse": "Föregående svar",
+  "NextResponse": "Nästa svar",
+  "KnowledgeBasesHint": "Assistenten söker efter svar i de anslutna kunskapsbaserna.",
+  "DataSourcesHint": "Assistenten arbetar med filerna i de anslutna mapparna och rummen."
 }

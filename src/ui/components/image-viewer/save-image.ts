@@ -65,8 +65,7 @@ const dataUrlToBlob = (dataUrl: string): Blob => {
 /**
  * Hand a picture to the browser's own download through an `<a download>`
  * click — the fallback used when the host provides no
- * `PlatformFileOperations.saveImage`, and the generated image card's
- * Download unless the host sets `WidgetConfig.onDownloadGeneratedImage`.
+ * `PlatformFileOperations.saveImage`.
  *
  * A `data:` URL is downloaded through a blob URL: a generated picture's
  * data URL runs to megabytes, past what some browsers accept as a link

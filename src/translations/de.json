@@ -199,6 +199,7 @@
   "ZoomOut": "Verkleinern",
   "RotateLeft": "Nach links drehen",
   "RotateRight": "Nach rechts drehen",
+  "Download": "Herunterladen",
   "Prompts": "Prompts",
   "SkillSets": "Skill-Sets",
   "KnowledgeBases": "Wissensdatenbanken",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "Wissensdatenbanken verwalten...",
   "ManageDataSources": "Quellen verwalten...",
   "SkillSetsHint": "Der Assistent wählt einen Skill selbst aus. Wählen Sie einen aus, um ihn ausdrücklich zu verwenden.",
-  "Download": "Herunterladen",
-  "GeneratedImage": "Generiertes Bild",
-  "GeneratedMark": "generiert"
+  "PreviousResponse": "Vorherige Antwort",
+  "NextResponse": "Nächste Antwort",
+  "KnowledgeBasesHint": "Der Assistent sucht in den verbundenen Wissensdatenbanken nach Antworten.",
+  "DataSourcesHint": "Der Assistent arbeitet mit den Dateien in den verbundenen Ordnern und Räumen."
 }

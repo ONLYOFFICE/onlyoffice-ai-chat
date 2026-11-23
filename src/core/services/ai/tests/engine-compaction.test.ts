@@ -63,7 +63,7 @@ const user = (text: string): ThreadMessageLike => ({
 });
 const assistant = (
   text: string,
-  usage?: { promptTokens: number; completionTokens: number }
+  usage?: { inputTokens: number; outputTokens: number }
 ): ThreadMessageLike => ({
   role: "assistant",
   content: [{ type: "text", text }],
@@ -153,7 +153,7 @@ const longThread = () => [
   user("q2"),
   assistant("a2"),
   user("q3"),
-  assistant("a3", { promptTokens: 80, completionTokens: 10 }),
+  assistant("a3", { inputTokens: 80, outputTokens: 10 }),
 ];
 
 describe("resolveCompactionOptions", () => {
@@ -329,7 +329,7 @@ describe("AIEngine compaction", () => {
   it("leaves a short thread alone", async () => {
     const { storage } = makeStorage([
       user("q1"),
-      assistant("a1", { promptTokens: 10, completionTokens: 2 }),
+      assistant("a1", { inputTokens: 10, outputTokens: 2 }),
     ]);
     sendMessageMock.mockReturnValueOnce(reply("a2"));
     const engine = new AIEngine({ storage, compaction: { enabled: true } });

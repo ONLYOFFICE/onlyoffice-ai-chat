@@ -55,7 +55,14 @@ vi.mock("@assistant-ui/react", () => ({
       />
     ),
   },
-  useComposerRuntime: () => ({ setText: mockSetText, send: mockSend }),
+  useAui: (
+    (aui) => () =>
+      aui
+  )({
+    get composer() {
+      return { setText: mockSetText, send: mockSend };
+    },
+  }),
 }));
 
 vi.mock("../sub-components/ComposerAction", () => ({

@@ -199,6 +199,7 @@
   "ZoomOut": "زوم آؤٹ",
   "RotateLeft": "بائیں گھمائیں",
   "RotateRight": "دائیں گھمائیں",
+  "Download": "ڈاؤن لوڈ کریں",
   "Prompts": "Prompts",
   "SkillSets": "مہارتوں کے سیٹ",
   "KnowledgeBases": "نالج بیسز",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "نالج بیسز کا انتظام کریں...",
   "ManageDataSources": "ذرائع کا انتظام کریں...",
   "SkillSetsHint": "اسسٹنٹ خود مہارت منتخب کرتا ہے۔ اسے واضح طور پر استعمال کرنے کے لیے ایک منتخب کریں۔",
-  "Download": "ڈاؤن لوڈ کریں",
-  "GeneratedImage": "تیار کردہ تصویر",
-  "GeneratedMark": "تیار کردہ"
+  "PreviousResponse": "پچھلا جواب",
+  "NextResponse": "اگلا جواب",
+  "KnowledgeBasesHint": "اسسٹنٹ منسلک نالج بیسز میں جوابات تلاش کرتا ہے۔",
+  "DataSourcesHint": "اسسٹنٹ منسلک فولڈرز اور کمروں کی فائلوں کے ساتھ کام کرتا ہے۔"
 }

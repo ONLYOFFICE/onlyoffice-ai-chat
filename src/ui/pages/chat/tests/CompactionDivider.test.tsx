@@ -18,7 +18,8 @@ vi.mock("@assistant-ui/react", () => ({
       <div data-testid="message-root">{children}</div>
     ),
   },
-  useMessage: () => mockMessage.current,
+  useAuiState: (selector: (s: unknown) => unknown) =>
+    selector({ message: mockMessage.current }),
 }));
 
 vi.mock("../../../providers/LocalesProvider", () => ({

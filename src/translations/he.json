@@ -199,6 +199,7 @@
   "ZoomOut": "הקטנה",
   "RotateLeft": "סיבוב שמאלה",
   "RotateRight": "סיבוב ימינה",
+  "Download": "הורדה",
   "Prompts": "פרומפטים",
   "SkillSets": "ערכות מיומנויות",
   "KnowledgeBases": "מאגרי ידע",
@@ -207,7 +208,8 @@
   "ManageKnowledgeBases": "ניהול מאגרי ידע...",
   "ManageDataSources": "ניהול מקורות...",
   "SkillSetsHint": "העוזר בוחר מיומנות בעצמו. בחר מיומנות כדי להשתמש בה במפורש.",
-  "Download": "הורדה",
-  "GeneratedImage": "תמונה שנוצרה",
-  "GeneratedMark": "נוצרה"
+  "PreviousResponse": "התשובה הקודמת",
+  "NextResponse": "התשובה הבאה",
+  "KnowledgeBasesHint": "העוזר מחפש תשובות במאגרי הידע המחוברים.",
+  "DataSourcesHint": "העוזר עובד עם הקבצים בתיקיות ובחדרים המחוברים."
 }
