@@ -85,6 +85,15 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
   // sits at the foot of the model picker rather than among the composer's
   // request switches. `null` for a model that cannot think — no row then.
   const effortItem = useEffortMenuItem();
+  // The trigger shows that depth next to the model's name, so the stored
+  // pick is read as soon as there is a depth to show, not when the menu
+  // first opens. Until it is in, the store holds the default, and the
+  // trigger shows no depth rather than a wrong one.
+  const reasoningLevelLoaded = useProfilesStore((s) => s.reasoningLevelLoaded);
+  const showsDepth = effortItem !== null && !(profilePickerReadOnly && !locked);
+  React.useEffect(() => {
+    if (showsDepth && !reasoningLevelLoaded) void ensureReasoningLevel();
+  }, [showsDepth, reasoningLevelLoaded, ensureReasoningLevel]);
   // Permissions follows Effort in the same pinned footer.
   const permissionsItem = usePermissionsMenuItem();
   const [isAddModelOpen, setIsAddModelOpen] = React.useState(false);
@@ -284,7 +293,9 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
         value={currentProfile?.name ?? ""}
         // The depth the model runs at sits right after its name; the name
         // truncates first so the depth stays readable as long as it can.
-        valueSuffix={effortItem?.trailingText}
+        valueSuffix={
+          reasoningLevelLoaded ? effortItem?.trailingText : undefined
+        }
         items={items}
         footerItems={footerItems}
         withoutBg

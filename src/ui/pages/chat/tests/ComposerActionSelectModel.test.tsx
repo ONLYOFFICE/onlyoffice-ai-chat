@@ -12,6 +12,9 @@ const mockSetReasoningLevel = vi.fn();
 const mockSetToolPermissionMode = vi.fn();
 let mockToolPermissionMode = "ask";
 let mockReasoningLevel = "off";
+// Read by default, so the depth shows; the lazy-read tests turn it off.
+let mockReasoningLevelLoaded = true;
+const mockEnsureReasoningLevel = vi.fn(async () => {});
 // Off by default so the existing item counts hold; the effort describe
 // switches it on.
 let mockReasoningSupport: {
@@ -95,6 +98,10 @@ function setupStores(overrides?: {
     chatProfile: null,
     defaultProfile: null,
     reasoningLevel: mockReasoningLevel,
+    get reasoningLevelLoaded() {
+      return mockReasoningLevelLoaded;
+    },
+    ensureReasoningLevel: mockEnsureReasoningLevel,
     setReasoningLevel: mockSetReasoningLevel,
   };
   const serversState = {
@@ -548,6 +555,28 @@ describe("SelectModel effort row", () => {
     mockReasoningSupport = { thinks: false, canDisable: false, depths: [] };
     render(<SelectModel />);
     expect(lastComboBoxProps.valueSuffix).toBeUndefined();
+  });
+
+  describe("before the stored depth is read", () => {
+    beforeEach(() => {
+      mockReasoningLevelLoaded = false;
+      mockEnsureReasoningLevel.mockClear();
+    });
+    afterEach(() => {
+      mockReasoningLevelLoaded = true;
+    });
+
+    it("reads it at once and shows no depth meanwhile, not the default", () => {
+      render(<SelectModel />);
+      expect(mockEnsureReasoningLevel).toHaveBeenCalledTimes(1);
+      expect(lastComboBoxProps.valueSuffix).toBeUndefined();
+    });
+
+    it("reads nothing while there is no depth to show", () => {
+      mockReasoningSupport = { thinks: false, canDisable: false, depths: [] };
+      render(<SelectModel />);
+      expect(mockEnsureReasoningLevel).not.toHaveBeenCalled();
+    });
   });
 });
 

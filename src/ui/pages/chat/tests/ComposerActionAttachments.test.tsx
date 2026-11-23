@@ -111,6 +111,10 @@ vi.mock("../../../store/context", () => ({
       const state = {
         goToSettings: mockGoToSettings,
         requestSettingsTab: mockRequestSettingsTab,
+        requestSettingsTabFor: (tab: unknown, open: () => void) => {
+          mockRequestSettingsTab(tab);
+          open();
+        },
       };
       return typeof selector === "function" ? selector(state) : state;
     },

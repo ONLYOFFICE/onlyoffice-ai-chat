@@ -29,6 +29,10 @@ vi.mock("../../../store/context", () => ({
         setCurrentPage: mockSetCurrentPage,
         goToSettings: mockGoToSettings,
         requestSettingsTab: mockRequestSettingsTab,
+        requestSettingsTabFor: (tab: unknown, open: () => void) => {
+          mockRequestSettingsTab(tab);
+          open();
+        },
         openHistory: mockOpenHistory,
       };
       return selector ? selector(state) : state;

@@ -345,6 +345,11 @@ export interface WidgetConfig {
    * Also called by in-chat shortcuts into settings (e.g. "Set up Web
    * search..." in the composer), with `tab` naming the settings tab to
    * open. The header button calls it without a tab.
+   *
+   * To show the widget's own settings page, call `router.goToSettings(tab)`.
+   * A `router.setCurrentPage("settings")` made right inside the callback
+   * opens it on `tab` too; made later (after an `await`), it opens on the
+   * default tab.
    */
   onSettingsClick?: (tab?: SettingsTab) => void;
   /**

@@ -28,7 +28,9 @@ export interface RouterStoreState {
    * `goToSettings(tab)` or `requestSettingsTab(tab)` and cleared by the
    * settings page once applied. Every other navigation resets it, so a
    * request nobody consumed (e.g. the host opened its own settings panel)
-   * can't redirect a later, unrelated settings open.
+   * can't redirect a later, unrelated settings open — except the
+   * `setCurrentPage("settings")` the request was made for (see
+   * {@link RouterStoreState.requestSettingsTabFor}).
    */
   requestedSettingsTab: SettingsTab | null;
   setCurrentPage: (page: Page) => void;
@@ -55,6 +57,17 @@ export interface RouterStoreState {
    * @param tab - Tab to request, or `null` to drop a pending request.
    */
   requestSettingsTab: (tab: SettingsTab | null) => void;
+  /**
+   * Requests `tab` (as {@link RouterStoreState.requestSettingsTab}) and
+   * runs `open`, a host's own settings open. A
+   * `setCurrentPage("settings")` made while `open` runs is the navigation
+   * the request was made for, so it keeps the request instead of dropping
+   * it as stale; any navigation after `open` returns drops it as usual.
+   *
+   * @param tab - Tab to request, or `null` for a plain open.
+   * @param open - The open to run, e.g. the host's `onSettingsClick`.
+   */
+  requestSettingsTabFor: (tab: SettingsTab | null, open: () => void) => void;
   goToInitialSetup: () => void;
 }
 
@@ -62,11 +75,29 @@ export function createRouterStore(deps?: {
   /** Reads what the history shows; `openHistory` waits for it. */
   beforeHistory?: () => Promise<void>;
 }): UseBoundStore<StoreApi<RouterStoreState>> {
+  // Set while `requestSettingsTabFor` runs the open its request is for.
+  let isOpeningSettings = false;
+
   return create<RouterStoreState>((set) => ({
     currentPage: "chat",
     requestedSettingsTab: null,
     setCurrentPage: (page) =>
-      set({ currentPage: page, requestedSettingsTab: null }),
+      set((s) => ({
+        currentPage: page,
+        requestedSettingsTab:
+          page === "settings" && isOpeningSettings
+            ? s.requestedSettingsTab
+            : null,
+      })),
+    requestSettingsTabFor: (tab, open) => {
+      set({ requestedSettingsTab: tab });
+      isOpeningSettings = true;
+      try {
+        open();
+      } finally {
+        isOpeningSettings = false;
+      }
+    },
     openHistory: async () => {
       try {
         await deps?.beforeHistory?.();
