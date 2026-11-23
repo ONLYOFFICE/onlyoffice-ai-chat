@@ -65,6 +65,7 @@ export type TranslationKey =
   | "DisconnectKnowledgeBases"
   | "DisconnectRoom"
   | "DisconnectRooms"
+  | "Download"
   | "DownloadTemplate"
   | "DropFilesHere"
   | "Edit"
@@ -93,6 +94,7 @@ export type TranslationKey =
   | "GoToAISettings"
   | "HideSummary"
   | "ImageGeneration"
+  | "ImagePreview"
   | "Import"
   | "InstructionsSource"
   | "InvalidJsonFormat"
@@ -161,6 +163,8 @@ export type TranslationKey =
   | "ResetSettings"
   | "Retry"
   | "ReviewEachAction"
+  | "RotateLeft"
+  | "RotateRight"
   | "Save"
   | "SaveAIPrompt"
   | "SaveAIPromptToFolder"
@@ -208,6 +212,8 @@ export type TranslationKey =
   | "WelcomeDescription"
   | "WelcomeTitle"
   | "Yes"
-  | "Yesterday";
+  | "Yesterday"
+  | "ZoomIn"
+  | "ZoomOut";
 
 export type Translations = Record<TranslationKey, string>;

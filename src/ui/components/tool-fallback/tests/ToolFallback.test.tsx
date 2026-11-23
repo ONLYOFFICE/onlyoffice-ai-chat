@@ -71,6 +71,27 @@ vi.mock("../../icon-button", () => ({
   ),
 }));
 
+// The picture's own behaviour (viewer, download) is covered by its tests;
+// here only which pictures render, and with which height cap, matters.
+vi.mock("../../generated-image", () => ({
+  GeneratedImage: ({
+    src,
+    alt,
+    maxHeightVar,
+  }: {
+    src: string;
+    alt?: string;
+    maxHeightVar?: string;
+  }) => (
+    <img
+      data-testid="tool-call-generated-image"
+      src={src}
+      alt={alt}
+      data-max-height-var={maxHeightVar}
+    />
+  ),
+}));
+
 vi.mock("../../loader", () => ({
   Loader: ({ size }: { size: number }) => (
     <div data-testid="loader" data-size={size}>
@@ -769,9 +790,10 @@ describe("ToolFallback", () => {
         />
       );
       expect(
-        (screen.getByTestId("tool-call-generated-image") as HTMLImageElement)
-          .style.maxHeight
-      ).toBe("var(--chat-message-tool-call-image-max-height)");
+        screen
+          .getByTestId("tool-call-generated-image")
+          .getAttribute("data-max-height-var")
+      ).toBe("--chat-message-tool-call-image-max-height");
       unmount();
 
       render(
@@ -783,9 +805,10 @@ describe("ToolFallback", () => {
         />
       );
       expect(
-        (screen.getByTestId("tool-call-generated-image") as HTMLImageElement)
-          .style.maxHeight
-      ).toBe("");
+        screen
+          .getByTestId("tool-call-generated-image")
+          .getAttribute("data-max-height-var")
+      ).toBeNull();
     });
 
     it("shows at most 5 pictures and leaves the rest unfetched", async () => {

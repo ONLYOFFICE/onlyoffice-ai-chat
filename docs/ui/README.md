@@ -181,6 +181,33 @@ The same structured code reaches the `onStreamError` callback as
 `error.code`, for hosts that only need to react (telemetry, a toast)
 rather than change the box.
 
+### Showing chat pictures in the host's window (`onOpenImage`)
+
+A click on a picture in the chat — an attached image, a generated image, a
+tool's picture — opens it in the built-in viewer. That viewer covers the
+viewport, or only the widget's portal container when `isDialogFullscreen`
+is set, so an embedded widget never paints over its host page. A host
+whose widget sits in a pane too small for that sets `onOpenImage` and
+gets the picture instead, to show in a viewer of its own:
+
+| `ImageViewerRequest` field | Meaning |
+| --- | --- |
+| `src` | Image URL or `data:` URL. |
+| `title?` | File name when the chat knows one, such as the attachment's. |
+| `onDownload?` | The download the built-in toolbar runs: through `PlatformFileOperations.saveImage`, else a browser download, under the file name (see [adapters.md](../adapters.md)). The host's download button should call it rather than save the picture itself. |
+
+```tsx
+<AIChatWidget
+  onOpenImage={(image) =>
+    hostMediaViewer.open({
+      src: image.src,
+      title: image.title,
+      onDownload: image.onDownload,
+    })
+  }
+/>
+```
+
 ## What is exported, and from where
 
 The public surface lives in [`src/index.ts`](../../src/index.ts).

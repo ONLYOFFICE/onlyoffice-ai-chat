@@ -13,6 +13,7 @@ import type { ChatErrorPayload } from "./core/services";
 import type { Profile, Thread } from "./types";
 import type { ProviderType } from "./shared/provider-type";
 import type { SettingsTab } from "./ui/store/create-router-store";
+import type { ImageViewerRequest } from "./ui/components/image-viewer";
 import type { ThreadSourceList } from "./ui/store/create-clouds-store";
 
 export interface WidgetConfig {
@@ -359,6 +360,15 @@ export interface WidgetConfig {
    * still wins when explicitly passed.
    */
   isDialogFullscreen?: boolean;
+  /**
+   * Shows a chat picture full size in the host instead of the built-in
+   * viewer, which with `isDialogFullscreen` covers only the widget's portal
+   * container. Called on a click on an attached image, a picture the AI
+   * generated or one a tool returned; the host shows it in a viewer of its
+   * own and should download through `image.onDownload` when it is set.
+   * Omitted → the built-in viewer.
+   */
+  onOpenImage?: (image: ImageViewerRequest) => void;
   /**
    * Override (replace or append) for the built-in chat system prompt.
    * Forwarded as `actionArgs.prompt` on every `sendWithStream`,

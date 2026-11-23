@@ -605,6 +605,12 @@ export type {
 } from "./ui/providers/ImagesProvider";
 
 // ---------------------------------------------------------------------------
+// Image viewer — the picture handed to `WidgetConfig.onOpenImage`
+// ---------------------------------------------------------------------------
+
+export type { ImageViewerRequest } from "./ui/components/image-viewer";
+
+// ---------------------------------------------------------------------------
 // Events / Callbacks
 // ---------------------------------------------------------------------------
 

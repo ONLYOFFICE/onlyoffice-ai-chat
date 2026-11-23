@@ -175,6 +175,11 @@ export interface AIChatWidgetProps {
    */
   disableAskUserTool?: WidgetConfig["disableAskUserTool"];
   /**
+   * Show a chat picture full size in the host instead of the built-in
+   * viewer. See {@link WidgetConfig.onOpenImage}.
+   */
+  onOpenImage?: WidgetConfig["onOpenImage"];
+  /**
    * Render the "Add model" form in a two-row (horizontal) layout
    * instead of the default single-column stack. Affects both the
    * Settings → AI Models page and the InitialSetup screen that the
@@ -436,6 +441,7 @@ export const AIChatWidget = React.forwardRef<
       modelSelectorArrowIcon,
       hideToolAllowAlways,
       disableAskUserTool,
+      onOpenImage,
       isAddModelCardHorizontal,
       onSettingsClick,
       isSettingsActive,
@@ -490,6 +496,7 @@ export const AIChatWidget = React.forwardRef<
         modelSelectorArrowIcon,
         hideToolAllowAlways,
         disableAskUserTool,
+        onOpenImage,
         isAddModelCardHorizontal,
         onSettingsClick,
         isSettingsActive,
@@ -535,6 +542,7 @@ export const AIChatWidget = React.forwardRef<
         modelSelectorArrowIcon,
         hideToolAllowAlways,
         disableAskUserTool,
+        onOpenImage,
         isAddModelCardHorizontal,
         onSettingsClick,
         isSettingsActive,

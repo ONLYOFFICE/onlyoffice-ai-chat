@@ -9,6 +9,8 @@ import { useI18n } from "../../../providers/LocalesProvider";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import { Dialog } from "../../../components/dialog";
 import { FileItem } from "../../../components/file-item";
+import { useImageViewer } from "../../../components/image-viewer/hooks/useImageViewer";
+import { ImageViewerTrigger } from "../../../components/image-viewer/sub-components/ImageViewerTrigger";
 import { MarkdownText } from "../../../components/markdown";
 import { SkillNamesProvider } from "../../../components/markdown/SkillRefs";
 import { cn } from "../../../../shared/utils";
@@ -395,7 +397,7 @@ export const UserMessage = memo(() => {
 
   const images: ImageItem[] = message.content
     .filter((item) => item.type === "image")
-    .map((item) => parseImageBlock(item.image));
+    .map((item) => parseImageBlock(item));
 
   const files: TAttachmentFile[] = message.content
     .filter((item) => item.type === "file")
@@ -468,7 +470,12 @@ export const UserMessage = memo(() => {
 // Attachment block parsing (legacy inline + new ref form)
 // ---------------------------------------------------------------------------
 
-type ImageItem = { refId?: string; inline?: string };
+type ImageItem = {
+  refId?: string;
+  inline?: string;
+  /** File name: the ref's title, or the `name` of a legacy inline block. */
+  name?: string;
+};
 
 function parseRefMeta(value: unknown): {
   ref: string;
@@ -518,10 +525,19 @@ function parseFileBlock(mimeType: string, data: string): TAttachmentFile {
   }
 }
 
-function parseImageBlock(image: string): ImageItem {
+/**
+ * An `image` content part as stored: a legacy inline block may carry the
+ * file's `name`, which the assistant-ui part type does not declare.
+ */
+type StoredImagePart = { image: string; name?: unknown };
+
+function parseImageBlock({ image, name }: StoredImagePart): ImageItem {
   const ref = parseRefMeta(image);
-  if (ref) return { refId: ref.ref };
-  return { inline: image };
+  if (ref) return { refId: ref.ref, name: ref.title || undefined };
+  return {
+    inline: image,
+    name: typeof name === "string" && name ? name : undefined,
+  };
 }
 
 const ImagePreview = ({ item }: { item: ImageItem }) => {
@@ -543,6 +559,7 @@ const ImagePreview = ({ item }: { item: ImageItem }) => {
   }, [api, item.inline, item.refId, cachedBase64]);
 
   const src = item.inline ?? cachedBase64 ?? fetchedSrc;
+  const { triggerProps, viewer } = useImageViewer({ src, title: item.name });
 
   if (!src) {
     return (
@@ -553,11 +570,21 @@ const ImagePreview = ({ item }: { item: ImageItem }) => {
     );
   }
   return (
-    <img
-      src={src}
-      alt=""
-      data-testid="user-message-image"
-      className="h-[72px] w-[72px] rounded-[8px] object-cover"
-    />
+    <>
+      <ImageViewerTrigger
+        aria-label={item.name}
+        data-testid="user-message-image-button"
+        className="h-[72px] w-[72px] shrink-0 rounded-[8px]"
+        {...triggerProps}
+      >
+        <img
+          src={src}
+          alt=""
+          data-testid="user-message-image"
+          className="block size-full object-cover"
+        />
+      </ImageViewerTrigger>
+      {viewer}
+    </>
   );
 };

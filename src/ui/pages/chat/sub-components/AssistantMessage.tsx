@@ -23,6 +23,7 @@ import { Icon } from "../../../components/icon";
 import { LoadingDots } from "../../../components/loading-dots";
 import { MarkdownContent, MarkdownText } from "../../../components/markdown";
 import { ToolFallback } from "../../../components/tool-fallback";
+import { GeneratedImagePart } from "../../../components/generated-image";
 import { AskUserQuestionCall } from "../../../components/ask-user-question";
 import { ASK_USER_TOOL } from "../../../../shared/ask-user";
 import {
@@ -845,6 +846,7 @@ export const AssistantMessage = memo(() => {
               // changed block re-parses per token — not the whole document.
               // Reasoning keeps the custom collapsible renderer above.
               Text: MarkdownText,
+              Image: GeneratedImagePart,
             }}
           />
           <MessageError />

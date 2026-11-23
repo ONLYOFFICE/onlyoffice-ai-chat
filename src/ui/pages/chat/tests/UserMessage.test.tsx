@@ -159,6 +159,21 @@ vi.mock("../../../components/button", () => ({
   ),
 }));
 
+vi.mock("../../../components/image-viewer", () => ({
+  ImageViewer: ({
+    src,
+    title,
+    open,
+  }: {
+    src: string;
+    title?: string;
+    open: boolean;
+  }) =>
+    open ? (
+      <div data-testid="image-viewer" data-src={src} data-title={title} />
+    ) : null,
+}));
+
 vi.mock("../../../components/dialog", () => ({
   Dialog: ({
     children,
@@ -317,6 +332,7 @@ vi.mock("../sub-components/ComposerActionPrompts", () => ({
   PROMPT_DIALOG_CLASS: "mock-class",
 }));
 
+import { WidgetConfigProvider } from "../../../../widget-config";
 import { UserMessage } from "../sub-components/UserMessage";
 
 describe("UserMessage", () => {
@@ -374,6 +390,43 @@ describe("UserMessage", () => {
     expect(images).toHaveLength(2);
     expect(images[0].getAttribute("src")).toBe("data:image/png;base64,abc");
     expect(images[1].getAttribute("src")).toBe("data:image/png;base64,def");
+  });
+
+  it("opens the clicked image in the viewer", () => {
+    mockMessageContent.current = [
+      { type: "text", text: "With images" },
+      { type: "image", image: "data:image/png;base64,abc" },
+      { type: "image", image: "data:image/png;base64,def" },
+    ];
+    render(<UserMessage />);
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+    fireEvent.click(screen.getAllByTestId("user-message-image-button")[1]);
+    const viewers = screen.getAllByTestId("image-viewer");
+    expect(viewers).toHaveLength(1);
+    expect(viewers[0].getAttribute("data-src")).toBe(
+      "data:image/png;base64,def"
+    );
+  });
+
+  it("hands the clicked image to the host's viewer when there is one", () => {
+    mockMessageContent.current = [
+      { type: "text", text: "With images" },
+      { type: "image", image: "data:image/png;base64,abc", name: "a.png" },
+    ];
+    const onOpenImage = vi.fn();
+    render(
+      <WidgetConfigProvider config={{ onOpenImage }}>
+        <UserMessage />
+      </WidgetConfigProvider>
+    );
+    fireEvent.click(screen.getByTestId("user-message-image-button"));
+    expect(onOpenImage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        src: "data:image/png;base64,abc",
+        title: "a.png",
+      })
+    );
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
   });
 
   it("renders files when content has file items", () => {
