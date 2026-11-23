@@ -258,6 +258,32 @@ describe("ChatPage (Thread)", () => {
       ).toBeInTheDocument();
     });
 
+    it("shows at once while the round has no reply on screen yet", () => {
+      // Right after Regenerate the old reply is gone and the list ends on
+      // the question — the indicator fills that space with no delay.
+      vi.useFakeTimers();
+      streamIdle([{ role: "user", content: [{ type: "text", text: "q" }] }]);
+      render(<Thread />);
+      expect(
+        screen.getByTestId("chat-analyzing-indicator")
+      ).toBeInTheDocument();
+    });
+
+    it("waits 400ms before showing between chunks of a reply", () => {
+      vi.useFakeTimers();
+      streamIdle([
+        { role: "assistant", content: [{ type: "text", text: "Hi" }] },
+      ]);
+      render(<Thread />);
+      expect(
+        screen.queryByTestId("chat-analyzing-indicator")
+      ).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(400));
+      expect(
+        screen.getByTestId("chat-analyzing-indicator")
+      ).toBeInTheDocument();
+    });
+
     it("stays hidden while a trailing reasoning block is still open", () => {
       vi.useFakeTimers();
       streamIdle([

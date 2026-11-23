@@ -202,6 +202,8 @@
   "ManageKnowledgeBases": "Gestionare baze de cunoștințe...",
   "ManageDataSources": "Gestionare surse...",
   "SkillSetsHint": "Asistentul alege singur o abilitate. Alegeți una pentru a o folosi în mod explicit.",
+  "PreviousResponse": "Răspunsul anterior",
+  "NextResponse": "Răspunsul următor",
   "KnowledgeBasesHint": "Asistentul caută răspunsuri în bazele de cunoștințe conectate.",
   "DataSourcesHint": "Asistentul lucrează cu fișierele din folderele și camerele conectate."
 }

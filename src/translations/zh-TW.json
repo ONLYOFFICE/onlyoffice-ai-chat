@@ -202,6 +202,8 @@
   "ManageKnowledgeBases": "管理知識庫...",
   "ManageDataSources": "管理來源...",
   "SkillSetsHint": "助理會自行選擇技能。選擇一項技能即可明確使用它。",
+  "PreviousResponse": "上一個回答",
+  "NextResponse": "下一個回答",
   "KnowledgeBasesHint": "助理會在已連結的知識庫中尋找答案。",
   "DataSourcesHint": "助理會處理已連結資料夾和房間中的檔案。"
 }

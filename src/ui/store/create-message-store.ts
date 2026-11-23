@@ -2,6 +2,7 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type { AppContext } from "../../app-context";
 import { isCompactionMessage } from "../../core/actions/compaction/history";
+import { selectReplyVersion } from "../../core/services/ai/reply-versions";
 import {
   PAGE_SIZE,
   drainPages,
@@ -95,6 +96,27 @@ export interface MessageStoreState {
    * (and any trailing tool-call hops) before re-streaming.
    */
   truncateMessagesAfter: (index: number) => void;
+  /**
+   * Show another version of a regenerated reply (the `‹ 1/2 ›` picker).
+   * The chosen version becomes the message's content — on screen at once,
+   * and in storage right after, so the next round sends it as history.
+   * No-op while a round streams, for an unknown id, for a reply that is
+   * not the thread's last message (the turns after it answered the version
+   * shown — the thread is linear and has no branch to move them to), or
+   * for the version already shown. A failed write puts the previous
+   * version back and is reported on `onError`.
+   *
+   * @param messageId - Storage id of the assistant message.
+   * @param index - Zero-based position of the version to show.
+   */
+  selectReplyVersion: (messageId: string, index: number) => Promise<void>;
+  /**
+   * Resolves once every version switch made so far is stored. A new round
+   * awaits it before the engine reads the thread, so the round answers the
+   * version on screen rather than the one a still-pending write replaces.
+   * Never rejects — a failed switch is rolled back and reported on its own.
+   */
+  settleReplyVersionWrites: () => Promise<void>;
   /**
    * Whether the loaded window may be preceded by older messages. Always
    * `false` without pagination — then the list is the whole thread.
@@ -208,6 +230,11 @@ export function createMessageStore(deps: {
   // is still on the wire, and two overlapping reads from the same cursor
   // would fetch the same window twice.
   let loadOlderInFlight: Promise<void> | null = null;
+
+  // Version switches write the whole message, so two quick clicks must
+  // land in click order — against a remote adapter two concurrent writes
+  // may not, and the stored version would then disagree with the screen.
+  let versionWrites: Promise<void> = Promise.resolve();
 
   return create<MessageStoreState>((set, get) => ({
     messages: [],
@@ -356,6 +383,39 @@ export function createMessageStore(deps: {
       if (index < 0 || index >= messages.length - 1) return;
       set({ messages: messages.slice(0, index + 1) });
     },
+
+    selectReplyVersion: (messageId, index) => {
+      const { messages, isStreamRunning } = get();
+      if (isStreamRunning) return Promise.resolve();
+      const current = messages[messages.length - 1];
+      if (current?.id !== messageId) return Promise.resolve();
+      const next = selectReplyVersion(current, index);
+      if (next === current) return Promise.resolve();
+
+      get().reconcileMessage(messageId, next);
+      const { id, createdAt, ...body } = next;
+      void id;
+      void createdAt;
+      versionWrites = versionWrites.then(async () => {
+        try {
+          await api.threads.updateMessage(messageId, body);
+        } catch (error) {
+          // Put the previous version back only while the list still shows
+          // this switch — a later click or a reload owns it otherwise.
+          set((s) => ({
+            messages: s.messages.map((m) => (m === next ? current : m)),
+          }));
+          reportStoreError(
+            ctx.callbacksManager,
+            "messages:select-version",
+            error
+          );
+        }
+      });
+      return versionWrites;
+    },
+
+    settleReplyVersionWrites: () => versionWrites,
 
     stopMessage: () => {
       const { _abortController } = get();

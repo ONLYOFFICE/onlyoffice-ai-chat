@@ -202,6 +202,8 @@
   "ManageKnowledgeBases": "Gerir bases de conhecimento...",
   "ManageDataSources": "Gerir fontes...",
   "SkillSetsHint": "O assistente escolhe uma competência por si próprio. Escolha uma para a utilizar explicitamente.",
+  "PreviousResponse": "Resposta anterior",
+  "NextResponse": "Resposta seguinte",
   "KnowledgeBasesHint": "O assistente procura respostas nas bases de conhecimento ligadas.",
   "DataSourcesHint": "O assistente trabalha com os ficheiros das pastas e salas ligadas."
 }

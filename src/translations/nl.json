@@ -202,6 +202,8 @@
   "ManageKnowledgeBases": "Kennisbanken beheren...",
   "ManageDataSources": "Bronnen beheren...",
   "SkillSetsHint": "De assistent kiest zelf een vaardigheid. Kies er een om deze expliciet te gebruiken.",
+  "PreviousResponse": "Vorig antwoord",
+  "NextResponse": "Volgend antwoord",
   "KnowledgeBasesHint": "De assistent zoekt antwoorden in de gekoppelde kennisbanken.",
   "DataSourcesHint": "De assistent werkt met de bestanden in de gekoppelde mappen en kamers."
 }

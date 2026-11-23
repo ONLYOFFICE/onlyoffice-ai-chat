@@ -657,6 +657,69 @@ describe("processStream", () => {
     expect(last.message.metadata).toEqual({ custom: { fresh: true } });
   });
 
+  it("keeps the base message's custom metadata when the resumed round has none", async () => {
+    // A regenerated reply's versions live in `custom`; a tool hop's provider
+    // snapshot carries no metadata and must not wipe them.
+    const { storage, update } = makeStorage();
+    const base = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "c", toolName: "x", args: {} },
+      ],
+      metadata: { custom: { replyVersions: { index: 1, others: [] } } },
+    } as ThreadMessageLike;
+    const stream = feed([
+      {
+        isEnd: true,
+        responseMessage: {
+          role: "assistant",
+          content: [{ type: "text", text: "after" }],
+        },
+      },
+    ]);
+    for await (const _ of processStream(stream, {
+      storage,
+      threadId: "t",
+      isResume: true,
+      resumeMessageId: "existing",
+      resumeBaseMessage: base,
+    })) {
+      // drain
+    }
+    const written = update.mock.calls.at(-1)?.[1] as ThreadMessageLike;
+    expect(written.metadata?.custom).toEqual({
+      replyVersions: { index: 1, others: [] },
+    });
+  });
+
+  it("sends deltas without a reply's versions but stores and ends with them", async () => {
+    const { storage, update } = makeStorage();
+    const versions = {
+      replyVersions: { index: 1, others: [{ content: "old" }] },
+    };
+    const snapshot = (text: string) =>
+      ({
+        role: "assistant",
+        content: [{ type: "text", text }],
+        metadata: { custom: versions },
+      }) as ThreadMessageLike;
+    const stream = feed([
+      snapshot("a"),
+      snapshot("ab"),
+      { isEnd: true, responseMessage: snapshot("abc") },
+    ]);
+    const events = [];
+    for await (const ev of processStream(stream, { storage, threadId: "t" })) {
+      events.push(ev);
+    }
+    const delta = events.find((e) => e.type === "message-delta");
+    expect(delta?.message.metadata?.custom).toEqual({});
+    const end = events.find((e) => e.type === "message-end");
+    expect(end?.message.metadata?.custom).toEqual(versions);
+    const written = update.mock.calls.at(-1)?.[1] as ThreadMessageLike;
+    expect(written.metadata?.custom).toEqual(versions);
+  });
+
   it("appends the resumed round's usage step after the base message's steps", async () => {
     const { storage } = makeStorage();
     const base: ThreadMessageLike = {

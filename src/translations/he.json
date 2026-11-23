@@ -202,6 +202,8 @@
   "ManageKnowledgeBases": "ניהול מאגרי ידע...",
   "ManageDataSources": "ניהול מקורות...",
   "SkillSetsHint": "העוזר בוחר מיומנות בעצמו. בחר מיומנות כדי להשתמש בה במפורש.",
+  "PreviousResponse": "התשובה הקודמת",
+  "NextResponse": "התשובה הבאה",
   "KnowledgeBasesHint": "העוזר מחפש תשובות במאגרי הידע המחוברים.",
   "DataSourcesHint": "העוזר עובד עם הקבצים בתיקיות ובחדרים המחוברים."
 }

@@ -202,6 +202,8 @@
   "ManageKnowledgeBases": "Quản lý cơ sở tri thức...",
   "ManageDataSources": "Quản lý nguồn...",
   "SkillSetsHint": "Trợ lý tự chọn kỹ năng. Hãy chọn một kỹ năng để sử dụng nó một cách rõ ràng.",
+  "PreviousResponse": "Câu trả lời trước",
+  "NextResponse": "Câu trả lời tiếp theo",
   "KnowledgeBasesHint": "Trợ lý tìm câu trả lời trong các cơ sở tri thức đã kết nối.",
   "DataSourcesHint": "Trợ lý làm việc với các tệp trong thư mục và phòng đã kết nối."
 }

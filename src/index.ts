@@ -169,7 +169,11 @@ export {
   composeToolsAdapters,
   defaultCanServe,
   meetsRequirements,
+  REPLY_VERSIONS_KEY,
+  getReplyVersionPosition,
+  getReplyVersions,
   resolveCompactionOptions,
+  selectReplyVersion,
   toChatError,
   toOpenAIChatCompletionStream,
 } from "./core/services";
@@ -236,6 +240,9 @@ export type {
   ContextEngineDeps,
   ContextEngineMethod,
   ResolvedRoomSkills,
+  ReplyVersion,
+  ReplyVersionsCustom,
+  ReplyVersionsView,
 } from "./core/services";
 
 // ---------------------------------------------------------------------------

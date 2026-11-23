@@ -202,6 +202,8 @@
   "ManageKnowledgeBases": "Zarządzaj bazami wiedzy...",
   "ManageDataSources": "Zarządzaj źródłami...",
   "SkillSetsHint": "Asystent sam wybiera umiejętność. Wybierz jedną, aby użyć jej wprost.",
+  "PreviousResponse": "Poprzednia odpowiedź",
+  "NextResponse": "Następna odpowiedź",
   "KnowledgeBasesHint": "Asystent szuka odpowiedzi w podłączonych bazach wiedzy.",
   "DataSourcesHint": "Asystent pracuje z plikami w podłączonych folderach i pokojach."
 }

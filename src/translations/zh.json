@@ -202,6 +202,8 @@
   "ManageKnowledgeBases": "管理知识库...",
   "ManageDataSources": "管理数据源...",
   "SkillSetsHint": "助手会自行选择技能。选择一项技能即可明确使用它。",
+  "PreviousResponse": "上一个回答",
+  "NextResponse": "下一个回答",
   "KnowledgeBasesHint": "助手会在已连接的知识库中查找答案。",
   "DataSourcesHint": "助手会处理已连接文件夹和房间中的文件。"
 }
