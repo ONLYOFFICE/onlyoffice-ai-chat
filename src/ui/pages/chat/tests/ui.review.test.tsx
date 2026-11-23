@@ -114,6 +114,14 @@ const stores = vi.hoisted(() => ({
     settleReplyVersionWrites: (async () => undefined) as () => Promise<void>,
     fetchPrevMessages: (async () => undefined) as (id: string) => Promise<void>,
     claimThreadId: (() => undefined) as (id: string) => void,
+    _openRounds: 0,
+    openRound: (() => undefined) as () => void,
+    closeRound: (() => undefined) as (epoch: number) => void,
+    // Storage unreadable: the list keeps its own best guess.
+    reloadMessages: (async () => false) as (
+      id: string,
+      adjust?: (m: unknown[]) => unknown[]
+    ) => Promise<boolean>,
   },
   threadsState: {
     threadId: "",
@@ -214,7 +222,9 @@ vi.mock("../../../../widget-config", () => ({
 
 import { UserMessage } from "../sub-components/UserMessage";
 import { CompactionDivider } from "../sub-components/CompactionDivider";
-import useMessages from "../../../hooks/useMessages";
+import useMessages, {
+  settleRegenerateHandOff,
+} from "../../../hooks/useMessages";
 import { fromThreadMessageLike } from "@assistant-ui/react";
 
 const asThreadMessage = (like: ThreadMessageLike) =>
@@ -577,5 +587,209 @@ describe("ui.review: regenerate shows the round as busy at once", () => {
     );
     expect(ids).toEqual(["u1", "a1"]);
     expect(stores.messageState.isStreamRunning).toBe(false);
+  });
+});
+
+describe("ui.review: a regenerate leaves the screen where storage is", () => {
+  const original = { ...stores.messageState };
+  const originalGetUserTools = stores.serversState.getUserTools;
+  const text = (t: string) => [{ type: "text", text: t }];
+  const ids = () =>
+    (stores.messageState.messages as ThreadMessageLike[]).map((m) => m.id);
+  const summaryCovering = (id: string, coversUntil: string) => ({
+    ...buildCompactionMessage("recap", {
+      coversUntil,
+      coveredCount: 2,
+      estimatedTokens: 900,
+      contextWindow: 1000,
+    }),
+    id,
+  });
+  let reloads: string[];
+
+  beforeEach(() => {
+    reloads = [];
+    stores.messageState.isStreamRunning = false;
+    stores.messageState.hasMoreOlderMessages = false;
+    stores.messageState._streamEpoch = 0;
+    stores.messageState._currentThreadId = "t1";
+    stores.messageState._abortController = undefined;
+    stores.messageState.setIsStreamRunning = (v) => {
+      stores.messageState.isStreamRunning = v;
+    };
+    stores.messageState.setAbortController = (c) => {
+      stores.messageState._abortController = c;
+    };
+    stores.messageState.addMessage = (m) => {
+      stores.messageState.messages = [...stores.messageState.messages, m];
+    };
+    stores.messageState.updateLastMessage = (m) => {
+      stores.messageState.messages = [
+        ...stores.messageState.messages.slice(0, -1),
+        m,
+      ];
+    };
+    stores.messageState.truncateMessagesAfter = (i) => {
+      stores.messageState.messages = stores.messageState.messages.slice(
+        0,
+        i + 1
+      );
+    };
+    stores.threadsState.threadId = "t1";
+    stores.profilesState.chatProfile = profile;
+  });
+
+  afterEach(() => {
+    Object.assign(stores.messageState, original);
+    stores.serversState.getUserTools = originalGetUserTools;
+  });
+
+  const stopMessage = () => {
+    stores.messageState._abortController?.abort();
+    stores.messageState.setIsStreamRunning(false);
+    stores.messageState._abortController = undefined;
+  };
+
+  it("brings the later turns and summaries back when Stop lands while the tool list loads", async () => {
+    const before = [
+      { id: "u1", role: "user", content: text("q1") },
+      { id: "a1", role: "assistant", content: text("r1") },
+      { id: "u2", role: "user", content: text("q2") },
+      summaryCovering("s2", "a1"),
+      { id: "a2", role: "assistant", content: text("r2") },
+    ];
+    stores.messageState.messages = [...before];
+    let releaseTools: (() => void) | undefined;
+    stores.serversState.getUserTools = () =>
+      new Promise((resolve) => (releaseTools = () => resolve([])));
+    let regenerateCalls = 0;
+    stores.apiAi.regenerateStream = () => {
+      regenerateCalls += 1;
+      return arr([]);
+    };
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = result.current.regenerate("u1");
+    });
+    await vi.waitFor(() => expect(ids()).toEqual(["u1"]));
+    // The tool list is the last thing the round waits for.
+    await vi.waitFor(() => expect(releaseTools).toBeTypeOf("function"));
+    stopMessage();
+    await act(async () => {
+      releaseTools?.();
+      await pending;
+    });
+    // The engine never ran: storage still holds every turn, and so does
+    // the screen.
+    expect(regenerateCalls).toBe(0);
+    expect(ids()).toEqual(["u1", "a1", "u2", "s2", "a2"]);
+  });
+
+  it("keeps on screen the summaries the engine keeps", async () => {
+    // A later round's summary that covers only turns before the re-rolled
+    // one: the engine keeps it in the history it sends.
+    stores.messageState.messages = [
+      { id: "u0", role: "user", content: text("q0") },
+      { id: "a0", role: "assistant", content: text("r0") },
+      { id: "u1", role: "user", content: text("q1") },
+      { id: "a1", role: "assistant", content: text("r1") },
+      { id: "u2", role: "user", content: text("q2") },
+      summaryCovering("s2", "a0"),
+      { id: "a2", role: "assistant", content: text("r2") },
+    ];
+    const reply = { id: "n1", role: "assistant", content: text("new") };
+    stores.apiAi.regenerateStream = () =>
+      arr([
+        { type: "message-start", message: reply, messageId: "n1" },
+        { type: "message-end", message: reply, messageId: "n1" },
+      ]);
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+    expect(ids()).toEqual(["u0", "a0", "u1", "s2", "n1"]);
+  });
+
+  it("shows what storage holds when Stop drops the reply's first event", async () => {
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: text("q") },
+      { id: "a1", role: "assistant", content: text("old") },
+    ];
+    const reply = { id: "n1", role: "assistant", content: text("ne") };
+    let releaseFirst: () => void = () => undefined;
+    const firstGate = new Promise<void>((r) => (releaseFirst = r));
+    let started = false;
+    stores.apiAi.regenerateStream = () =>
+      (async function* () {
+        started = true;
+        // The engine has stored the new reply and is retiring the old one
+        // as this event leaves; Stop lands before the list reads it.
+        await firstGate;
+        yield { type: "message-start", message: reply, messageId: "n1" };
+      })();
+    // Read on a server still deleting the replaced row: both are there.
+    stores.messageState.reloadMessages = async (threadId, adjust) => {
+      reloads.push(threadId);
+      const stored = [
+        { id: "u1-stored", role: "user", content: text("q") },
+        { id: "a1", role: "assistant", content: text("old") },
+        reply,
+      ];
+      stores.messageState.messages = adjust ? adjust(stored) : stored;
+      return true;
+    };
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = result.current.regenerate("u1");
+    });
+    await vi.waitFor(() => expect(ids()).toEqual(["u1"]));
+    // The round reached the engine.
+    await vi.waitFor(() => expect(started).toBe(true));
+    stopMessage();
+    await act(async () => {
+      releaseFirst();
+      await pending;
+    });
+    expect(reloads).toEqual(["t1"]);
+    // Not the old reply under the id of a deleted row.
+    expect(ids()).toEqual(["u1-stored", "n1"]);
+  });
+});
+
+describe("settleRegenerateHandOff", () => {
+  const msg = (id: string, role: string, extra: object = {}) =>
+    ({ id, role, content: [{ type: "text", text: id }], ...extra }) as never;
+
+  it("drops the replaced reply once a new reply exists", () => {
+    const stored = [msg("u1", "user"), msg("a1", "assistant"), msg("n1", "assistant")];
+    expect(settleRegenerateHandOff(stored, "a1").map((m) => m.id)).toEqual([
+      "u1",
+      "n1",
+    ]);
+  });
+
+  it("drops the empty shell of a round stopped before its first token", () => {
+    const shell = {
+      id: "n1",
+      role: "assistant",
+      content: [],
+      status: { type: "incomplete", reason: "cancelled" },
+    } as never;
+    const stored = [msg("u1", "user"), msg("a1", "assistant"), shell];
+    expect(settleRegenerateHandOff(stored, "a1").map((m) => m.id)).toEqual([
+      "u1",
+      "a1",
+    ]);
+  });
+
+  it("leaves a settled thread alone", () => {
+    const stored = [msg("u1", "user"), msg("n1", "assistant")];
+    expect(settleRegenerateHandOff(stored, "a1")).toBe(stored);
+    const kept = [msg("u1", "user"), msg("a1", "assistant"), msg("u2", "user")];
+    expect(settleRegenerateHandOff(kept, "a1")).toBe(kept);
   });
 });

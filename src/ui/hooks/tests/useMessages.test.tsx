@@ -85,6 +85,15 @@ const stores = {
     settleReplyVersionWrites: vi.fn().mockResolvedValue(undefined),
     fetchPrevMessages: vi.fn().mockResolvedValue(undefined),
     claimThreadId: vi.fn(),
+    _openRounds: 0,
+    openRound: vi.fn(() => {
+      stores.messageState._openRounds += 1;
+    }),
+    closeRound: vi.fn(() => {
+      stores.messageState._openRounds -= 1;
+    }),
+    // Storage unreadable unless a test says otherwise.
+    reloadMessages: vi.fn().mockResolvedValue(false),
     _currentThreadId: "" as string | null,
     _streamEpoch: 0,
   },
@@ -276,6 +285,8 @@ beforeEach(() => {
   middlewareRunner.isEmpty = true;
   stores.messageState.isStreamRunning = false;
   stores.messageState._streamEpoch = 0;
+  stores.messageState._openRounds = 0;
+  stores.messageState.reloadMessages.mockResolvedValue(false);
   apiAi.sendWithStream.mockReset();
   apiAi.regenerateStream.mockReset();
   apiAi.approveToolCall.mockReset();

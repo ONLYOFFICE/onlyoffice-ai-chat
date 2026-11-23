@@ -9,7 +9,12 @@ import { toChatError } from "../../core/services";
 import {
   carryReplyVersions,
   findReplacedReply,
+  isArchivableReply,
 } from "../../core/services/ai/reply-versions";
+import {
+  compactionMetaOf,
+  isCompactionMessage,
+} from "../../core/actions/compaction/history";
 import type { ChatErrorPayload, ChatEvent } from "../../core/services";
 import type {
   ContextRoomRef,
@@ -138,6 +143,34 @@ function readStreamErrorEnvelope(event: unknown): string | null {
     : "";
 }
 
+/**
+ * The messages a stopped regenerate leaves once the engine's hand-off
+ * settles. The engine deletes the replaced reply beside the stream as soon
+ * as a new reply exists, and deletes instead the empty shell of a round
+ * stopped before its first token (`retireReplacedReply`). Read while a
+ * server still runs that delete, storage holds both rows; this drops the
+ * one about to go, so the screen shows where storage ends up.
+ *
+ * @param messages - The thread as just read from storage.
+ * @param replacedId - Storage id of the reply the round re-rolled.
+ */
+export function settleRegenerateHandOff(
+  messages: ThreadMessageLike[],
+  replacedId: string
+): ThreadMessageLike[] {
+  const at = messages.findIndex((m) => m.id === replacedId);
+  if (at < 0) return messages;
+  const next = messages.slice(at + 1).find((m) => !isCompactionMessage(m));
+  if (!next || next.role !== "assistant") return messages;
+  const status = next.status as { type?: string; reason?: string } | undefined;
+  const isStoppedShell =
+    status?.type === "incomplete" &&
+    status.reason === "cancelled" &&
+    !isArchivableReply(next);
+  const goingId = isStoppedShell ? next.id : replacedId;
+  return messages.filter((m) => m.id !== goingId);
+}
+
 const useMessages = ({ isReady }: UseMessagesProps) => {
   const {
     useMessageStore,
@@ -160,6 +193,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   const reconcileMessage = useMessageStore((s) => s.reconcileMessage);
   const updateLastMessage = useMessageStore((s) => s.updateLastMessage);
   const truncateMessagesAfter = useMessageStore((s) => s.truncateMessagesAfter);
+  const openRound = useMessageStore((s) => s.openRound);
+  const closeRound = useMessageStore((s) => s.closeRound);
+  const reloadMessages = useMessageStore((s) => s.reloadMessages);
   const fetchPrevMessages = useMessageStore((s) => s.fetchPrevMessages);
   const claimThreadId = useMessageStore((s) => s.claimThreadId);
   const threadId = useThreadsStore((s) => s.threadId);
@@ -515,6 +551,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       if (!startsOrphaned) {
         setIsStreamRunning(true);
         setIsRequestRunning(false);
+        // Open until the `finally` below: past Stop, the loop still drains
+        // and stamps the stopped message.
+        openRound();
       }
 
       let idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -933,6 +972,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // while the user started a new round) from clobbering the newer
         // round's flags.
         releaseBusy();
+        if (!startsOrphaned) closeRound(streamEpoch);
       }
 
       // ---- nested helpers ----
@@ -1237,6 +1277,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       useMessageStore,
       resumeCommon,
       callToolWithProgress,
+      openRound,
+      closeRound,
     ]
   );
 
@@ -1717,28 +1759,64 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       const parent = parentIndex >= 0 ? msgs[parentIndex] : undefined;
       if (!parent || parent.role !== "user") return;
 
-      // The reply being replaced — the same row the engine picks. The engine
-      // keeps it in storage until the new reply exists, so a round that
-      // produces nothing (stopped before the first token, transport
-      // failure) must put it back on screen too.
+      // The reply being replaced — the same row the engine picks.
       const replaced = findReplacedReply(msgs, parentIndex);
       // Read before the awaits below, as on the send path: a thread opened
       // while the servers and the depth are read orphans this round.
       const streamEpoch = state._streamEpoch;
 
-      // Put the old reply back when the round produced nothing to replace
-      // it, as long as the list still belongs to this round.
-      const restoreIfUnanswered = () => {
+      // What leaves the screen now, and what stays: the engine drops every
+      // message after the turn except the summaries that cover only the
+      // turns before it, which go on reaching the model. The list mirrors
+      // that, so no summary vanishes from the screen while still sent.
+      const tail = msgs.slice(parentIndex + 1);
+      const keptIds = new Set(msgs.slice(0, parentIndex + 1).map((m) => m.id));
+      const keptSummaries = tail.filter((m) => {
+        const meta = compactionMetaOf(m);
+        return !!meta && keptIds.has(meta.coversUntil);
+      });
+
+      // Whether the list still belongs to this round and shows no reply to
+      // the turn yet — the only state the helpers below may rewrite.
+      const isUnanswered = () => {
         const after = useMessageStore.getState();
-        if (!replaced || after._streamEpoch !== streamEpoch) return;
+        if (after._streamEpoch !== streamEpoch) return false;
         const at = after.messages.findIndex((m) => m.id === parentId);
-        const answered =
-          at < 0 ||
-          after.messages.slice(at + 1).some((m) => m.role === "assistant");
-        if (!answered) addMessage(replaced);
+        return (
+          at >= 0 &&
+          !after.messages.slice(at + 1).some((m) => m.role === "assistant")
+        );
+      };
+
+      // The round never reached the engine (Stop or a failure while the
+      // tool list loaded): storage is untouched, so the screen goes back to
+      // exactly what it showed, the later turns included.
+      const restoreTail = () => {
+        if (!isUnanswered()) return;
+        truncateMessagesAfter(parentIndex);
+        for (const m of tail) addMessage(m);
+      };
+
+      // The round reached the engine but no reply reached the screen. What
+      // storage holds then depends on how far the engine got before Stop,
+      // which the list cannot tell: the old reply (stopped before the first
+      // token), or a new partial reply that already replaced it (the first
+      // token was out, the event dropped at Stop). Show what storage holds.
+      // With the engine in-process it has settled by now; on a server it
+      // may still be finishing, so a hand-off in flight is read as done.
+      const reconcileWithStorage = async () => {
+        if (!isUnanswered()) return;
+        const applied = await reloadMessages(threadId, (stored) =>
+          replaced?.id ? settleRegenerateHandOff(stored, replaced.id) : stored
+        );
+        // Storage could not be read: the old reply is the best guess.
+        if (!applied && replaced && isUnanswered()) addMessage(replaced);
       };
 
       truncateMessagesAfter(parentIndex);
+      for (const m of keptSummaries) addMessage(m);
+      // Open until the list is final, past Stop too (see `_openRounds`).
+      openRound();
 
       const controller = new AbortController();
       setAbortController(controller);
@@ -1779,14 +1857,16 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         prepared = await prepare();
       } catch (error) {
         releaseIfOwned();
-        restoreIfUnanswered();
+        restoreTail();
+        closeRound(streamEpoch);
         throw error;
       }
       // Stop pressed while the tool list was loading: the round never
-      // starts, and the reply it was meant to replace comes back.
+      // starts, and the screen goes back to what it showed.
       if (controller.signal.aborted) {
         releaseIfOwned();
-        restoreIfUnanswered();
+        restoreTail();
+        closeRound(streamEpoch);
         return;
       }
       const {
@@ -1835,12 +1915,19 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       try {
         await processStream(stream, threadId, { epoch: streamEpoch });
       } finally {
-        restoreIfUnanswered();
+        try {
+          await reconcileWithStorage();
+        } finally {
+          closeRound(streamEpoch);
+        }
       }
     },
     [
       addMessage,
       api,
+      closeRound,
+      openRound,
+      reloadMessages,
       currentProfile,
       currentToolInstructions,
       entityId,
