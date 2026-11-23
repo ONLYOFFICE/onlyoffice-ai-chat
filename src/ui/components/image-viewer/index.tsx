@@ -4,19 +4,24 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../../../shared/utils";
 import { useWidgetConfig } from "../../../widget-config";
 import { useI18n } from "../../providers/LocalesProvider";
-import { DialogPortal } from "../dialog";
+import { DialogOverlay, DialogPortal } from "../dialog";
 import { IconButton } from "../icon-button";
-import { ImageViewerToolbar } from "./toolbar";
+import { ImageViewerToolbar } from "./sub-components/ImageViewerToolbar";
 import {
   ZOOM_LEVELS,
+  clampPan,
   quarterTurnFit,
   zoomInStep,
   zoomOutStep,
+  type Point,
 } from "./transform";
 
 // Pointer travel, in px, past which a press on the picture is a pan and
 // its release no longer counts as a click.
 const DRAG_THRESHOLD = 3;
+
+// Same layer as `DialogContent`, so the viewer opens over a dialog too.
+const VIEWER_Z_INDEX = 400;
 
 /**
  * A picture the chat asks to show full size, handed to
@@ -25,37 +30,27 @@ const DRAG_THRESHOLD = 3;
 type ImageViewerRequest = {
   /** Image URL or data URL to show. */
   src: string;
-  /**
-   * File name, when the chat knows one, such as an attachment's.
-   */
+  /** File name, when the chat knows one, such as an attachment's. */
   title?: string;
   /**
-   * Show the zoom, rotate and download toolbar. The chat sets it for every
-   * picture it opens, attachments included.
-   */
-  withToolbar?: boolean;
-  /**
-   * The download the built-in toolbar would run: saving through
-   * `useSaveImage` under the file name. The host's download button should
-   * call this rather than `useSaveImage`.
+   * The download the built-in toolbar runs: saving through `useSaveImage`
+   * under the file name. The host's download button should call this
+   * rather than save the picture itself.
    */
   onDownload?: () => void;
 };
 
-type ImageViewerProps = {
-  /** Image URL or data URL to show. */
-  src: string;
-  /** File name; announced as the dialog title. */
-  title?: string;
+/**
+ * Props of {@link ImageViewer}: the picture, as the chat hands it to
+ * `WidgetConfig.onOpenImage`, and the open state. Without `onDownload` the
+ * toolbar has no download button; `title` is announced as the dialog's
+ * name.
+ */
+type ImageViewerProps = ImageViewerRequest & {
+  /** Whether the viewer is shown. */
   open: boolean;
+  /** Called with `false` when the user closes the viewer. */
   onOpenChange: (open: boolean) => void;
-  /**
-   * Shows the bottom toolbar — zoom, rotation and, with `onDownload`,
-   * download. Without it the viewer shows the bare picture.
-   */
-  withToolbar?: boolean;
-  /** Adds a download button to the toolbar that calls this. */
-  onDownload?: () => void;
 };
 
 type ViewerStageProps = Omit<ImageViewerProps, "open" | "onOpenChange"> & {
@@ -63,19 +58,29 @@ type ViewerStageProps = Omit<ImageViewerProps, "open" | "onOpenChange"> & {
 };
 
 /**
+ * The box inside an element's padding, in the element's own coordinates.
+ */
+const contentBox = (element: HTMLElement) => {
+  const style = getComputedStyle(element);
+  const px = (value: string) => parseFloat(value) || 0;
+  const left = px(style.paddingLeft);
+  const top = px(style.paddingTop);
+  return {
+    left,
+    top,
+    width: element.clientWidth - left - px(style.paddingRight),
+    height: element.clientHeight - top - px(style.paddingBottom),
+  };
+};
+
+/**
  * The picture and its toolbar. Lives inside the dialog content, which
  * unmounts on close, so every opening starts at 100 % and unrotated.
  */
-const ViewerStage = ({
-  src,
-  title,
-  withToolbar,
-  onDownload,
-  onClose,
-}: ViewerStageProps) => {
+const ViewerStage = ({ src, title, onDownload, onClose }: ViewerStageProps) => {
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
   const [fit, setFit] = useState(1);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -100,21 +105,11 @@ const ViewerStage = ({
       setFit(1);
       return;
     }
-    const style = getComputedStyle(area);
     setFit(
-      quarterTurnFit(
-        {
-          width:
-            area.clientWidth -
-            parseFloat(style.paddingLeft) -
-            parseFloat(style.paddingRight),
-          height:
-            area.clientHeight -
-            parseFloat(style.paddingTop) -
-            parseFloat(style.paddingBottom),
-        },
-        { width: image.offsetWidth, height: image.offsetHeight }
-      )
+      quarterTurnFit(contentBox(area), {
+        width: image.offsetWidth,
+        height: image.offsetHeight,
+      })
     );
   }, [isQuarterTurned]);
 
@@ -126,6 +121,36 @@ const ViewerStage = ({
     observer.observe(area);
     return () => observer.disconnect();
   }, [measure]);
+
+  /** `next` held to the limits of {@link clampPan} at the current zoom. */
+  const keepOnScreen = useCallback(
+    (next: Point): Point => {
+      const area = areaRef.current;
+      const image = imageRef.current;
+      // Not laid out (hidden, or a test DOM): nothing to measure against.
+      if (!area || !image || area.clientWidth === 0) return next;
+      const box = contentBox(area);
+      const factor = scale * fit;
+      const width = image.offsetWidth * factor;
+      const height = image.offsetHeight * factor;
+      return clampPan(
+        next,
+        { width: area.clientWidth, height: area.clientHeight },
+        { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+        isQuarterTurned ? { width: height, height: width } : { width, height }
+      );
+    },
+    [scale, fit, isQuarterTurned]
+  );
+
+  // A zoom out or a quarter turn shrinks the picture along an axis, which
+  // can leave the earlier pan pointing past its edge.
+  useLayoutEffect(() => {
+    setOffset((current) => {
+      const next = keepOnScreen(current);
+      return next.x === current.x && next.y === current.y ? current : next;
+    });
+  }, [keepOnScreen]);
 
   const zoomTo = (next: number) => {
     setScale(next);
@@ -154,7 +179,7 @@ const ViewerStage = ({
     const dx = event.clientX - drag.startX;
     const dy = event.clientY - drag.startY;
     if (Math.abs(dx) + Math.abs(dy) > DRAG_THRESHOLD) drag.moved = true;
-    setOffset({ x: drag.originX + dx, y: drag.originY + dy });
+    setOffset(keepOnScreen({ x: drag.originX + dx, y: drag.originY + dy }));
   };
 
   const handlePointerUp = (event: React.PointerEvent<HTMLImageElement>) => {
@@ -170,11 +195,9 @@ const ViewerStage = ({
       <div
         ref={areaRef}
         data-testid="image-viewer-area"
-        className={cn(
-          "absolute inset-0 box-border flex items-center justify-center overflow-hidden p-[48px]",
-          // Keep the fitted picture clear of the toolbar floating below it.
-          withToolbar && "pb-[96px]"
-        )}
+        // The bottom padding keeps the fitted picture clear of the toolbar
+        // floating below it.
+        className="absolute inset-0 box-border flex items-center justify-center overflow-hidden p-[48px] pb-[96px]"
         onClick={() => {
           if (suppressClickRef.current) {
             suppressClickRef.current = false;
@@ -190,7 +213,9 @@ const ViewerStage = ({
           data-testid="image-viewer-image"
           draggable={false}
           className={cn(
-            "block max-h-full max-w-full select-none rounded-[4px] object-contain",
+            // `touch-none`: a touch drag pans the picture; left to the
+            // browser, it would scroll and cancel the pointer mid-pan.
+            "block max-h-full max-w-full touch-none select-none rounded-[4px] object-contain",
             !isDragging && "transition-transform duration-200 ease-out",
             scale > 1 && (isDragging ? "cursor-grabbing" : "cursor-grab")
           )}
@@ -210,18 +235,16 @@ const ViewerStage = ({
           onPointerCancel={handlePointerUp}
         />
       </div>
-      {withToolbar ? (
-        <ImageViewerToolbar
-          scale={scale}
-          canZoomIn={scale < ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
-          canZoomOut={scale > ZOOM_LEVELS[0]}
-          onZoomIn={() => zoomTo(zoomInStep(scale))}
-          onZoomOut={() => zoomTo(zoomOutStep(scale))}
-          onRotateLeft={() => setRotation((r) => r - 90)}
-          onRotateRight={() => setRotation((r) => r + 90)}
-          onDownload={onDownload}
-        />
-      ) : null}
+      <ImageViewerToolbar
+        scale={scale}
+        canZoomIn={scale < ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+        canZoomOut={scale > ZOOM_LEVELS[0]}
+        onZoomIn={() => zoomTo(zoomInStep(scale))}
+        onZoomOut={() => zoomTo(zoomOutStep(scale))}
+        onRotateLeft={() => setRotation((r) => r - 90)}
+        onRotateRight={() => setRotation((r) => r + 90)}
+        onDownload={onDownload}
+      />
     </>
   );
 };
@@ -231,8 +254,8 @@ const ViewerStage = ({
  * backdrop and scaled down (never up) to fit. Clicking anywhere but the
  * picture or a control, the close button or Escape dismisses it.
  *
- * With `withToolbar` a bar at the bottom zooms (the zoomed picture pans by
- * dragging), rotates and, given `onDownload`, downloads the picture.
+ * A bar at the bottom zooms (the zoomed picture pans by dragging, as far
+ * as its edges), rotates and, given `onDownload`, downloads the picture.
  *
  * Covers the viewport, or only the portal container when the widget is
  * configured with `isDialogFullscreen` — same rule as `DialogContent`, so
@@ -247,7 +270,6 @@ const ImageViewer = ({
   title,
   open,
   onOpenChange,
-  withToolbar,
   onDownload,
 }: ImageViewerProps) => {
   const { t, isRTL } = useI18n();
@@ -264,13 +286,11 @@ const ImageViewer = ({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPortal>
-        <DialogPrimitive.Overlay
+        <DialogOverlay
           data-slot="image-viewer-overlay"
-          className={cn(
-            position,
-            "bg-[var(--image-viewer-overlay-background)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
-          )}
-          style={{ zIndex: 400 }}
+          isFullscreen={isDialogFullscreen}
+          className="bg-[var(--image-viewer-overlay-background)]"
+          style={{ zIndex: VIEWER_Z_INDEX }}
         />
         <DialogPrimitive.Content
           data-slot="image-viewer-content"
@@ -281,7 +301,7 @@ const ImageViewer = ({
             position,
             "outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95"
           )}
-          style={{ zIndex: 400 }}
+          style={{ zIndex: VIEWER_Z_INDEX }}
           onClick={stopPropagation}
         >
           <DialogPrimitive.Title className="sr-only">
@@ -290,7 +310,6 @@ const ImageViewer = ({
           <ViewerStage
             src={src}
             title={title}
-            withToolbar={withToolbar}
             onDownload={onDownload}
             onClose={close}
           />

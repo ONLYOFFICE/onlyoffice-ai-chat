@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { quarterTurnFit, zoomInStep, zoomOutStep } from "../transform";
+import {
+  clampPan,
+  quarterTurnFit,
+  zoomInStep,
+  zoomOutStep,
+} from "../transform";
 
 describe("zoom steps", () => {
   it("moves to the neighbouring step", () => {
@@ -37,5 +42,40 @@ describe("quarterTurnFit", () => {
     expect(
       quarterTurnFit({ width: 800, height: 400 }, { width: 0, height: 0 })
     ).toBe(1);
+  });
+});
+
+describe("clampPan", () => {
+  const AREA = { width: 1000, height: 600 };
+  const CENTRE = { x: 500, y: 300 };
+
+  it("keeps a picture larger than the area covering it", () => {
+    // 2000 px wide: its edges reach the area's at a 500 px pan either way.
+    const picture = { width: 2000, height: 1200 };
+    expect(clampPan({ x: 400, y: -100 }, AREA, CENTRE, picture)).toEqual({
+      x: 400,
+      y: -100,
+    });
+    expect(clampPan({ x: 900, y: -900 }, AREA, CENTRE, picture)).toEqual({
+      x: 500,
+      y: -300,
+    });
+  });
+
+  it("keeps a picture smaller than the area wholly inside", () => {
+    const picture = { width: 1200, height: 400 };
+    // Vertically 100 px of room on each side.
+    expect(clampPan({ x: 0, y: 250 }, AREA, CENTRE, picture)).toEqual({
+      x: 0,
+      y: 100,
+    });
+  });
+
+  it("measures from an off-centre resting place", () => {
+    // Resting 24 px above the middle, as above the viewer's toolbar.
+    const picture = { width: 1000, height: 1000 };
+    expect(
+      clampPan({ x: 0, y: 1000 }, AREA, { x: 500, y: 276 }, picture)
+    ).toEqual({ x: 0, y: 224 });
   });
 });

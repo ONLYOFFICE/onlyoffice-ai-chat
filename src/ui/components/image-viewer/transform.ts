@@ -10,6 +10,9 @@ const EPSILON = 1e-6;
 /** A box's width and height, in px. */
 type Size = { width: number; height: number };
 
+/** A position or a shift on screen, in px. */
+type Point = { x: number; y: number };
+
 /**
  * The zoom step after `scale`, or `scale` itself at the top.
  *
@@ -43,4 +46,50 @@ const quarterTurnFit = (area: Size, image: Size): number => {
   return Math.min(1, area.width / image.height, area.height / image.width);
 };
 
-export { ZOOM_LEVELS, quarterTurnFit, zoomInStep, zoomOutStep };
+// One axis of `clampPan`: the shifts that put the picture's near edge at the
+// area's start and its far edge at the area's end bound the pan, whichever
+// of the two is larger.
+const clampAxis = (
+  shift: number,
+  extent: number,
+  centre: number,
+  span: number
+): number => {
+  const nearEdgeAtStart = span / 2 - centre;
+  const farEdgeAtEnd = extent - centre - span / 2;
+  return Math.min(
+    Math.max(shift, Math.min(nearEdgeAtStart, farEdgeAtEnd)),
+    Math.max(nearEdgeAtStart, farEdgeAtEnd)
+  );
+};
+
+/**
+ * Keep a panned picture on screen. Along an axis where the picture is
+ * larger than its area it keeps covering the area, so no gap opens at an
+ * edge; where it is smaller it stays wholly inside.
+ *
+ * @param offset - The pan asked for, in px.
+ * @param area - The area the picture is shown in.
+ * @param centre - Where the unpanned picture's centre sits in the area.
+ * @param picture - The picture's size on screen, zoomed and rotated.
+ * @returns The nearest pan within those limits.
+ */
+const clampPan = (
+  offset: Point,
+  area: Size,
+  centre: Point,
+  picture: Size
+): Point => ({
+  x: clampAxis(offset.x, area.width, centre.x, picture.width),
+  y: clampAxis(offset.y, area.height, centre.y, picture.height),
+});
+
+export {
+  ZOOM_LEVELS,
+  clampPan,
+  quarterTurnFit,
+  zoomInStep,
+  zoomOutStep,
+  type Point,
+  type Size,
+};

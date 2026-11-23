@@ -36,11 +36,9 @@ const SRC = "data:image/png;base64,abc";
 
 const Harness = ({
   onParentClick,
-  withToolbar,
   onDownload,
 }: {
   onParentClick?: () => void;
-  withToolbar?: boolean;
   onDownload?: () => void;
 }) => {
   const [open, setOpen] = useState(true);
@@ -52,11 +50,26 @@ const Harness = ({
         title="photo.png"
         open={open}
         onOpenChange={setOpen}
-        withToolbar={withToolbar}
         onDownload={onDownload}
       />
     </div>
   );
+};
+
+/** Gives every element a fixed layout size; returns the undo. */
+const stubLayout = (
+  property: "clientWidth" | "clientHeight" | "offsetWidth" | "offsetHeight",
+  value: number
+) => {
+  const prototype = HTMLElement.prototype;
+  const original = Object.getOwnPropertyDescriptor(prototype, property);
+  Object.defineProperty(prototype, property, {
+    configurable: true,
+    get: () => value,
+  });
+  return () => {
+    if (original) Object.defineProperty(prototype, property, original);
+  };
 };
 
 const imageTransform = () =>
@@ -118,14 +131,14 @@ describe("ImageViewer", () => {
     expect(screen.getByTestId("image-viewer").className).toContain("absolute");
   });
 
-  it("has no toolbar unless asked for one", () => {
+  it("always has the toolbar", () => {
     render(<Harness />);
-    expect(screen.queryByTestId("image-viewer-toolbar")).toBeNull();
+    expect(screen.getByTestId("image-viewer-toolbar")).toBeInTheDocument();
   });
 
   describe("toolbar", () => {
     it("zooms in and out by steps and shows the level", () => {
-      render(<Harness withToolbar />);
+      render(<Harness />);
       const level = screen.getByTestId("image-viewer-zoom-level");
       expect(level).toHaveTextContent("100%");
       expect(imageTransform()).toContain("scale(1)");
@@ -139,24 +152,37 @@ describe("ImageViewer", () => {
       expect(level).toHaveTextContent("75%");
     });
 
-    it("disables zoom out at the smallest step and zoom in at the largest", () => {
-      render(<Harness withToolbar />);
+    it("marks zoom out inactive at the smallest step and zoom in at the largest", () => {
+      render(<Harness />);
       const zoomOut = screen.getByTestId("image-viewer-zoom-out-button");
       const zoomIn = screen.getByTestId("image-viewer-zoom-in-button");
       for (let i = 0; i < 5; i++) fireEvent.click(zoomOut);
       expect(screen.getByTestId("image-viewer-zoom-level")).toHaveTextContent(
         "25%"
       );
-      expect(zoomOut).toBeDisabled();
+      expect(zoomOut).toHaveAttribute("aria-disabled", "true");
+      expect(zoomIn).not.toHaveAttribute("aria-disabled");
       for (let i = 0; i < 12; i++) fireEvent.click(zoomIn);
       expect(screen.getByTestId("image-viewer-zoom-level")).toHaveTextContent(
         "500%"
       );
-      expect(zoomIn).toBeDisabled();
+      expect(zoomIn).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("keeps focus on a zoom button that reaches its limit", () => {
+      render(<Harness />);
+      const zoomIn = screen.getByTestId("image-viewer-zoom-in-button");
+      zoomIn.focus();
+      for (let i = 0; i < 12; i++) fireEvent.click(zoomIn);
+      expect(zoomIn).not.toBeDisabled();
+      expect(zoomIn).toHaveFocus();
+      expect(screen.getByTestId("image-viewer-zoom-level")).toHaveTextContent(
+        "500%"
+      );
     });
 
     it("rotates by quarter turns both ways", () => {
-      render(<Harness withToolbar />);
+      render(<Harness />);
       fireEvent.click(screen.getByTestId("image-viewer-rotate-right-button"));
       expect(imageTransform()).toContain("rotate(90deg)");
       fireEvent.click(screen.getByTestId("image-viewer-rotate-left-button"));
@@ -166,23 +192,14 @@ describe("ImageViewer", () => {
 
     it("opens again at 100 % and unrotated", () => {
       const { rerender } = render(
-        <ImageViewer src={SRC} open onOpenChange={() => {}} withToolbar />
+        <ImageViewer src={SRC} open onOpenChange={() => {}} />
       );
       fireEvent.click(screen.getByTestId("image-viewer-zoom-in-button"));
       fireEvent.click(screen.getByTestId("image-viewer-rotate-right-button"));
       expect(imageTransform()).toContain("scale(1.25)");
 
-      rerender(
-        <ImageViewer
-          src={SRC}
-          open={false}
-          onOpenChange={() => {}}
-          withToolbar
-        />
-      );
-      rerender(
-        <ImageViewer src={SRC} open onOpenChange={() => {}} withToolbar />
-      );
+      rerender(<ImageViewer src={SRC} open={false} onOpenChange={() => {}} />);
+      rerender(<ImageViewer src={SRC} open onOpenChange={() => {}} />);
       expect(screen.getByTestId("image-viewer-zoom-level")).toHaveTextContent(
         "100%"
       );
@@ -191,7 +208,7 @@ describe("ImageViewer", () => {
     });
 
     it("pans a zoomed picture by dragging without closing the viewer", () => {
-      render(<Harness withToolbar />);
+      render(<Harness />);
       fireEvent.click(screen.getByTestId("image-viewer-zoom-in-button"));
       const image = screen.getByTestId("image-viewer-image");
       fireEvent.pointerDown(image, { button: 0, clientX: 10, clientY: 10 });
@@ -203,8 +220,34 @@ describe("ImageViewer", () => {
       expect(screen.getByTestId("state")).toHaveTextContent("open");
     });
 
+    it("stops a pan at the picture's edge", () => {
+      // A 1000 x 600 area with no padding and a 400 x 300 picture: at
+      // 200 % the picture is 800 x 600, so it may move 100 px sideways
+      // and not at all up or down.
+      const restore = [
+        stubLayout("clientWidth", 1000),
+        stubLayout("clientHeight", 600),
+        stubLayout("offsetWidth", 400),
+        stubLayout("offsetHeight", 300),
+      ];
+      try {
+        render(<Harness />);
+        const zoomIn = screen.getByTestId("image-viewer-zoom-in-button");
+        for (let i = 0; i < 3; i++) fireEvent.click(zoomIn);
+        expect(screen.getByTestId("image-viewer-zoom-level")).toHaveTextContent(
+          "200%"
+        );
+        const image = screen.getByTestId("image-viewer-image");
+        fireEvent.pointerDown(image, { button: 0, clientX: 0, clientY: 0 });
+        fireEvent.pointerMove(image, { clientX: 500, clientY: 500 });
+        expect(imageTransform()).toContain("translate(100px, 0px)");
+      } finally {
+        restore.forEach((undo) => undo());
+      }
+    });
+
     it("does not pan at the fitted size", () => {
-      render(<Harness withToolbar />);
+      render(<Harness />);
       const image = screen.getByTestId("image-viewer-image");
       fireEvent.pointerDown(image, { button: 0, clientX: 10, clientY: 10 });
       fireEvent.pointerMove(image, { clientX: 40, clientY: 30 });
@@ -214,13 +257,7 @@ describe("ImageViewer", () => {
     it("downloads from the toolbar without closing or bubbling", () => {
       const onDownload = vi.fn();
       const onParentClick = vi.fn();
-      render(
-        <Harness
-          withToolbar
-          onDownload={onDownload}
-          onParentClick={onParentClick}
-        />
-      );
+      render(<Harness onDownload={onDownload} onParentClick={onParentClick} />);
       fireEvent.click(screen.getByTestId("image-viewer-download-button"));
       expect(onDownload).toHaveBeenCalledTimes(1);
       expect(screen.getByTestId("state")).toHaveTextContent("open");
@@ -228,7 +265,7 @@ describe("ImageViewer", () => {
     });
 
     it("leaves the download button out without onDownload", () => {
-      render(<Harness withToolbar />);
+      render(<Harness />);
       expect(screen.queryByTestId("image-viewer-download-button")).toBeNull();
     });
   });

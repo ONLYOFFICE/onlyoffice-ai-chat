@@ -9,7 +9,7 @@ import type { TAttachmentFile, TAttachmentRef } from "../../../types";
 import { Icon } from "../icon";
 import { IconButton } from "../icon-button";
 import { useImageViewer } from "../image-viewer/hooks/useImageViewer";
-import { ImageViewerTrigger } from "../image-viewer/trigger";
+import { ImageViewerTrigger } from "../image-viewer/sub-components/ImageViewerTrigger";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 
 /**
@@ -73,7 +73,7 @@ const FileItem = ({ file, withoutClose }: FileItemProps) => {
     };
   }, [api, ref, cachedBase64]);
   const imageSrc = cachedBase64 ?? fetchedSrc;
-  const { openViewer, viewer } = useImageViewer({ src: imageSrc, title });
+  const { triggerProps, viewer } = useImageViewer({ src: imageSrc, title });
 
   const handleDelete = () => {
     if (ref) {
@@ -117,11 +117,12 @@ const FileItem = ({ file, withoutClose }: FileItemProps) => {
             aria-label={title}
             data-testid="file-item-image-button"
             className={thumbClassName}
+            {...triggerProps}
             onClick={(event) => {
               // A `withoutClose` chip opens the file through the platform on
               // click; the viewer replaces that for an image, not adds to it.
               event.stopPropagation();
-              openViewer();
+              triggerProps.onClick();
             }}
           >
             <img

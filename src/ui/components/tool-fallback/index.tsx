@@ -210,9 +210,11 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
             key={i}
             src={src}
             alt={t("ToolCallResult")}
-            {...(isImageGeneration
-              ? {}
-              : { maxHeightVar: "--chat-message-tool-call-image-max-height" })}
+            maxHeightVar={
+              isImageGeneration
+                ? undefined
+                : "--chat-message-tool-call-image-max-height"
+            }
           />
         ))}
       </div>

@@ -14,17 +14,37 @@ const REVOKE_DELAY_MS = 60_000;
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
+/** The extensions {@link MIME_EXTENSIONS} maps to, plus their aliases. */
+const KNOWN_EXTENSIONS = new Set([...Object.values(MIME_EXTENSIONS), "jpeg"]);
+
 /**
  * The file extension a chat picture's source calls for: the `data:` URL's
- * MIME type, or `png` — the format every image provider returns by
- * default — for a remote URL or a type with no known extension.
+ * MIME type, or a URL's own image extension (`…/chart.jpg?v=2`). `png` —
+ * the format every image provider returns by default — when the source
+ * names neither, such as a `blob:` URL.
  *
- * @param src - The picture's `img` source: a `data:` URL or a remote URL.
+ * @param src - The picture's `img` source: a `data:`, `blob:` or remote URL.
  * @returns The extension, without the dot.
  */
 const imageExtension = (src: string): string => {
   const mime = /^data:([^;,]+)/i.exec(src)?.[1]?.toLowerCase();
-  return (mime && MIME_EXTENSIONS[mime]) || "png";
+  if (mime) return MIME_EXTENSIONS[mime] ?? "png";
+  const path = src.split(/[?#]/, 1)[0] ?? "";
+  const extension = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase();
+  return extension && KNOWN_EXTENSIONS.has(extension) ? extension : "png";
+};
+
+/**
+ * Whether a link to `src` leaves the page's origin, where browsers ignore
+ * the `download` attribute. A `blob:` URL carries its creator's origin;
+ * a URL that cannot be parsed counts as foreign.
+ */
+const isCrossOrigin = (src: string): boolean => {
+  try {
+    return new URL(src, window.location.href).origin !== window.location.origin;
+  } catch {
+    return true;
+  }
 };
 
 /**
@@ -86,7 +106,7 @@ const downloadImage = (src: string, fileName: string): void => {
     link.href = objectUrl;
   } else {
     link.href = src;
-    link.target = "_blank";
+    if (isCrossOrigin(src)) link.target = "_blank";
   }
   // Attached for the click: not every browser follows a detached link.
   document.body.appendChild(link);

@@ -362,12 +362,11 @@ export interface WidgetConfig {
   isDialogFullscreen?: boolean;
   /**
    * Shows a chat picture full size in the host instead of the built-in
-   * viewer, which covers only the widget (or its portal container). Called
-   * on a click on an attached image, a picture the AI generated or one a
-   * tool returned; the host can render the exported `ImageViewer` in a
-   * window of its own, under the widget's providers, and should download
-   * through `image.onDownload` when it is set. Omitted → the built-in
-   * viewer.
+   * viewer, which with `isDialogFullscreen` covers only the widget's portal
+   * container. Called on a click on an attached image, a picture the AI
+   * generated or one a tool returned; the host shows it in a viewer of its
+   * own and should download through `image.onDownload` when it is set.
+   * Omitted → the built-in viewer.
    */
   onOpenImage?: (image: ImageViewerRequest) => void;
   /**

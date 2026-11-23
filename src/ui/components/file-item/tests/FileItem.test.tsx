@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import type React from "react";
 
 let mockIsRTL = false;
 
@@ -72,15 +73,40 @@ vi.mock("../../image-viewer", () => ({
     src,
     title,
     open,
+    onOpenChange,
   }: {
     src: string;
     title?: string;
     open: boolean;
+    onOpenChange: (open: boolean) => void;
   }) =>
     open ? (
-      <div data-testid="image-viewer" data-src={src} data-title={title} />
+      <div data-testid="image-viewer" data-src={src} data-title={title}>
+        <button
+          type="button"
+          data-testid="image-viewer-close-button"
+          onClick={() => onOpenChange(false)}
+        />
+      </div>
     ) : null,
 }));
+
+const mockTooltipFocus = vi.fn();
+
+// The chip's tooltip opens on focus; a spy in its place shows whether a
+// focus reached it.
+vi.mock("../../tooltip", async () => {
+  const { cloneElement } = await import("react");
+  return {
+    Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+    // `asChild`, like the real one: the chip itself takes the handler.
+    TooltipTrigger: ({ children }: { children: React.ReactElement }) =>
+      cloneElement(children as React.ReactElement<{ onFocus?: () => void }>, {
+        onFocus: mockTooltipFocus,
+      }),
+    TooltipContent: () => null,
+  };
+});
 
 import { WidgetConfigProvider } from "../../../../widget-config";
 import { FileItem } from "../index";
@@ -320,7 +346,20 @@ describe("FileItem", () => {
     expect(mockOpenFile).not.toHaveBeenCalled();
   });
 
-  it("gives an attachment the toolbar, downloading it under its own name", async () => {
+  it("returns focus from the viewer without popping the chip's tooltip", async () => {
+    render(<FileItem file={image} />);
+    const thumb = await screen.findByTestId("file-item-image-button");
+    fireEvent.click(thumb);
+    fireEvent.click(screen.getByTestId("image-viewer-close-button"));
+    fireEvent.focus(thumb);
+    expect(mockTooltipFocus).not.toHaveBeenCalled();
+    // Tabbing back to it later shows the tooltip as usual.
+    fireEvent.blur(thumb);
+    fireEvent.focus(thumb);
+    expect(mockTooltipFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it("downloads an attachment from the host's viewer under its own name", async () => {
     const onOpenImage = vi.fn();
     render(
       <WidgetConfigProvider config={{ onOpenImage }}>
@@ -328,9 +367,7 @@ describe("FileItem", () => {
       </WidgetConfigProvider>
     );
     fireEvent.click(await screen.findByTestId("file-item-image-button"));
-    const request = onOpenImage.mock.calls[0][0];
-    expect(request.withToolbar).toBe(true);
-    request.onDownload();
+    onOpenImage.mock.calls[0][0].onDownload();
     await waitFor(() =>
       expect(mockSaveImage).toHaveBeenCalledWith(
         "data:image/png;base64,abc",

@@ -184,39 +184,28 @@ rather than change the box.
 ### Showing chat pictures in the host's window (`onOpenImage`)
 
 A click on a picture in the chat — an attached image, a generated image, a
-tool's picture — opens it in the built-in viewer, which covers only the
-widget (or its portal container). A host whose widget sits in a pane too
-small for that sets `onOpenImage` and gets the picture instead:
+tool's picture — opens it in the built-in viewer. That viewer covers the
+viewport, or only the widget's portal container when `isDialogFullscreen`
+is set, so an embedded widget never paints over its host page. A host
+whose widget sits in a pane too small for that sets `onOpenImage` and
+gets the picture instead, to show in a viewer of its own:
 
 | `ImageViewerRequest` field | Meaning |
 | --- | --- |
 | `src` | Image URL or `data:` URL. |
 | `title?` | File name when the chat knows one, such as the attachment's. |
-| `withToolbar?` | Show zoom, rotate and download. The chat sets it for every picture it opens, attachments included. |
-| `onDownload?` | The download the built-in toolbar would run: `useSaveImage` under the file name. Call it rather than `useSaveImage`. |
-
-The host can show the picture with the exported `ImageViewer` (props:
-`src`, `title?`, `open`, `onOpenChange`, `withToolbar?`, `onDownload?`)
-and save it with `useSaveImage()` (see [hooks.md](./hooks.md#usesaveimage)).
-Both throw outside the widget's providers: `ImageViewer` needs
-`I18nProvider` and `ThemeProvider`, `useSaveImage` needs
-`PlatformProvider`. Render the host's window in the same React tree,
-such as a portal, not in a separate root.
+| `onDownload?` | The download the built-in toolbar runs: through `PlatformFileOperations.saveImage`, else a browser download, under the file name (see [adapters.md](../adapters.md)). The host's download button should call it rather than save the picture itself. |
 
 ```tsx
-const [image, setImage] = useState<ImageViewerRequest | null>(null);
-
-<AIChatWidget onOpenImage={setImage} />
-{image ? (
-  <ImageViewer
-    src={image.src}
-    title={image.title}
-    open
-    onOpenChange={(open) => !open && setImage(null)}
-    withToolbar={image.withToolbar}
-    onDownload={image.onDownload}
-  />
-) : null}
+<AIChatWidget
+  onOpenImage={(image) =>
+    hostMediaViewer.open({
+      src: image.src,
+      title: image.title,
+      onDownload: image.onDownload,
+    })
+  }
+/>
 ```
 
 ## What is exported, and from where

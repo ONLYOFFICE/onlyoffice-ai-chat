@@ -4,16 +4,13 @@ import { useI18n } from "../../providers/LocalesProvider";
 import { BoundedImage } from "../bounded-image";
 import { IconButton } from "../icon-button";
 import { useImageViewer } from "../image-viewer/hooks/useImageViewer";
-import { useSaveImage } from "../image-viewer/hooks/useSaveImage";
-import { ImageViewerTrigger } from "../image-viewer/trigger";
+import { ImageViewerTrigger } from "../image-viewer/sub-components/ImageViewerTrigger";
 
 type GeneratedImageProps = {
   /** Image URL or data URL. */
   src: string;
   /** Alternative text for the picture. */
   alt?: string;
-  /** File name, when known: announced by the viewer, handed to the host. */
-  title?: string;
   /**
    * CSS custom property capping the picture's height in the chat (see
    * `BoundedImage`). Omitted, the picture keeps its own size up to the
@@ -22,46 +19,23 @@ type GeneratedImageProps = {
   maxHeightVar?: string;
   /** Extra classes for the outer box. */
   className?: string;
-  /** Extra classes for the picture itself, such as its corner radius. */
-  imageClassName?: string;
-  /**
-   * Saves the picture instead of `useSaveImage`, for both the corner button
-   * and the viewer's toolbar.
-   */
-  onDownload?: () => void;
-  /**
-   * Leaves out the download button over the picture's corner — for a
-   * container that offers its own.
-   */
-  hideDownloadButton?: boolean;
 };
 
 /**
  * A picture the AI produced, shown in a reply: a click opens it full size
- * in the image viewer with its zoom, rotate and download toolbar,
- * and a download button appears over its
- * corner on hover (always on touch screens, which have no hover). Both the
- * button and the viewer — the built-in one or the host's — save the file
- * through `useSaveImage`, unless `onDownload` replaces it.
+ * in the image viewer with its zoom, rotate and download toolbar, and a
+ * download button appears over its corner on hover (always on touch
+ * screens, which have no hover). The button and the viewer — the built-in
+ * one or the host's — run the same download, through `useSaveImage`.
  */
 const GeneratedImage = ({
   src,
   alt = "",
-  title,
   maxHeightVar,
   className,
-  imageClassName,
-  onDownload,
-  hideDownloadButton = false,
 }: GeneratedImageProps) => {
   const { t } = useI18n();
-  const saveImage = useSaveImage();
-  const download = onDownload ?? (() => void saveImage(src));
-  const { openViewer, viewer } = useImageViewer({
-    src,
-    title,
-    onDownload: download,
-  });
+  const { triggerProps, download, viewer } = useImageViewer({ src });
 
   return (
     <div
@@ -70,8 +44,8 @@ const GeneratedImage = ({
     >
       <ImageViewerTrigger
         data-testid="generated-image-open-button"
-        className={cn("max-w-full rounded-[8px]", imageClassName)}
-        onClick={openViewer}
+        className="max-w-full rounded-[8px]"
+        {...triggerProps}
       >
         {maxHeightVar ? (
           <BoundedImage
@@ -89,19 +63,17 @@ const GeneratedImage = ({
           />
         )}
       </ImageViewerTrigger>
-      {hideDownloadButton ? null : (
-        <IconButton
-          iconName="btn-download"
-          size={32}
-          width={24}
-          height={24}
-          aria-label={t("Download")}
-          title={t("Download")}
-          data-testid="generated-image-download-button"
-          className="absolute top-[8px] end-[8px] rounded-[8px] bg-[var(--generated-image-action-background-color)] text-[var(--generated-image-action-color)] opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 hover:enabled:bg-[var(--generated-image-action-hover-background-color)] active:enabled:bg-[var(--generated-image-action-pressed-background-color)]"
-          onClick={download}
-        />
-      )}
+      <IconButton
+        iconName="btn-download"
+        size={32}
+        width={24}
+        height={24}
+        aria-label={t("Download")}
+        title={t("Download")}
+        data-testid="generated-image-download-button"
+        className="absolute top-[8px] end-[8px] rounded-[8px] bg-[var(--generated-image-action-background-color)] text-[var(--generated-image-action-color)] opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 hover:enabled:bg-[var(--generated-image-action-hover-background-color)] active:enabled:bg-[var(--generated-image-action-pressed-background-color)]"
+        onClick={download}
+      />
       {viewer}
     </div>
   );

@@ -1,27 +1,39 @@
 import type React from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useWidgetConfig } from "../../../../widget-config";
 import { ImageViewer } from "..";
-import { useHostImageViewer } from "./useHostImageViewer";
 import { useSaveImage } from "./useSaveImage";
 
 type UseImageViewerOptions = {
   /** The picture to show; `null` while it loads, when nothing opens. */
   src: string | null;
   /**
-   * File name: handed to the host, announced by the viewer and, by default,
-   * the name the picture is downloaded under.
+   * File name: handed to the host, announced by the viewer and the name the
+   * picture is downloaded under.
    */
   title?: string;
+};
+
+type ImageViewerTriggerHandlers = {
+  /** Opens the picture: in the host's window when it takes it, else here. */
+  onClick: () => void;
   /**
-   * Download behind the toolbar's button, here or in the host's window.
-   * Omitted → `useSaveImage`, under `title` when there is one.
+   * Keeps the focus the closing viewer hands back to the trigger from
+   * reaching its ancestors, where a tooltip trigger would pop its tooltip
+   * over the chat as if the user had tabbed there.
    */
-  onDownload?: () => void;
+  onFocus: (event: React.FocusEvent) => void;
 };
 
 type UseImageViewerResult = {
-  /** Opens the picture: in the host's window when it takes it, else here. */
-  openViewer: () => void;
+  /** Spread onto the `ImageViewerTrigger` that shows the picture. */
+  triggerProps: ImageViewerTriggerHandlers;
+  /**
+   * The download behind the viewer's toolbar button, here or in the host's
+   * window, for a download button of the caller's own; `undefined` while
+   * there is no picture.
+   */
+  download: (() => void) | undefined;
   /**
    * The built-in viewer, to render next to the picture. Kept out of any
    * element with its own click or hover handlers: events from the viewer's
@@ -38,19 +50,31 @@ type UseImageViewerResult = {
 const useImageViewer = ({
   src,
   title,
-  onDownload,
 }: UseImageViewerOptions): UseImageViewerResult => {
   const [open, setOpen] = useState(false);
-  const openInHost = useHostImageViewer();
+  const { onOpenImage } = useWidgetConfig();
   const saveImage = useSaveImage();
+  // Set while the closing viewer returns focus to the trigger.
+  const returningFocusRef = useRef(false);
 
-  const download =
-    onDownload ?? (src ? () => void saveImage(src, title) : undefined);
+  const download = src ? () => void saveImage(src, title) : undefined;
 
-  const openViewer = () => {
-    if (!src) return;
-    const request = { src, title, withToolbar: true, onDownload: download };
-    if (!openInHost(request)) setOpen(true);
+  const handleOpenChange = (next: boolean) => {
+    returningFocusRef.current = !next;
+    setOpen(next);
+  };
+
+  const triggerProps: ImageViewerTriggerHandlers = {
+    onClick: () => {
+      if (!src) return;
+      if (onOpenImage) onOpenImage({ src, title, onDownload: download });
+      else handleOpenChange(true);
+    },
+    onFocus: (event) => {
+      if (!returningFocusRef.current) return;
+      returningFocusRef.current = false;
+      event.stopPropagation();
+    },
   };
 
   const viewer = src ? (
@@ -58,13 +82,12 @@ const useImageViewer = ({
       src={src}
       title={title}
       open={open}
-      onOpenChange={setOpen}
-      withToolbar
+      onOpenChange={handleOpenChange}
       onDownload={download}
     />
   ) : null;
 
-  return { openViewer, viewer };
+  return { triggerProps, download, viewer };
 };
 
 export { useImageViewer };

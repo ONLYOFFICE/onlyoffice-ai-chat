@@ -36,8 +36,18 @@ describe("imageExtension", () => {
     expect(imageExtension("data:image/svg+xml,%3Csvg%2F%3E")).toBe("svg");
   });
 
+  it("reads an image extension from a URL's path", () => {
+    expect(imageExtension("https://cdn.example.com/a.JPG")).toBe("jpg");
+    expect(imageExtension("https://cdn.example.com/a.jpeg?v=2#top")).toBe(
+      "jpeg"
+    );
+    expect(imageExtension("/files/chart.webp")).toBe("webp");
+  });
+
   it("falls back to png", () => {
-    expect(imageExtension("https://cdn.example.com/a.jpg")).toBe("png");
+    expect(imageExtension("blob:https://example.com/0f3c")).toBe("png");
+    expect(imageExtension("https://cdn.example.com/a.php?id=1")).toBe("png");
+    expect(imageExtension("https://example.com/img?name=a.jpg")).toBe("png");
     expect(imageExtension("data:image/x-foo;base64,AAAA")).toBe("png");
   });
 });
@@ -93,10 +103,18 @@ describe("downloadImage", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock");
   });
 
-  it("links a remote URL directly, in a new tab", () => {
+  it("links a URL from another origin directly, in a new tab", () => {
     downloadImage("https://cdn.example.com/a.png", "a.png");
     expect(clicked[0].href).toBe("https://cdn.example.com/a.png");
     expect(clicked[0].target).toBe("_blank");
     expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("downloads a same-origin or blob URL in place", () => {
+    const origin = window.location.origin;
+    downloadImage(`${origin}/files/a.png`, "a.png");
+    downloadImage(`blob:${origin}/0f3c`, "b.png");
+    expect(clicked.map((link) => link.target)).toEqual(["", ""]);
+    expect(clicked[1].download).toBe("b.png");
   });
 });

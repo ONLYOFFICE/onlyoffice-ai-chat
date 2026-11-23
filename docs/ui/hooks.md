@@ -141,21 +141,6 @@ Returns `{ isRTL, direction }` derived from the active locale.
 > alongside the full translation API. See
 > [`providers/locales.md`](./providers/locales.md).
 
-### `useSaveImage()`
-
-Returns `(src: string, fileName?: string) => Promise<void>`, which
-saves a chat picture the way the widget's own download buttons do:
-through `PlatformFileOperations.saveImage(src, defaultName)` when the
-host provides it, else through a browser download (see
-[adapters.md](../adapters.md)). The name is `fileName` (the viewer
-passes an attachment's), else `image-<date>-<time>.<ext>`, the
-extension taken from the `data:` URL.
-The promise never rejects — a failed save is logged. Exported from the
-main entry, for a host that shows pictures in its own viewer
-(`WidgetConfig.onOpenImage`, see [README.md](./README.md)).
-
-- Required providers: `PlatformProvider` (throws outside it)
-
 ## Context accessor hooks
 
 These are not exported from `@onlyoffice/ai-chat/hooks` but are

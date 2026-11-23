@@ -74,25 +74,9 @@ describe("GeneratedImage", () => {
     );
     fireEvent.click(screen.getByTestId("generated-image-open-button"));
     expect(onOpenImage).toHaveBeenCalledWith(
-      expect.objectContaining({ src: SRC, withToolbar: true })
+      expect.objectContaining({ src: SRC })
     );
     expect(screen.queryByTestId("image-viewer")).toBeNull();
-  });
-
-  it("gives the host's viewer the file name and the picture's own download", async () => {
-    const onOpenImage = vi.fn();
-    const onDownload = vi.fn();
-    render(
-      <WidgetConfigProvider config={{ onOpenImage }}>
-        <GeneratedImage src={SRC} title="chart.png" onDownload={onDownload} />
-      </WidgetConfigProvider>
-    );
-    fireEvent.click(screen.getByTestId("generated-image-open-button"));
-    const request = onOpenImage.mock.calls[0][0];
-    expect(request.title).toBe("chart.png");
-    request.onDownload();
-    expect(onDownload).toHaveBeenCalledTimes(1);
-    expect(mockDownloadImage).not.toHaveBeenCalled();
   });
 
   it("saves through useSaveImage from the host's viewer by default", async () => {

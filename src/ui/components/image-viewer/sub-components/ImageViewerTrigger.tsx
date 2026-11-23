@@ -1,6 +1,6 @@
 import type React from "react";
-import { cn } from "../../../shared/utils";
-import { useI18n } from "../../providers/LocalesProvider";
+import { cn } from "../../../../shared/utils";
+import { useI18n } from "../../../providers/LocalesProvider";
 
 type ImageViewerTriggerProps = React.ComponentProps<"button">;
 
