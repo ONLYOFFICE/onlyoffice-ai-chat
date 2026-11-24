@@ -14,8 +14,10 @@ import { cn } from "../../../shared/utils";
 import { SyntaxHighlighter } from "../assistant-ui/shiki-highlighter";
 import CodeHeader from "./sub-components/CodeHeader";
 
+// `--chat-message-link-color` is the token every theme declares; the old
+// `--chat-link-color` was declared nowhere, so links took the text colour.
 const LINK_CLASS_NAME =
-  "cursor-pointer text-[var(--chat-link-color)] font-medium underline underline-offset-4";
+  "cursor-pointer text-[var(--chat-message-link-color)] font-medium underline underline-offset-4";
 
 // Set inside a rendered link, so an image within one (`[![badge](…)](…)`)
 // renders as text instead of a second, nested anchor.

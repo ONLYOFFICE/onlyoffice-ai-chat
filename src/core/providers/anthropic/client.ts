@@ -14,12 +14,17 @@ import type { ProviderCredentials } from "../../../shared/provider-credentials";
  * the hosts' fetch proxies may read only `X-Api-Key`. The Claude API accepts
  * either.
  *
+ * A missing key is passed as `""`, never left out: SDK 1.x reads an absent
+ * one from `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN`, else from its
+ * default credential chain, so on a Node host a keyless profile would send
+ * the server's own credential to the profile's base URL.
+ *
  * @param creds - Base URL (required) and optional API key.
  * @returns A ready-to-use `Anthropic` client.
  */
 export const createAnthropicClient = (creds: ProviderCredentials): Anthropic =>
   new Anthropic({
-    apiKey: creds.apiKey,
+    apiKey: creds.apiKey ?? "",
     baseURL: creds.baseUrl,
     dangerouslyAllowBrowser: true,
     ...(typeof creds.apiKey === "string"

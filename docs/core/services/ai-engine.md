@@ -75,6 +75,22 @@ type AIEngineDeps = {
    * Off unless `enabled` is true. Static or lazy.
    */
   compaction?: CompactionOptions | (() => CompactionOptions);
+
+  /**
+   * Let the model call several tools in one turn — see "Parallel tool
+   * calls" in the headless guide. Static or lazy; off by default.
+   */
+  parallelToolCalls?: boolean | (() => boolean);
+
+  /**
+   * Switch the built-in `ask_user_question` tool off for every client:
+   * the engine drops it from `actionArgs.tools` on every path (streamed,
+   * one-shot `send`, `sendCustom`, regenerate, tool-call resume), so the
+   * model is neither offered it nor told about it. Only the built-in
+   * definition goes; an MCP server's own tool of the same name, which
+   * carries a `serverType`, stays. Static or lazy; off by default.
+   */
+  disableAskUserTool?: boolean | (() => boolean);
 };
 
 type CompactionOptions = {

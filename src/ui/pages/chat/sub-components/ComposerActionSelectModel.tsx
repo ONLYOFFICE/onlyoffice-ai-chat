@@ -45,7 +45,12 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
     profilePickerReadOnly,
     onAddModel,
     onProfilePickerOpen,
+    hideSettingsButton,
   } = useWidgetConfig();
+  // "Add model..." creates a profile, as the settings do. A host that hides
+  // the settings button keeps users out of that, unless it supplies its own
+  // add flow.
+  const canAddModel = !hideSettingsButton || !!onAddModel;
   const { useProfilesStore, useServersStore, selectCurrentChatProfile } =
     useStores();
   const profiles = useProfilesStore((s) => s.profiles);
@@ -193,13 +198,15 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
       checked: p.id === currentProfile?.id && p.name === currentProfile?.name,
     }));
 
-    profileItems.push({
-      text: t("AddModelMenuItem"),
-      id: "add-model",
-      "data-testid": "model-selector-add-model",
-      icon: <IconButton iconName="btn-zoomup" size={24} disableHover />,
-      onClick: () => void openAddModel(),
-    });
+    if (canAddModel) {
+      profileItems.push({
+        text: t("AddModelMenuItem"),
+        id: "add-model",
+        "data-testid": "model-selector-add-model",
+        icon: <IconButton iconName="btn-zoomup" size={24} disableHover />,
+        onClick: () => void openAddModel(),
+      });
+    }
 
     if (!profilePickerActions?.length) return profileItems;
 
@@ -249,6 +256,7 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
     locked,
     t,
     openAddModel,
+    canAddModel,
   ]);
 
   // Effort and Permissions are pinned below the list under their own

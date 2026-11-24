@@ -392,6 +392,7 @@ export type {
   AttachmentsStoreState,
   CreateStoresConfig,
   MessageStoreState,
+  MessageView,
   Page,
   PendingAttachmentInput,
   PendingQuestion,

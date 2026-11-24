@@ -2615,6 +2615,29 @@ describe("useMessages ask_user_question", () => {
     );
   });
 
+  it("stops resuming after the model keeps sending a call it cannot show", async () => {
+    stores.messageState.isStreamRunning = true;
+    stores.profilesState.chatProfile = profile;
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: ASK_USER_TOOL,
+      toolCallId: "c1",
+      args: { questions: ["Q1?", "Q2?", "Q3?", "Q4?", "Q5?"] },
+    });
+    apiAi.sendWithStream.mockReturnValue(arr([pendingEvent]));
+    // Every resume comes back with the same malformed call.
+    apiAi.approveToolCall.mockImplementation(() => arr([pendingEvent]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+    expect(apiAi.approveToolCall).toHaveBeenCalledTimes(2);
+    // The last error is stored, and no round follows it.
+    expect(apiThreads.updateMessage).toHaveBeenCalledTimes(1);
+  });
+
   it("answerQuestion resumes the round with the answer as the result", async () => {
     stores.profilesState.chatProfile = profile;
     stores.messageState._currentThreadId = "t1";
@@ -2761,6 +2784,36 @@ describe("useMessages ask_user_question", () => {
       false
     );
     expect(stores.messageState._abortController).toBeUndefined();
+  });
+
+  it("answerQuestion(null) closes every question the turn asked", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.messageState._currentThreadId = "t1";
+    const call = (toolCallId: string, toolName = ASK_USER_TOOL) => ({
+      type: "tool-call",
+      toolCallId,
+      toolName,
+      args: { questions: ["Copy?"] },
+    });
+    stores.serversState.pendingQuestion = {
+      ...livePending(),
+      message: {
+        role: "assistant",
+        content: [call("c1"), call("c2"), call("c3", "search")],
+      },
+    };
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.answerQuestion(null);
+    });
+    // Both question calls get the closed result in storage; the other
+    // tool's call is left alone.
+    const storedPatches = patchToolCallResultMock.mock.calls.filter(
+      ([, , value]) => typeof value === "string"
+    );
+    expect(storedPatches.map(([, idx]) => idx)).toEqual([0, 1]);
+    expect(apiThreads.updateMessage).toHaveBeenCalledTimes(1);
+    expect(apiAi.approveToolCall).not.toHaveBeenCalled();
   });
 
   it("answerQuestion(null) stores the skipped result as a string", async () => {

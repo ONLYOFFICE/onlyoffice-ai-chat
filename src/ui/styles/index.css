@@ -8,6 +8,19 @@
   font-size: 14px;
 }
 
+/* The font the widget's preflight sets on `.aui-root` comes from
+   `--default-font-family`, which Tailwind fills from its default
+   `--font-sans`. Tailwind 4.3 changed that default from the system UI font
+   to a list that puts Roboto and Noto Sans first, which changed the widget's
+   font on Linux without a word. The stack it used before is pinned here, on
+   the widget's root only (Tailwind's own variable sits on `:root`, where it
+   is shared with the host's page). `:where()` keeps a host override easy. */
+:where(.aui-root) {
+  --default-font-family:
+    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+
 /* Base typography for every widget surface. Applies to all page containers
    and to the Radix portal container (dialogs / dropdowns / tooltips), so
    components rendered separately in headless mode inherit it too. Components

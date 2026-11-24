@@ -27,3 +27,18 @@ describe("providers/anthropic/createAnthropicClient", () => {
     expect(headers.get("authorization")).toBeNull();
   });
 });
+
+describe("providers/anthropic/createAnthropicClient without a key", () => {
+  it("never picks up the host's own credentials", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "server-api-key");
+    vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "server-auth-token");
+    try {
+      const headers = await sentHeaders(undefined);
+      const sent = [...headers.values()].join(" ");
+      expect(sent).not.toContain("server-api-key");
+      expect(sent).not.toContain("server-auth-token");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

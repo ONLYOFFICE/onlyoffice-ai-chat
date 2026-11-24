@@ -246,6 +246,37 @@ describe("AddModelCard", () => {
     });
   });
 
+  it.each([
+    ["Cancel is clicked", "cancel"],
+    ["the dialog closes", "unmount"],
+  ])(
+    "does not pick the new model when %s while it saves",
+    async (_label, how) => {
+      let finish: (value: true) => void = () => undefined;
+      mockAddProfile.mockImplementationOnce(
+        () => new Promise((resolve) => (finish = resolve))
+      );
+      const onSuccess = vi.fn();
+      const onClose = vi.fn();
+      const { unmount } = render(
+        <AddModelCard variant="card" onSuccess={onSuccess} onClose={onClose} />
+      );
+      fireEvent.click(screen.getByText("AddModel"));
+      await waitFor(() => expect(mockAddProfile).toHaveBeenCalled());
+      if (how === "cancel") {
+        fireEvent.click(screen.getByText("Cancel"));
+      } else {
+        unmount();
+      }
+      finish(true);
+      await new Promise((r) => setTimeout(r, 0));
+
+      // The save went through; the chat's model stays as it was.
+      expect(onSuccess).not.toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledTimes(how === "cancel" ? 1 : 0);
+    }
+  );
+
   it("passes onSuccess the profile the add created, not an existing one", async () => {
     const existing = [
       { id: "p1", name: "GPT" },

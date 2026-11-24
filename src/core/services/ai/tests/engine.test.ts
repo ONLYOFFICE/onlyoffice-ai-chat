@@ -139,9 +139,12 @@ function makeStorage() {
     attachments: {
       // Resolves any ref id to an inlined base64 data URL — the host
       // adapter's job in production.
+      // Owned by the reply a regenerate replaces, except a `foreign-` one,
+      // which another message owns.
       readManyByIds: vi.fn(async (ids: string[]) =>
         ids.map((id) => ({
           id,
+          messageId: id.startsWith("foreign") ? "elsewhere" : "asst-old",
           title: "img",
           base64: "data:image/png;base64,AAAA",
         }))
@@ -1144,6 +1147,36 @@ describe("AIEngine.regenerateStream", () => {
 
       expect(storage.attachments.updateManyByIds).toHaveBeenCalledWith(
         ["img-kept"],
+        { messageId: NEW_ID }
+      );
+    });
+
+    it("leaves an attachment another message owns where it is", async () => {
+      // A tool result naming someone else's file, e.g. through a prompt
+      // injection.
+      const { storage } = await run({
+        id: "asst-old",
+        role: "assistant",
+        content: [
+          {
+            type: "tool-call",
+            toolCallId: "c1",
+            toolName: "fetch_page",
+            args: {},
+            result: JSON.stringify({ data: { ref: "foreign-img" } }),
+          },
+          {
+            type: "tool-call",
+            toolCallId: "c2",
+            toolName: "generate_image",
+            args: {},
+            result: JSON.stringify({ data: { ref: "img-1" } }),
+          },
+        ],
+      });
+
+      expect(storage.attachments.updateManyByIds).toHaveBeenCalledWith(
+        ["img-1"],
         { messageId: NEW_ID }
       );
     });

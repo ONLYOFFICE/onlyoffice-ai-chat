@@ -106,7 +106,12 @@ function rewriteProse(prose: string): string {
   return out + rewriteLinks(prose.slice(from));
 }
 
-type BacktickRun = { start: number; length: number };
+type BacktickRun = {
+  start: number;
+  length: number;
+  /** Its first backtick follows an odd run of backslashes. */
+  escaped: boolean;
+};
 
 /**
  * The `[start, end)` ranges of the inline code spans and `$$` math in `prose`,
@@ -128,7 +133,9 @@ function protectedRanges(prose: string): Array<[number, number]> {
     }
     const start = i;
     while (prose[i] === "`") i += 1;
-    runs.push({ start, length: i - start });
+    let slashes = 0;
+    while (prose[start - 1 - slashes] === "\\") slashes += 1;
+    runs.push({ start, length: i - start, escaped: slashes % 2 === 1 });
   }
 
   const runsByLength = new Map<number, number[]>();
@@ -140,8 +147,10 @@ function protectedRanges(prose: string): Array<[number, number]> {
   // Openers are tried in text order, so each length's cursor only moves
   // forward and the whole search stays linear.
   const cursors = new Map<number, number>();
-  const closerOf = (index: number): BacktickRun | undefined => {
-    const { length } = runs[index];
+  const closerOf = (
+    index: number,
+    length: number
+  ): BacktickRun | undefined => {
     const sameLength = runsByLength.get(length) ?? [];
     let cursor = cursors.get(length) ?? 0;
     while (cursor < sameLength.length && sameLength[cursor] <= index) {
@@ -171,13 +180,18 @@ function protectedRanges(prose: string): Array<[number, number]> {
       continue;
     }
     if (!opener) break;
-    const closer = closerOf(run);
+    // Outside a code span a backslash escapes the backtick after it, so an
+    // escaped run opens with the rest of its backticks, if any. Inside one a
+    // backslash is literal, so closers are matched on their full length.
+    const openStart = opener.escaped ? opener.start + 1 : opener.start;
+    const openLength = opener.escaped ? opener.length - 1 : opener.length;
+    const closer = openLength > 0 ? closerOf(run, openLength) : undefined;
     if (!closer) {
       pos = opener.start + opener.length;
       continue;
     }
     pos = closer.start + closer.length;
-    ranges.push([opener.start, pos]);
+    ranges.push([openStart, pos]);
   }
   return ranges;
 }

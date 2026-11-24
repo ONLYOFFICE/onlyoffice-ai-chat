@@ -5,13 +5,15 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("../../../components/ask-user-question", () => ({
   AskUserQuestionPanel: () => null,
-  useIsAskingUser: () => false,
+  useIsAskingUser: () => mockIsAskingUser,
 }));
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
 }));
 
+// Whether the question panel stands in the composer's place.
+let mockIsAskingUser = false;
 const mockUseStores = vi.fn();
 const mockSend = vi.fn();
 let mockDraft = "";
@@ -342,5 +344,32 @@ describe("Composer", () => {
     mockSend.mockClear();
     fireEvent.submit(screen.getByTestId("portaled-form"));
     expect(mockSend).not.toHaveBeenCalled();
+  });
+});
+
+describe("Composer after the question panel", () => {
+  it("takes the focus back once the panel goes", () => {
+    setupStores({ currentProfile: { id: "1", name: "GPT" } });
+    mockIsAskingUser = true;
+    const { rerender } = render(<Composer />);
+    // The panel's Submit had the focus; it went with the panel.
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    mockIsAskingUser = false;
+    rerender(<Composer />);
+    expect(document.activeElement).toBe(screen.getByTestId("composer-input"));
+  });
+
+  it("leaves the focus where the user put it meanwhile", () => {
+    setupStores({ currentProfile: { id: "1", name: "GPT" } });
+    mockIsAskingUser = true;
+    const { rerender } = render(<Composer />);
+    const elsewhere = document.createElement("input");
+    document.body.appendChild(elsewhere);
+    elsewhere.focus();
+    mockIsAskingUser = false;
+    rerender(<Composer />);
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
   });
 });

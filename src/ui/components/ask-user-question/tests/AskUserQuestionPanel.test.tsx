@@ -300,6 +300,18 @@ describe("AskUserQuestionPanel", () => {
     expect(answer).toHaveBeenCalledWith(null);
   });
 
+  it("keeps its Escape from the host's own Escape handling", () => {
+    const hostEscape = vi.fn();
+    document.addEventListener("keydown", hostEscape);
+    try {
+      renderPanel(DOCUMENT_QUESTIONS);
+      fireEvent.keyDown(screen.getByText("Report"), { key: "Escape" });
+      expect(hostEscape).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener("keydown", hostEscape);
+    }
+  });
+
   it("moves the focus between the rows with the arrow keys", () => {
     renderPanel([COPY_QUESTION]);
     const rows = screen.getAllByRole("radio");

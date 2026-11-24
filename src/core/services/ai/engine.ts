@@ -2,7 +2,7 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 import { ActionType } from "../../../shared/action-type";
 import logger from "../../../shared/logger";
 import type { SendMessageResult } from "../../../shared/send-message-args";
-import { isAskUserTool } from "../../../shared/ask-user";
+import { isBuiltinAskUserTool } from "../../../shared/ask-user";
 import type { TMCPItem } from "../../../shared/mcp-item";
 import {
   collectRefIds,
@@ -286,8 +286,19 @@ export class AIEngine {
   private callerTools(tools: TMCPItem[] | undefined): TMCPItem[] {
     const list = tools ?? [];
     return this.isAskUserToolDisabled()
-      ? list.filter((tool) => !isAskUserTool(tool.name))
+      ? list.filter((tool) => !isBuiltinAskUserTool(tool))
       : list;
+  }
+
+  /**
+   * {@link callerTools} for the paths that pass `actionArgs` through as
+   * given (`send`, `sendCustom`): `{ tools }` when the caller sent tools,
+   * nothing otherwise, so an absent list stays absent.
+   */
+  private callerToolsArg(
+    tools: TMCPItem[] | undefined
+  ): { tools?: TMCPItem[] } {
+    return tools ? { tools: this.callerTools(tools) } : {};
   }
 
   /**
@@ -990,7 +1001,14 @@ export class AIEngine {
     );
 
     const handedOff = replaced?.id
-      ? this.retireReplacedReply(stream, replaced.id, versions)
+      ? this.retireReplacedReply(
+          stream,
+          replaced.id,
+          versions,
+          compacted.event?.type === "context-compacted"
+            ? compacted.event.messageId || undefined
+            : undefined
+        )
       : stream;
 
     yield* this.runChatStream(handedOff, toolCtx, {
@@ -1275,9 +1293,11 @@ export class AIEngine {
   private async *retireReplacedReply(
     stream: AsyncGenerator<ChatEvent>,
     replacedId: string,
-    versions: ReplyVersionsCustom | undefined
+    versions: ReplyVersionsCustom | undefined,
+    roundSummaryId?: string
   ): AsyncGenerator<ChatEvent> {
     let handOff: Promise<void> | undefined;
+    let isReplaced = false;
     try {
       for await (const event of stream) {
         if (!handOff) {
@@ -1287,6 +1307,7 @@ export class AIEngine {
               handOff = this.dropStoppedShell(newId);
               continue;
             }
+            isReplaced = true;
             handOff = this.handOffReply(replacedId, newId, versions);
           }
         }
@@ -1294,6 +1315,22 @@ export class AIEngine {
       }
     } finally {
       await handOff;
+      // A summary this round stored sits after the old reply when no new
+      // reply came to follow it, which leaves the old reply short of the
+      // thread's end, and its versions out of the picker's reach. The round
+      // is undone instead; the next one compacts again if it still has to.
+      if (!isReplaced && roundSummaryId) {
+        await this.dropRoundSummary(roundSummaryId);
+      }
+    }
+  }
+
+  /** Delete a summary a regenerate stored, for a round that replaced nothing. */
+  private async dropRoundSummary(summaryId: string): Promise<void> {
+    try {
+      await this.deps.storage.messages.delete(summaryId);
+    } catch (e) {
+      logger.warn(`[regenerate] failed to delete summary ${summaryId}`, e);
     }
   }
 
@@ -1312,9 +1349,22 @@ export class AIEngine {
     const refIds = versions ? collectReplyVersionRefIds(versions.others) : [];
     if (refIds.length > 0) {
       try {
-        await this.deps.storage.attachments.updateManyByIds(refIds, {
-          messageId: newId,
-        });
+        // The ids are read out of the versions' text, tool results
+        // included, which a tool or a prompt injection may have written.
+        // Only files the replaced reply owns move: a ref naming another
+        // message's attachment, another thread's included, stays where
+        // it is.
+        const owned = (
+          await this.deps.storage.attachments.readManyByIds(refIds)
+        )
+          .filter((a) => a?.messageId === replacedId)
+          .map((a) => a?.id)
+          .filter((id): id is string => typeof id === "string");
+        if (owned.length > 0) {
+          await this.deps.storage.attachments.updateManyByIds(owned, {
+            messageId: newId,
+          });
+        }
       } catch (e) {
         // Losing an old version's picture is better than keeping a
         // duplicate reply in the thread — go on with the delete.
@@ -1515,6 +1565,7 @@ export class AIEngine {
     // action would ship the raw ref (or a host URL) instead of base64.
     const actionArgs: ActionArgs = {
       ...input.actionArgs,
+      ...this.callerToolsArg(input.actionArgs?.tools),
       profile,
       messages: await resolveAttachmentRefs(
         [input.userMessage],
@@ -1542,6 +1593,7 @@ export class AIEngine {
       ...input,
       actionArgs: {
         ...input.actionArgs,
+        ...this.callerToolsArg(input.actionArgs?.tools),
         ...(await this.roundMeta(
           { entityId: input.actionArgs?.entityId },
           input.actionArgs

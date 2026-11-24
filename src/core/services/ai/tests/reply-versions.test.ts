@@ -7,6 +7,7 @@ import {
   getReplyVersionPosition,
   getReplyVersions,
   isArchivableReply,
+  MAX_REPLY_VERSIONS,
   selectReplyVersion,
   versionsForRegenerate,
   withReplyVersions,
@@ -265,5 +266,42 @@ describe("reply versions", () => {
       expect(carryReplyVersions(shown, other)).toBe(other);
       expect(carryReplyVersions(undefined, delta)).toBe(delta);
     });
+  });
+});
+
+describe("reply version limits", () => {
+  it("keeps at most MAX_REPLY_VERSIONS, dropping the oldest", () => {
+    const many = Array.from({ length: MAX_REPLY_VERSIONS + 3 }, (_, i) => ({
+      content: text(`v${i}`),
+    }));
+    // The reply shows the newest; the rest sit before it.
+    const replaced = withReplyVersions(reply("newest"), {
+      index: many.length,
+      others: many,
+    });
+    const next = versionsForRegenerate(replaced)!;
+    // The new reply becomes one more version on top of the kept ones.
+    expect(next.others.length + 1).toBe(MAX_REPLY_VERSIONS);
+    expect(next.index).toBe(next.others.length);
+    expect(next.others.at(-1)?.content).toEqual(text("newest"));
+    expect(next.others[0]?.content).toEqual(
+      text(`v${many.length + 1 - (MAX_REPLY_VERSIONS - 1)}`)
+    );
+  });
+
+  it("does not carry a switched-to version's token usage", () => {
+    const usage = { inputTokens: 900, outputTokens: 10 };
+    const message = withReplyVersions(reply("new"), {
+      index: 1,
+      others: [
+        {
+          content: text("old"),
+          metadata: { steps: [{ usage }], custom: { marker: 1 } },
+        },
+      ],
+    });
+    const switched = selectReplyVersion(message, 0);
+    expect(switched.metadata).not.toHaveProperty("steps");
+    expect(switched.metadata?.custom?.marker).toBe(1);
   });
 });

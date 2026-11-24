@@ -248,6 +248,12 @@ export interface WidgetConfig {
   /**
    * Hide the settings (gear) button in the header. The settings page itself
    * remains reachable programmatically via the router store.
+   *
+   * The chat's own ways into what the settings do go with it: the "Set up
+   * Web search..." entry of the composer's "+" menu (kept when
+   * {@link WidgetConfig.onSettingsClick} takes the click) and the model
+   * picker's "Add model..." row (kept when {@link WidgetConfig.onAddModel}
+   * supplies the flow).
    */
   hideSettingsButton?: boolean;
   /**

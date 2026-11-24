@@ -340,6 +340,45 @@ describe("AIEngine compaction", () => {
     expect(sendMessageSyncMock).not.toHaveBeenCalled();
   });
 
+  it("takes back a regenerate's summary when no new reply follows it", async () => {
+    // The usage that triggers compaction sits before the re-rolled turn.
+    const store = makeStorage([
+      user("q1"),
+      assistant("a1"),
+      user("q2"),
+      assistant("a2", { inputTokens: 80, outputTokens: 10 }),
+      user("q3"),
+      assistant("a3"),
+    ]);
+    sendMessageSyncMock.mockResolvedValueOnce("RECAP");
+    // Stopped before its first token: the provider's empty shell.
+    sendMessageMock.mockReturnValueOnce(
+      (async function* () {
+        yield {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [],
+            status: { type: "incomplete", reason: "cancelled" },
+          },
+        };
+      })()
+    );
+    const engine = new AIEngine({
+      storage: store.storage,
+      compaction: { enabled: true, threshold: 0.8, keepRecent: 2 },
+    });
+
+    const events = await drain(
+      engine.regenerateStream({ threadId: "t1", messageId: "m5" })
+    );
+
+    expect(events.some((e) => e.type === "context-compacted")).toBe(true);
+    // The old reply ends the thread again, as before the round.
+    expect(store.messages.filter(isCompactionMessage)).toHaveLength(0);
+    expect(store.messages.map((m) => m.id)).toEqual(["m1", "m2", "m3", "m4", "m5", "m6"]);
+  });
+
   it("applies the summary on regenerate", async () => {
     const { storage } = makeStorage(longThread());
     sendMessageSyncMock.mockResolvedValueOnce("RECAP");

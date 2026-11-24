@@ -728,6 +728,26 @@ describe("SelectModel add model", () => {
     });
   });
 
+  it("leaves the row out when the host hides the settings button", () => {
+    render(
+      <WidgetConfigProvider config={{ hideSettingsButton: true }}>
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    expect(items().map((i) => i.text)).not.toContain("AddModelMenuItem");
+  });
+
+  it("keeps the row with the settings button hidden when the host adds models", () => {
+    render(
+      <WidgetConfigProvider
+        config={{ hideSettingsButton: true, onAddModel: async () => null }}
+      >
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    expect(items().map((i) => i.text)).toContain("AddModelMenuItem");
+  });
+
   it("opens the dialog from the row below the profiles", () => {
     render(<SelectModel />);
     expect(screen.queryByTestId("add-model-dialog")).not.toBeInTheDocument();

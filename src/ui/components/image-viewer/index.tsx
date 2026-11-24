@@ -117,7 +117,13 @@ const ViewerStage = ({ src, title, onDownload, onClose }: ViewerStageProps) => {
     measure();
     const area = areaRef.current;
     if (!area || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => {
+      measure();
+      // A smaller window shrinks the room the pan had, and the fit only
+      // changes for a picture on its side, so the pan is held to the new
+      // limits here as well.
+      reclampRef.current();
+    });
     observer.observe(area);
     return () => observer.disconnect();
   }, [measure]);
@@ -145,12 +151,16 @@ const ViewerStage = ({ src, title, onDownload, onClose }: ViewerStageProps) => {
 
   // A zoom out or a quarter turn shrinks the picture along an axis, which
   // can leave the earlier pan pointing past its edge.
-  useLayoutEffect(() => {
+  const reclamp = useCallback(() => {
     setOffset((current) => {
       const next = keepOnScreen(current);
       return next.x === current.x && next.y === current.y ? current : next;
     });
   }, [keepOnScreen]);
+  useLayoutEffect(reclamp, [reclamp]);
+  // The resize observer, set up once, reaches the current limits here.
+  const reclampRef = useRef(reclamp);
+  reclampRef.current = reclamp;
 
   const zoomTo = (next: number) => {
     setScale(next);

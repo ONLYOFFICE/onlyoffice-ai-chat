@@ -150,6 +150,7 @@
     "react": "^18.0.0 || ^19.0.0",
     "react-dom": "^18.0.0 || ^19.0.0",
     "react-i18next": "^15.7.3 || ^16.0.0 || ^17.0.0 || ^18.0.3",
+    "react-markdown": "^10.1.0",
     "react-shiki": "^0.8.0 || ^0.9.0 || ^0.11.3",
     "react-svg": "^16.3.0 || ^17.0.0 || ^18.0.0 || ^19.2.7",
     "rehype-katex": "^7.0.1",
@@ -226,6 +227,9 @@
     "react-i18next": {
       "optional": true
     },
+    "react-markdown": {
+      "optional": true
+    },
     "react-shiki": {
       "optional": true
     },
@@ -296,6 +300,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",
+    "react-markdown": "^10.1.0",
     "react-shiki": "^0.11.3",
     "react-svg": "^19.2.7",
     "rehype-katex": "^7.0.1",

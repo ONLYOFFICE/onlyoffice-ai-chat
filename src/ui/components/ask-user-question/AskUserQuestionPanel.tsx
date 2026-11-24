@@ -308,6 +308,9 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
     if (isSubmitted || isDisabled || isComposing(e)) return;
     if (e.key === "Escape") {
       e.preventDefault();
+      // The panel's Escape, not the host's: a host that closes its own pane
+      // or dialog on Escape would otherwise close it on top.
+      e.stopPropagation();
       submit(null);
       return;
     }
@@ -480,9 +483,16 @@ const usePendingQuestions = () => {
   const answerQuestion = useAnswerQuestion();
   const live = useServersStore((s) => s.pendingQuestion);
   const threadId = useMessageStore((s) => s._currentThreadId);
-  const isStreamRunning = useMessageStore((s) => s.isStreamRunning);
-  const isRequestRunning = useMessageStore((s) => s.isRequestRunning);
-  const lastMessage = useMessageStore((s) => s.messages.at(-1));
+  // The composer reads this on every render, so it subscribes only to what
+  // can change the answer. While a round runs the newest message is not
+  // read at all (see `selectPendingQuestion`), and it changes with every
+  // chunk, as does the request flag: both are held still meanwhile.
+  const isRunning = useMessageStore(
+    (s) => s.isStreamRunning || s.isRequestRunning
+  );
+  const lastMessage = useMessageStore((s) =>
+    s.isStreamRunning || s.isRequestRunning ? undefined : s.messages.at(-1)
+  );
 
   const pending = useMemo(
     () =>
@@ -490,12 +500,12 @@ const usePendingQuestions = () => {
         { pendingQuestion: live },
         {
           _currentThreadId: threadId,
-          isStreamRunning,
-          isRequestRunning,
+          isStreamRunning: isRunning,
+          isRequestRunning: false,
           lastMessage,
         }
       ),
-    [live, threadId, isStreamRunning, isRequestRunning, lastMessage]
+    [live, threadId, isRunning, lastMessage]
   );
 
   if (!pending || !answerQuestion) return null;

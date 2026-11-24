@@ -21,6 +21,7 @@ import type {
   FolderContextRef,
   KnowledgeRoomRef,
 } from "../../core/storage";
+import { isToolCallSettled } from "../../core/services/ai/stream";
 import {
   normalizeToolResult,
   patchToolCallArgs,
@@ -46,6 +47,7 @@ import {
   buildAskUserResult,
   isAskUserSkipped,
   isAskUserTool,
+  isBuiltinAskUserTool,
   readAskUserQuestionsFromCall,
 } from "../../shared/ask-user";
 import type { AskUserAnswers } from "../../shared/ask-user";
@@ -66,6 +68,12 @@ type UseMessagesProps = {
 // for as long as the model streamed. Deltas are coalesced and applied from a
 // timer instead, so the event loop gets a turn between renders.
 const STREAM_RENDER_INTERVAL_MS = 50;
+
+// How many malformed `ask_user_question` calls in a row are answered with an
+// error and resumed, so the model can ask again. Past it the error is stored
+// and the round ends: a model that keeps sending a call the panel cannot
+// show would otherwise run paid rounds without end.
+const ASK_USER_MAX_RETRIES = 2;
 
 /**
  * Hook that drives the chat lifecycle on the client side.
@@ -141,6 +149,26 @@ function readStreamErrorEnvelope(event: unknown): string | null {
   return "message" in event && typeof event.message === "string"
     ? event.message
     : "";
+}
+
+/**
+ * Content indexes of the `ask_user_question` calls in `message` that still
+ * wait for an answer.
+ */
+function waitingAskUserCalls(message: ThreadMessageLike): number[] {
+  if (!Array.isArray(message.content)) return [];
+  const waiting: number[] = [];
+  message.content.forEach((part, idx) => {
+    const call = part as { type?: string; toolName?: string };
+    if (
+      call?.type === "tool-call" &&
+      isAskUserTool(call.toolName) &&
+      !isToolCallSettled(part)
+    ) {
+      waiting.push(idx);
+    }
+  });
+  return waiting;
 }
 
 /**
@@ -277,7 +305,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     (tools: TMCPItem[] | undefined): TMCPItem[] | undefined => {
       if (disableAskUserTool) return tools;
       const list = tools ?? [];
-      if (list.some((t) => isAskUserTool(t.name))) return list;
+      if (list.some(isBuiltinAskUserTool)) return list;
       return [...list, ASK_USER_TOOL_DEFINITION];
     },
     [disableAskUserTool]
@@ -513,6 +541,12 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
          * it owns the list again and write into the new thread's view.
          */
         epoch?: number;
+        /**
+         * Malformed `ask_user_question` calls answered with an error right
+         * before this continuation, in a row (see `ASK_USER_MAX_RETRIES`).
+         * Only that resume passes it on, so any other step resets it.
+         */
+        askUserRetries?: number;
       }
     ) => {
       const watch = options?.watchToolResult;
@@ -1105,10 +1139,16 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         const result = buildAskUserErrorResult(problem);
         const patched = patchToolCallResult(event.message, event.idx, result);
         if (!isOrphaned()) updateLastMessage(patched);
-        // After Stop, or once the round is orphaned, nothing resumes. The
-        // result is still stored so the call does not wait forever, as the
-        // string `resumeChat` would have stored.
-        if (!useMessageStore.getState().isStreamRunning || isOrphaned()) {
+        const retries = (options?.askUserRetries ?? 0) + 1;
+        // After Stop, once the round is orphaned, or once the model has had
+        // its retries, nothing resumes. The result is still stored so the
+        // call does not wait forever, as the string `resumeChat` would have
+        // stored.
+        if (
+          !useMessageStore.getState().isStreamRunning ||
+          isOrphaned() ||
+          retries > ASK_USER_MAX_RETRIES
+        ) {
           try {
             await api.threads.updateMessage(
               event.messageId,
@@ -1133,6 +1173,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         await processStream(next, event.threadId, {
           hasAssistantPlaceholder: true,
           epoch: streamEpoch,
+          askUserRetries: retries,
         });
       }
 
@@ -1704,13 +1745,24 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       });
 
       // Closed without an answer: nothing resumes, so the result is stored
-      // here, as the string `resumeChat` stores on the answered path.
+      // here, as the string `resumeChat` stores on the answered path. It
+      // closes every question call of the turn, not only the one shown: a
+      // model that asked twice in one turn would otherwise put the second
+      // panel up the moment the user closed the first.
       if (isAskUserSkipped(result)) {
+        const calls = [
+          data.idx,
+          ...waitingAskUserCalls(data.message).filter((i) => i !== data.idx),
+        ];
+        let shown = data.message;
+        let stored = data.message;
+        for (const idx of calls) {
+          shown = patchToolCallResult(shown, idx, result);
+          stored = patchToolCallResult(stored, idx, normalizeToolResult(result));
+        }
+        updateLastMessage(shown);
         try {
-          await api.threads.updateMessage(
-            data.messageId,
-            patchToolCallResult(data.message, data.idx, normalizeToolResult(result))
-          );
+          await api.threads.updateMessage(data.messageId, stored);
         } catch (err) {
           logger.error("Failed to store the closed questions:", err);
         }

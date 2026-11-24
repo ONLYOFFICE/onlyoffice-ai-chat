@@ -128,8 +128,17 @@ const ComposerActionAttachment = () => {
   const webSearchActive =
     webSearchEnabled &&
     WEB_SEARCH_TOOL_NAMES.some((n) => !webSearchDisabledNames.includes(n));
-  const { composerActions, addLocalImageEnabled, attachFilesByPath } =
-    useWidgetConfig();
+  const {
+    composerActions,
+    addLocalImageEnabled,
+    attachFilesByPath,
+    hideSettingsButton,
+    onSettingsClick,
+  } = useWidgetConfig();
+  // A host that hides the settings button keeps users out of the settings,
+  // so the shortcut into them goes too — unless the host takes the click
+  // itself and decides where it leads.
+  const canOpenSettings = !hideSettingsButton || !!onSettingsClick;
 
   const selectRecentFile = React.useCallback(
     async (path: string, type: number) => {
@@ -502,7 +511,7 @@ const ComposerActionAttachment = () => {
         eventBus.emit("tools-changed");
       },
     });
-  } else {
+  } else if (canOpenSettings) {
     menuItems.push({
       text: t("SetUpWebSearch"),
       "data-testid": "attachment-menu-set-up-web-search",

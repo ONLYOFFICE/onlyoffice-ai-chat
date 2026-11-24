@@ -13,7 +13,7 @@ import type {
 } from "./create-servers-store";
 
 /** The parts of the message store {@link selectPendingQuestion} reads. */
-type MessageView = Pick<
+export type MessageView = Pick<
   MessageStoreState,
   "_currentThreadId" | "isStreamRunning" | "isRequestRunning"
 > & {

@@ -60,6 +60,20 @@ const ComposerBody = () => {
   // stays mounted underneath, so the draft and attachments survive.
   const isAskingUser = useIsAskingUser();
 
+  // The panel held the focus while it stood here; answered or closed, it
+  // goes, and its button with the focus on it, which leaves the focus on
+  // the page's body. It comes back to the input, unless something else has
+  // taken it meanwhile (or a touch keyboard would pop up for it).
+  const wasAskingUser = useRef(isAskingUser);
+  useEffect(() => {
+    const was = wasAskingUser.current;
+    wasAskingUser.current = isAskingUser;
+    if (!was || isAskingUser || composerDisabled || HAS_COARSE_POINTER) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    rootRef.current?.querySelector("textarea")?.focus();
+  }, [isAskingUser, composerDisabled]);
+
   // Set while the caret sits where a recall parked it rather than where the
   // user put it. It makes the *opposite* arrow a history step too: after an
   // Up the caret is at the start, which is not the edge a Down would normally

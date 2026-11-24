@@ -80,6 +80,7 @@ let mockComposerActions: unknown = undefined;
 let mockAddLocalImageEnabled = false;
 let mockAttachFilesByPath = false;
 let mockOnSettingsClickEnabled = false;
+let mockHideSettingsButton = false;
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -164,6 +165,7 @@ vi.mock("../../../../widget-config", () => ({
     composerActions: mockComposerActions,
     addLocalImageEnabled: mockAddLocalImageEnabled,
     attachFilesByPath: mockAttachFilesByPath,
+    hideSettingsButton: mockHideSettingsButton,
     onSettingsClick: mockOnSettingsClickEnabled
       ? mockOnSettingsClick
       : undefined,
@@ -307,6 +309,7 @@ describe("ComposerActionAttachment", () => {
     mockPromptsLoading = false;
     mockPromptsLoaded = false;
     mockOnSettingsClickEnabled = false;
+    mockHideSettingsButton = false;
     mockEnsureServers.mockImplementation(() => Promise.resolve());
     mockEnsurePrompts.mockImplementation(() => Promise.resolve());
   });
@@ -1169,6 +1172,21 @@ describe("ComposerActionAttachment", () => {
       expect(setUp).toBeDefined();
       expect(setUp?.withToggle).toBeFalsy();
       expect(setUp?.["data-testid"]).toBe("attachment-menu-set-up-web-search");
+    });
+
+    it("leaves out the shortcut when the host hides the settings button", () => {
+      mockHideSettingsButton = true;
+      render(<ComposerActionAttachment />);
+      const texts = (mockDropdownItems as { text: string }[]).map((i) => i.text);
+      expect(texts).not.toContain("SetUpWebSearch");
+    });
+
+    it("keeps it with the settings button hidden when the host takes the click", () => {
+      mockHideSettingsButton = true;
+      mockOnSettingsClickEnabled = true;
+      render(<ComposerActionAttachment />);
+      const texts = (mockDropdownItems as { text: string }[]).map((i) => i.text);
+      expect(texts).toContain("SetUpWebSearch");
     });
 
     it("opens the web search settings tab on click", () => {

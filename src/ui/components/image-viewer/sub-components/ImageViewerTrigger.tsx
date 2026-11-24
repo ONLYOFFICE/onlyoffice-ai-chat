@@ -20,7 +20,10 @@ const ImageViewerTrigger = ({
       type="button"
       aria-label={ariaLabel || t("ImagePreview")}
       className={cn(
-        "block cursor-zoom-in overflow-hidden border-none bg-transparent p-0 outline-none",
+        // A keyboard user still sees where the focus is: the ring the
+        // question panel's rows use, drawn inside, since the picture's
+        // containers clip what overflows them.
+        "block cursor-zoom-in overflow-hidden border-none bg-transparent p-0 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--input-active-border-color)]",
         className
       )}
       {...props}
