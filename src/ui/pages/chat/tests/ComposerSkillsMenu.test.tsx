@@ -455,200 +455,33 @@ describe("ComposerSkillsMenu", () => {
     expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
   });
 
-  it("draws a gear on every Manage row", () => {
+  it("draws a gear on the Manage skill sets row", () => {
     mockText = "/";
     mockPickRooms = vi.fn();
-    mockPickKnowledge = vi.fn();
-    mockPickFolder = vi.fn();
     render(<Menu />);
-    for (const id of [
-      "composer-skills-menu-manage",
-      "composer-skills-menu-knowledge-manage",
-      "composer-skills-menu-data-sources-manage",
-    ]) {
-      const icon = screen.getByTestId(id).querySelector("[data-icon]");
-      expect(icon?.getAttribute("data-icon")).toBe("btn-gear");
-    }
+    const icon = screen
+      .getByTestId("composer-skills-menu-manage")
+      .querySelector("[data-icon]");
+    expect(icon?.getAttribute("data-icon")).toBe("btn-gear");
   });
 
-  it("says under each sources caption what the assistant does with them", () => {
+  it("lists the skill sets only, not the knowledge bases or the data sources", () => {
     mockText = "/";
+    mockKnowledge = [
+      { cloud: "docspace", room: { id: "20", name: "Handbook" } },
+    ];
+    mockDataSources = [
+      { cloud: "docspace", room: { id: "30", name: "Contracts" } },
+    ];
     mockPickKnowledge = vi.fn();
     mockPickFolder = vi.fn();
-    render(<Menu />);
-    expect(
-      screen.getByTestId("composer-skills-menu-knowledge-title")
-    ).toHaveTextContent("KnowledgeBases");
-    expect(
-      screen.getByTestId("composer-skills-menu-knowledge-hint")
-    ).toHaveTextContent("KnowledgeBasesHint");
-    expect(
-      screen.getByTestId("composer-skills-menu-data-sources-title")
-    ).toHaveTextContent("DataSources");
-    expect(
-      screen.getByTestId("composer-skills-menu-data-sources-hint")
-    ).toHaveTextContent("DataSourcesHint");
-  });
-
-  it("leaves out a sources section with nothing connected and no picker", () => {
-    mockText = "/";
     render(<Menu />);
     expect(screen.queryByTestId("composer-skills-menu-knowledge")).toBeNull();
     expect(
       screen.queryByTestId("composer-skills-menu-data-sources")
     ).toBeNull();
-  });
-
-  it("lists the knowledge bases and disconnects one from its row, staying open", () => {
-    mockText = "/";
-    mockKnowledge = [
-      { cloud: "docspace", room: { id: "20", name: "Handbook" } },
-      { cloud: "docspace", room: { id: "21", name: "Contracts" } },
-    ];
-    render(<Menu />);
-    const rows = screen.getAllByTestId("composer-skills-menu-knowledge-item");
-    expect(rows.map((row) => row.textContent)).toEqual([
-      "Handbook",
-      "Contracts",
-    ]);
-    const remove = screen.getAllByTestId(
-      "composer-skills-menu-knowledge-remove"
-    )[1];
-    expect(fireEvent.mouseDown(remove)).toBe(false);
-    fireEvent.click(remove);
-    expect(mockDeselectKnowledge).toHaveBeenCalledWith("docspace", "21");
-    expect(mockPick).not.toHaveBeenCalled();
-    expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
-    // No picker: the bases are listed, with no way to add one.
-    expect(
-      screen.queryByTestId("composer-skills-menu-knowledge-manage")
-    ).toBeNull();
-  });
-
-  it("opens the host's knowledge picker, unless the picker is switched off", () => {
-    mockText = "/";
-    mockPickKnowledge = vi.fn();
-    const { rerender } = render(<Menu />);
-    fireEvent.click(
-      screen.getByTestId("composer-skills-menu-knowledge-manage")
-    );
-    expect(mockPickKnowledge).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
-    mockHideKnowledgePicker = true;
-    rerender(<Menu />);
-    expect(screen.queryByTestId("composer-skills-menu-knowledge")).toBeNull();
-  });
-
-  it("offers no way to disconnect a base the host keeps connected", () => {
-    mockText = "/";
-    mockKnowledge = [
-      { cloud: "docspace", room: { id: "20", name: "Handbook" } },
-    ];
-    mockHideKnowledgeDisconnect = true;
-    render(<Menu />);
-    expect(
-      screen.getByTestId("composer-skills-menu-knowledge-item")
-    ).toHaveTextContent("Handbook");
-    expect(
-      screen.queryByTestId("composer-skills-menu-knowledge-remove")
-    ).toBeNull();
-  });
-
-  it("lists the data sources, disconnects one and opens the host's folder picker", () => {
-    mockText = "/";
-    mockDataSources = [
-      { cloud: "docspace", room: { id: "30", name: "Reports" } },
-    ];
-    mockPickFolder = vi.fn();
-    render(<Menu />);
-    expect(
-      screen.getByTestId("composer-skills-menu-data-sources-item")
-    ).toHaveTextContent("Reports");
-    fireEvent.click(
-      screen.getByTestId("composer-skills-menu-data-sources-remove")
-    );
-    expect(mockDeselectFolder).toHaveBeenCalledWith("docspace", "30");
-    fireEvent.click(
-      screen.getByTestId("composer-skills-menu-data-sources-manage")
-    );
-    expect(mockPickFolder).toHaveBeenCalledTimes(1);
-  });
-
-  it("draws a room among the data sources as a room, and a folder or an entry of no kind as a folder", () => {
-    mockText = "/";
-    mockDataSources = [
-      { cloud: "docspace", room: { id: "11", name: "11", kind: "room" } },
-      {
-        cloud: "docspace",
-        room: { id: "30", name: "Reports", kind: "folder" },
-      },
-      { cloud: "docspace", room: { id: "31", name: "Old" } },
-    ];
-    render(<Menu />);
-    const rows = screen.getAllByTestId(
-      "composer-skills-menu-data-sources-item"
-    );
-    expect(
-      rows.map((row) =>
-        row.querySelector("[data-icon]")?.getAttribute("data-icon")
-      )
-    ).toEqual(["btn-room", "source-context", "source-context"]);
-    expect(
-      screen
-        .getAllByTestId("composer-skills-menu-data-sources-remove")
-        .map((button) => button.getAttribute("aria-label"))
-    ).toEqual([
-      "DisconnectRoom: 11",
-      "DisconnectFolderContext: Reports",
-      "DisconnectFolderContext: Old",
-    ]);
-  });
-
-  it("offers no more data sources once the chat holds the limit", () => {
-    mockText = "/";
-    mockDataSources = Array.from({ length: 20 }, (_, i) => ({
-      cloud: "docspace",
-      room: { id: String(100 + i), name: `Folder ${i}` },
-    }));
-    mockPickFolder = vi.fn();
-    render(<Menu />);
-    expect(
-      screen.getAllByTestId("composer-skills-menu-data-sources-item")
-    ).toHaveLength(20);
-    expect(
-      screen.queryByTestId("composer-skills-menu-data-sources-manage")
-    ).toBeNull();
-  });
-
-  it("narrows the sources by the query and hides their picker rows", () => {
-    mockText = "/hand";
-    mockKnowledge = [
-      { cloud: "docspace", room: { id: "20", name: "Handbook" } },
-      { cloud: "docspace", room: { id: "21", name: "Contracts" } },
-    ];
-    mockDataSources = [
-      { cloud: "docspace", room: { id: "30", name: "Reports" } },
-    ];
-    mockPickKnowledge = vi.fn();
-    mockPickFolder = vi.fn();
-    render(<Menu />);
-    expect(
-      screen.getByTestId("composer-skills-menu-knowledge-item")
-    ).toHaveTextContent("Handbook");
-    expect(
-      screen.queryByTestId("composer-skills-menu-knowledge-manage")
-    ).toBeNull();
-    expect(
-      screen.queryByTestId("composer-skills-menu-data-sources")
-    ).toBeNull();
-  });
-
-  it("keeps the sources out of the arrows' walk", () => {
-    mockText = "/";
-    mockKnowledge = [
-      { cloud: "docspace", room: { id: "20", name: "Handbook" } },
-    ];
-    render(<Menu />);
+    expect(screen.queryByText("Handbook")).toBeNull();
+    expect(screen.queryByText("Contracts")).toBeNull();
     expect(screen.getAllByRole("option")).toHaveLength(2);
   });
 
