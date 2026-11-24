@@ -208,6 +208,57 @@ gets the picture instead, to show in a viewer of its own:
 />
 ```
 
+#### The widget's own viewer in a window of the host's
+
+The viewer the host opens can be the widget's own: `ImageViewer` is
+exported for a host that opens a separate window spanning its whole page
+(a full-window modal, a popup) and renders the widget's providers there.
+This is how the desktop plugin shows chat pictures over the whole start
+page while the chat sits in a narrow panel.
+
+| `ImageViewerProps` field | Meaning |
+| --- | --- |
+| `src`, `title?`, `onDownload?` | The `ImageViewerRequest` as `onOpenImage` received it. Without `onDownload` the toolbar has no download button. |
+| `open` | Whether the viewer is shown. |
+| `onOpenChange` | Called with `false` on the close button, Escape or a backdrop click; close the window there. |
+
+Providers the window has to render around it:
+
+- `I18nProvider` and `ThemeProvider` — required, the viewer throws
+  without them. It portals into `ThemeProvider`'s container.
+- `ImagesProvider` with the widget's `iconFormat` / `overrides` — without
+  it the close button and toolbar silently fall back to the bundled SVG
+  glyphs.
+- `WidgetConfigProvider` — optional. If the window renders one, its config
+  must **not** set `isDialogFullscreen`. That flag positions the viewer
+  `absolute` within the portal container, which only makes sense inside
+  the widget's own pane; in a window of its own the container has no
+  height and the viewer collapses to nothing. Without the flag the viewer
+  is `fixed` and covers the window, which is the point of opening one.
+
+```tsx
+// In the host's full-window page:
+<I18nProvider locale={locale}>
+  <ThemeProvider>
+    <ImagesProvider iconFormat="png" overrides={iconOverrides}>
+      <ImageViewer
+        src={params.src}
+        title={params.title}
+        open
+        onOpenChange={(open) => {
+          if (!open) closeWindow();
+        }}
+        onDownload={params.canDownload ? requestDownload : undefined}
+      />
+    </ImagesProvider>
+  </ThemeProvider>
+</I18nProvider>
+```
+
+`onDownload` is a function and does not cross a window boundary: pass a
+flag to the window and have it ask the opener, which still holds the
+`ImageViewerRequest`, to run the download.
+
 ## What is exported, and from where
 
 The public surface lives in [`src/index.ts`](../../src/index.ts).

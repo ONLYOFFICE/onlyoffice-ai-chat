@@ -271,6 +271,13 @@ const ViewerStage = ({ src, title, onDownload, onClose }: ViewerStageProps) => {
  * configured with `isDialogFullscreen` — same rule as `DialogContent`, so
  * an embedded widget never paints over its host page.
  *
+ * A host may render it in a window of its own that spans its whole page
+ * (exported for that, via `WidgetConfig.onOpenImage`). That window needs
+ * `I18nProvider`, `ThemeProvider` and `ImagesProvider`, and must not set
+ * `isDialogFullscreen`: the portal container there holds no in-flow
+ * content, so an `absolute` viewer would have zero height. This is by
+ * design, not a missing prop — see docs/ui/README.md.
+ *
  * Render it outside any tooltip trigger: React bubbles events from a
  * portal through the component tree, so a pointer move over the viewer
  * would otherwise reach the trigger and pop its tooltip on top.
