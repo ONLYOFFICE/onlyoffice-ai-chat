@@ -17,6 +17,7 @@ import type {
 } from "react";
 import type { ConnectedRoomSkill } from "../../../../core/storage";
 import { Icon } from "../../../components/icon";
+import type { IconName } from "../../../providers/ImagesProvider";
 import { skillLabel } from "../../../components/markdown/skill-refs";
 import { Tooltip, TooltipTrigger } from "../../../components/tooltip";
 import { useComponents } from "../../../providers/ComponentsProvider";
@@ -179,8 +180,10 @@ const ROW_TEXT =
   "text-[length:var(--chat-skills-menu-font-size,13px)] leading-[var(--chat-skills-menu-line-height,20px)]";
 const ROW_BOX =
   "flex h-[var(--chat-skills-menu-item-height,32px)] min-w-0 cursor-pointer items-center gap-[8px] pe-[var(--chat-skills-menu-padding-x,12px)]";
+// The bin of a set's row (`group/set`): shown while the pointer is on the row
+// or the focus is on the bin; a touch screen keeps it shown.
 const REMOVE_BUTTON =
-  "flex size-[20px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] hover:text-[var(--drop-down-menu-item-color)] [&_svg_path]:fill-current";
+  "pointer-coarse:opacity-100 flex size-[20px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] opacity-0 group-hover/set:opacity-100 hover:text-[var(--drop-down-menu-item-color)] focus-visible:opacity-100 [&_svg_path]:fill-current";
 const MANAGE_ROW = `${ROW_BOX} ${ROW_TEXT} w-full border-0 bg-transparent ps-[var(--chat-skills-menu-padding-x,12px)] text-start text-[var(--chat-skill-ref-color,var(--text-link))] hover:bg-[var(--drop-down-menu-item-hover-color)]`;
 
 /**
@@ -493,7 +496,7 @@ const SkillListBody = ({
                   role="presentation"
                   data-testid="composer-skills-menu-set"
                   data-folded={folded}
-                  className={`${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] hover:bg-[var(--drop-down-menu-item-hover-color)]`}
+                  className={`group/set ${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] hover:bg-[var(--drop-down-menu-item-hover-color)]`}
                   onMouseDown={keepFocus}
                   onClick={() => toggleSet(group.key)}
                 >
@@ -622,6 +625,132 @@ const SkillListBody = ({
 // Keep the focus where it is: a mousedown on a row would otherwise move it
 // (out of the input under the slash menu) before the click lands.
 const keepFocus = (e: ReactMouseEvent) => e.preventDefault();
+
+/** A row of {@link ComposerSourceList}. */
+export type ComposerSourceRow = {
+  id: string;
+  text: string;
+  /** An icon name of the widget, or the host's element. */
+  icon?: ReactNode;
+  /** A click on the row; without it the row only names its source. */
+  onClick?: () => void;
+  /** The bin that ends the row. */
+  remove?: { label: string; onClick: () => void };
+  /** The "Manage ..." row that ends the list, in the link colour. */
+  isManage?: boolean;
+};
+
+type ComposerSourceListProps = {
+  /** Names the rows for the tests: `attachment-menu-<section>-item`. */
+  section: string;
+  title: string;
+  /** What the assistant does with the sources of the list. */
+  hint: string;
+  rows: ComposerSourceRow[];
+};
+
+const sourceIcon = (
+  icon: ReactNode,
+  color: string,
+  size = 16,
+  className = "shrink-0"
+) =>
+  typeof icon === "string" ? (
+    <Icon
+      name={icon as IconName}
+      size={size}
+      color={color}
+      className={className}
+    />
+  ) : (
+    (icon ?? null)
+  );
+
+// A source's own icon: in the size the "+" menu draws its icons and in the
+// colour of the name beside it. Its box overhangs the 16px column of the
+// list's other icons, so the names stay in one line with "Manage ...".
+const SOURCE_ICON_SIZE = 24;
+const SOURCE_ICON_CLASS = "-mx-[4px] shrink-0";
+
+/**
+ * A list of the "+" menu's Knowledge bases or Data sources level, drawn as
+ * the Skill sets level draws a set: the caption and the hint, then every
+ * source as a row with its icon in the colour of its name, the name in the
+ * weight of a set's name and a bin that shows on the row, then the
+ * "Manage ..." row as the one under the skills. The rows keep the test ids
+ * of the dropdown rows they replace.
+ */
+export const ComposerSourceList = ({
+  section,
+  title,
+  hint,
+  rows,
+}: ComposerSourceListProps) => (
+  <div
+    data-testid={`attachment-menu-${section}-list`}
+    className="flex w-[var(--chat-skills-menu-width,320px)] max-w-full flex-col"
+  >
+    <SourceListHeader
+      title={title}
+      hint={hint}
+      testId={`attachment-menu-${section}`}
+    />
+    <div className="flex min-h-0 flex-col overflow-y-auto">
+      {rows.map((row) =>
+        row.isManage ? (
+          <button
+            key={row.id}
+            type="button"
+            data-testid={`attachment-menu-${section}-item`}
+            className={MANAGE_ROW}
+            onClick={row.onClick}
+          >
+            {sourceIcon(
+              row.icon ?? "btn-gear",
+              "var(--chat-skill-ref-color,var(--text-link))"
+            )}
+            <span className="min-w-0 flex-1 truncate">{row.text}</span>
+          </button>
+        ) : (
+          <div
+            key={row.id}
+            data-testid={`attachment-menu-${section}-item`}
+            className={`group/set ${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] hover:bg-[var(--drop-down-menu-item-hover-color)] ${
+              row.onClick ? "" : "cursor-default"
+            }`}
+            onClick={row.onClick}
+          >
+            {sourceIcon(
+              row.icon,
+              "var(--drop-down-menu-item-color)",
+              SOURCE_ICON_SIZE,
+              SOURCE_ICON_CLASS
+            )}
+            <span className="min-w-0 flex-1 truncate" title={row.text}>
+              {row.text}
+            </span>
+            {row.remove ? (
+              <button
+                type="button"
+                data-testid={`attachment-menu-${section}-item-action`}
+                aria-label={row.remove.label}
+                title={row.remove.label}
+                className={REMOVE_BUTTON}
+                onClick={(e) => {
+                  // Not a click on the row: its source must not open.
+                  e.stopPropagation();
+                  row.remove?.onClick();
+                }}
+              >
+                <Icon name="btn-remove" size={16} />
+              </button>
+            ) : null}
+          </div>
+        )
+      )}
+    </div>
+  </div>
+);
 
 /**
  * The "+" menu's Skill sets level, with `WidgetConfig.composerSkillList`:

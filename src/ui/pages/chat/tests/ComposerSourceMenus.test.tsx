@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, renderHook, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 
 vi.mock("react-i18next", () => ({
@@ -40,6 +46,10 @@ const mockSelectKnowledgeFolder = vi.fn();
 const mockDeselectKnowledgeFolder = vi.fn();
 const mockClearKnowledgeFolder = vi.fn();
 const mockClearFolderContext = vi.fn();
+
+vi.mock("../../../components/icon", () => ({
+  Icon: ({ name }: { name: string }) => <i data-icon={name} />,
+}));
 
 vi.mock("../../../store/context", () => ({
   useStores: () => ({
@@ -134,8 +144,8 @@ describe("useSourceMenus", () => {
       expect(skills?.subMenuHeader).toBeUndefined();
       render(
         <>
-          {knowledge?.subMenuHeader}
-          {dataSources?.subMenuHeader}
+          {knowledge?.subMenuContent}
+          {dataSources?.subMenuContent}
         </>
       );
       expect(
@@ -152,13 +162,46 @@ describe("useSourceMenus", () => {
       ).toHaveTextContent("DataSourcesHint");
     });
 
+    it("draws a source as the Skill sets level draws a set: its name in the set's weight, its bin shown on the row", async () => {
+      const { knowledge } = await renderMenus({
+        composerKnowledge: [
+          {
+            id: "a",
+            text: "Wiki",
+            icon: "btn-room",
+            trailingAction: {
+              icon: "btn-remove",
+              label: "Remove Wiki",
+              onClick: vi.fn(),
+            },
+          },
+          { id: "manage", text: "Manage", tone: "link", onClick: vi.fn() },
+        ],
+      });
+      // No dropdown rows: the level is the list itself.
+      expect(knowledge?.subMenu).toBeUndefined();
+      render(<>{knowledge?.subMenuContent}</>);
+      const [row, manage] = screen.getAllByTestId(
+        "attachment-menu-knowledge-item"
+      );
+      expect(row).toHaveTextContent("Wiki");
+      expect(row.className).toContain("font-semibold");
+      expect(row.className).toContain("group/set");
+      const bin = screen.getByRole("button", { name: "Remove Wiki" });
+      expect(bin.className).toContain("group-hover/set:opacity-100");
+      expect(manage.tagName).toBe("BUTTON");
+      expect(manage).toHaveTextContent("Manage");
+      expect(manage.className).not.toContain("font-semibold");
+    });
+
     it("closes the menu and runs the row's click", async () => {
       const onClick = vi.fn();
       const { knowledge } = await renderMenus({
         composerKnowledge: [{ id: "a", text: "Wiki", onClick }],
       });
       expect(knowledge?.text).toBe("KnowledgeBases");
-      click(knowledge?.subMenu?.[0]);
+      render(<>{knowledge?.subMenuContent}</>);
+      fireEvent.click(screen.getByTestId("attachment-menu-knowledge-item"));
       await flush();
       expect(closeMenu).toHaveBeenCalledTimes(1);
       expect(onClick).toHaveBeenCalledTimes(1);
@@ -175,12 +218,13 @@ describe("useSourceMenus", () => {
         ],
       });
       expect(dataSources?.text).toBe("DataSources");
-      click(dataSources?.subMenu?.[0]);
+      render(<>{dataSources?.subMenuContent}</>);
+      fireEvent.click(screen.getByTestId("attachment-menu-data-sources-item"));
       await flush();
       expect(mockLoggerError).toHaveBeenCalled();
     });
 
-    it("hands a row's trailing action to the dropdown, keeping the menu open", async () => {
+    it("runs a row's bin alone, keeping the menu open", async () => {
       const onRemove = vi.fn();
       const onOpen = vi.fn();
       const { dataSources } = await renderMenus({
@@ -197,20 +241,19 @@ describe("useSourceMenus", () => {
           },
         ],
       });
-      const row = dataSources?.subMenu?.[0];
-      expect(row?.trailingAction).toMatchObject({
-        icon: "btn-remove",
-        label: "Remove Reports",
-        "data-testid": "attachment-menu-data-sources-item-action",
-      });
-      act(() => row?.trailingAction?.onClick());
+      render(<>{dataSources?.subMenuContent}</>);
+      const bin = screen.getByTestId(
+        "attachment-menu-data-sources-item-action"
+      );
+      expect(bin).toHaveAccessibleName("Remove Reports");
+      fireEvent.click(bin);
       await flush();
       expect(onRemove).toHaveBeenCalledTimes(1);
       expect(onOpen).not.toHaveBeenCalled();
       expect(closeMenu).not.toHaveBeenCalled();
     });
 
-    it("logs a trailing action that fails", async () => {
+    it("logs a bin that fails", async () => {
       const { knowledge } = await renderMenus({
         composerKnowledge: [
           {
@@ -224,9 +267,22 @@ describe("useSourceMenus", () => {
           },
         ],
       });
-      act(() => knowledge?.subMenu?.[0].trailingAction?.onClick());
+      render(<>{knowledge?.subMenuContent}</>);
+      fireEvent.click(
+        screen.getByTestId("attachment-menu-knowledge-item-action")
+      );
       await flush();
       expect(mockLoggerError).toHaveBeenCalled();
+    });
+
+    it("keeps the dropdown rows for a list of sources with a second level", async () => {
+      const { knowledge } = await renderMenus({
+        composerKnowledge: [
+          { id: "g", text: "Group", items: [{ id: "a", text: "Wiki" }] },
+        ],
+      });
+      expect(knowledge?.subMenuContent).toBeUndefined();
+      expect(texts(knowledge?.subMenu)).toEqual(["Group"]);
     });
 
     it("passes the link tone of a Manage row", async () => {
