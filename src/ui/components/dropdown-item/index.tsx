@@ -544,7 +544,9 @@ const DropDownItem = ({
           aria-label={trailingAction.label}
           title={trailingAction.label}
           data-testid={trailingAction["data-testid"] ?? `${dataTestId}-action`}
-          className="flex size-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] outline-none hover:text-[var(--drop-down-menu-item-color)] [&_svg_path]:fill-current [&_svg_path[stroke]]:fill-none [&_svg_path[stroke]]:stroke-current"
+          // Shown while the pointer is on the row, the keyboard is on it or
+          // the focus is on the control; a touch screen keeps it shown.
+          className="pointer-coarse:opacity-100 flex size-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] opacity-0 outline-none group-hover:opacity-100 group-data-[highlighted]:opacity-100 hover:text-[var(--drop-down-menu-item-color)] focus-visible:opacity-100 [&_svg_path]:fill-current [&_svg_path[stroke]]:fill-none [&_svg_path[stroke]]:stroke-current"
           // The row is a Radix item: a click that reached it would run the
           // row and close the menu. Default-prevented and stopped here, the
           // click is the control's alone.
