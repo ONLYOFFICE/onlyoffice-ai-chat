@@ -6,7 +6,12 @@ import { useWidgetConfig } from "../../../../widget-config";
 import type { ContextFolder, ContextRoom } from "../../../../core/storage";
 import type { ComposerMenuItem } from "../composer-menu-items";
 import logger from "../../../../shared/logger";
-import { ComposerSkillsList, SourceListHeader } from "./ComposerSkillsMenu";
+import {
+  ComposerSkillsList,
+  ComposerSourceList,
+  SourceListHeader,
+} from "./ComposerSkillsMenu";
+import type { ComposerSourceRow } from "./ComposerSkillsMenu";
 
 /** How deep a host list may go below its section row. */
 const MAX_DEPTH = 2;
@@ -257,6 +262,64 @@ const useSourceMenus = (closeMenu: () => void) => {
             : {}),
         };
 
+  // A host's flat list of sources, drawn as the Skill sets level draws its
+  // sets rather than as dropdown rows: the same icons, weights and bin. A
+  // list with a second level or a divider keeps the dropdown rows.
+  const sourceListRow = (
+    section: Section,
+    text: string,
+    icon: string,
+    items: ComposerMenuItem[],
+    hint: string
+  ): DropDownItemProps | null => {
+    if (items.length === 0) return null;
+    if (items.some((item) => item.isSeparator || item.items?.length))
+      return sectionRow(
+        section,
+        text,
+        icon,
+        toRows(items, section, 1, closeMenu),
+        hint
+      );
+    const rows = items.map((item): ComposerSourceRow => {
+      const onClick = item.onClick;
+      const action = item.trailingAction;
+      return {
+        id: item.id,
+        text: item.text,
+        icon: item.icon,
+        isManage: item.tone === "link",
+        onClick: onClick
+          ? () => {
+              closeMenu();
+              run(onClick);
+            }
+          : undefined,
+        // The bin keeps the menu open: the host drops the row itself.
+        remove: action
+          ? { label: action.label, onClick: () => run(action.onClick) }
+          : undefined,
+      };
+    });
+    return {
+      id: section,
+      text,
+      icon,
+      "data-testid": `attachment-menu-${section}`,
+      onClick: () => undefined,
+      subMenuContent: (
+        <ComposerSourceList
+          section={section}
+          title={text}
+          hint={hint}
+          rows={rows}
+        />
+      ),
+      subMenuMaxWidth: SKILL_LIST_MAX_WIDTH,
+      subMenuMaxHeight: SKILL_LIST_MAX_HEIGHT,
+    };
+  };
+
   // A row that opens the host's picker straight away: the section while
   // nothing is connected yet.
   const pickerRow = (
@@ -462,11 +525,11 @@ const useSourceMenus = (closeMenu: () => void) => {
   const knowledgeHint = t("KnowledgeBasesHint");
   let knowledge: DropDownItemProps | null;
   if (composerKnowledge) {
-    knowledge = sectionRow(
+    knowledge = sourceListRow(
       "knowledge",
       knowledgeText,
       knowledgeIcon,
-      toRows(composerKnowledge, "knowledge", 1, closeMenu),
+      composerKnowledge,
       knowledgeHint
     );
   } else if (onPickKnowledgeRooms) {
@@ -541,11 +604,11 @@ const useSourceMenus = (closeMenu: () => void) => {
   const dataSourcesHint = t("DataSourcesHint");
   let dataSources: DropDownItemProps | null;
   if (composerDataSources) {
-    dataSources = sectionRow(
+    dataSources = sourceListRow(
       "data-sources",
       dataSourcesText,
       dataSourcesIcon,
-      toRows(composerDataSources, "data-sources", 1, closeMenu),
+      composerDataSources,
       dataSourcesHint
     );
   } else if (selectedFolderContexts.length > 0) {
