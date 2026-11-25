@@ -4,6 +4,8 @@ import { useWidgetConfig } from "../../../widget-config";
 import { DropdownMenu } from "../dropdown";
 import type { DropDownItemProps } from "../dropdown-item/DropDownItem.types";
 import { Icon } from "../icon";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
+import { useIsTruncated } from "../../hooks/useIsTruncated";
 
 export type ComboBoxProps = {
   placeholder?: string;
@@ -18,6 +20,10 @@ export type ComboBoxProps = {
   isError?: boolean;
   withoutBg?: boolean;
   disabled?: boolean;
+  /**
+   * The list's rows. A row whose label is clipped by its ellipsis shows the
+   * full text in a tooltip unless it sets `withTruncateTooltip: false`.
+   */
   items: DropDownItemProps[];
   /**
    * Rows pinned below the scrolling list; never filtered by the search.
@@ -83,18 +89,30 @@ const ComboBox = ({
   const resolvedArrowIcon = arrowIcon ?? comboBoxArrowIcon ?? "arrow";
   const hasSuffix = !!value && !!valueSuffix;
 
+  // Only offer the value tooltip when `truncate` actually clips the text.
+  const { ref: valueRef, isTruncated: isValueTruncated } =
+    useIsTruncated<HTMLSpanElement>();
+
   const handleOpenChange = (next: boolean) => {
     if (!next) setSearchQuery("");
     if (open === undefined) setOwnOpen(next);
     onOpenChange?.(next);
   };
 
-  const visibleItems =
+  // Option names (model ids above all) often share a long prefix and differ
+  // only past the ellipsis, so every row offers its full text once clipped.
+  const withFullTextTooltip = (item: DropDownItemProps): DropDownItemProps => ({
+    ...item,
+    withTruncateTooltip: item.withTruncateTooltip ?? true,
+  });
+
+  const visibleItems = (
     searchable && searchQuery
       ? items.filter((item) =>
           item.text.toLowerCase().includes(searchQuery.toLowerCase())
         )
-      : items;
+      : items
+  ).map(withFullTextTooltip);
 
   const searchHeader = searchable ? (
     <div className="px-[var(--combo-box-search-padding-x,8px)] pb-[var(--combo-box-search-padding-bottom,4px)]">
@@ -115,6 +133,45 @@ const ComboBox = ({
       />
     </div>
   ) : undefined;
+
+  const valueText = (
+    <span
+      ref={value ? valueRef : undefined}
+      dir="auto"
+      className={cn(
+        "min-w-0 truncate",
+        // Flex shrink is weighted, so this lopsided factor makes the
+        // value give up its width before the suffix loses any.
+        hasSuffix && "shrink-[9999]",
+        disabled
+          ? "text-[var(--input-placeholder-color)]"
+          : "text-[var(--input-color)]"
+      )}
+    >
+      {value || placeholder}
+    </span>
+  );
+
+  // The value only gains a tooltip once `truncate` actually clips it. It is
+  // held shut while the panel is open: the rows carry their own tooltips,
+  // and this one would cover the panel when it opens below the trigger.
+  const valueContent =
+    value && isValueTruncated ? (
+      <Tooltip open={isOpen ? false : undefined}>
+        <TooltipTrigger asChild>{valueText}</TooltipTrigger>
+        <TooltipContent
+          side="bottom"
+          align="start"
+          sideOffset={4}
+          className="max-w-[272px] whitespace-normal break-words"
+          data-testid={`${dataTestId}-value-tooltip`}
+        >
+          {value}
+        </TooltipContent>
+      </Tooltip>
+    ) : (
+      valueText
+    );
 
   return (
     <DropdownMenu
@@ -149,20 +206,7 @@ const ComboBox = ({
             borderColor: isError ? "var(--border-error)" : undefined,
           }}
         >
-          <span
-            dir="auto"
-            className={cn(
-              "min-w-0 truncate",
-              // Flex shrink is weighted, so this lopsided factor makes the
-              // value give up its width before the suffix loses any.
-              hasSuffix && "shrink-[9999]",
-              disabled
-                ? "text-[var(--input-placeholder-color)]"
-                : "text-[var(--input-color)]"
-            )}
-          >
-            {value || placeholder}
-          </span>
+          {valueContent}
           {hasSuffix ? (
             <span
               dir="auto"
