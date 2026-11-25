@@ -158,7 +158,7 @@
   "PromptSaved": "تم حفظ الموجّه",
   "PromptSavedToFolder": "تم حفظ الموجّه في ”{{folder}}“",
   "WebSearchKeySaved": "تم حفظ مفتاح API.",
-  "WebSearchAvailable": "البحث على الويب متاح في محادثة الذكاء الاصطناعي.",
+  "WebSearchKeyNotVerified": "لا يتم التحقق من المفتاح تلقائيًا. إذا فشل البحث على الويب، فتحقق من مفتاحك.",
   "Close": "إغلاق",
   "QuestionOther": "خيار آخر",
   "QuestionOtherAnswer": "اكتب إجابتك…",

@@ -158,7 +158,7 @@
   "PromptSaved": "Uzvedne saglabāta",
   "PromptSavedToFolder": "Uzvedne saglabāta mapē “{{folder}}”",
   "WebSearchKeySaved": "API atslēga saglabāta.",
-  "WebSearchAvailable": "Tīmekļa meklēšana ir pieejama: AI tērzēšana.",
+  "WebSearchKeyNotVerified": "Atslēga netiek pārbaudīta automātiski. Ja tīmekļa meklēšana neizdodas, pārbaudiet savu atslēgu.",
   "Close": "Aizvērt",
   "QuestionOther": "Cits variants",
   "QuestionOtherAnswer": "Ierakstiet savu atbildi…",

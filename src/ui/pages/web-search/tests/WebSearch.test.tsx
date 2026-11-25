@@ -281,7 +281,7 @@ describe("WebSearch", () => {
     fireEvent.blur(apiInput);
 
     await waitFor(() =>
-      expect(mockShowToast).toHaveBeenCalledWith("WebSearchAvailable", {
+      expect(mockShowToast).toHaveBeenCalledWith("WebSearchKeyNotVerified", {
         heading: "WebSearchKeySaved",
         position: "top",
       })

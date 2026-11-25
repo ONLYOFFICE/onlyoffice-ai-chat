@@ -158,7 +158,7 @@
   "PromptSaved": "Подканата е запазена",
   "PromptSavedToFolder": "Подканата е запазена в „{{folder}}“",
   "WebSearchKeySaved": "API ключът е запазен.",
-  "WebSearchAvailable": "Търсенето в мрежата е достъпно в AI Chat.",
+  "WebSearchKeyNotVerified": "Ключът не се проверява автоматично. Ако търсенето в мрежата не работи, проверете ключа си.",
   "Close": "Затвори",
   "QuestionOther": "Друг вариант",
   "QuestionOtherAnswer": "Въведете свой отговор…",

@@ -158,7 +158,7 @@
   "PromptSaved": "Indicación gardada",
   "PromptSavedToFolder": "Indicación gardada en «{{folder}}»",
   "WebSearchKeySaved": "Gardouse a clave API.",
-  "WebSearchAvailable": "A busca web está dispoñible no Chat de IA.",
+  "WebSearchKeyNotVerified": "A clave non se verifica automaticamente. Se a busca web falla, comprobe a súa clave.",
   "Close": "Pechar",
   "QuestionOther": "Outra opción",
   "QuestionOtherAnswer": "Escriba a súa propia resposta…",

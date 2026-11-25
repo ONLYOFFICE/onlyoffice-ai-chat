@@ -158,7 +158,7 @@
   "PromptSaved": "Prompt opgeslagen",
   "PromptSavedToFolder": "Prompt opgeslagen in “{{folder}}”",
   "WebSearchKeySaved": "API-sleutel opgeslagen.",
-  "WebSearchAvailable": "Zoeken op het web is beschikbaar in AI Chat.",
+  "WebSearchKeyNotVerified": "De sleutel wordt niet automatisch gecontroleerd. Als zoeken op het web mislukt, controleer dan uw sleutel.",
   "Close": "Sluiten",
   "QuestionOther": "Ander antwoord",
   "QuestionOtherAnswer": "Typ je eigen antwoord…",

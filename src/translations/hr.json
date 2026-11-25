@@ -158,7 +158,7 @@
   "PromptSaved": "Upit je spremljen",
   "PromptSavedToFolder": "Upit je spremljen u „{{folder}}”",
   "WebSearchKeySaved": "API ključ je spremljen.",
-  "WebSearchAvailable": "Pretraživanje weba dostupno je u AI Chat.",
+  "WebSearchKeyNotVerified": "Ključ se ne provjerava automatski. Ako pretraživanje weba ne uspije, provjerite svoj ključ.",
   "Close": "Zatvori",
   "QuestionOther": "Druga opcija",
   "QuestionOtherAnswer": "Upišite vlastiti odgovor…",

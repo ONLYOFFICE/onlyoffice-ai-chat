@@ -158,7 +158,7 @@
   "PromptSaved": "הפרומפט נשמר",
   "PromptSavedToFolder": "הפרומפט נשמר בתיקייה „{{folder}}”",
   "WebSearchKeySaved": "מפתח ה-API נשמר.",
-  "WebSearchAvailable": "חיפוש באינטרנט זמין בצ'אט AI.",
+  "WebSearchKeyNotVerified": "המפתח אינו מאומת באופן אוטומטי. אם החיפוש באינטרנט נכשל, בדקו את המפתח.",
   "Close": "סגירה",
   "QuestionOther": "אפשרות אחרת",
   "QuestionOtherAnswer": "הקלידו תשובה משלכם…",

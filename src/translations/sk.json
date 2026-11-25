@@ -158,7 +158,7 @@
   "PromptSaved": "Výzva bola uložená",
   "PromptSavedToFolder": "Výzva bola uložená do „{{folder}}“",
   "WebSearchKeySaved": "API kľúč bol uložený.",
-  "WebSearchAvailable": "Vyhľadávanie na webe je dostupné v AI Chat.",
+  "WebSearchKeyNotVerified": "Kľúč sa automaticky neoveruje. Ak vyhľadávanie na webe zlyhá, skontrolujte svoj kľúč.",
   "Close": "Zavrieť",
   "QuestionOther": "Iná možnosť",
   "QuestionOtherAnswer": "Napíšte vlastnú odpoveď…",

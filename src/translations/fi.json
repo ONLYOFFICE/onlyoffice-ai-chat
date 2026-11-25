@@ -158,7 +158,7 @@
   "PromptSaved": "Kehote tallennettu",
   "PromptSavedToFolder": "Kehote tallennettu kansioon ”{{folder}}”",
   "WebSearchKeySaved": "API-avain tallennettu.",
-  "WebSearchAvailable": "Verkkohaku on käytettävissä: AI-chat.",
+  "WebSearchKeyNotVerified": "Avainta ei vahvisteta automaattisesti. Jos verkkohaku epäonnistuu, tarkista avaimesi.",
   "Close": "Sulje",
   "QuestionOther": "Muu vaihtoehto",
   "QuestionOtherAnswer": "Kirjoita oma vastauksesi…",

@@ -158,7 +158,7 @@
   "PromptSaved": "Prompt je sačuvan",
   "PromptSavedToFolder": "Prompt je sačuvan u „{{folder}}”",
   "WebSearchKeySaved": "API ključ je sačuvan.",
-  "WebSearchAvailable": "Pretraga veba je dostupna u AI Chat.",
+  "WebSearchKeyNotVerified": "Ključ se ne proverava automatski. Ako pretraga veba ne uspe, proverite svoj ključ.",
   "Close": "Zatvori",
   "QuestionOther": "Druga opcija",
   "QuestionOtherAnswer": "Unesite sopstveni odgovor…",

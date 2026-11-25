@@ -158,7 +158,7 @@
   "PromptSaved": "A prompt mentve",
   "PromptSavedToFolder": "A prompt mentve a(z) „{{folder}}” mappába",
   "WebSearchKeySaved": "API kulcs mentve.",
-  "WebSearchAvailable": "A webes keresés elérhető az AI Chat szolgáltatásban.",
+  "WebSearchKeyNotVerified": "A kulcs nincs automatikusan ellenőrizve. Ha a webes keresés sikertelen, ellenőrizze a kulcsot.",
   "Close": "Bezárás",
   "QuestionOther": "Egyéb válasz",
   "QuestionOtherAnswer": "Írja be a saját válaszát…",

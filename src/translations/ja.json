@@ -158,7 +158,7 @@
   "PromptSaved": "プロンプトを保存しました",
   "PromptSavedToFolder": "プロンプトを「{{folder}}」に保存しました",
   "WebSearchKeySaved": "APIキーを保存しました。",
-  "WebSearchAvailable": "AI チャットでWeb検索を利用できます。",
+  "WebSearchKeyNotVerified": "キーは自動では検証されません。Web検索が失敗する場合は、キーを確認してください。",
   "Close": "閉じる",
   "QuestionOther": "その他",
   "QuestionOtherAnswer": "独自の回答を入力…",

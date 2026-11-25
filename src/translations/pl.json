@@ -158,7 +158,7 @@
   "PromptSaved": "Monit zapisany",
   "PromptSavedToFolder": "Monit zapisany w folderze „{{folder}}”",
   "WebSearchKeySaved": "Klucz API został zapisany.",
-  "WebSearchAvailable": "Wyszukiwanie w sieci jest dostępne w AI Chat.",
+  "WebSearchKeyNotVerified": "Klucz nie jest weryfikowany automatycznie. Jeśli wyszukiwanie w sieci nie działa, sprawdź swój klucz.",
   "Close": "Zamknij",
   "QuestionOther": "Inna odpowiedź",
   "QuestionOtherAnswer": "Wpisz własną odpowiedź…",
