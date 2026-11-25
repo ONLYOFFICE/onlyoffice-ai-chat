@@ -649,22 +649,33 @@ type ComposerSourceListProps = {
   rows: ComposerSourceRow[];
 };
 
-const sourceIcon = (icon: ReactNode, color: string) =>
+const sourceIcon = (
+  icon: ReactNode,
+  color: string,
+  size = 16,
+  className = "shrink-0"
+) =>
   typeof icon === "string" ? (
     <Icon
       name={icon as IconName}
-      size={16}
+      size={size}
       color={color}
-      className="shrink-0"
+      className={className}
     />
   ) : (
     (icon ?? null)
   );
 
+// A source's own icon: in the size the "+" menu draws its icons and in the
+// colour of the name beside it. Its box overhangs the 16px column of the
+// list's other icons, so the names stay in one line with "Manage ...".
+const SOURCE_ICON_SIZE = 24;
+const SOURCE_ICON_CLASS = "-mx-[4px] shrink-0";
+
 /**
  * A list of the "+" menu's Knowledge bases or Data sources level, drawn as
  * the Skill sets level draws a set: the caption and the hint, then every
- * source as a row with its icon in the secondary colour, its name in the
+ * source as a row with its icon in the colour of its name, the name in the
  * weight of a set's name and a bin that shows on the row, then the
  * "Manage ..." row as the one under the skills. The rows keep the test ids
  * of the dropdown rows they replace.
@@ -709,7 +720,12 @@ export const ComposerSourceList = ({
             }`}
             onClick={row.onClick}
           >
-            {sourceIcon(row.icon, "var(--icon-gray-secondary)")}
+            {sourceIcon(
+              row.icon,
+              "var(--drop-down-menu-item-color)",
+              SOURCE_ICON_SIZE,
+              SOURCE_ICON_CLASS
+            )}
             <span className="min-w-0 flex-1 truncate" title={row.text}>
               {row.text}
             </span>
