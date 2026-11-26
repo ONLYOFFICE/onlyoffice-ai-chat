@@ -2,10 +2,15 @@
 // Run `npm run generate:theme` to regenerate from theme-light.css.
 
 export interface ThemeTokens {
+  "--add-model-dialog-padding-bottom"?: string;
   "--ai-provider-item-background-color"?: string;
   "--ai-provider-item-color"?: string;
   "--ai-provider-item-description-color"?: string;
   "--ai-provider-item-shadow"?: string;
+  "--ask-user-question-color"?: string;
+  "--ask-user-question-gap"?: string;
+  "--ask-user-question-input-height"?: string;
+  "--ask-user-question-padding"?: string;
   "--aui-font-base"?: string;
   "--aui-font-scale"?: string;
   "--background-accent-button"?: string;
@@ -131,6 +136,7 @@ export interface ThemeTokens {
   "--checkbox-check-mark-background"?: string;
   "--checkbox-color"?: string;
   "--combo-box-height"?: string;
+  "--combo-box-value-suffix-gap"?: string;
   "--drop-down-menu-background-color"?: string;
   "--drop-down-menu-border-color"?: string;
   "--drop-down-menu-item-active-color"?: string;
@@ -138,6 +144,7 @@ export interface ThemeTokens {
   "--drop-down-menu-item-hover-color"?: string;
   "--drop-down-menu-separator-color"?: string;
   "--drop-down-menu-shadow"?: string;
+  "--dropdown-prompts-submenu-width"?: string;
   "--empty-screen-color"?: string;
   "--empty-screen-description-color"?: string;
   "--field-container-error-color"?: string;
@@ -149,6 +156,10 @@ export interface ThemeTokens {
   "--file-items-chat-pressed-background-color"?: string;
   "--file-items-color"?: string;
   "--file-items-ext-color"?: string;
+  "--generated-image-action-background-color"?: string;
+  "--generated-image-action-color"?: string;
+  "--generated-image-action-hover-background-color"?: string;
+  "--generated-image-action-pressed-background-color"?: string;
   "--header-background-color"?: string;
   "--header-border-color"?: string;
   "--header-color"?: string;
@@ -172,6 +183,14 @@ export interface ThemeTokens {
   "--icon-gray-secondary"?: string;
   "--icon-normal"?: string;
   "--icon-success"?: string;
+  "--image-viewer-close-color"?: string;
+  "--image-viewer-close-hover-background-color"?: string;
+  "--image-viewer-close-pressed-background-color"?: string;
+  "--image-viewer-overlay-background"?: string;
+  "--image-viewer-toolbar-background-color"?: string;
+  "--image-viewer-toolbar-color"?: string;
+  "--image-viewer-toolbar-hover-background-color"?: string;
+  "--image-viewer-toolbar-separator-color"?: string;
   "--input-active-background-color"?: string;
   "--input-active-border-color"?: string;
   "--input-background-color"?: string;

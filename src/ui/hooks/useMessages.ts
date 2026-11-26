@@ -6,13 +6,24 @@ import {
   buildImageRefBlock,
 } from "../../core/actions/attachment-resolution";
 import { toChatError } from "../../core/services";
+import {
+  carryReplyVersions,
+  findReplacedReply,
+  isArchivableReply,
+} from "../../core/services/ai/reply-versions";
+import {
+  compactionMetaOf,
+  isCompactionMessage,
+} from "../../core/actions/compaction/history";
 import type { ChatErrorPayload, ChatEvent } from "../../core/services";
 import type {
   ContextRoomRef,
   FolderContextRef,
   KnowledgeRoomRef,
 } from "../../core/storage";
+import { isToolCallSettled } from "../../core/services/ai/stream";
 import {
+  normalizeToolResult,
   patchToolCallArgs,
   patchToolCallProgress,
   patchToolCallResult,
@@ -27,6 +38,23 @@ import { useStores } from "../store/context";
 import { useToolsContext } from "../tools/context";
 import useRoundContextEntityId from "./useRoundContextEntityId";
 import logger from "../../shared/logger";
+import type { TMCPItem } from "../../shared/mcp-item";
+import {
+  ASK_USER_TOOL,
+  ASK_USER_TOOL_DEFINITION,
+  askUserCallProblem,
+  buildAskUserErrorResult,
+  buildAskUserResult,
+  isAskUserSkipped,
+  isAskUserTool,
+  isBuiltinAskUserTool,
+  readAskUserQuestionsFromCall,
+} from "../../shared/ask-user";
+import type { AskUserAnswers } from "../../shared/ask-user";
+import {
+  messageViewOf,
+  selectPendingQuestion,
+} from "../store/pending-question";
 
 type UseMessagesProps = {
   isReady: boolean;
@@ -40,6 +68,12 @@ type UseMessagesProps = {
 // for as long as the model streamed. Deltas are coalesced and applied from a
 // timer instead, so the event loop gets a turn between renders.
 const STREAM_RENDER_INTERVAL_MS = 50;
+
+// How many malformed `ask_user_question` calls in a row are answered with an
+// error and resumed, so the model can ask again. Past it the error is stored
+// and the round ends: a model that keeps sending a call the panel cannot
+// show would otherwise run paid rounds without end.
+const ASK_USER_MAX_RETRIES = 2;
 
 /**
  * Hook that drives the chat lifecycle on the client side.
@@ -117,6 +151,54 @@ function readStreamErrorEnvelope(event: unknown): string | null {
     : "";
 }
 
+/**
+ * Content indexes of the `ask_user_question` calls in `message` that still
+ * wait for an answer.
+ */
+function waitingAskUserCalls(message: ThreadMessageLike): number[] {
+  if (!Array.isArray(message.content)) return [];
+  const waiting: number[] = [];
+  message.content.forEach((part, idx) => {
+    const call = part as { type?: string; toolName?: string };
+    if (
+      call?.type === "tool-call" &&
+      isAskUserTool(call.toolName) &&
+      !isToolCallSettled(part)
+    ) {
+      waiting.push(idx);
+    }
+  });
+  return waiting;
+}
+
+/**
+ * The messages a stopped regenerate leaves once the engine's hand-off
+ * settles. The engine deletes the replaced reply beside the stream as soon
+ * as a new reply exists, and deletes instead the empty shell of a round
+ * stopped before its first token (`retireReplacedReply`). Read while a
+ * server still runs that delete, storage holds both rows; this drops the
+ * one about to go, so the screen shows where storage ends up.
+ *
+ * @param messages - The thread as just read from storage.
+ * @param replacedId - Storage id of the reply the round re-rolled.
+ */
+export function settleRegenerateHandOff(
+  messages: ThreadMessageLike[],
+  replacedId: string
+): ThreadMessageLike[] {
+  const at = messages.findIndex((m) => m.id === replacedId);
+  if (at < 0) return messages;
+  const next = messages.slice(at + 1).find((m) => !isCompactionMessage(m));
+  if (!next || next.role !== "assistant") return messages;
+  const status = next.status as { type?: string; reason?: string } | undefined;
+  const isStoppedShell =
+    status?.type === "incomplete" &&
+    status.reason === "cancelled" &&
+    !isArchivableReply(next);
+  const goingId = isStoppedShell ? next.id : replacedId;
+  return messages.filter((m) => m.id !== goingId);
+}
+
 const useMessages = ({ isReady }: UseMessagesProps) => {
   const {
     useMessageStore,
@@ -139,6 +221,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   const reconcileMessage = useMessageStore((s) => s.reconcileMessage);
   const updateLastMessage = useMessageStore((s) => s.updateLastMessage);
   const truncateMessagesAfter = useMessageStore((s) => s.truncateMessagesAfter);
+  const openRound = useMessageStore((s) => s.openRound);
+  const closeRound = useMessageStore((s) => s.closeRound);
+  const reloadMessages = useMessageStore((s) => s.reloadMessages);
   const fetchPrevMessages = useMessageStore((s) => s.fetchPrevMessages);
   const claimThreadId = useMessageStore((s) => s.claimThreadId);
   const threadId = useThreadsStore((s) => s.threadId);
@@ -159,11 +244,10 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     const map = useServersStore.getState().getToolInstructions();
     return Object.keys(map).length > 0 ? map : undefined;
   }, [useServersStore]);
-  // Signal for a resume round (approve / deny). Reuses the live controller
-  // when the resume runs inside the original stream, but dialog-driven
-  // approve/deny fires after that stream ended and cleared its controller —
-  // without arming a fresh one here, `stopMessage()` would have nothing to
-  // abort during the continuation.
+  // Signal for a resume that runs inside the original stream (a tool the
+  // widget runs on its own, an error answer to a question it cannot show):
+  // it reuses the round's live controller, so Stop aborts the continuation
+  // too. Arms a fresh one when the store holds none.
   const ensureAbortSignal = useCallback((): AbortSignal => {
     const existing = useMessageStore.getState()._abortController;
     if (existing && !existing.signal.aborted) return existing.signal;
@@ -171,6 +255,17 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     setAbortController(controller);
     return controller.signal;
   }, [useMessageStore, setAbortController]);
+  // Signal for a resume the user starts: the tool dialog's approve / deny
+  // and an answer in the question panel. It always gets a controller of its
+  // own. The round it continues may still be draining its tail (a new
+  // thread's `thread-title`) with its controller in the store, and sharing
+  // that controller let the tail's release clear it and the busy flags in
+  // the middle of this round: Stop disappeared and the composer unlocked.
+  const armRoundSignal = useCallback((): AbortSignal => {
+    const controller = new AbortController();
+    setAbortController(controller);
+    return controller.signal;
+  }, [setAbortController]);
   const attachmentFiles = useAttachmentsStore((s) => s.attachmentFiles);
   const clearAttachmentFiles = useAttachmentsStore(
     (s) => s.clearAttachmentFiles
@@ -183,8 +278,38 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   const extendedThinking = useProfilesStore((s) => s.extendedThinking);
   const reasoningLevel = useProfilesStore((s) => s.reasoningLevel);
   const { servers } = useToolsContext();
-  const { entityId, systemPrompt, onToolCallApproveResult, toolProgress } =
-    useWidgetConfig();
+  const {
+    entityId,
+    systemPrompt,
+    onToolCallApproveResult,
+    toolProgress,
+    disableAskUserTool,
+  } = useWidgetConfig();
+  const setPendingQuestion = useServersStore((s) => s.setPendingQuestion);
+  // A new round, typed or regenerated, supersedes an unanswered question of
+  // its own thread: the engine drops the unresolved call from the history
+  // it sends. A question another thread waits on stays.
+  const dropPendingQuestion = useCallback(
+    (roundThreadId: string) => {
+      const pending = useServersStore.getState().pendingQuestion;
+      if (pending && pending.threadId === roundThreadId) {
+        setPendingQuestion(undefined);
+      }
+    },
+    [useServersStore, setPendingQuestion]
+  );
+  // The clarifying-question tool rides along with the round's own tools: the
+  // engine treats it as a caller-supplied tool and pauses on its call like
+  // any other, so it works for every provider without engine support.
+  const withAskUserTool = useCallback(
+    (tools: TMCPItem[] | undefined): TMCPItem[] | undefined => {
+      if (disableAskUserTool) return tools;
+      const list = tools ?? [];
+      if (list.some(isBuiltinAskUserTool)) return list;
+      return [...list, ASK_USER_TOOL_DEFINITION];
+    },
+    [disableAskUserTool]
+  );
   const selectedContextFolders = useCloudsStore(
     (s) => s.selectedContextFolders
   );
@@ -257,21 +382,23 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   // (the bug this centralisation prevents from recurring). Same `actionArgs`
   // the original `sendWithStream` sent, so the resumed round is identical.
   const resumeCommon = useCallback(
-    () => ({
+    // `signal` is set by a resume the user starts (`armRoundSignal`); the
+    // in-stream resumes leave it out and share the round's controller.
+    (signal?: AbortSignal) => ({
       entityId,
       contextEntityId,
       profileId: currentProfile?.id,
       actionArgs: {
         isReasoning: extendedThinking,
         reasoningLevel,
-        tools: currentTools(),
+        tools: withAskUserTool(currentTools()),
         toolInstructions: currentToolInstructions(),
         prompt: systemPrompt,
         contextRooms,
         knowledgeRooms,
         folderContext,
         folderContexts,
-        signal: ensureAbortSignal(),
+        signal: signal ?? ensureAbortSignal(),
       },
     }),
     [
@@ -281,6 +408,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       extendedThinking,
       reasoningLevel,
       currentTools,
+      withAskUserTool,
       currentToolInstructions,
       systemPrompt,
       contextRooms,
@@ -413,6 +541,12 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
          * it owns the list again and write into the new thread's view.
          */
         epoch?: number;
+        /**
+         * Malformed `ask_user_question` calls answered with an error right
+         * before this continuation, in a row (see `ASK_USER_MAX_RETRIES`).
+         * Only that resume passes it on, so any other step resets it.
+         */
+        askUserRetries?: number;
       }
     ) => {
       const watch = options?.watchToolResult;
@@ -451,6 +585,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       if (!startsOrphaned) {
         setIsStreamRunning(true);
         setIsRequestRunning(false);
+        // Open until the `finally` below: past Stop, the loop still drains
+        // and stamps the stopped message.
+        openRound();
       }
 
       let idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -488,16 +625,21 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           clearTimeout(idleTimer);
           idleTimer = null;
         }
-        // An orphaned round must not touch the busy flags: `orphanStreams`
-        // already reset them at the switch, and a newer round may own
-        // them by now.
-        if (!isOrphaned()) {
+        // The flags and the controller belong to whichever round armed the
+        // controller in the store. Another one there means a newer round
+        // took over while this one drained its tail — an answer to a
+        // question or a dialog approve started meanwhile — and clearing
+        // either would drop that round's Stop and unlock the composer
+        // under it. No controller left means the round ended or was stopped.
+        const current = useMessageStore.getState()._abortController;
+        const ownsRound = !current || current.signal === abortSignal;
+        // An orphaned round must not touch the busy flags either:
+        // `orphanStreams` already reset them at the switch, and a newer
+        // round may own them by now.
+        if (ownsRound && !isOrphaned()) {
           setIsStreamRunning(false);
           setIsRequestRunning(false);
         }
-        // Clear only our own controller — a newer round may have armed
-        // its own since, and wiping it would break that round's Stop.
-        const current = useMessageStore.getState()._abortController;
         if (current && current.signal === abortSignal) {
           setAbortController(undefined);
         }
@@ -770,8 +912,19 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           // as the engine streams it back, before the chunk is rendered.
           await maybeFireWatch(chunk);
 
-          const display = await applyMiddlewareDisplay(chunk, !isTerminal);
+          let display = await applyMiddlewareDisplay(chunk, !isTerminal);
           if (!display) continue;
+          // Deltas arrive without a regenerated reply's earlier versions;
+          // keep the ones already on screen so a Stop stamped on a delta
+          // leaves the picker in place. A resume round's first event is a
+          // delta, so the store's copy stands in until one is displayed.
+          if (event.type === "message-delta") {
+            const shownList = useMessageStore.getState().messages;
+            display = carryReplyVersions(
+              lastDisplayedMessage ?? shownList[shownList.length - 1],
+              display
+            );
+          }
           lastDisplayedMessage = display;
 
           if (!assistantPlaceholderAdded) {
@@ -853,6 +1006,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // while the user started a new round) from clobbering the newer
         // round's flags.
         releaseBusy();
+        if (!startsOrphaned) closeRound(streamEpoch);
       }
 
       // ---- nested helpers ----
@@ -872,6 +1026,41 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
         const toolCall = readToolCall(event.message, event.idx);
         if (!toolCall) return;
+
+        // A clarifying question is not a tool to run: no middleware, no
+        // approval dialog, no auto-allow — the round stays paused until the
+        // user answers the question panel (`answerQuestion`). An orphaned
+        // round's thread is off screen; it stays paused in storage, and
+        // `selectPendingQuestion` finds it there when the thread is opened.
+        if (isAskUserTool(toolCall.toolName)) {
+          // Nothing runs while the question waits, and the composer unlocks once
+          // the paused stream drains — keeping the flag set would hide
+          // "Analyzing" on whatever round the user starts next.
+          setIsToolPending(false);
+          const questions = readAskUserQuestionsFromCall(
+            toolCall.args,
+            toolCall.argsText
+          );
+          const problem = askUserCallProblem(questions);
+          if (problem || !questions) {
+            await rejectAskUserCall(
+              event,
+              problem ?? "The call carried no question."
+            );
+            return;
+          }
+          if (isOrphaned()) return;
+          setPendingQuestion({
+            threadId: event.threadId,
+            message: event.message,
+            idx: event.idx,
+            messageId: event.messageId,
+            toolCallId:
+              toolCall.toolCallId ?? `${event.messageId}:${event.idx}`,
+            questions,
+          });
+          return;
+        }
 
         // System tools run on the server: the consumer only approves /
         // denies, never executes locally (no MCP connection in the browser).
@@ -937,6 +1126,54 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           idx: event.idx,
           messageId: event.messageId,
           ...(isServerExecuted ? { serverExecuted: true } : {}),
+        });
+      }
+
+      // Answer an `ask_user_question` call the panel cannot show with an
+      // error result and resume, so the model can correct the call instead
+      // of leaving the round paused on something the user never sees.
+      async function rejectAskUserCall(
+        event: Extract<ChatEvent, { type: "tool-call-pending" }>,
+        problem: string
+      ) {
+        const result = buildAskUserErrorResult(problem);
+        const patched = patchToolCallResult(event.message, event.idx, result);
+        if (!isOrphaned()) updateLastMessage(patched);
+        const retries = (options?.askUserRetries ?? 0) + 1;
+        // After Stop, once the round is orphaned, or once the model has had
+        // its retries, nothing resumes. The result is still stored so the
+        // call does not wait forever, as the string `resumeChat` would have
+        // stored.
+        if (
+          !useMessageStore.getState().isStreamRunning ||
+          isOrphaned() ||
+          retries > ASK_USER_MAX_RETRIES
+        ) {
+          try {
+            await api.threads.updateMessage(
+              event.messageId,
+              patchToolCallResult(
+                event.message,
+                event.idx,
+                normalizeToolResult(result)
+              )
+            );
+          } catch (err) {
+            logger.error("Failed to persist ask_user_question error:", err);
+          }
+          return;
+        }
+        const next = api.ai.approveToolCall({
+          threadId: event.threadId,
+          messageId: event.messageId,
+          idx: event.idx,
+          result,
+          ...resumeCommon(),
+        });
+        await processStream(next, event.threadId, {
+          hasAssistantPlaceholder: true,
+          epoch: streamEpoch,
+          askUserRetries: retries,
         });
       }
 
@@ -1027,10 +1264,20 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // this path, so without this the tool-call stays result-less in
         // storage and shows as "running" when the thread is reopened.
         // Orphaned rounds pause the same way (the flag alone can't be
-        // trusted: a newer round may have set it again).
+        // trusted: a newer round may have set it again). The result is
+        // stored as the string `resumeChat` would have stored: an object
+        // would be replayed to the provider as is (Bug 82862), and an
+        // empty one would read as still running.
         if (!useMessageStore.getState().isStreamRunning || isOrphaned()) {
           try {
-            await api.threads.updateMessage(event.messageId, patched);
+            await api.threads.updateMessage(
+              event.messageId,
+              patchToolCallResult(
+                event.message,
+                event.idx,
+                normalizeToolResult(result)
+              )
+            );
           } catch (err) {
             logger.error("Failed to persist cancelled tool result:", err);
           }
@@ -1067,9 +1314,12 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       setIsToolPending,
       setAbortController,
       setManageToolData,
+      setPendingQuestion,
       useMessageStore,
       resumeCommon,
       callToolWithProgress,
+      openRound,
+      closeRound,
     ]
   );
 
@@ -1080,6 +1330,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     // only reject a genuinely non-text first block, not an empty one.
     const firstBlock = message.content[0];
     if (firstBlock && firstBlock.type !== "text") return;
+    dropPendingQuestion(threadId);
 
     let text = firstBlock?.type === "text" ? firstBlock.text : "";
     const originalFiles = [...attachmentFiles];
@@ -1223,6 +1474,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     await Promise.all([
       useServersStore.getState().ensureServers(),
       useProfilesStore.getState().ensureReasoningLevel(),
+      // A reply version picked just before this send must reach storage
+      // before the engine reads the history the new turn answers.
+      useMessageStore.getState().settleReplyVersionWrites(),
     ]);
     const freshTools = await useServersStore.getState().getUserTools();
     const { extendedThinking: isReasoning, reasoningLevel: depth } =
@@ -1238,7 +1492,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         isReasoning,
         reasoningLevel: depth,
         signal: controller.signal,
-        tools: freshTools.length > 0 ? freshTools : undefined,
+        tools: withAskUserTool(freshTools.length > 0 ? freshTools : undefined),
         // Read after `getUserTools()`, which waits out the still-connecting
         // servers — before it, a server's notes may not have arrived yet.
         toolInstructions: currentToolInstructions(),
@@ -1309,7 +1563,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           idx: data.idx,
           result: undefined,
           allowAlways,
-          ...resumeCommon(),
+          ...resumeCommon(armRoundSignal()),
         });
         await processStream(stream, data.threadId, {
           hasAssistantPlaceholder: true,
@@ -1404,7 +1658,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         idx: data.idx,
         result,
         allowAlways,
-        ...resumeCommon(),
+        ...resumeCommon(armRoundSignal()),
       });
       await processStream(stream, data.threadId, {
         hasAssistantPlaceholder: true,
@@ -1412,6 +1666,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     },
     [
       api,
+      armRoundSignal,
       callbacksManager,
       middlewareRunner,
       onToolCallApproveResult,
@@ -1440,7 +1695,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       threadId: data.threadId,
       messageId: data.messageId,
       idx: data.idx,
-      ...resumeCommon(),
+      ...resumeCommon(armRoundSignal()),
     });
     await processStream(stream, data.threadId, {
       hasAssistantPlaceholder: true,
@@ -1452,7 +1707,92 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     setManageToolData,
     useServersStore,
     resumeCommon,
+    armRoundSignal,
   ]);
+
+  /**
+   * Answer the `ask_user_question` call the open thread waits on.
+   *
+   * With answers, the round resumes with them as the tool result — one
+   * list per question, in the order asked. With `null` (or nothing
+   * usable) the "closed without answering" result is written onto the
+   * call and stored, and the round does **not** resume: the model gets no
+   * extra turn, and the user's next message continues the thread with the
+   * call settled.
+   */
+  const answerQuestion = useCallback(
+    async (answers: AskUserAnswers | null) => {
+      const data = selectPendingQuestion(
+        useServersStore.getState(),
+        messageViewOf(useMessageStore.getState())
+      );
+      setPendingQuestion(undefined);
+      if (!data) return;
+
+      // The questions come from the call itself (read when the round
+      // paused), so the result names each one next to its answer no matter
+      // what the caller passed.
+      const result = buildAskUserResult(data.questions, answers);
+      const patched = patchToolCallResult(data.message, data.idx, result);
+      // Record the result on the call right away. On resume, the engine
+      // stores the same result inside `resumeChat`.
+      updateLastMessage(patched);
+      setIsToolPending(false);
+      callbacksManager.emit("onToolCallResult", {
+        threadId: data.threadId,
+        toolName: ASK_USER_TOOL,
+        result,
+      });
+
+      // Closed without an answer: nothing resumes, so the result is stored
+      // here, as the string `resumeChat` stores on the answered path. It
+      // closes every question call of the turn, not only the one shown: a
+      // model that asked twice in one turn would otherwise put the second
+      // panel up the moment the user closed the first.
+      if (isAskUserSkipped(result)) {
+        const calls = [
+          data.idx,
+          ...waitingAskUserCalls(data.message).filter((i) => i !== data.idx),
+        ];
+        let shown = data.message;
+        let stored = data.message;
+        for (const idx of calls) {
+          shown = patchToolCallResult(shown, idx, result);
+          stored = patchToolCallResult(stored, idx, normalizeToolResult(result));
+        }
+        updateLastMessage(shown);
+        try {
+          await api.threads.updateMessage(data.messageId, stored);
+        } catch (err) {
+          logger.error("Failed to store the closed questions:", err);
+        }
+        return;
+      }
+
+      const stream = api.ai.approveToolCall({
+        threadId: data.threadId,
+        messageId: data.messageId,
+        idx: data.idx,
+        result,
+        ...resumeCommon(armRoundSignal()),
+      });
+      await processStream(stream, data.threadId, {
+        hasAssistantPlaceholder: true,
+      });
+    },
+    [
+      api,
+      callbacksManager,
+      processStream,
+      setIsToolPending,
+      setPendingQuestion,
+      updateLastMessage,
+      useMessageStore,
+      useServersStore,
+      resumeCommon,
+      armRoundSignal,
+    ]
+  );
 
   const regenerate = useCallback(
     async (parentId: string) => {
@@ -1461,6 +1801,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
       const state = useMessageStore.getState();
       if (state.isStreamRunning) return;
+      dropPendingQuestion(threadId);
 
       const msgs = state.messages;
       // `parentId` is the message id (a uuid) of the user turn to
@@ -1470,22 +1811,121 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       const parent = parentIndex >= 0 ? msgs[parentIndex] : undefined;
       if (!parent || parent.role !== "user") return;
 
+      // The reply being replaced — the same row the engine picks.
+      const replaced = findReplacedReply(msgs, parentIndex);
       // Read before the awaits below, as on the send path: a thread opened
       // while the servers and the depth are read orphans this round.
       const streamEpoch = state._streamEpoch;
+
+      // What leaves the screen now, and what stays: the engine drops every
+      // message after the turn except the summaries that cover only the
+      // turns before it, which go on reaching the model. The list mirrors
+      // that, so no summary vanishes from the screen while still sent.
+      const tail = msgs.slice(parentIndex + 1);
+      const keptIds = new Set(msgs.slice(0, parentIndex + 1).map((m) => m.id));
+      const keptSummaries = tail.filter((m) => {
+        const meta = compactionMetaOf(m);
+        return !!meta && keptIds.has(meta.coversUntil);
+      });
+
+      // Whether the list still belongs to this round and shows no reply to
+      // the turn yet — the only state the helpers below may rewrite.
+      const isUnanswered = () => {
+        const after = useMessageStore.getState();
+        if (after._streamEpoch !== streamEpoch) return false;
+        const at = after.messages.findIndex((m) => m.id === parentId);
+        return (
+          at >= 0 &&
+          !after.messages.slice(at + 1).some((m) => m.role === "assistant")
+        );
+      };
+
+      // The round never reached the engine (Stop or a failure while the
+      // tool list loaded): storage is untouched, so the screen goes back to
+      // exactly what it showed, the later turns included.
+      const restoreTail = () => {
+        if (!isUnanswered()) return;
+        truncateMessagesAfter(parentIndex);
+        for (const m of tail) addMessage(m);
+      };
+
+      // The round reached the engine but no reply reached the screen. What
+      // storage holds then depends on how far the engine got before Stop,
+      // which the list cannot tell: the old reply (stopped before the first
+      // token), or a new partial reply that already replaced it (the first
+      // token was out, the event dropped at Stop). Show what storage holds.
+      // With the engine in-process it has settled by now; on a server it
+      // may still be finishing, so a hand-off in flight is read as done.
+      const reconcileWithStorage = async () => {
+        if (!isUnanswered()) return;
+        const applied = await reloadMessages(threadId, (stored) =>
+          replaced?.id ? settleRegenerateHandOff(stored, replaced.id) : stored
+        );
+        // Storage could not be read: the old reply is the best guess.
+        if (!applied && replaced && isUnanswered()) addMessage(replaced);
+      };
+
       truncateMessagesAfter(parentIndex);
+      for (const m of keptSummaries) addMessage(m);
+      // Open until the list is final, past Stop too (see `_openRounds`).
+      openRound();
 
       const controller = new AbortController();
       setAbortController(controller);
+      // The reply is gone from the screen this instant, while the round
+      // itself starts only after the tool list is ready below — which can
+      // wait out a still-connecting MCP server. Mark the round busy now so
+      // "Analyzing" fills that gap instead of an empty space under the
+      // question, and a second click cannot start a parallel re-roll.
+      setIsStreamRunning(true);
+      setIsRequestRunning(false);
+
+      // Leave the busy state only if it is still this round's — Stop may
+      // have cleared it already, and a newer round may own it by now.
+      const releaseIfOwned = () => {
+        const current = useMessageStore.getState();
+        if (current._abortController?.signal !== controller.signal) return;
+        setIsStreamRunning(false);
+        setIsRequestRunning(false);
+        setAbortController(undefined);
+      };
 
       // Local build, no API round trip — see the send path above.
-      await Promise.all([
-        useServersStore.getState().ensureServers(),
-        useProfilesStore.getState().ensureReasoningLevel(),
-      ]);
-      const freshTools = await useServersStore.getState().getUserTools();
-      const { extendedThinking: isReasoning, reasoningLevel: depth } =
-        useProfilesStore.getState();
+      const prepare = async () => {
+        await Promise.all([
+          useServersStore.getState().ensureServers(),
+          useProfilesStore.getState().ensureReasoningLevel(),
+          // The engine versions the reply it reads from storage, so a
+          // version picked just before must be stored first.
+          useMessageStore.getState().settleReplyVersionWrites(),
+        ]);
+        const tools = await useServersStore.getState().getUserTools();
+        const { extendedThinking, reasoningLevel } =
+          useProfilesStore.getState();
+        return { tools, extendedThinking, reasoningLevel };
+      };
+      let prepared: Awaited<ReturnType<typeof prepare>>;
+      try {
+        prepared = await prepare();
+      } catch (error) {
+        releaseIfOwned();
+        restoreTail();
+        closeRound(streamEpoch);
+        throw error;
+      }
+      // Stop pressed while the tool list was loading: the round never
+      // starts, and the screen goes back to what it showed.
+      if (controller.signal.aborted) {
+        releaseIfOwned();
+        restoreTail();
+        closeRound(streamEpoch);
+        return;
+      }
+      const {
+        tools: freshTools,
+        extendedThinking: isReasoning,
+        reasoningLevel: depth,
+      } = prepared;
 
       const stream = api.ai.regenerateStream({
         threadId,
@@ -1512,7 +1952,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           isReasoning,
           reasoningLevel: depth,
           signal: controller.signal,
-          tools: freshTools.length > 0 ? freshTools : undefined,
+          tools: withAskUserTool(
+            freshTools.length > 0 ? freshTools : undefined
+          ),
           toolInstructions: currentToolInstructions(),
           prompt: systemPrompt,
           contextRooms,
@@ -1522,16 +1964,30 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         },
       });
 
-      await processStream(stream, threadId, { epoch: streamEpoch });
+      try {
+        await processStream(stream, threadId, { epoch: streamEpoch });
+      } finally {
+        try {
+          await reconcileWithStorage();
+        } finally {
+          closeRound(streamEpoch);
+        }
+      }
     },
     [
+      addMessage,
       api,
+      closeRound,
+      openRound,
+      reloadMessages,
       currentProfile,
       currentToolInstructions,
       entityId,
       contextEntityId,
       processStream,
       setAbortController,
+      setIsRequestRunning,
+      setIsStreamRunning,
       systemPrompt,
       contextRooms,
       knowledgeRooms,
@@ -1542,6 +1998,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       useMessageStore,
       useProfilesStore,
       useServersStore,
+      dropPendingQuestion,
+      withAskUserTool,
     ]
   );
 
@@ -1550,6 +2008,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     regenerate,
     approveToolCall,
     denyToolCall,
+    answerQuestion,
   };
 };
 

@@ -3,6 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+vi.mock("../../../components/ask-user-question", () => ({
+  AskUserQuestionPanel: () => null,
+  useIsAskingUser: () => false,
+}));
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
 }));
@@ -54,7 +59,14 @@ vi.mock("@assistant-ui/react", () => ({
       <textarea data-testid={props["data-testid"] as string} />
     ),
   },
-  useComposerRuntime: () => ({ setText: vi.fn(), send: vi.fn() }),
+  useAui: (
+    (aui) => () =>
+      aui
+  )({
+    get composer() {
+      return { setText: vi.fn(), send: vi.fn() };
+    },
+  }),
 }));
 
 // The real ComboBox (and through it the real Radix menu) stands in for the

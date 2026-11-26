@@ -13,6 +13,7 @@ import {
 } from "../../../../shared/attachment-formats";
 import { useStores } from "../../../store/context";
 import { useWidgetConfig } from "../../../../widget-config";
+import { useOpenSettings } from "../../../hooks/useOpenSettings";
 import logger from "../../../../shared/logger";
 import { usePromptsMenu } from "./ComposerActionPrompts";
 import { useSourceMenus } from "./ComposerSourceMenus";
@@ -34,11 +35,11 @@ const hasPath = (
   typeof entry.path === "string" && entry.path !== "";
 
 // The density of the boards (the `--composer-*` tokens in index.css): the
-// menu's own rows are taller and semibold, the lists it opens a little lower
-// in the regular weight. The ten-row cap is worked out again from the row
-// height of each panel, or the taller rows would scroll the menu.
+// menu's own rows are taller, the lists it opens a little lower. The ten-row
+// cap is worked out again from the row height of each panel, or the taller
+// rows would scroll the menu.
 const MENU_DENSITY =
-  "[--dropdown-item-height:var(--composer-menu-item-height,36px)] [--dropdown-item-font-weight:var(--composer-menu-item-font-weight,600)] [--dropdown-menu-max-height:calc(10.5*var(--dropdown-item-height)+2*var(--dropdown-menu-padding-y,5px))]";
+  "[--dropdown-item-height:var(--composer-menu-item-height,36px)] [--dropdown-menu-max-height:calc(10.5*var(--dropdown-item-height)+2*var(--dropdown-menu-padding-y,5px))]";
 const SUBMENU_DENSITY =
   "[--dropdown-item-height:var(--composer-submenu-item-height,32px)] [--dropdown-menu-max-height:calc(10.5*var(--dropdown-item-height)+2*var(--dropdown-menu-padding-y,5px))]";
 
@@ -66,6 +67,7 @@ const ComposerActionAttachment = () => {
   const platform = usePlatform();
   const { eventBus } = useToolsContext();
   const { useAttachmentsStore, useServersStore, usePromptsStore } = useStores();
+  const openSettings = useOpenSettings();
 
   const addAttachmentFile = useAttachmentsStore((s) => s.addAttachmentFile);
   const addAttachmentImage = useAttachmentsStore((s) => s.addAttachmentImage);
@@ -126,8 +128,17 @@ const ComposerActionAttachment = () => {
   const webSearchActive =
     webSearchEnabled &&
     WEB_SEARCH_TOOL_NAMES.some((n) => !webSearchDisabledNames.includes(n));
-  const { composerActions, addLocalImageEnabled, attachFilesByPath } =
-    useWidgetConfig();
+  const {
+    composerActions,
+    addLocalImageEnabled,
+    attachFilesByPath,
+    hideSettingsButton,
+    onSettingsClick,
+  } = useWidgetConfig();
+  // A host that hides the settings button keeps users out of the settings,
+  // so the shortcut into them goes too — unless the host takes the click
+  // itself and decides where it leads.
+  const canOpenSettings = !hideSettingsButton || !!onSettingsClick;
 
   const selectRecentFile = React.useCallback(
     async (path: string, type: number) => {
@@ -452,6 +463,41 @@ const ComposerActionAttachment = () => {
     }
   }
 
+  // The globe in the weight of the menu's other rows; the hairline
+  // "btn-web-search" stays on a web search's tool call in the thread.
+  const webSearchIcon = (
+    <IconButton iconName="source-web-search" size={24} disableHover />
+  );
+
+  // Nothing when web search is off and the user cannot open its settings.
+  const webSearch: DropDownItemProps[] = [];
+  if (webSearchEnabled) {
+    webSearch.push({
+      text: t("WebSearch"),
+      "data-testid": "attachment-menu-web-search",
+      onClick: () => {
+        // ignore
+      },
+      icon: webSearchIcon,
+      withToggle: true,
+      toggleChecked: webSearchActive,
+      onToggleChange: async () => {
+        const next = !webSearchActive;
+        // Flip both web-search tools in one atomic write — a per-tool
+        // Promise.all races and leaves one tool enabled.
+        await changeToolStatus(WEB_SEARCH_TYPE, WEB_SEARCH_TOOL_NAMES, next);
+        eventBus.emit("tools-changed");
+      },
+    });
+  } else if (canOpenSettings) {
+    webSearch.push({
+      text: t("SetUpWebSearch"),
+      "data-testid": "attachment-menu-set-up-web-search",
+      icon: webSearchIcon,
+      onClick: () => openSettings("web-search"),
+    });
+  }
+
   // The groups of the menu, a separator between each two that have rows:
   // the files, then what the request is built from (prompts, skills,
   // knowledge), then the data it reads, then web search.
@@ -461,43 +507,23 @@ const ComposerActionAttachment = () => {
       (row): row is DropDownItemProps => row !== null
     ),
     sources.dataSources ? [sources.dataSources] : [],
+    webSearch,
   ];
 
   const menuItems: DropDownItemProps[] = [];
   for (const group of groups) {
     if (group.length === 0) continue;
+    if (menuItems.length > 0) {
+      menuItems.push({
+        text: "",
+        onClick: () => {
+          // ignore
+        },
+        isSeparator: true,
+      });
+    }
     menuItems.push(...group);
-    menuItems.push({
-      text: "",
-      onClick: () => {
-        // ignore
-      },
-      isSeparator: true,
-    });
   }
-
-  menuItems.push({
-    text: t("WebSearch"),
-    "data-testid": "attachment-menu-web-search",
-    onClick: () => {
-      // ignore
-    },
-    // The globe in the weight of the menu's other rows; the hairline
-    // "btn-web-search" stays on a web search's tool call in the thread.
-    icon: <IconButton iconName="source-web-search" size={24} disableHover />,
-    withToggle: true,
-    toggleChecked: webSearchActive,
-    toggleDisabled: !webSearchEnabled,
-    tooltipText: webSearchEnabled ? "" : t("EnableWebSearch"),
-    onToggleChange: async () => {
-      if (!webSearchEnabled) return;
-      const next = !webSearchActive;
-      // Flip both web-search tools in one atomic write — a per-tool
-      // Promise.all races and leaves one tool enabled.
-      await changeToolStatus(WEB_SEARCH_TYPE, WEB_SEARCH_TOOL_NAMES, next);
-      eventBus.emit("tools-changed");
-    },
-  });
 
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target;

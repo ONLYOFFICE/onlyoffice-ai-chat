@@ -12,6 +12,8 @@ import type { ModelFormValues } from "./ui/components/model-config-cards/sub-com
 import type { ChatErrorPayload } from "./core/services";
 import type { Profile, Thread } from "./types";
 import type { ProviderType } from "./shared/provider-type";
+import type { SettingsTab } from "./ui/store/create-router-store";
+import type { ImageViewerRequest } from "./ui/components/image-viewer";
 import type { ThreadSourceList } from "./ui/store/create-clouds-store";
 
 export interface WidgetConfig {
@@ -237,6 +239,12 @@ export interface WidgetConfig {
   /**
    * Hide the settings (gear) button in the header. The settings page itself
    * remains reachable programmatically via the router store.
+   *
+   * The chat's own ways into what the settings do go with it: the "Set up
+   * Web search..." entry of the composer's "+" menu (kept when
+   * {@link WidgetConfig.onSettingsClick} takes the click) and the model
+   * picker's "Add model..." row (kept when {@link WidgetConfig.onAddModel}
+   * supplies the flow).
    */
   hideSettingsButton?: boolean;
   /**
@@ -320,11 +328,27 @@ export interface WidgetConfig {
    */
   hideToolAllowAlways?: boolean | string[];
   /**
+   * Stop offering the model the built-in `ask_user_question` tool. By
+   * default the chat sends it with every round, so the model can pause and
+   * ask a multiple-choice clarifying question (e.g. "edit the original or
+   * work on a copy?") that the user answers in a panel in place of the composer before it acts.
+   */
+  disableAskUserTool?: boolean;
+  /**
    * Fully takes over the click on the header settings button. When provided,
    * the default behavior (`router.setCurrentPage("settings" | "chat")`) is
    * NOT invoked — the host is responsible for any navigation, modal, etc.
+   *
+   * Also called by in-chat shortcuts into settings (e.g. "Set up Web
+   * search..." in the composer), with `tab` naming the settings tab to
+   * open. The header button calls it without a tab.
+   *
+   * To show the widget's own settings page, call `router.goToSettings(tab)`.
+   * A `router.setCurrentPage("settings")` made right inside the callback
+   * opens it on `tab` too; made later (after an `await`), it opens on the
+   * default tab.
    */
-  onSettingsClick?: () => void;
+  onSettingsClick?: (tab?: SettingsTab) => void;
   /**
    * Forces the header settings button into its active (highlighted) state.
    * Useful when `onSettingsClick` renders an external panel whose open state
@@ -338,6 +362,15 @@ export interface WidgetConfig {
    * still wins when explicitly passed.
    */
   isDialogFullscreen?: boolean;
+  /**
+   * Shows a chat picture full size in the host instead of the built-in
+   * viewer, which with `isDialogFullscreen` covers only the widget's portal
+   * container. Called on a click on an attached image, a picture the AI
+   * generated or one a tool returned; the host shows it in a viewer of its
+   * own and should download through `image.onDownload` when it is set.
+   * Omitted → the built-in viewer.
+   */
+  onOpenImage?: (image: ImageViewerRequest) => void;
   /**
    * Override (replace or append) for the built-in chat system prompt.
    * Forwarded as `actionArgs.prompt` on every `sendWithStream`,
@@ -523,7 +556,8 @@ export interface WidgetConfig {
   /**
    * Disable the composer entirely. The input becomes non-editable (no
    * typing, no Enter-to-send) and every composer control — attachments,
-   * prompts, model selector, send — is made non-interactive and dimmed.
+   * prompts, model selector, send — is made non-interactive and dimmed, as
+   * is the clarifying-question panel shown in the composer's place.
    * Pair it with {@link WidgetConfig.composerHeader} to explain why (e.g.
    * an "AI features aren't active" banner). The composer root also carries
    * a `composer-disabled` class for host CSS targeting. Defaults to `false`.
@@ -588,9 +622,10 @@ export interface WidgetConfig {
    * past-tense note in the history.
    *
    * With `blocksSending` the user can still type, but the Send button,
-   * Enter and the Retry of an interrupted answer are off until the notice
-   * is cleared — every send would only fail the same way again. Omit or
-   * pass `null` to render nothing.
+   * Enter, the Retry of an interrupted answer and the Submit of the
+   * clarifying-question panel are off until the notice is cleared — every
+   * send would only fail the same way again. Closing the questions starts
+   * no round and stays available. Omit or pass `null` to render nothing.
    */
   composerNotice?: ComposerNotice | null;
   /**
@@ -647,6 +682,16 @@ export interface WidgetConfig {
    * When omitted, the button is not rendered.
    */
   onOpenCustomProvider?: () => void;
+  /**
+   * Host-owned flow behind the composer model picker's "Add model..." row.
+   * When provided, the row calls this instead of opening the built-in
+   * "Connect AI Model" dialog — for hosts whose widget frame is too small
+   * to hold it and that show the form in a window of their own. Resolve
+   * with the new profile's id to have the picker reload the profiles and
+   * select it; resolve with nothing when the user cancelled. When omitted,
+   * the built-in dialog is used.
+   */
+  onAddModel?: () => Promise<string | null | undefined> | void;
   /**
    * Custom confirmation for deleting a profile (AI model). When provided,
    * the widget's built-in confirmation dialog is NOT shown — the host owns

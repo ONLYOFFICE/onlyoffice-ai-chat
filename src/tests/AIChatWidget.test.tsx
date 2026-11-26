@@ -183,10 +183,22 @@ vi.mock("../ui/providers/ThemeProvider", () => ({
   useOptionalTheme: () => null,
 }));
 
+// The config the widget built, for the tests that check what reaches it.
+const mockWidgetConfig: { current: Record<string, unknown> | null } = {
+  current: null,
+};
+
 vi.mock("../widget-config", () => ({
-  WidgetConfigProvider: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
+  WidgetConfigProvider: ({
+    children,
+    config,
+  }: {
+    children: React.ReactNode;
+    config: Record<string, unknown>;
+  }) => {
+    mockWidgetConfig.current = config;
+    return <div>{children}</div>;
+  },
   useWidgetConfig: () => ({ entityId: undefined, systemPrompt: undefined }),
 }));
 
@@ -280,6 +292,14 @@ describe("AIChatWidget", () => {
     const { container } = render(<AIChatWidget {...defaultProps} />);
     await vi.waitFor(() => {
       expect(container.innerHTML).not.toBe("");
+    });
+  });
+
+  it("passes onOpenImage into the widget config", async () => {
+    const onOpenImage = vi.fn();
+    render(<AIChatWidget {...defaultProps} onOpenImage={onOpenImage} />);
+    await vi.waitFor(() => {
+      expect(mockWidgetConfig.current).toMatchObject({ onOpenImage });
     });
   });
 

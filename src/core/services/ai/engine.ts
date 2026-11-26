@@ -2,6 +2,8 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 import { ActionType } from "../../../shared/action-type";
 import logger from "../../../shared/logger";
 import type { SendMessageResult } from "../../../shared/send-message-args";
+import { isBuiltinAskUserTool } from "../../../shared/ask-user";
+import type { TMCPItem } from "../../../shared/mcp-item";
 import {
   collectRefIds,
   extractRefIdsFromMessage,
@@ -38,6 +40,14 @@ import { allowAlwaysToken, isAllowAlwaysListed } from "../tools/allow-always";
 import { compactThread, resolveCompactionOptions } from "./compaction";
 import { loadPendingToolCall, readToolCall, resumeChat } from "./tool-call";
 import {
+  type ReplyVersionsCustom,
+  collectReplyVersionRefIds,
+  findReplacedReply,
+  isArchivableReply,
+  stampReplyVersions,
+  versionsForRegenerate,
+} from "./reply-versions";
+import {
   type AdapterBatchItem,
   type AdapterRunContext,
   buildToolContext,
@@ -65,6 +75,13 @@ import type {
  * carrying anything else has a name of its own.
  */
 const PLACEHOLDER_TITLE = "New chat";
+
+/**
+ * Resolve an {@link AIEngineDeps} switch given either as a boolean or as a
+ * getter read at request time. Unset is off.
+ */
+const resolveFlag = (flag: boolean | (() => boolean) | undefined): boolean =>
+  typeof flag === "function" ? flag() : (flag ?? false);
 
 /**
  * Thin orchestrator that binds the AI actions layer to a
@@ -141,6 +158,31 @@ function entityMetaOf(
   };
 }
 
+/** Storage id of the reply an event belongs to, when the event carries one. */
+function newReplyIdOf(event: ChatEvent): string | undefined {
+  switch (event.type) {
+    case "message-start":
+    case "message-end":
+    case "tool-call-pending":
+      return event.messageId;
+    case "message-incomplete":
+      return event.message.id;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Whether an event is the empty shell a provider yields when the round is
+ * stopped before its first token — stored by `processStream`, yet with
+ * nothing in it worth replacing a reply with.
+ */
+function isStoppedShell(event: ChatEvent): boolean {
+  if (event.type !== "message-incomplete") return false;
+  const status = event.message.status as { reason?: string } | undefined;
+  return status?.reason === "cancelled" && !isArchivableReply(event.message);
+}
+
 export class AIEngine {
   private readonly deps: AIEngineDeps;
   private readonly assignments: AssignmentsEngine;
@@ -213,26 +255,50 @@ export class AIEngine {
 
   /** Resolve the global `forceProxy` switch (lazy or static). */
   private isProxyForced(): boolean {
-    const value = this.deps.forceProxy;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.forceProxy);
   }
 
   /** Resolve the `toolProgress` switch (lazy or static). */
   private isToolProgressEnabled(): boolean {
-    const value = this.deps.toolProgress;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.toolProgress);
   }
 
   /** Resolve the `parallelToolCalls` switch (lazy or static). */
   private isParallelToolCallsEnabled(): boolean {
-    const value = this.deps.parallelToolCalls;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.parallelToolCalls);
   }
 
   /** Resolve the `disableBuiltinImageTool` switch (lazy or static). */
   private isBuiltinImageToolDisabled(): boolean {
-    const value = this.deps.disableBuiltinImageTool;
-    return typeof value === "function" ? value() : (value ?? false);
+    return resolveFlag(this.deps.disableBuiltinImageTool);
+  }
+
+  /** Resolve the `disableAskUserTool` switch (lazy or static). */
+  private isAskUserToolDisabled(): boolean {
+    return resolveFlag(this.deps.disableAskUserTool);
+  }
+
+  /**
+   * The caller-supplied tools for a round, minus the built-in
+   * `ask_user_question` tool when the host switched it off via
+   * {@link AIEngineDeps.disableAskUserTool}.
+   */
+  private callerTools(tools: TMCPItem[] | undefined): TMCPItem[] {
+    const list = tools ?? [];
+    return this.isAskUserToolDisabled()
+      ? list.filter((tool) => !isBuiltinAskUserTool(tool))
+      : list;
+  }
+
+  /**
+   * {@link callerTools} for the paths that pass `actionArgs` through as
+   * given (`send`, `sendCustom`): `{ tools }` when the caller sent tools,
+   * nothing otherwise, so an absent list stays absent.
+   */
+  private callerToolsArg(
+    tools: TMCPItem[] | undefined
+  ): { tools?: TMCPItem[] } {
+    return tools ? { tools: this.callerTools(tools) } : {};
   }
 
   /**
@@ -347,7 +413,6 @@ export class AIEngine {
     let priorMessages: ThreadMessageLike[] = [];
     const isNewThread = !threadId;
 
-    let storedUserMessage: ThreadMessageLike | null = null;
     // The user message as the request carries it: attachments inline. An
     // existing thread hydrates it early, for compaction to measure.
     let requestUserMessage: ThreadMessageLike = userMessage;
@@ -356,7 +421,7 @@ export class AIEngine {
       priorMessages = stripUnresolvedToolCalls(
         splitAtCompaction(await this.readAllMessages(threadId))
       ).filter(hasSendableContent);
-      storedUserMessage = await this.threads.appendUserMessage(
+      const storedUserMessage = await this.threads.appendUserMessage(
         threadId,
         userMessage,
         profileId
@@ -416,7 +481,6 @@ export class AIEngine {
         threadId,
         userMessage
       );
-      storedUserMessage = stored;
       if (stored.id) {
         await this.attachments.linkToMessage(
           extractRefIdsFromMessage(userMessage),
@@ -477,7 +541,7 @@ export class AIEngine {
     const toolCtx = await buildToolContext(
       this.deps.storage,
       this.deps.toolsAdapter,
-      input.actionArgs?.tools ?? [],
+      this.callerTools(input.actionArgs?.tools),
       contextScope,
       {
         attachmentId: collectRefIds([...priorMessages, userMessage]),
@@ -667,7 +731,6 @@ export class AIEngine {
       // exists to avoid.
       if (pendingTitle) {
         this.persistDetachedTitle(pendingTitle, threadId);
-        pendingTitle = null;
       }
       // Forward early termination (consumer `return`/`throw`) to the
       // inner stream so the provider request is torn down — `yield*`
@@ -751,12 +814,19 @@ export class AIEngine {
 
   /**
    * Re-roll the assistant reply to a user turn in an existing thread.
-   * Drops every trailing message after that user message (the previous
-   * reply plus any tool-call hops), persists the deletion, and streams a
-   * fresh reply against the unchanged user prompt. `input.messageId`
-   * selects the turn — regenerating an older one rewinds the thread to
-   * it; without it the last user message is used. Skips title
-   * generation and thread creation — the thread must already exist.
+   * Drops every trailing message after that user message (later turns and
+   * any extra hops), persists the deletion, and streams a fresh reply
+   * against the unchanged user prompt. `input.messageId` selects the turn —
+   * regenerating an older one rewinds the thread to it; without it the
+   * last user message is used. Skips title generation and thread creation
+   * — the thread must already exist.
+   *
+   * The replaced reply is not lost: it becomes a version of the new one
+   * (`metadata.custom.replyVersions`, see `reply-versions.ts`). It stays in
+   * storage until the new reply's message exists, then hands its image
+   * attachments over and is deleted — so a round that dies before
+   * producing anything, or is stopped before its first token, leaves the
+   * old reply where it was.
    */
   async *regenerateStream(
     input: RegenerateStreamInput
@@ -830,6 +900,11 @@ export class AIEngine {
     const kept = stored.slice(0, userIdx + 1);
     const keptIds = new Set(kept.map((m) => m.id));
     const tail = stored.slice(userIdx + 1);
+    // The turn's own reply, whose versions carry over. The UI picks the
+    // same row through the same helper, so both keep it until the new
+    // reply exists.
+    const turnReply = findReplacedReply(stored, userIdx);
+    const replaced = turnReply?.id ? turnReply : undefined;
     const keptSummaries: ThreadMessageLike[] = [];
     for (const m of tail) {
       const meta = compactionMetaOf(m);
@@ -837,8 +912,10 @@ export class AIEngine {
         keptSummaries.push(m);
         continue;
       }
+      if (m === replaced) continue;
       if (m.id) await this.deps.storage.messages.delete(m.id);
     }
+    const versions = versionsForRegenerate(replaced);
 
     let priorMessages = stripUnresolvedToolCalls(
       splitAtCompaction([...kept, ...keptSummaries])
@@ -880,7 +957,7 @@ export class AIEngine {
     const toolCtx = await buildToolContext(
       this.deps.storage,
       this.deps.toolsAdapter,
-      input.actionArgs?.tools ?? [],
+      this.callerTools(input.actionArgs?.tools),
       contextScope,
       { attachmentId: collectRefIds(priorMessages) },
       this.getSystemServerTypes(),
@@ -905,21 +982,36 @@ export class AIEngine {
       fetch: proxiedFetch,
     };
 
-    const stream = processStream(chat(actionArgs), {
-      storage: this.deps.storage,
-      threadId: input.threadId,
-      profile,
-      profileId,
-      tools: toolCtx.mergedTools,
-      isReasoning: input.actionArgs?.isReasoning,
-      reasoningLevel: input.actionArgs?.reasoningLevel,
-      signal: input.actionArgs?.signal,
-      entityId: contextScope,
-      persistIntervalMs: this.deps.persistIntervalMs,
-      defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
-    });
+    const provider = chat(actionArgs);
+    const stream = processStream(
+      versions ? stampReplyVersions(provider, versions) : provider,
+      {
+        storage: this.deps.storage,
+        threadId: input.threadId,
+        profile,
+        profileId,
+        tools: toolCtx.mergedTools,
+        isReasoning: input.actionArgs?.isReasoning,
+        reasoningLevel: input.actionArgs?.reasoningLevel,
+        signal: input.actionArgs?.signal,
+        entityId: contextScope,
+        persistIntervalMs: this.deps.persistIntervalMs,
+        defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
+      }
+    );
 
-    yield* this.runChatStream(stream, toolCtx, {
+    const handedOff = replaced?.id
+      ? this.retireReplacedReply(
+          stream,
+          replaced.id,
+          versions,
+          compacted.event?.type === "context-compacted"
+            ? compacted.event.messageId || undefined
+            : undefined
+        )
+      : stream;
+
+    yield* this.runChatStream(handedOff, toolCtx, {
       profile,
       profileId,
       tools: toolCtx.mergedTools,
@@ -978,7 +1070,7 @@ export class AIEngine {
         ? await buildToolContext(
             this.deps.storage,
             this.deps.toolsAdapter,
-            input.actionArgs?.tools ?? [],
+            this.callerTools(input.actionArgs?.tools),
             contextScope,
             undefined,
             systemServerTypes,
@@ -1117,7 +1209,7 @@ export class AIEngine {
     const toolCtx = await buildToolContext(
       this.deps.storage,
       this.deps.toolsAdapter,
-      input.actionArgs?.tools ?? [],
+      this.callerTools(input.actionArgs?.tools),
       contextScope,
       undefined,
       this.getSystemServerTypes(),
@@ -1176,6 +1268,128 @@ export class AIEngine {
     );
 
     yield* this.runChatStream(resumed, toolCtx, runCtx);
+  }
+
+  /**
+   * Pass a regenerated round's events through, deleting the reply it
+   * replaces as soon as the new reply's message exists in storage — the
+   * first event carrying its id. The new message already holds the old
+   * reply as a version, so from then on the old row is a duplicate; until
+   * then it is the only copy, and a round that ends with nothing stored
+   * leaves it in place.
+   *
+   * A round stopped before its first token still stores something: the
+   * provider's empty "stopped" shell. Keeping that shell as the active
+   * reply would push the real answer behind an arrow, and the UI — which
+   * stops reading at Stop and never sees the shell — puts the old reply
+   * back on screen. So the shell is deleted instead, its event is not
+   * passed on, and storage ends where the screen does: on the old reply.
+   *
+   * The hand-off runs beside the stream rather than ahead of the event, so
+   * the first token is not held up by two storage writes, and is awaited
+   * before the generator finishes — on a Stop too, since `finally` runs on
+   * `return()`.
+   */
+  private async *retireReplacedReply(
+    stream: AsyncGenerator<ChatEvent>,
+    replacedId: string,
+    versions: ReplyVersionsCustom | undefined,
+    roundSummaryId?: string
+  ): AsyncGenerator<ChatEvent> {
+    let handOff: Promise<void> | undefined;
+    let isReplaced = false;
+    try {
+      for await (const event of stream) {
+        if (!handOff) {
+          const newId = newReplyIdOf(event);
+          if (newId && newId !== replacedId) {
+            if (isStoppedShell(event)) {
+              handOff = this.dropStoppedShell(newId);
+              continue;
+            }
+            isReplaced = true;
+            handOff = this.handOffReply(replacedId, newId, versions);
+          }
+        }
+        yield event;
+      }
+    } finally {
+      await handOff;
+      // A summary this round stored sits after the old reply when no new
+      // reply came to follow it, which leaves the old reply short of the
+      // thread's end, and its versions out of the picker's reach. The round
+      // is undone instead; the next one compacts again if it still has to.
+      if (!isReplaced && roundSummaryId) {
+        await this.dropRoundSummary(roundSummaryId);
+      }
+    }
+  }
+
+  /** Delete a summary a regenerate stored, for a round that replaced nothing. */
+  private async dropRoundSummary(summaryId: string): Promise<void> {
+    try {
+      await this.deps.storage.messages.delete(summaryId);
+    } catch (e) {
+      logger.warn(`[regenerate] failed to delete summary ${summaryId}`, e);
+    }
+  }
+
+  /**
+   * Re-home the kept versions' attachments onto `newId`, then delete the
+   * old reply. Never rejects: it runs beside a live stream, and a storage
+   * failure here must not end a round that is producing its answer.
+   */
+  private async handOffReply(
+    replacedId: string,
+    newId: string,
+    versions: ReplyVersionsCustom | undefined
+  ): Promise<void> {
+    // Only the kept versions' files move. A dropped version (errored,
+    // empty) takes its own with it through the delete's cascade.
+    const refIds = versions ? collectReplyVersionRefIds(versions.others) : [];
+    if (refIds.length > 0) {
+      try {
+        // The ids are read out of the versions' text, tool results
+        // included, which a tool or a prompt injection may have written.
+        // Only files the replaced reply owns move: a ref naming another
+        // message's attachment, another thread's included, stays where
+        // it is.
+        const owned = (
+          await this.deps.storage.attachments.readManyByIds(refIds)
+        )
+          .filter((a) => a?.messageId === replacedId)
+          .map((a) => a?.id)
+          .filter((id): id is string => typeof id === "string");
+        if (owned.length > 0) {
+          await this.deps.storage.attachments.updateManyByIds(owned, {
+            messageId: newId,
+          });
+        }
+      } catch (e) {
+        // Losing an old version's picture is better than keeping a
+        // duplicate reply in the thread — go on with the delete.
+        logger.warn(
+          `[regenerate] failed to re-home attachments of ${replacedId}`,
+          e
+        );
+      }
+    }
+    try {
+      await this.deps.storage.messages.delete(replacedId);
+    } catch (e) {
+      // The old row stays as a duplicate of the version the new reply
+      // carries — untidy, but the answer being streamed is intact.
+      logger.warn(`[regenerate] failed to delete replaced ${replacedId}`, e);
+    }
+  }
+
+  /** Delete the empty shell of a round stopped before its first token. */
+  private async dropStoppedShell(shellId: string): Promise<void> {
+    try {
+      await this.deps.storage.messages.delete(shellId);
+    } catch (e) {
+      logger.warn(`[regenerate] failed to delete stopped shell ${shellId}`, e);
+    }
   }
 
   /**
@@ -1351,6 +1565,7 @@ export class AIEngine {
     // action would ship the raw ref (or a host URL) instead of base64.
     const actionArgs: ActionArgs = {
       ...input.actionArgs,
+      ...this.callerToolsArg(input.actionArgs?.tools),
       profile,
       messages: await resolveAttachmentRefs(
         [input.userMessage],
@@ -1378,6 +1593,7 @@ export class AIEngine {
       ...input,
       actionArgs: {
         ...input.actionArgs,
+        ...this.callerToolsArg(input.actionArgs?.tools),
         ...(await this.roundMeta(
           { entityId: input.actionArgs?.entityId },
           input.actionArgs

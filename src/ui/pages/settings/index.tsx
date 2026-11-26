@@ -1,7 +1,8 @@
-import { useCallback, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { useI18n } from "../../providers/LocalesProvider";
 import { useComponents } from "../../providers/ComponentsProvider";
 import { useStores } from "../../store/context";
+import type { SettingsTab } from "../../store";
 import { useWidgetConfig } from "../../../widget-config";
 import logger from "../../../shared/logger";
 import useEnsureProfiles from "../../hooks/useEnsureProfiles";
@@ -27,6 +28,19 @@ interface SettingsProps {
   webSearchSaveMode?: "blur" | "button";
 }
 
+// Keyed by the union, so a tab added to `SettingsTab` fails to compile here
+// until it is listed.
+const SETTINGS_TABS: Record<SettingsTab, true> = {
+  "ai-settings": true,
+  "model-assignment": true,
+  "mcp-servers": true,
+  "web-search": true,
+};
+
+// `Tabs` is a host-overridable primitive that reports plain strings.
+const isSettingsTab = (value: string): value is SettingsTab =>
+  Object.hasOwn(SETTINGS_TABS, value);
+
 const Settings = ({
   hideHeader,
   noPadding,
@@ -36,7 +50,7 @@ const Settings = ({
 }: SettingsProps) => {
   const { Tabs } = useComponents();
   const { t } = useI18n();
-  const { useProfilesStore, useServersStore } = useStores();
+  const { useProfilesStore, useServersStore, useRouter } = useStores();
   const widgetConfig = useWidgetConfig();
   const { onDiscardMcpChanges } = widgetConfig;
   const isAddModelCardHorizontal =
@@ -44,10 +58,19 @@ const Settings = ({
   useEnsureProfiles({ full: true });
 
   const profiles = useProfilesStore((s) => s.profiles);
+  const profilesLoaded = useProfilesStore((s) => s.profilesLoaded);
+  // Every tab but AI Models needs a profile; see the `disabled` flags below.
+  const isTabAvailable = (tab: SettingsTab) =>
+    tab === "ai-settings" || profiles.length > 0;
   const mcpConfigDirty = useServersStore((s) => s.mcpConfigDirty);
   const setMcpConfigDirty = useServersStore((s) => s.setMcpConfigDirty);
 
-  const [activeTab, setActiveTab] = useState("ai-settings");
+  const requestedTab = useRouter((s) => s.requestedSettingsTab);
+  const requestSettingsTab = useRouter((s) => s.requestSettingsTab);
+
+  const [activeTab, setActiveTab] = useState<SettingsTab>(
+    requestedTab && isTabAvailable(requestedTab) ? requestedTab : "ai-settings"
+  );
 
   const frameStyle = {
     marginInline: noPadding ? "0px" : "var(--ai-settings-margin-x)",
@@ -55,7 +78,7 @@ const Settings = ({
   } as CSSProperties;
 
   const handleTabChange = useCallback(
-    async (next: string) => {
+    async (next: SettingsTab) => {
       const leavingMcp = activeTab === "mcp-servers" && next !== "mcp-servers";
       // Offer the host a chance to confirm discarding unsaved MCP edits.
       if (leavingMcp && mcpConfigDirty && onDiscardMcpChanges) {
@@ -72,6 +95,30 @@ const Settings = ({
     },
     [activeTab, mcpConfigDirty, onDiscardMcpChanges, setMcpConfigDirty]
   );
+
+  // A tab request (e.g. "Set up Web search..." in the composer) is consumed
+  // once: the initial state already applied it on mount, and a request that
+  // lands while the page is open goes through the MCP discard gate.
+  // A tab that is off is not opened: the request waits while the profiles
+  // are still being read (they enable it), and is dropped once they are
+  // in and none exists.
+  const isRequestAvailable = !!requestedTab && isTabAvailable(requestedTab);
+  useEffect(() => {
+    if (!requestedTab) return;
+    if (!isRequestAvailable) {
+      if (profilesLoaded) requestSettingsTab(null);
+      return;
+    }
+    requestSettingsTab(null);
+    if (requestedTab !== activeTab) void handleTabChange(requestedTab);
+  }, [
+    requestedTab,
+    isRequestAvailable,
+    profilesLoaded,
+    activeTab,
+    handleTabChange,
+    requestSettingsTab,
+  ]);
 
   return (
     <div
@@ -93,7 +140,9 @@ const Settings = ({
         <Tabs
           data-testid="settings"
           value={activeTab}
-          onValueChange={handleTabChange}
+          onValueChange={(value) => {
+            if (isSettingsTab(value)) void handleTabChange(value);
+          }}
           listClassName="[padding-inline:var(--ai-settings-tabs-list-padding)]"
           contentClassName="[padding-inline:var(--ai-settings-tabs-content-padding)] [padding-bottom:var(--ai-settings-tabs-content-padding)]"
           items={[

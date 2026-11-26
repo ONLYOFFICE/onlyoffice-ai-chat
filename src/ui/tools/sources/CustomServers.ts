@@ -66,6 +66,62 @@ const getParams = (config: Record<string, unknown>) => {
   return { commandLine, env };
 };
 
+// What the console may show of a server's config. The logger prints at
+// `debug` unless the host lowers it, and an MCP config is where users paste
+// credentials: `headers` and `env` values, a token in the URL's userinfo,
+// query or path (Zapier and Pipedream put the secret in the path),
+// `--api-key …` among a stdio server's args or inside its `command`. Log
+// names and keys, never those values. Errors count too: a fetch of a URL
+// with userinfo rejects with the whole URL in its message. The per-server
+// log in settings still shows the full URL and command line — that is the
+// user's own config shown back to them.
+
+/** A server URL for the console: its origin, and whether it has a path. */
+const urlForLog = (url: string): string => {
+  try {
+    const { origin, pathname } = new URL(url);
+    if (origin === "null") return "(URL)";
+    return pathname && pathname !== "/" ? `${origin}/…` : origin;
+  } catch {
+    return "(unparsable URL)";
+  }
+};
+
+const URL_IN_TEXT = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>`]+/gi;
+
+/** Text for the console with every URL in it cut down by {@link urlForLog}. */
+const redactUrls = (text: string): string =>
+  text.replace(URL_IN_TEXT, (url) => urlForLog(url));
+
+/**
+ * An error for the console, or for a message that leaves this class: its
+ * name and message with the URLs cut down. Never the error object itself,
+ * whose message, stack and cause the console prints in full.
+ */
+const errorForLog = (error: unknown): string =>
+  redactUrls(
+    error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+  );
+
+/** An error the MCP server answered a call with, as opposed to a transport one. */
+class McpToolError extends Error {}
+
+/**
+ * A stdio server's config for the console: the executable's name, not its
+ * path or arguments — `command` may hold a whole command line.
+ */
+const commandForLog = (config: Record<string, unknown>) => {
+  const words =
+    typeof config.command === "string" ? config.command.trim().split(/\s+/) : [];
+  const executable = words[0]?.split(/[\\/]/).pop() || null;
+  return {
+    command: executable,
+    argCount:
+      Math.max(words.length - 1, 0) +
+      (Array.isArray(config.args) ? config.args.length : 0),
+  };
+};
+
 // How long a stdio tool call may stay silent before it is given up. A
 // progress notification restarts the wait (MCP lets a client reset the
 // timeout on progress), but never past the overall ceiling below, which MCP
@@ -325,8 +381,8 @@ class CustomServers {
       });
     } catch (error) {
       logger.info("[mcp] notifications/initialized failed (best-effort)", {
-        url: server.url,
-        error: error instanceof Error ? error.message : String(error),
+        url: urlForLog(server.url),
+        error: errorForLog(error),
       });
     }
   };
@@ -346,8 +402,8 @@ class CustomServers {
       });
     } catch (error) {
       logger.info("[mcp] closeHttpSession failed (best-effort)", {
-        url: server.url,
-        error: error instanceof Error ? error.message : String(error),
+        url: urlForLog(server.url),
+        error: errorForLog(error),
       });
     }
   };
@@ -387,7 +443,9 @@ class CustomServers {
       type,
       stream: t === 0 ? "stdout" : t === 1 ? "stderr" : "exit",
       length: message?.length ?? 0,
-      preview: typeof message === "string" ? message.slice(0, 200) : message,
+      // The exit line carries an error, which may name the server's URL.
+      preview:
+        typeof message === "string" ? redactUrls(message.slice(0, 200)) : message,
     });
     if (t === 0) {
       for (const msg of this.consumeStdout(type, message)) {
@@ -702,7 +760,7 @@ class CustomServers {
     try {
       process.stdin(`${JSON.stringify(message)}\n`);
     } catch (error) {
-      logger.error(`[mcp] stdin write failed for ${type}:`, error);
+      logger.error(`[mcp] stdin write failed for ${type}:`, errorForLog(error));
     }
   };
 
@@ -798,7 +856,6 @@ class CustomServers {
         ? Object.keys(servers.mcpServers)
         : null,
       skippedNonStartable: skipped,
-      raw: servers,
     });
     this.customServers = startable;
   };
@@ -870,7 +927,7 @@ class CustomServers {
     const { url, headers } = getHttpParams(config);
     logger.info("[mcp] startHttpServer", {
       type,
-      url,
+      url: urlForLog(url),
       headerKeys: headers ? Object.keys(headers) : null,
       alreadyStarted: this.startedCustomServers[type] === url,
     });
@@ -905,7 +962,7 @@ class CustomServers {
     const { commandLine, env } = getParams(config);
     logger.info("[mcp] startStdioServer", {
       type,
-      commandLine,
+      ...commandForLog(config),
       envKeys: Object.keys(env),
       alreadyStarted: this.startedCustomServers[type] === commandLine,
       processAdapter: !!this.platform.process,
@@ -934,7 +991,7 @@ class CustomServers {
         "[mcp] startStdioServer aborted — createProcess returned null/undefined",
         {
           type,
-          commandLine,
+          ...commandForLog(config),
           processAdapter: !!this.platform.process,
         }
       );
@@ -1185,8 +1242,8 @@ class CustomServers {
         }
       }
     } catch (error) {
-      logger.error(`Error initializing HTTP MCP server ${type}:`, error);
-      this.onProcess(type, 2, `Connection failed: ${error}`);
+      logger.error(`Error initializing HTTP MCP server ${type}:`, errorForLog(error));
+      this.onProcess(type, 2, `Connection failed: ${errorForLog(error)}`);
     }
   };
 
@@ -1252,7 +1309,7 @@ class CustomServers {
         });
         process.stdin(initMessage);
       } catch (error) {
-        logger.error(`Error initializing custom server ${type}:`, error);
+        logger.error(`Error initializing custom server ${type}:`, errorForLog(error));
         clearInterval(interval);
       }
     }, 1000);
@@ -1287,7 +1344,7 @@ class CustomServers {
         this.onProcess(type, 0, JSON.stringify(result));
       }
     } catch (error) {
-      logger.error(`Error getting tools from HTTP MCP server ${type}:`, error);
+      logger.error(`Error getting tools from HTTP MCP server ${type}:`, errorForLog(error));
     }
   };
 
@@ -1317,7 +1374,7 @@ class CustomServers {
     } catch (error) {
       const state = this.toolsRefresh[type];
       if (state) state.inFlight = false;
-      logger.error(`Error getting tools from MCP server ${type}:`, error);
+      logger.error(`Error getting tools from MCP server ${type}:`, errorForLog(error));
     }
   };
 
@@ -1405,7 +1462,7 @@ class CustomServers {
         };
 
         if (msg.error) {
-          throw new Error(
+          throw new McpToolError(
             `MCP tool error (${msg.error.code}): ${msg.error.message}`
           );
         }
@@ -1417,9 +1474,19 @@ class CustomServers {
 
       throw new Error("No result in response");
     } catch (error) {
+      // The message travels on into the tool result the model reads. The
+      // server's own error is passed as it came; a transport failure is cut
+      // down, since a fetch of a URL with userinfo names the whole URL. Its
+      // cause is that cut-down copy, not the raw error, whose message and
+      // stack a console prints in full.
+      const cause =
+        error instanceof McpToolError ? error : new Error(errorForLog(error));
+      /* eslint-disable preserve-caught-error -- the caught error may name the server's URL with its credentials */
       throw new Error(
-        `Error calling HTTP MCP tool ${toolName} on server ${serverType}: ${error}`
+        `Error calling HTTP MCP tool ${toolName} on server ${serverType}: ${cause.message}`,
+        { cause }
       );
+      /* eslint-enable preserve-caught-error */
     }
   };
 

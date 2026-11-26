@@ -169,7 +169,11 @@ export {
   composeToolsAdapters,
   defaultCanServe,
   meetsRequirements,
+  REPLY_VERSIONS_KEY,
+  getReplyVersionPosition,
+  getReplyVersions,
   resolveCompactionOptions,
+  selectReplyVersion,
   toChatError,
   toOpenAIChatCompletionStream,
 } from "./core/services";
@@ -236,6 +240,9 @@ export type {
   ContextEngineDeps,
   ContextEngineMethod,
   ResolvedRoomSkills,
+  ReplyVersion,
+  ReplyVersionsCustom,
+  ReplyVersionsView,
 } from "./core/services";
 
 // ---------------------------------------------------------------------------
@@ -316,6 +323,31 @@ export {
 } from "./shared/tool-progress";
 
 // ---------------------------------------------------------------------------
+// Clarifying questions (the built-in `ask_user_question` tool) — for a
+// headless consumer that sends the tool and answers the paused call itself
+// ---------------------------------------------------------------------------
+
+export {
+  ASK_USER_MAX_OPTIONS,
+  ASK_USER_MAX_QUESTIONS,
+  ASK_USER_TOOL,
+  ASK_USER_TOOL_DEFINITION,
+  askUserCallProblem,
+  buildAskUserErrorResult,
+  buildAskUserResult,
+  isAskUserSkipped,
+  isAskUserTool,
+  readAskUserQuestions,
+  readAskUserQuestionsFromCall,
+  readAskUserResult,
+  type AskUserAnswer,
+  type AskUserAnswers,
+  type AskUserOption,
+  type AskUserQuestion,
+  type AskUserResult,
+} from "./shared/ask-user";
+
+// ---------------------------------------------------------------------------
 // Storage (core adapter contract — concrete implementations are host-supplied)
 // ---------------------------------------------------------------------------
 
@@ -360,12 +392,15 @@ export type {
   AttachmentsStoreState,
   CreateStoresConfig,
   MessageStoreState,
+  MessageView,
   Page,
   PendingAttachmentInput,
+  PendingQuestion,
   ProfilesStoreState,
   PromptsStoreState,
   RouterStoreState,
   ServersStoreState,
+  SettingsTab,
   Stores,
   ThemeStoreState,
   ThreadsStoreState,
@@ -375,7 +410,13 @@ export type {
   TPendingAttachment,
 } from "./ui/store";
 export { FOLDER_CONTEXTS_LIMIT } from "./ui/store/create-clouds-store";
-export { createStores, StoresProvider, useStores } from "./ui/store";
+export {
+  createStores,
+  messageViewOf,
+  selectPendingQuestion,
+  StoresProvider,
+  useStores,
+} from "./ui/store";
 
 // ---------------------------------------------------------------------------
 // Tools
@@ -563,6 +604,18 @@ export type {
   ImagesContextValue,
   ImagesProviderProps,
 } from "./ui/providers/ImagesProvider";
+
+// ---------------------------------------------------------------------------
+// Image viewer — the picture handed to `WidgetConfig.onOpenImage`, and the
+// viewer itself for a host that shows the picture in a window of its own
+// running the widget's providers
+// ---------------------------------------------------------------------------
+
+export {
+  ImageViewer,
+  type ImageViewerProps,
+  type ImageViewerRequest,
+} from "./ui/components/image-viewer";
 
 // ---------------------------------------------------------------------------
 // Events / Callbacks

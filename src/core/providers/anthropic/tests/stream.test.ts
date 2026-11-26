@@ -263,7 +263,7 @@ describe("anthropic/stream/processStream", () => {
       responseMessage: ThreadMessageLike;
     };
     expect(last.responseMessage.metadata?.steps).toEqual([
-      { usage: { promptTokens: 12, completionTokens: 7 } },
+      { usage: { inputTokens: 12, outputTokens: 7 } },
     ]);
     // The usage-only frame must not produce a snapshot of its own.
     expect(out).toHaveLength(3);
@@ -298,7 +298,7 @@ describe("anthropic/stream/processStream", () => {
       responseMessage: ThreadMessageLike;
     };
     expect(last.responseMessage.metadata?.steps).toEqual([
-      { usage: { promptTokens: 151005, completionTokens: 7 } },
+      { usage: { inputTokens: 151005, outputTokens: 7 } },
     ]);
   });
 
@@ -328,7 +328,7 @@ describe("anthropic/stream/processStream", () => {
     };
     expect(last.isEnd).toBe(true);
     expect(last.responseMessage.metadata?.steps).toEqual([
-      { usage: { promptTokens: 3, completionTokens: 2 } },
+      { usage: { inputTokens: 3, outputTokens: 2 } },
     ]);
   });
 

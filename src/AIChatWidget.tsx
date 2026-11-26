@@ -170,6 +170,16 @@ export interface AIChatWidgetProps {
   modelSelectorArrowIcon?: WidgetConfig["modelSelectorArrowIcon"];
   hideToolAllowAlways?: WidgetConfig["hideToolAllowAlways"];
   /**
+   * Stop offering the model the built-in clarifying-question tool. See
+   * {@link WidgetConfig.disableAskUserTool}.
+   */
+  disableAskUserTool?: WidgetConfig["disableAskUserTool"];
+  /**
+   * Show a chat picture full size in the host instead of the built-in
+   * viewer. See {@link WidgetConfig.onOpenImage}.
+   */
+  onOpenImage?: WidgetConfig["onOpenImage"];
+  /**
    * Render the "Add model" form in a two-row (horizontal) layout
    * instead of the default single-column stack. Affects both the
    * Settings → AI Models page and the InitialSetup screen that the
@@ -177,7 +187,7 @@ export interface AIChatWidgetProps {
    * this in wider hosts where the extra horizontal space is available.
    */
   isAddModelCardHorizontal?: boolean;
-  onSettingsClick?: () => void;
+  onSettingsClick?: WidgetConfig["onSettingsClick"];
   isSettingsActive?: boolean;
   isDialogFullscreen?: boolean;
   /**
@@ -356,6 +366,11 @@ export interface AIChatWidgetProps {
    */
   onOpenCustomProvider?: WidgetConfig["onOpenCustomProvider"];
   /**
+   * Host-owned flow behind the model picker's "Add model..." row.
+   * See {@link WidgetConfig.onAddModel}.
+   */
+  onAddModel?: WidgetConfig["onAddModel"];
+  /**
    * Confirmation gate fired when leaving the MCP servers tab with unsaved
    * config edits. See {@link WidgetConfig.onDiscardMcpChanges}.
    */
@@ -425,6 +440,8 @@ export const AIChatWidget = React.forwardRef<
       comboBoxArrowIcon,
       modelSelectorArrowIcon,
       hideToolAllowAlways,
+      disableAskUserTool,
+      onOpenImage,
       isAddModelCardHorizontal,
       onSettingsClick,
       isSettingsActive,
@@ -456,6 +473,7 @@ export const AIChatWidget = React.forwardRef<
       onCreatePrompt,
       onEditPrompt,
       onOpenCustomProvider,
+      onAddModel,
       onDiscardMcpChanges,
       onToolCallApproveResult,
       formatChatError,
@@ -477,6 +495,8 @@ export const AIChatWidget = React.forwardRef<
         comboBoxArrowIcon,
         modelSelectorArrowIcon,
         hideToolAllowAlways,
+        disableAskUserTool,
+        onOpenImage,
         isAddModelCardHorizontal,
         onSettingsClick,
         isSettingsActive,
@@ -502,6 +522,7 @@ export const AIChatWidget = React.forwardRef<
         onCreatePrompt,
         onEditPrompt,
         onOpenCustomProvider,
+        onAddModel,
         onDiscardMcpChanges,
         onToolCallApproveResult,
         formatChatError,
@@ -520,6 +541,8 @@ export const AIChatWidget = React.forwardRef<
         comboBoxArrowIcon,
         modelSelectorArrowIcon,
         hideToolAllowAlways,
+        disableAskUserTool,
+        onOpenImage,
         isAddModelCardHorizontal,
         onSettingsClick,
         isSettingsActive,
@@ -545,6 +568,7 @@ export const AIChatWidget = React.forwardRef<
         onCreatePrompt,
         onEditPrompt,
         onOpenCustomProvider,
+        onAddModel,
         onDiscardMcpChanges,
         onToolCallApproveResult,
         formatChatError,

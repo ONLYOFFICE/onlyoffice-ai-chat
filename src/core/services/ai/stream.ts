@@ -8,6 +8,7 @@ import logger from "../../../shared/logger";
 import type { Profile } from "../../types";
 import { isAllowAlwaysListed } from "../tools/allow-always";
 import { readToolPermissionMode, resolveAutoAllow } from "../tools/auto-allow";
+import { withoutReplyVersions } from "./reply-versions";
 import { readToolCall } from "./tool-call";
 import type { ChatEvent } from "./types";
 
@@ -238,7 +239,7 @@ function mergeResume(
   // replacing them; the rest of the metadata follows the fresh snapshot.
   const baseSteps = base.metadata?.steps ?? [];
   const freshSteps = fresh.metadata?.steps ?? [];
-  const metadata =
+  let metadata =
     baseSteps.length > 0 || freshSteps.length > 0
       ? {
           ...base.metadata,
@@ -246,6 +247,16 @@ function mergeResume(
           steps: [...baseSteps, ...freshSteps],
         }
       : fresh.metadata;
+  // `custom` belongs to the message, not to a provider round — a
+  // regenerated reply's versions live there and must outlive a tool hop
+  // whose provider snapshot carries no metadata at all.
+  const baseCustom = base.metadata?.custom;
+  if (baseCustom) {
+    metadata = {
+      ...metadata,
+      custom: { ...baseCustom, ...metadata?.custom },
+    };
+  }
   return {
     ...fresh,
     role: fresh.role ?? base.role,
@@ -436,7 +447,14 @@ export async function* processStream(
           // the post-loop salvage below writes this content.
           dirty = true;
         }
-        yield { type: "message-delta", message: withId(merged), messageId };
+        // The snapshot kept for storage keeps a regenerated reply's earlier
+        // versions; the delta goes out without them (see
+        // `withoutReplyVersions`) — every chunk would otherwise resend them.
+        yield {
+          type: "message-delta",
+          message: withId(withoutReplyVersions(merged)),
+          messageId,
+        };
       }
     }
 

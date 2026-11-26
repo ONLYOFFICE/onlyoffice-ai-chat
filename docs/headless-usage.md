@@ -189,6 +189,106 @@ writes), pass them through `actionArgs.tools` — those surface as
 `tool-call-pending` events for you to handle, and resume via
 `ai.approveToolCall({ ..., result })` / `ai.denyToolCall(...)`.
 
+The chat UI uses this to ask clarifying questions. It sends the
+built-in `ask_user_question` tool (`ASK_USER_TOOL_DEFINITION`) with every
+round. Instead of running anything, it shows up to 4 multiple-choice
+questions in a panel in place of the composer and resumes with
+`ai.approveToolCall({ ..., result: { answers: [...] } })`. Once answered,
+the call is drawn in the thread as a short "question → answer" summary.
+While the tool is in the round, the chat action also appends a short rule
+to the system prompt (`ASK_USER_PROMPT_SECTION` in
+`src/core/actions/chat/ask-user-prompt.ts`) telling the model to ask
+through the tool rather than in its reply — even under a host `replace`
+prompt.
+
+A headless consumer can offer the same tool with the helpers exported
+from `./services` and `./core`, which load no React and run in Node (the
+package root exports them too, along with the widget):
+
+```ts
+import {
+  ASK_USER_TOOL_DEFINITION,
+  askUserCallProblem,
+  buildAskUserErrorResult,
+  buildAskUserResult,
+  isAskUserSkipped,
+  isAskUserTool,
+  readAskUserQuestionsFromCall,
+} from "@onlyoffice/ai-chat/services";
+
+// Send it with the round's tools…
+const actionArgs = { tools: [...myTools, ASK_USER_TOOL_DEFINITION] };
+
+// …and on `tool-call-pending` for it, ask your user and resume.
+if (event.type === "tool-call-pending") {
+  const content = Array.isArray(event.message.content) ? event.message.content : [];
+  const part = content[event.idx];
+  if (part?.type === "tool-call" && isAskUserTool(part.toolName)) {
+    const call = {
+      threadId: event.threadId,
+      messageId: event.messageId,
+      idx: event.idx,
+      actionArgs,
+    };
+    const questions = readAskUserQuestionsFromCall(part.args, part.argsText);
+    const problem = askUserCallProblem(questions);
+    if (problem || !questions) {
+      // Nothing to show: let the model correct the call.
+      const resumed = ai.approveToolCall({
+        ...call,
+        result: buildAskUserErrorResult(problem ?? "No question."),
+      });
+      // …consume `resumed` like the first stream.
+    } else {
+      const answers = await askMyUser(questions); // string[] per question, or null
+      const result = buildAskUserResult(questions, answers);
+      if (isAskUserSkipped(result)) {
+        // Closed without answering: store the result, start no round. Store
+        // it as a string, as the engine stores every result it resumes with:
+        // the stored call is replayed to the provider on later rounds.
+        const parts = [...content];
+        parts[event.idx] = { ...part, result: JSON.stringify(result) };
+        await threads.updateMessage(event.messageId, { ...event.message, content: parts });
+      } else {
+        const resumed = ai.approveToolCall({ ...call, result });
+        // …consume `resumed` like the first stream.
+      }
+    }
+  }
+}
+```
+
+A call is shown only when `askUserCallProblem` finds nothing wrong: at
+least one question, at most `ASK_USER_MAX_QUESTIONS` (4) of them, at most
+`ASK_USER_MAX_OPTIONS` (4) options each. Otherwise it is answered with an
+error result and the round resumes, so the model asks again with a call
+that fits. `buildAskUserResult(questions, null)` builds the "closed
+without answering" result. Its note tells the model not to guess and to
+wait for the user's next message. Like Claude Code's question panel, the
+widget only stores that result and does not resume, so closing the
+questions costs no model round. The user's next message continues the
+thread with the call settled.
+
+Because the tool travels as a caller-supplied tool, it works with every
+provider — natively, or through the text tool protocol for profiles with
+`canUseTool: false`. On such a profile, though, the chat action drops it
+when it is the round's only tool, so a plain chat round is not switched
+onto the text protocol for it. The engine pauses on the tool like on any
+other caller tool. The widget does not run `beforeToolCall` /
+`afterToolResult` middleware for it, since there is nothing to run, but it
+does emit `onToolCallResult` with the result. A headless consumer that
+does not render the questions just doesn't send the tool; the widget
+drops it with `disableAskUserTool`.
+The host that owns the engine can switch it off for every client with
+`AIEngineDeps.disableAskUserTool` (a boolean or a lazy function): the
+engine strips `ask_user_question` from `actionArgs.tools` before the
+round, so the model neither sees the tool nor gets the prompt rule — useful
+for a server-side engine whose clients would otherwise send it:
+
+```ts
+const ai = new AIEngine({ storage, toolsAdapter, disableAskUserTool: true });
+```
+
 ### Parallel tool calls
 
 By default every provider that has a switch is asked for one tool call

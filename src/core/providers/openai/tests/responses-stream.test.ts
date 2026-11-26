@@ -274,7 +274,7 @@ describe("processResponsesStream", () => {
     const final = lastTerminal(results);
     if (!("isEnd" in final)) throw new Error("expected terminal");
     expect(final.responseMessage.metadata?.steps).toEqual([
-      { usage: { promptTokens: 9, completionTokens: 3 } },
+      { usage: { inputTokens: 9, outputTokens: 3 } },
     ]);
   });
 

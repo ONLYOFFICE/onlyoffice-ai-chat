@@ -1,13 +1,18 @@
-import { ComposerPrimitive, useComposerRuntime } from "@assistant-ui/react";
+import { ComposerPrimitive, useAui } from "@assistant-ui/react";
 import { useEffect, useRef } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
+import {
+  AskUserQuestionPanel,
+  useIsAskingUser,
+} from "../../../components/ask-user-question";
 import { FileItem } from "../../../components/file-item";
 import { PendingFileItem } from "../../../components/file-item/PendingFileItem";
 import { useStores } from "../../../store/context";
 import { usePromptHistory } from "../../../hooks/usePromptHistory";
 import { useComposerBridge } from "../../../providers/ImperativeProvider";
 import { useWidgetConfig } from "../../../../widget-config";
+import { cn } from "../../../../shared/utils";
 import { useChatPasteAttachments } from "../useChatPasteAttachments";
 import { ComposerAction } from "./ComposerAction";
 import { ComposerInputHighlights } from "./ComposerInputHighlights";
@@ -45,12 +50,29 @@ const ComposerBody = () => {
     useWidgetConfig();
   // Typing stays open under a blocking notice; only sending is held back.
   const isSendBlocked = !!composerNotice?.blocksSending;
-  const composerRuntime = useComposerRuntime();
+  const aui = useAui();
   const composerBridge = useComposerBridge();
   const rootRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const history = usePromptHistory();
   const { onPaste } = useChatPasteAttachments();
+  // A pending clarifying question takes the composer's place. The composer
+  // stays mounted underneath, so the draft and attachments survive.
+  const isAskingUser = useIsAskingUser();
+
+  // The panel held the focus while it stood here; answered or closed, it
+  // goes, and its button with the focus on it, which leaves the focus on
+  // the page's body. It comes back to the input, unless something else has
+  // taken it meanwhile (or a touch keyboard would pop up for it).
+  const wasAskingUser = useRef(isAskingUser);
+  useEffect(() => {
+    const was = wasAskingUser.current;
+    wasAskingUser.current = isAskingUser;
+    if (!was || isAskingUser || composerDisabled || HAS_COARSE_POINTER) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    rootRef.current?.querySelector("textarea")?.focus();
+  }, [isAskingUser, composerDisabled]);
 
   // Set while the caret sits where a recall parked it rather than where the
   // user put it. It makes the *opposite* arrow a history step too: after an
@@ -70,7 +92,7 @@ const ComposerBody = () => {
     text: string,
     caret: "start" | "end"
   ) => {
-    composerRuntime.setText(text);
+    aui.composer.setText(text);
     caretParkedByHistory.current = true;
     requestAnimationFrame(() => {
       const position = caret === "start" ? 0 : textarea.value.length;
@@ -121,7 +143,7 @@ const ComposerBody = () => {
     const applyPendingDraft = () => {
       const draft = useThreadsStore.getState().takePendingDraft();
       if (draft === null) return;
-      composerRuntime.setText(draft);
+      aui.composer.setText(draft);
       resetHistory();
       caretParkedByHistory.current = false;
       // The caret goes to the end, where the request is typed next; the
@@ -136,30 +158,30 @@ const ComposerBody = () => {
     applyPendingDraft();
     return useThreadsStore.subscribe((state, prev) => {
       if (state._draftEpoch !== prev._draftEpoch) {
-        composerRuntime.setText("");
+        aui.composer.setText("");
         resetHistory();
         caretParkedByHistory.current = false;
       }
       if (state.pendingDraft !== null) applyPendingDraft();
     });
-  }, [useThreadsStore, composerRuntime, resetHistory]);
+  }, [useThreadsStore, aui, resetHistory]);
 
   useEffect(() => {
     if (!composerBridge) return;
     const bridge = composerBridge.current;
     bridge.setText = (text: string) => {
-      composerRuntime.setText(text);
+      aui.composer.setText(text);
     };
     // Same joining rule as a saved prompt (see `applyPrompt`). The caller sits
     // outside the composer (a button above it), so focus is brought back here;
     // `setText` re-renders the textarea, hence the post-paint placement.
     bridge.insertText = (text: string) => {
-      const draft = composerRuntime.getState().text;
+      const draft = aui.composer.getState().text;
       if (!draft.trim()) {
-        composerRuntime.setText(text);
+        aui.composer.setText(text);
       } else {
         const separator = draft.endsWith("\n") ? "" : "\n";
-        composerRuntime.setText(`${draft}${separator}${text}`);
+        aui.composer.setText(`${draft}${separator}${text}`);
       }
       requestAnimationFrame(() => {
         const textarea = rootRef.current?.querySelector("textarea");
@@ -172,20 +194,21 @@ const ComposerBody = () => {
       bridge.setText = null;
       bridge.insertText = null;
     };
-  }, [composerBridge, composerRuntime]);
+  }, [composerBridge, aui]);
 
   return (
     <div
       data-testid="composer"
       className="relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col gap-[var(--chat-composer-wrapper-gap,8px)] px-[var(--chat-composer-wrapper-padding-x,12px)] pb-[var(--chat-composer-wrapper-padding-bottom,4px)]"
     >
+      <AskUserQuestionPanel />
       <ComposerSkillsMenu
         inputRef={inputRef}
         onPick={(draft) => {
           // The draft with the "/query" the menu was opened with replaced;
           // the caret goes after the space, where the request - or the next
           // "/" - is typed.
-          composerRuntime.setText(draft);
+          aui.composer.setText(draft);
           history.reset();
           requestAnimationFrame(() => {
             const textarea = rootRef.current?.querySelector("textarea");
@@ -215,15 +238,17 @@ const ComposerBody = () => {
           }
           if (!currentProfile || hasPending || !hasAttachments) return;
           e.preventDefault();
-          composerRuntime.send();
+          aui.composer.send();
         }}
-        inert={composerDisabled}
+        inert={composerDisabled || isAskingUser}
         aria-disabled={composerDisabled || undefined}
-        className={`composer-root relative flex w-full flex-col gap-[6px] rounded-[4px] border px-[var(--chat-composer-padding-x,8px)] pt-[var(--chat-composer-padding-top,10px)] pb-[var(--chat-composer-padding-bottom,6px)] box-border ${
+        className={cn(
+          "composer-root relative flex w-full flex-col gap-[6px] rounded-[4px] border px-[var(--chat-composer-padding-x,8px)] pt-[var(--chat-composer-padding-top,10px)] pb-[var(--chat-composer-padding-bottom,6px)] box-border",
           composerDisabled
             ? "composer-disabled pointer-events-none cursor-not-allowed opacity-60"
-            : "cursor-text"
-        }`}
+            : "cursor-text",
+          isAskingUser && "hidden"
+        )}
       >
         {attachmentFiles.length ||
         attachmentImages.length ||

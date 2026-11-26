@@ -8,6 +8,19 @@
   font-size: 14px;
 }
 
+/* The font the widget's preflight sets on `.aui-root` comes from
+   `--default-font-family`, which Tailwind fills from its default
+   `--font-sans`. Tailwind 4.3 changed that default from the system UI font
+   to a list that puts Roboto and Noto Sans first, which changed the widget's
+   font on Linux without a word. The stack it used before is pinned here, on
+   the widget's root only (Tailwind's own variable sits on `:root`, where it
+   is shared with the host's page). `:where()` keeps a host override easy. */
+:where(.aui-root) {
+  --default-font-family:
+    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+
 /* Base typography for every widget surface. Applies to all page containers
    and to the Radix portal container (dialogs / dropdowns / tooltips), so
    components rendered separately in headless mode inherit it too. Components
@@ -69,12 +82,10 @@
   --dropdown-separator-margin-y: 4px; /* vertical margin of a separator row */
 
   /* The composer's own menus, as the boards draw them: the "+" menu's rows
-     are taller and semibold, the lists it opens (Prompts, Skill sets,
-     Knowledge bases, Data sources, Recent files) a little lower and in the
-     regular weight. They set the row tokens above on their own panels, so
-     other menus keep the defaults. */
+     are taller, the lists it opens (Prompts, Skill sets, Knowledge bases,
+     Data sources, Recent files) a little lower. They set the row tokens
+     above on their own panels, so other menus keep the defaults. */
   --composer-menu-item-height: 36px;
-  --composer-menu-item-font-weight: 600;
   --composer-submenu-item-height: 32px;
 
   /* Drill-down "back" row (only shown in `dropdownNavigation: "drilldown"`
@@ -92,6 +103,9 @@
      instead of stretching the panel to fit. */
   --dropdown-context-menu-min-width: 240px;
   --dropdown-context-menu-max-width: var(--dropdown-menu-max-width);
+  /* Fixed width of the prompt-library submenus: the composer `+` menu's
+     Prompts flyout and a user message's "Save to folder" list. */
+  --dropdown-prompts-submenu-width: 225px;
 
   /* Toggle (switch) geometry. Colors live in the theme files
      (`--toggle-button-*-color`); these tokens are the structural sizes.
@@ -349,6 +363,9 @@
   --add-model-card-tooltip-padding: 12px;
   --add-model-card-tooltip-gap: 6px;
   --add-model-card-tooltip-max-width: 221px;
+  /* Bottom padding of the add-model form in the "Connect AI Model" dialog
+     opened from the composer model picker. */
+  --add-model-dialog-padding-bottom: 24px;
 
   /* Model config form (provider / key / url / model / name fields).
      `--model-config-form-gap` is the vertical gap between fields;
@@ -428,10 +445,24 @@
      Defaults to the --fs-10 step of the type scale. */
   --chat-composer-disclaimer-font-size: var(--fs-10);
 
+  /* The clarifying-question panel shown in place of the composer:
+     `--ask-user-question-padding` is its inner padding, `-gap` the space
+     between the question header, the answer rows and the buttons (and
+     between a row's indicator and label), `-input-height` the height of
+     the "Other" answer field. Its text colour lives in the theme files
+     (`--ask-user-question-color`). */
+  --ask-user-question-padding: 16px;
+  --ask-user-question-gap: 12px;
+  --ask-user-question-input-height: 40px;
+
   /* Font size of the composer model-selector combo-box (its trigger label and
      the dropdown rows, which inherit it). Defaults to the --fs-12 step of the
      type scale, i.e. the widget's base size. */
   --chat-model-selector-font-size: var(--fs-12);
+
+  /* Gap between a combo-box value and its secondary suffix — in the composer
+     model selector, the reasoning depth shown after the model name. */
+  --combo-box-value-suffix-gap: 6px;
 
   /* Gap between the action buttons (copy, save, …) below a message. Each side
      owns its own token: the assistant's row sits inline under the reply, the

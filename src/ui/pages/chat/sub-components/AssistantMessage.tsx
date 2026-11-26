@@ -1,11 +1,11 @@
 import {
   ActionBarPrimitive,
   MessagePrimitive,
-  useAssistantState,
-  useMessage,
   type ThreadMessageLike,
+  useAuiState,
 } from "@assistant-ui/react";
 import type { ChatErrorPayload } from "../../../../core/services";
+import { getReplyVersionPosition } from "../../../../core/services/ai/reply-versions";
 import { motion } from "framer-motion";
 import {
   isValidElement,
@@ -23,10 +23,18 @@ import { Icon } from "../../../components/icon";
 import { LoadingDots } from "../../../components/loading-dots";
 import { MarkdownContent, MarkdownText } from "../../../components/markdown";
 import { ToolFallback } from "../../../components/tool-fallback";
+import { GeneratedImagePart } from "../../../components/generated-image";
+import { AskUserQuestionCall } from "../../../components/ask-user-question";
+import { ASK_USER_TOOL } from "../../../../shared/ask-user";
 import {
+  cn,
   convertMessagesToMd,
   getMessageTitleFromMd,
 } from "../../../../shared/utils";
+import {
+  HIDDEN_UNTIL_HOVER_CLASS,
+  MESSAGE_HOVER_GROUP_CLASS,
+} from "./message-actions-reveal";
 import { getMessageText, removeSpecialCharacter } from "../../../../utils";
 import logger from "../../../../shared/logger";
 import { useStores } from "../../../store/context";
@@ -151,7 +159,7 @@ const MessageError = () => {
   const providerType = useProfilesStore(
     (s) => selectCurrentChatProfile(s)?.providerType
   );
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
   const status = message.status as
     | { type?: string; reason?: string; error?: ChatErrorPayload | unknown }
     | undefined;
@@ -477,7 +485,7 @@ const RuntimeCopyButton = () => {
   const { IconButton, TooltipIconButton } = useComponents();
   const { t } = useI18n();
   const { chatMessageActionsIconSize = 24 } = useWidgetConfig();
-  const isCopied = useAssistantState(({ message }) => message.isCopied);
+  const isCopied = useAuiState((s) => s.message.isCopied);
 
   return (
     <ActionBarPrimitive.Copy asChild>
@@ -524,7 +532,7 @@ const getAttachmentTitle = (message?: ThreadMessageLike): string => {
     if (!part || typeof part !== "object" || !("type" in part)) continue;
     if (part.type !== "file" || !("mimeType" in part)) continue;
 
-    let raw = "";
+    let raw: unknown;
     try {
       const meta = JSON.parse(part.mimeType);
       raw = typeof meta.title === "string" ? meta.title : (meta.path ?? "");
@@ -551,6 +559,81 @@ const getAttachmentTitle = (message?: ThreadMessageLike): string => {
   return "";
 };
 
+/**
+ * Where the shown version of a reply sits, when the picker may step
+ * through them: only on the thread's last message — the turns after an
+ * older reply answered the version it shows, and the linear thread has
+ * nowhere to move them.
+ */
+const getPickableVersionPosition = (
+  message: Parameters<typeof getReplyVersionPosition>[0] & { isLast?: boolean }
+) => (message.isLast ? getReplyVersionPosition(message) : null);
+
+/**
+ * `‹ 2/3 ›` — steps through the versions Regenerate kept of this reply.
+ * Renders nothing for a reply with a single version or one that is not
+ * the thread's last message. The arrows point the reading direction, so
+ * they swap sides with it in RTL.
+ */
+const ReplyVersionPicker = () => {
+  const { IconButton, TooltipIconButton } = useComponents();
+  const { t, isRTL } = useI18n();
+  const { useMessageStore } = useStores();
+  const selectVersion = useMessageStore((s) => s.selectReplyVersion);
+  // A round still writing the list, Stop pressed or not, would overwrite
+  // the switch (see `selectReplyVersion`), so the arrows wait for it.
+  const isBusy = useMessageStore(
+    (s) => s.isStreamRunning || (s._openRounds ?? 0) > 0
+  );
+  const message = useAuiState((s) => s.message);
+  const position = getPickableVersionPosition(message);
+
+  if (!position || !message.id) return null;
+  const { index, total } = position;
+  const messageId = message.id;
+
+  return (
+    <div data-testid="assistant-message-versions" className="flex items-center">
+      <TooltipIconButton tooltip={t("PreviousResponse")}>
+        <IconButton
+          iconName="arrow.right"
+          size={24}
+          width={12}
+          height={12}
+          isStroke
+          color="var(--icon-gray-secondary)"
+          className={isRTL ? undefined : "rotate-180"}
+          aria-label={t("PreviousResponse")}
+          disabled={isBusy || index === 0}
+          onClick={() => void selectVersion(messageId, index - 1)}
+          data-testid="assistant-message-version-prev"
+        />
+      </TooltipIconButton>
+      <span
+        data-testid="assistant-message-version-label"
+        className="min-w-[28px] text-center text-fs-12 tabular-nums text-[var(--text-tertiary)]"
+      >
+        {index + 1}/{total}
+      </span>
+      <TooltipIconButton tooltip={t("NextResponse")}>
+        <IconButton
+          iconName="arrow.right"
+          size={24}
+          width={12}
+          height={12}
+          isStroke
+          color="var(--icon-gray-secondary)"
+          className={isRTL ? "rotate-180" : undefined}
+          aria-label={t("NextResponse")}
+          disabled={isBusy || index === total - 1}
+          onClick={() => void selectVersion(messageId, index + 1)}
+          data-testid="assistant-message-version-next"
+        />
+      </TooltipIconButton>
+    </div>
+  );
+};
+
 const AssistantActionBar = () => {
   const { IconButton, TooltipIconButton } = useComponents();
   const { t } = useI18n();
@@ -560,9 +643,22 @@ const AssistantActionBar = () => {
   const { assistantActions, chatMessageActionsIconSize = 24 } =
     useWidgetConfig();
 
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
 
-  if (message.status?.type === "incomplete" && message.status?.error) return;
+  if (message.status?.type === "incomplete" && message.status?.error) {
+    // An errored regeneration still carries the versions it replaced —
+    // without the picker they would be out of reach until a Retry works.
+    if (!getPickableVersionPosition(message)) return null;
+    return (
+      <ActionBarPrimitive.Root
+        hidden={isStreamRunning}
+        data-testid="assistant-message-actions"
+        className="col-span-2 col-start-2 row-start-2 mt-[4px] flex h-fit items-center self-start gap-[var(--chat-assistant-message-actions-gap,2px)]"
+      >
+        <ReplyVersionPicker />
+      </ActionBarPrimitive.Root>
+    );
+  }
 
   // A tool call without a `result` hasn't resolved yet — typically the
   // round is paused on the approval dialog. The stream has already ended
@@ -608,8 +704,14 @@ const AssistantActionBar = () => {
     <ActionBarPrimitive.Root
       hidden={isStreamRunning || hasUnresolvedToolCall}
       data-testid="assistant-message-actions"
-      className="col-span-2 col-start-2 row-start-2 mt-[4px] flex h-fit items-center self-start gap-[var(--chat-assistant-message-actions-gap,2px)]"
+      // The latest reply keeps its actions on screen; earlier ones show them
+      // on hover only, so a long thread isn't a column of icon rows.
+      className={cn(
+        "col-span-2 col-start-2 row-start-2 mt-[4px] flex h-fit items-center self-start gap-[var(--chat-assistant-message-actions-gap,2px)]",
+        !message.isLast && HIDDEN_UNTIL_HOVER_CLASS
+      )}
     >
+      <ReplyVersionPicker />
       {platform.copyToClipboard ? (
         <PlatformCopyButton text={getMessageText(message)} />
       ) : (
@@ -699,7 +801,7 @@ function hasRenderableContent(content: unknown): boolean {
 }
 
 export const AssistantMessage = memo(() => {
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
   const status = message.status as
     | { type?: string; reason?: string }
     | undefined;
@@ -723,7 +825,10 @@ export const AssistantMessage = memo(() => {
   return (
     <MessagePrimitive.Root asChild>
       <motion.div
-        className="relative mx-auto grid w-full max-w-[var(--thread-max-width)] grid-cols-[auto_auto_1fr] grid-rows-[auto_auto] content-start px-[var(--thread-padding-x)] py-[8px]"
+        className={cn(
+          MESSAGE_HOVER_GROUP_CLASS,
+          "relative mx-auto grid w-full max-w-[var(--thread-max-width)] grid-cols-[auto_auto_1fr] grid-rows-[auto_auto] content-start px-[var(--thread-padding-x)] py-[8px]"
+        )}
         initial={{ y: 5, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         data-role="assistant"
@@ -736,13 +841,17 @@ export const AssistantMessage = memo(() => {
         >
           <MessagePrimitive.Content
             components={{
-              tools: { Fallback: ToolFallback },
+              tools: {
+                by_name: { [ASK_USER_TOOL]: AskUserQuestionCall },
+                Fallback: ToolFallback,
+              },
               Reasoning: ThinkingMarkdownText,
               // Normal streaming text uses the block-memoized markdown
               // primitive (same one the static user message uses) so only the
               // changed block re-parses per token — not the whole document.
               // Reasoning keeps the custom collapsible renderer above.
               Text: MarkdownText,
+              Image: GeneratedImagePart,
             }}
           />
           <MessageError />

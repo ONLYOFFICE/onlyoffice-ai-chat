@@ -39,6 +39,19 @@ describe("translation files", () => {
     expect(keys).toEqual(enKeys);
   });
 
+  // `JSON.parse` keeps the last of two equal keys without a word, so a key
+  // that two branches each add merges cleanly and slips past the checks
+  // above. The files are flat (every value a string, per the test below),
+  // so each key opens its own line.
+  it.each(localeFiles)("%s declares every key once", (file) => {
+    const source = readFileSync(join(TRANSLATIONS_DIR, file), "utf-8");
+    const keys = [...source.matchAll(/^\s*"((?:[^"\\]|\\.)*)"\s*:/gm)].map(
+      (m) => m[1]
+    );
+    const duplicates = keys.filter((key, i) => keys.indexOf(key) !== i);
+    expect(duplicates).toEqual([]);
+  });
+
   it.each(localeFiles)("%s has a non-empty string for every key", (file) => {
     const locale = readLocale(file);
     for (const [key, value] of Object.entries(locale)) {

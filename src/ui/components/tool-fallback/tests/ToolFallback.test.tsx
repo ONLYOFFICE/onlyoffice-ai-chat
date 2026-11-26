@@ -71,6 +71,27 @@ vi.mock("../../icon-button", () => ({
   ),
 }));
 
+// The picture's own behaviour (viewer, download) is covered by its tests;
+// here only which pictures render, and with which height cap, matters.
+vi.mock("../../generated-image", () => ({
+  GeneratedImage: ({
+    src,
+    alt,
+    maxHeightVar,
+  }: {
+    src: string;
+    alt?: string;
+    maxHeightVar?: string;
+  }) => (
+    <img
+      data-testid="tool-call-generated-image"
+      src={src}
+      alt={alt}
+      data-max-height-var={maxHeightVar}
+    />
+  ),
+}));
+
 vi.mock("../../loader", () => ({
   Loader: ({ size }: { size: number }) => (
     <div data-testid="loader" data-size={size}>
@@ -98,6 +119,7 @@ const defaultProps = {
   args: { query: "hello" },
   addResult: vi.fn(),
   resume: vi.fn(),
+  respondToApproval: vi.fn(),
 };
 
 describe("ToolFallback", () => {
@@ -392,7 +414,44 @@ describe("ToolFallback", () => {
       .getByText(/web_crawling/)
       .closest("[class*='cursor-pointer']")!;
     fireEvent.click(clickable);
-    expect(windowOpen).toHaveBeenCalledWith("https://example.com", "_blank");
+    expect(windowOpen).toHaveBeenCalledWith(
+      "https://example.com/",
+      "_blank",
+      "noopener,noreferrer"
+    );
+    windowOpen.mockRestore();
+  });
+
+  it("does not open a non-http(s) web_crawling URL", () => {
+    const windowOpen = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(
+      <ToolFallback
+        {...defaultProps}
+        toolName="custom_web_crawling"
+        argsText='{"urls":["javascript:alert(document.domain)"]}'
+        result="done"
+      />
+    );
+    expect(screen.queryByTestId("icon-btn-external")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("tool-call-header"));
+    expect(windowOpen).not.toHaveBeenCalled();
+    // Falls back to an ordinary card, so the suspicious arguments can be read.
+    expect(screen.getByTestId("tool-call-body")).toBeInTheDocument();
+    windowOpen.mockRestore();
+  });
+
+  it("does not open anything while web_crawling args are streaming", () => {
+    const windowOpen = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(
+      <ToolFallback
+        {...defaultProps}
+        toolName="custom_web_crawling"
+        argsText='{"urls":["https://exa'
+        result={undefined}
+      />
+    );
+    fireEvent.click(screen.getByTestId("tool-call-header"));
+    expect(windowOpen).not.toHaveBeenCalled();
     windowOpen.mockRestore();
   });
 
@@ -451,7 +510,32 @@ describe("ToolFallback", () => {
 
     // Click a result to open URL
     fireEvent.click(screen.getByText("Result One"));
-    expect(windowOpen).toHaveBeenCalledWith("https://result1.com", "_blank");
+    expect(windowOpen).toHaveBeenCalledWith(
+      "https://result1.com/",
+      "_blank",
+      "noopener,noreferrer"
+    );
+    windowOpen.mockRestore();
+  });
+
+  it("does not open a web search result with a non-http(s) URL", () => {
+    const windowOpen = vi.spyOn(window, "open").mockImplementation(() => null);
+    const searchResult = JSON.stringify({
+      data: [{ id: "r1", title: "Evil", url: "javascript:alert(1)" }],
+    });
+    render(
+      <ToolFallback
+        {...defaultProps}
+        toolName="custom_web_search"
+        argsText='{"query":"test"}'
+        result={searchResult}
+      />
+    );
+    fireEvent.click(
+      screen.getByText("test").closest("[class*='cursor-pointer']")!
+    );
+    fireEvent.click(screen.getByText("Evil"));
+    expect(windowOpen).not.toHaveBeenCalled();
     windowOpen.mockRestore();
   });
 
@@ -706,9 +790,10 @@ describe("ToolFallback", () => {
         />
       );
       expect(
-        (screen.getByTestId("tool-call-generated-image") as HTMLImageElement)
-          .style.maxHeight
-      ).toBe("var(--chat-message-tool-call-image-max-height)");
+        screen
+          .getByTestId("tool-call-generated-image")
+          .getAttribute("data-max-height-var")
+      ).toBe("--chat-message-tool-call-image-max-height");
       unmount();
 
       render(
@@ -720,9 +805,10 @@ describe("ToolFallback", () => {
         />
       );
       expect(
-        (screen.getByTestId("tool-call-generated-image") as HTMLImageElement)
-          .style.maxHeight
-      ).toBe("");
+        screen
+          .getByTestId("tool-call-generated-image")
+          .getAttribute("data-max-height-var")
+      ).toBeNull();
     });
 
     it("shows at most 5 pictures and leaves the rest unfetched", async () => {

@@ -49,9 +49,13 @@ vi.mock("../../../../hooks/useDirection", () => ({
 
 let mockDraft = "";
 vi.mock("@assistant-ui/react", () => ({
-  useComposerRuntime: () => ({
-    setText: mockSetText,
-    getState: () => ({ text: mockDraft }),
+  useAui: (
+    (aui) => () =>
+      aui
+  )({
+    get composer() {
+      return { setText: mockSetText, getState: () => ({ text: mockDraft }) };
+    },
   }),
 }));
 
@@ -252,6 +256,7 @@ import { WidgetConfigProvider } from "../../../../widget-config";
 // does it, so the rows and the dialogs can be driven directly.
 let mockLoading = false;
 let mockPromptsRow: {
+  id?: string;
   text: string;
   icon?: unknown;
   "data-testid"?: string;
@@ -301,8 +306,9 @@ describe("usePromptsMenu", () => {
   const isMenuOpen = () =>
     screen.getByTestId("dropdown-menu").getAttribute("data-open") === "true";
 
-  it("returns null when no prompts and no folders", () => {
+  it("offers no row when there are no prompts and no folders", () => {
     const { container } = render(<ComposerActionPrompts />);
+    expect(mockPromptsRow).toBeNull();
     expect(container.innerHTML).toBe("");
   });
 
@@ -326,6 +332,8 @@ describe("usePromptsMenu", () => {
     expect(mockPromptsRow?.text).toBe("Prompts");
     expect(mockPromptsRow?.icon).toBe("btn-prompt");
     expect(mockPromptsRow?.["data-testid"]).toBe("attachment-menu-prompts");
+    // Drill-down addresses the row by id, so it must not fall back to index.
+    expect(mockPromptsRow?.id).toBe("prompts");
   });
 
   it("is a disabled row with no submenu while the prompts are being read", () => {

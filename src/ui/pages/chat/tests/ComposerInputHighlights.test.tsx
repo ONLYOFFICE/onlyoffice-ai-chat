@@ -7,8 +7,8 @@ let mockRoomSkills: { id: string; name: string }[] = [];
 let mockDisabled: string[] = [];
 
 vi.mock("@assistant-ui/react", () => ({
-  useComposer: (selector: (s: { text: string }) => unknown) =>
-    selector({ text: mockText }),
+  useAuiState: (selector: (s: { composer: { text: string } }) => unknown) =>
+    selector({ composer: { text: mockText } }),
 }));
 
 vi.mock("../../../store/context", () => ({

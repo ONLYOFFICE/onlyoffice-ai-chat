@@ -181,6 +181,96 @@ The same structured code reaches the `onStreamError` callback as
 `error.code`, for hosts that only need to react (telemetry, a toast)
 rather than change the box.
 
+### Showing chat pictures in the host's window (`onOpenImage`)
+
+A click on a picture in the chat — an attached image, a generated image, a
+tool's picture — opens it in the built-in viewer. That viewer covers the
+viewport, or only the widget's portal container when `isDialogFullscreen`
+is set, so an embedded widget never paints over its host page. A host
+whose widget sits in a pane too small for that sets `onOpenImage` and
+gets the picture instead, to show in a viewer of its own:
+
+| `ImageViewerRequest` field | Meaning |
+| --- | --- |
+| `src` | Image URL or `data:` URL. |
+| `title?` | File name when the chat knows one, such as the attachment's. |
+| `onDownload?` | The download the built-in toolbar runs: through `PlatformFileOperations.saveImage`, else a browser download, under the file name (see [adapters.md](../adapters.md)). The host's download button should call it rather than save the picture itself. |
+
+```tsx
+<AIChatWidget
+  onOpenImage={(image) =>
+    hostMediaViewer.open({
+      src: image.src,
+      title: image.title,
+      onDownload: image.onDownload,
+    })
+  }
+/>
+```
+
+#### The widget's own viewer in a window of the host's
+
+The viewer the host opens can be the widget's own: `ImageViewer` is
+exported for a host that opens a separate window spanning its whole page
+(a full-window modal, a popup) and renders the widget's providers there.
+This is how the desktop plugin shows chat pictures over the whole start
+page while the chat sits in a narrow panel.
+
+| `ImageViewerProps` field | Meaning |
+| --- | --- |
+| `src`, `title?`, `onDownload?` | The `ImageViewerRequest` as `onOpenImage` received it. Without `onDownload` the toolbar has no download button. |
+| `open` | Whether the viewer is shown. |
+| `onOpenChange` | Called with `false` on the close button, Escape or a backdrop click; close the window there. |
+| `contained?` | Cover only the portal container instead of the viewport. Leave it off here: the container in such a window holds no in-flow content, so a contained viewer has no height. The chat's own viewer sets it from `isDialogFullscreen`; the exported one never reads the widget config. |
+
+Providers the window has to render around it, outermost first:
+
+- `PlatformProvider` — required: `I18nProvider` and `ThemeProvider` both
+  read it and throw without it. The window has no host operations to
+  offer, so an adapter with only the environment will do:
+  `{ env, process: null, hostTools: null, clouds: null }`. `env.theme`
+  and `env.devicePixelRatio` pick the theme and the raster icon scale,
+  `env.onEnvironmentChange` keeps them in step.
+- `I18nProvider` and `ThemeProvider` — required, the viewer throws
+  without them. It portals into `ThemeProvider`'s container.
+  `StoresProvider` is not needed: outside one, `ThemeProvider` keeps a
+  theme store of its own, seeded from the platform.
+- `ImagesProvider` with the widget's `iconFormat` / `overrides` — without
+  it the close button and toolbar silently fall back to the bundled SVG
+  glyphs.
+
+```tsx
+// In the host's full-window page:
+const platform: PlatformAdapter = {
+  env: { theme, systemTheme, locale, devicePixelRatio: window.devicePixelRatio },
+  process: null,
+  hostTools: null,
+  clouds: null,
+};
+
+<PlatformProvider platform={platform}>
+  <I18nProvider locale={locale}>
+    <ThemeProvider>
+      <ImagesProvider iconFormat="png" overrides={iconOverrides}>
+        <ImageViewer
+          src={params.src}
+          title={params.title}
+          open
+          onOpenChange={(open) => {
+            if (!open) closeWindow();
+          }}
+          onDownload={params.canDownload ? requestDownload : undefined}
+        />
+      </ImagesProvider>
+    </ThemeProvider>
+  </I18nProvider>
+</PlatformProvider>
+```
+
+`onDownload` is a function and does not cross a window boundary: pass a
+flag to the window and have it ask the opener, which still holds the
+`ImageViewerRequest`, to run the download.
+
 ## What is exported, and from where
 
 The public surface lives in [`src/index.ts`](../../src/index.ts).

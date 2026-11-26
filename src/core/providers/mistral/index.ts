@@ -1,5 +1,5 @@
 import type { Mistral } from "@mistralai/mistralai";
-import type { Messages } from "@mistralai/mistralai/models/components";
+import type { ChatCompletionRequestMessage } from "@mistralai/mistralai/models/components";
 import { isAbortError } from "../../../shared/abort";
 import type { TErrorData } from "../../../shared/error-data";
 import logger from "../../../shared/logger";
@@ -49,7 +49,7 @@ class MistralProvider extends AbstractBaseProvider {
         messages: [
           { role: "system", content: systemPrompt },
           ...convertMessages(messages),
-        ] as Messages[],
+        ] as ChatCompletionRequestMessage[],
         tools: convertedTools.length > 0 ? convertedTools : undefined,
         // One call per turn unless the engine asked for parallel calls.
         // Only valid when tools are present.
@@ -79,7 +79,7 @@ class MistralProvider extends AbstractBaseProvider {
       messages: [
         { role: "system", content: systemPrompt },
         ...convertMessages(messages),
-      ] as Messages[],
+      ] as ChatCompletionRequestMessage[],
     });
     const content = response.choices?.[0]?.message?.content;
     return typeof content === "string" ? content : "";

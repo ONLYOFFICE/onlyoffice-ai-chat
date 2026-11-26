@@ -377,8 +377,13 @@ export const EMPTY_TOOL_RESULT = "(empty result)";
  * An empty answer (`""`, `undefined`) becomes {@link EMPTY_TOOL_RESULT}: an
  * empty result reads as "pending" (see `isToolCallSettled`), and a parallel
  * resume would surface and run the same call again without end.
+ *
+ * {@link resumeChat} applies it to every result it stores. A caller that
+ * writes a result onto the message itself, without resuming (the widget
+ * after Stop, or on questions closed without an answer), applies it too, so
+ * the stored call looks the same whichever path settled it.
  */
-function normalizeToolResult(result: unknown): string {
+export function normalizeToolResult(result: unknown): string {
   if (typeof result === "string") return result || EMPTY_TOOL_RESULT;
   try {
     // `JSON.stringify` returns `undefined` for `undefined` and functions.

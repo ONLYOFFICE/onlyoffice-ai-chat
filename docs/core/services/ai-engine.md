@@ -75,6 +75,22 @@ type AIEngineDeps = {
    * Off unless `enabled` is true. Static or lazy.
    */
   compaction?: CompactionOptions | (() => CompactionOptions);
+
+  /**
+   * Let the model call several tools in one turn — see "Parallel tool
+   * calls" in the headless guide. Static or lazy; off by default.
+   */
+  parallelToolCalls?: boolean | (() => boolean);
+
+  /**
+   * Switch the built-in `ask_user_question` tool off for every client:
+   * the engine drops it from `actionArgs.tools` on every path (streamed,
+   * one-shot `send`, `sendCustom`, regenerate, tool-call resume), so the
+   * model is neither offered it nor told about it. Only the built-in
+   * definition goes; an MCP server's own tool of the same name, which
+   * carries a `serverType`, stays. Static or lazy; off by default.
+   */
+  disableAskUserTool?: boolean | (() => boolean);
 };
 
 type CompactionOptions = {
@@ -353,9 +369,47 @@ type RegenerateStreamInput = {
 Re-rolls the latest assistant reply in an existing thread. Reads
 the persisted history via `storage.messages.readByThread`, finds
 the last `user` message, deletes every trailing message
-(`storage.messages.delete` per id — covers tool-call hops + the
-old assistant reply), and streams a fresh reply through the same
+(`storage.messages.delete` per id — covers later turns and extra
+hops), and streams a fresh reply through the same
 `processStream` + `runChatStream` pipeline as `sendWithStream`.
+
+### Reply versions
+
+The replaced reply is not thrown away. The new reply carries it — and
+any versions it carried itself — in `metadata.custom.replyVersions`
+(`{ index, others }`, see
+[`reply-versions.ts`](../../../src/core/services/ai/reply-versions.ts)):
+the message's own content is always the version shown and sent as
+history, `others` holds the rest oldest first with a gap at `index`.
+The UI draws them as `‹ 1/2 ›` under the reply while it is the thread's
+last message; switching rewrites the message through
+`threads.updateMessage`, so the next round answers the chosen version.
+A headless host reads and switches versions with `getReplyVersions`,
+`getReplyVersionPosition` and `selectReplyVersion`, exported from
+`./services`.
+
+- An errored reply, an empty one, and one paused on an unresolved tool
+  call are dropped rather than kept — every version is checked, so an
+  errored regeneration the user switched away from goes on the next
+  Regenerate as well.
+- The old reply's row stays until the new reply's message exists (the
+  first event carrying its id). The attachments the kept versions
+  reference (generated images) move to the new message
+  (`attachments.updateManyByIds`) and the row is deleted; a dropped
+  version's attachments go with the row. The hand-off runs beside the
+  stream, and a failed delete is logged rather than ending the round.
+- A round that stores nothing leaves the old reply in place. One stopped
+  before its first token stores the provider's empty `cancelled` shell:
+  the engine deletes that shell and does not yield its
+  `message-incomplete`, so the thread keeps the old reply.
+- Only the turn's single reply is versioned. A turn stored as several
+  rows (tool hops as separate messages, as older threads keep them) is
+  re-rolled without versions, and regenerating an older turn still
+  deletes the turns after it.
+- `message-delta` events carry the message without
+  `replyVersions` — every chunk would otherwise resend them. Storage
+  writes, `message-start` and the terminal events keep them; the UI
+  carries them over onto the deltas it shows.
 
 Skips the title-generation / placeholder-thread branch of
 `sendWithStream` — `regenerateStream` only operates on a thread
@@ -723,6 +777,7 @@ when reading or extending the engine.
 | [`tool-call.ts`](../../../src/core/services/ai/tool-call.ts)                    | `ToolCallPart`, `readToolCall`, `readToolCallArgs`, `replaceContentPart`, `patchToolCallArgs`, `patchToolCallResult`, `resumeChat` | Tool-call message-part helpers + `resumeChat` (persists result, resumes a fresh `processStream` merged into the same assistant bubble). |
 | [`tools.ts`](../../../src/core/services/ai/tools.ts)                            | `ToolContext`, `buildToolContext`, `executeAdapterTool`, `resolveToolSource`, `mergeToolsByName` | Tool-list aggregation and adapter-tool dispatch. Used by `sendWithStream` / `approveToolCall` / `denyToolCall`. |
 | [`compaction.ts`](../../../src/core/services/ai/compaction.ts)                  | `DEFAULT_COMPACTION`, `resolveCompactionOptions`, `resolveContextWindow`, `compactThread` | The compaction decision of one round: resolve the options and the window, run `compactHistory`, persist the summary, build the `context-compacted` event. |
+| [`reply-versions.ts`](../../../src/core/services/ai/reply-versions.ts)          | `getReplyVersions`, `getReplyVersionPosition`, `selectReplyVersion`, `findReplacedReply`, `versionsForRegenerate`, `stampReplyVersions` | The versions Regenerate keeps of a reply (`metadata.custom.replyVersions`): which row is replaced, what is kept, how a version is switched, and the delta-transport strip / carry helpers. |
 | [`sources/image-generation.ts`](../../../src/core/services/ai/sources/image-generation.ts) | `getImageGenerationTools`, `callImageGenerationTool`, `IMAGE_GENERATION_TYPE` | Built-in image-generation source — `getTools` gated by an explicit `ActionType.ImageGeneration` assignment; `callTool` resolves the profile + provider at call time. |
 | [`actions.ts`](../../../src/core/services/ai/actions.ts)                        | `runSync`, `drainToFinal`, `SYNC_ACTIONS` | Sync-action registry keyed by `ActionType`; helper that drains a stream to its terminal message. |
 | [`custom.ts`](../../../src/core/services/ai/custom.ts)                          | `runCustomStream`, `runCustomOnce`     | Build `CustomArgs` against the `Default` profile (resolved via `AssignmentsEngine`) and dispatch `custom` / `customSync`. |

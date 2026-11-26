@@ -41,6 +41,97 @@ describe("createRouterStore", () => {
       const store = createRouterStore();
       store.getState().goToSettings();
       expect(store.getState().currentPage).toBe("settings");
+      expect(store.getState().requestedSettingsTab).toBeNull();
+    });
+
+    it("requests the given settings tab", () => {
+      const store = createRouterStore();
+      store.getState().goToSettings("web-search");
+      expect(store.getState().currentPage).toBe("settings");
+      expect(store.getState().requestedSettingsTab).toBe("web-search");
+    });
+
+    it("drops a stale tab request when called without a tab", () => {
+      const store = createRouterStore();
+      store.getState().requestSettingsTab("web-search");
+      store.getState().goToSettings();
+      expect(store.getState().requestedSettingsTab).toBeNull();
+    });
+  });
+
+  it.each([
+    [
+      "setCurrentPage",
+      (s: ReturnType<typeof createRouterStore>) =>
+        s.getState().setCurrentPage("settings"),
+    ],
+    [
+      "goToChat",
+      (s: ReturnType<typeof createRouterStore>) => s.getState().goToChat(),
+    ],
+    [
+      "goToInitialSetup",
+      (s: ReturnType<typeof createRouterStore>) =>
+        s.getState().goToInitialSetup(),
+    ],
+  ])("%s drops a stale tab request", (_name, navigate) => {
+    const store = createRouterStore();
+    store.getState().requestSettingsTab("web-search");
+    navigate(store);
+    expect(store.getState().requestedSettingsTab).toBeNull();
+  });
+
+  describe("requestSettingsTabFor", () => {
+    it("keeps the tab for the settings navigation made inside the open", () => {
+      // A host's onSettingsClick doing what the default click does.
+      const store = createRouterStore();
+      store
+        .getState()
+        .requestSettingsTabFor("web-search", () =>
+          store.getState().setCurrentPage("settings")
+        );
+      expect(store.getState().currentPage).toBe("settings");
+      expect(store.getState().requestedSettingsTab).toBe("web-search");
+    });
+
+    it("leaves the request for a later consumer, but not for a later settings open", () => {
+      // The host opened a panel of its own and never navigated.
+      const store = createRouterStore();
+      store.getState().requestSettingsTabFor("web-search", () => undefined);
+      expect(store.getState().requestedSettingsTab).toBe("web-search");
+      store.getState().setCurrentPage("settings");
+      expect(store.getState().requestedSettingsTab).toBeNull();
+    });
+
+    it("drops the request on any other page the open goes to", () => {
+      const store = createRouterStore();
+      store
+        .getState()
+        .requestSettingsTabFor("web-search", () =>
+          store.getState().setCurrentPage("history")
+        );
+      expect(store.getState().requestedSettingsTab).toBeNull();
+    });
+
+    it("ends the hold when the open throws", () => {
+      const store = createRouterStore();
+      expect(() =>
+        store.getState().requestSettingsTabFor("web-search", () => {
+          throw new Error("host failed");
+        })
+      ).toThrow("host failed");
+      store.getState().setCurrentPage("settings");
+      expect(store.getState().requestedSettingsTab).toBeNull();
+    });
+  });
+
+  describe("requestSettingsTab", () => {
+    it("sets and clears the requested tab", () => {
+      const store = createRouterStore();
+      store.getState().requestSettingsTab("mcp-servers");
+      expect(store.getState().requestedSettingsTab).toBe("mcp-servers");
+      store.getState().requestSettingsTab(null);
+      expect(store.getState().requestedSettingsTab).toBeNull();
     });
   });
 

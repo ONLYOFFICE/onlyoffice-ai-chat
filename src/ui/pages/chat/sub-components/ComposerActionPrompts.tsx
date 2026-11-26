@@ -1,4 +1,4 @@
-import { useComposerRuntime } from "@assistant-ui/react";
+import { useAui } from "@assistant-ui/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
@@ -311,7 +311,7 @@ const usePromptsMenu = (
   const renameFolder = usePromptsStore((s) => s.renameFolder);
   const removeFolder = usePromptsStore((s) => s.removeFolder);
   const removePrompt = usePromptsStore((s) => s.removePrompt);
-  const composerRuntime = useComposerRuntime();
+  const aui = useAui();
   // Every leaf action closes the "+" menu explicitly: selecting a row inside
   // a flyout only dismisses that inner root, and a dialog opened on top of
   // the still-open modal menu would be blocked by its stacked layers.
@@ -332,16 +332,16 @@ const usePromptsMenu = (
   // prompt starts on its own line unless the draft already ends with one.
   const applyPrompt = useCallback(
     (text: string) => {
-      const draft = composerRuntime.getState().text;
+      const draft = aui.composer.getState().text;
       if (!draft.trim()) {
-        composerRuntime.setText(text);
+        aui.composer.setText(text);
       } else {
         const separator = draft.endsWith("\n") ? "" : "\n";
-        composerRuntime.setText(`${draft}${separator}${text}`);
+        aui.composer.setText(`${draft}${separator}${text}`);
       }
       closeMenu();
     },
-    [composerRuntime, closeMenu]
+    [aui, closeMenu]
   );
 
   // Host-configured suggestions mirrored into the dropdown as a virtual
@@ -640,7 +640,13 @@ const usePromptsMenu = (
       onClick: () => undefined,
     };
     if (loading) return { ...row, disabled: true };
-    return items.length === 0 ? null : { ...row, subMenu: items };
+    return items.length === 0
+      ? null
+      : {
+          ...row,
+          subMenu: items,
+          subMenuClassName: "w-[var(--dropdown-prompts-submenu-width)]",
+        };
   }, [items, loading, t]);
 
   const dialogs = (
