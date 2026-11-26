@@ -60,6 +60,7 @@ export type IconName =
   | "search"
   | "send"
   | "show-chat"
+  | "skill"
   | "source-context"
   | "source-data"
   | "source-knowledge"
