@@ -554,8 +554,11 @@ const SkillListBody = ({
                               }
                               onClick={() => pick(skill)}
                             >
+                              {/* A skill's own icon, the scroll the host
+                                  draws a skill with; "source-skills" stays
+                                  the icon of the Skill sets entry. */}
                               <Icon
-                                name="source-skills"
+                                name="skill"
                                 size={16}
                                 color="var(--icon-gray-secondary)"
                                 className="shrink-0"
