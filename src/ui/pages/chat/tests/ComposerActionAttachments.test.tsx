@@ -354,6 +354,17 @@ describe("ComposerActionAttachment", () => {
       expect(texts()).toEqual(["SkillSets", "|", "SetUpWebSearch"]);
     });
 
+    it("ends on its last row, not a separator, when web search is hidden", () => {
+      mockHideSettingsButton = true;
+      mockSourceMenus = {
+        skills: { id: "skills", text: "SkillSets" },
+        knowledge: null,
+        dataSources: { id: "data-sources", text: "DataSources" },
+      };
+      render(<ComposerActionAttachment />);
+      expect(texts()).toEqual(["SkillSets", "|", "DataSources"]);
+    });
+
     it("renders the prompt dialogs next to the menu", () => {
       render(<ComposerActionAttachment />);
       expect(screen.getByTestId("prompts-dialogs")).toBeInTheDocument();
