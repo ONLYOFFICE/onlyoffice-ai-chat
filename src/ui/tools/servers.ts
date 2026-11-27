@@ -1,6 +1,7 @@
 import type { ChatEventBus } from "../providers/EventsProvider";
 import type { PlatformAdapter } from "../providers/PlatformProvider/types";
 import type { TMCPItem } from "../../types";
+import logger from "../../shared/logger";
 import { stripToolIntent } from "../../shared/tool-intent";
 import { CustomServers } from "./sources/CustomServers";
 import { HostToolSource } from "./sources/HostToolSource";
@@ -47,6 +48,15 @@ class Servers {
     return this.customServers.getInstructions();
   };
 
+  /**
+   * Run a host or MCP tool and return its result as the string the model
+   * gets back. Never throws: a failure — an MCP call that timed out, a
+   * JSON-RPC error, a server that exited or is not running — comes back
+   * as a stringified `{ error }` payload, the same shape host tools and
+   * the engine's "not available" answer use. The caller resumes the turn
+   * with it, so the model sees the failure and can retry or tell the
+   * user, instead of the round ending silently with a result-less call.
+   */
   callTools = async (
     type: string,
     name: string,
@@ -57,7 +67,13 @@ class Servers {
     if (this.hostToolSource.getGroupIds().includes(type)) {
       return this.hostToolSource.callTool(name, cleanArgs);
     }
-    return await this.customServers.callToolFromMCP(type, name, cleanArgs);
+    try {
+      return await this.customServers.callToolFromMCP(type, name, cleanArgs);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.warn("[mcp] tool call failed", { type, name, error: message });
+      return JSON.stringify({ error: message });
+    }
   };
 
   /**
