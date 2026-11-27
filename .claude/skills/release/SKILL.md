@@ -10,29 +10,40 @@ description: Cut a version of this library — version bump, CHANGELOG entry in 
 `CHANGELOG.md` is newest-first with no dates and no links:
 
 ```markdown
-## 0.5.52
+## 1.0.3
+
+### Added
+
+- What a host or user can now do, and the option or prop that does it.
 
 ### Changed
 
-- One sentence on what changed, then the reason it changed.
+- **A change a host has to act on, stated in bold first.** Then the reason.
 
 ### Fixed
 
 - What was broken and what it does now.
 ```
 
-Observed section vocabulary, by frequency: **`### Changed`** (47),
-**`### Fixed`** (45), **`### Added`** (24), and rarely `### Removed` /
-`### Breaking`. Use those four; don't invent new headings.
+Sections, in this order: `### Added`, `### Changed`, `### Fixed`, plus
+`### Removed` when something leaves the public surface. Don't invent new
+headings. The `## 1.0.0` entry, grouped by area (`### Providers`,
+`### Chat`, …), is a one-off summary of the first stable release — not a
+pattern for later versions.
 
 House style for entries:
 
 - **Written in English, always** — regardless of the language of the
   conversation that produced the change.
-- Short bullets that explain the *why*, not just the *what*. The 0.5.52
-  entry is the model: it says capability icons are now OpenRouter-only
-  **and** that elsewhere the mask is an inferred blanket default, so the
-  icons said nothing reliable.
+- One bullet per change that explains the *why*, not just the *what*:
+  "Links in a reply take the theme's link colour
+  (`--chat-message-link-color`). They used `--chat-link-color`, which no
+  theme declares, and so took the text colour."
+- Anything a host must act on — a renamed translation key or export, a
+  peer dependency that needs a newer major, removed UI — opens with a
+  **bold** sentence so it stands out in the list.
+- Name the API involved (`WidgetConfig.…`, an `AIEngineDeps` option, a
+  translation key) in backticks, so a host can search for it.
 - A tiny fenced snippet only when it clarifies a data shape:
   ```ts
   // supported_parameters: ["temperature", "tools"] → Chat | Tools

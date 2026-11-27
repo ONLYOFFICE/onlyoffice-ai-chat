@@ -45,20 +45,21 @@ Two rules that are easy to break silently:
 
 ## Component folder shape
 
-Every component is a folder, not a file. Across the 26 folders in
-`ui/components/`, only two parts are near-universal:
+Every component is a folder, not a file. Only two parts belong in every
+folder:
 
 ```
 ui/components/<name>/
-  index.tsx              # 25 of 26 folders; named export at the bottom
-  tests/                 # 26 of 26 — always colocated, never a mirror tree
+  index.tsx              # named export at the bottom
+  tests/                 # always colocated, never a mirror tree
 ```
 
 The rest are added **only when needed**, not as scaffolding:
-`sub-components/` (5 folders), `hooks/` (2 folders), a
-`<Name>.utils.tsx` helper module (2 folders). Don't create empty ones.
-The lone exception to the barrel rule is `assistant-ui/`, a set of
-standalone modules with no `index.tsx`.
+`sub-components/`, `hooks/`, a `<Name>.utils.tsx` helper module, a
+component-local `.css`. Don't create empty ones. Two folders break the
+`index.tsx` shape on purpose: `toast/` is a plain `index.ts` barrel over
+its `sub-components/`, and `assistant-ui/` is a set of standalone modules
+with no barrel at all.
 
 If the component is a primitive that hosts should be able to replace,
 also register it in `ui/providers/ComponentsProvider/defaults.ts`, add it

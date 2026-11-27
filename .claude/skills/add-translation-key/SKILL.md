@@ -1,13 +1,13 @@
 ---
 name: add-translation-key
-description: Add, rename, or remove a UI translation key. All 41 locale files must stay in lockstep and the TranslationKey type is generated from en.json — only a test you have to run checks either. Load whenever a user-visible string changes.
+description: Add, rename, or remove a UI translation key. Every locale file must stay in lockstep and the TranslationKey type is generated from en.json — only a test you have to run checks either. Load whenever a user-visible string changes.
 ---
 
 # Translation keys
 
 ## The invariant
 
-`src/translations/` holds **41 locale files with exactly the same keys**.
+Every locale file in `src/translations/` must hold **exactly the same keys**.
 `src/tests/translations-parity.test.ts` checks it — and only when someone
 runs `npm run test:run`; no hook or CI job does (see
 `.claude/rules/source-checks.md` for what it catches).
@@ -21,7 +21,7 @@ shows up as an untranslated UI.
 ## Adding a key
 
 1. Add it to `src/translations/en.json`.
-2. Add it to **all 40 other locale files**. Translate where you can; if
+2. Add it to **every other locale file**. Translate where you can; if
    you can't, use the English string as a placeholder rather than
    omitting the key — an omission is what causes drift.
 3. Regenerate the type:
@@ -40,7 +40,7 @@ shows up as an untranslated UI.
 
 ## Renaming or removing
 
-Do it across all 41 files in the same change, regenerate, then
+Do it across every locale file in the same change, regenerate, then
 `npm run typecheck` — the generated union turns every stale `t("OldKey")`
 call site into a compile error.
 
@@ -61,12 +61,13 @@ union that was not regenerated after `en.json` changed.
 
 - **JSON values are never nested** — the file is one flat object of
   string values, so there is no `keySeparator` traversal to worry about.
-- Most keys are PascalCase (`AIModels`, `MCPServers`, `WebSearch`). Six
-  keys use a dotted prefix with a snake_case tail for error families:
-  `ChatError.auth`, `ChatError.model_not_found`, `ChatError.rate_limit`,
-  `ChatError.timeout`, `ChatError.network`, `ChatError.aborted`. These are
-  flat string keys that merely *contain* a dot — follow that pattern for a
-  new error family, PascalCase for everything else.
+- Most keys are PascalCase (`AIModels`, `MCPServers`, `WebSearch`). The
+  one exception is the error family keyed by a code: a dotted prefix with
+  a snake_case tail — `ChatInterrupted.auth`,
+  `ChatInterrupted.rate_limit`, `ChatInterrupted.model_not_found`, … These
+  are flat string keys that merely *contain* a dot — follow that pattern
+  for a new family of messages keyed by a code, PascalCase for everything
+  else.
 - Hosts can override any subset of strings at runtime and register whole
   new locales; that surface is documented in
   `docs/ui/providers/locales.md` and is separate from adding a key here.

@@ -15,10 +15,10 @@ someone else's build.
 
 | Place | What lives there |
 | --- | --- |
-| `src/index.ts` | 560 lines of re-exports grouped by banner comments (AppContext, Capabilities, Widget, Config, …) — the flat surface for `import … from "@onlyoffice/ai-chat"` |
+| `src/index.ts` | re-exports grouped by banner comments (AppContext, Capabilities, Widget, Config, …) — the flat surface for `import … from "@onlyoffice/ai-chat"` |
 | the subpath barrel | e.g. `src/core/services/index.ts` — what `…/services` resolves to |
-| `exports` in `package.json` | 18 keys mapping public specifiers to `dist/` paths |
-| `entries` in `vite.config.ts` | 15 build entry points |
+| `exports` in `package.json` | the keys mapping public specifiers to `dist/` paths |
+| `entries` in `vite.config.ts` | the build entry points |
 | `docs/` + the relevant `src/**/README.md` | the documented surface |
 
 **A new subpath needs the barrel, a vite entry, an `exports` key, and

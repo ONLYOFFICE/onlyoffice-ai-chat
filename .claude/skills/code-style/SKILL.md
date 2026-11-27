@@ -11,18 +11,20 @@ follows is the house style they do *not* catch.
 
 ## Declarations and exports
 
-- **Components are arrow functions.** 91 components use
-  `const Name = (props: NameProps) => {}`; zero use `function Name()`.
-  Match this.
+- **Components are arrow functions**: `const Name = (props: NameProps) => {}`.
+  No component in `ui/components/` or `ui/pages/` is a
+  `function Name()` declaration — match that. (A few context providers
+  in `ui/providers/`, `ui/store/` and `ui/tools/` are function
+  declarations; don't take them as the pattern for components.)
 - **Named exports at the bottom of the file**: `export { Button };` on
-  the last line, not `export const Button = …` inline. 53 component
-  files do it this way, 12 don't — follow the majority. Only 26 of 773
-  exported symbols are default exports, so default-export nothing new
-  unless the file is a lone runtime singleton (e.g. `shared/logger.ts`).
+  the last line, not `export const Button = …` inline. Most component
+  files do it this way; follow the majority, not the outliers. Default
+  exports are rare — default-export nothing new unless the file is a lone
+  runtime singleton (e.g. `shared/logger.ts`).
 - **Props types are named `<Component>Props`** and built from React's own
   types (`React.ComponentProps<"button"> & …`) rather than hand-listing
-  DOM attributes. Roughly half are exported and half stay local, and the
-  split is not arbitrary: **export** the props type when the component is
+  DOM attributes. Some are exported and some stay local, and the split
+  is not arbitrary: **export** the props type when the component is
   an overridable primitive re-exported through
   `ui/providers/ComponentsProvider/index.ts` (hosts need it to type their
   replacement); keep it local otherwise.
@@ -30,16 +32,15 @@ follows is the house style they do *not* catch.
 ## Imports
 
 - `verbatimModuleSyntax` is on: **every type import must be
-  `import type`** (762 such lines in the tree). A value import used only
-  as a type breaks the build.
+  `import type`**. A value import used only as a type breaks the build.
 - Use relative paths (`../../shared/utils`) — there are no path aliases
   in `tsconfig`.
 
 ## Comments and JSDoc
 
-- ~83% of exported symbols (643 JSDoc blocks / 773 exports) carry a
-  `/** … */` block. Add one to anything new that is exported: what it
-  does, `@param`, `@returns`, and `@see` for the related type.
+- Most exported symbols carry a `/** … */` block. Add one to anything new
+  that is exported: what it does, `@param`, `@returns`, and `@see` for the
+  related type.
 - **Inline comments explain *why*, never *what*.** This codebase's
   comments justify decisions — read `components/button/index.tsx` for the
   register: why the default is `type="button"`, why the loader is skipped
@@ -62,11 +63,12 @@ follows is the house style they do *not* catch.
   `components/button/Button.utils.tsx`. Don't reach for `cva()` by
   default; follow the local file, and only extract a variant table when a
   component genuinely has a matrix of variants like `Button` does.
-- `data-slot="<name>"` is **not** a blanket convention — it appears in
-  only 4 of 26 component folders (`button`, `dialog`, `dropdown-item`,
-  `tooltip`), all of which wrap Radix primitives and tag each sub-part
-  (`dialog-trigger`, `tooltip-content`, …) so hosts can target them. Add
-  it when you wrap Radix parts; don't sprinkle it on plain components.
+- `data-slot="<name>"` is **not** a blanket convention. It appears only
+  in components that wrap Radix primitives (`button`, `dialog`,
+  `dropdown-item`, `image-viewer`, `toast`, `tooltip`), which tag each
+  sub-part (`dialog-trigger`, `tooltip-content`, …) so hosts can target
+  them. Add it when you wrap Radix parts; don't sprinkle it on plain
+  components.
 
 ## Text
 
