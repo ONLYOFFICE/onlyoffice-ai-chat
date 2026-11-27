@@ -154,6 +154,13 @@ const LIST_CHANGED_DEBOUNCE_MS = 250;
  */
 const TOOLS_REFRESH_WAIT_MS = 1500;
 
+/**
+ * Pause between unanswered `initialize` attempts to a stdio server. The
+ * first attempt goes out as soon as the process is started; this only
+ * paces the re-sends for a server that is slow to read its stdin.
+ */
+const INIT_RETRY_MS = 1000;
+
 /** Shape of one JSON-RPC 2.0 message read off a server's stdout. */
 type JsonRpcMessage = {
   jsonrpc?: string;
@@ -490,13 +497,23 @@ class CustomServers {
         error: msg.error,
       });
     } else if (jsonId === `init-${type}`) {
+      // A lenient server answers every `initialize` the retry loop sent
+      // before the first answer came back; only the first one completes
+      // the handshake, the rest would re-send `initialized` and re-list.
+      const alreadyInited = this.initedCustomServers[type] === true;
       this.captureInstructions(type, msg.result);
       this.captureCapabilities(type, msg.result);
       this.initedCustomServers[type] = true;
       this.stoppedCustomServers = this.stoppedCustomServers.filter(
         (s) => s !== type
       );
-      this.sendInitialized(type);
+      if (!alreadyInited) {
+        this.sendInitialized(type);
+        // List on the answer itself rather than on the retry loop's next
+        // tick, which kept a stdio server's tools out of the chat for up to
+        // a second more. HTTP servers are listed by `initHttpServer`.
+        if (this.customServersProcesses[type]) void this.getToolsFromMCP(type);
+      }
     }
 
     if (jsonId.startsWith(`tools-${type}`)) {
@@ -549,8 +566,8 @@ class CustomServers {
    * always means the session was never initialized from the server's point
    * of view — the process was restarted under a stale `inited` flag, or the
    * server dropped the session. Run the handshake again, once per process;
-   * `initCustomServer` then re-issues `tools/list` on the new `initialize`
-   * answer. A server that still refuses stays empty and its log shows why.
+   * the new `initialize` answer then re-issues `tools/list`. A server that
+   * still refuses stays empty and its log shows why.
    */
   private reinitializeAfterListingError = (
     type: string,
@@ -1191,6 +1208,14 @@ class CustomServers {
     }
   };
 
+  /**
+   * Send `initialize` to a freshly started stdio process: once right away,
+   * then again every {@link INIT_RETRY_MS} until it is answered, so a
+   * server that is still booting (an `npx` download, a cold interpreter)
+   * gets the request once it reads stdin. The answer itself — handled in
+   * `handleJsonRpcMessage` — sends `initialized` and requests `tools/list`;
+   * this loop only re-sends and gives up.
+   */
   initCustomServer = (type: string) => {
     const process = this.customServersProcesses[type];
 
@@ -1199,39 +1224,12 @@ class CustomServers {
       return;
     }
 
-    let retries = 0;
-    const maxRetries = 30;
-    logger.info("[mcp] initCustomServer start", { type, maxRetries });
+    let attempts = 0;
+    const maxAttempts = 30;
+    logger.info("[mcp] initCustomServer start", { type, maxAttempts });
 
-    const interval = setInterval(() => {
-      if (this.initedCustomServers[type]) {
-        logger.info("[mcp] initCustomServer → inited, fetching tools", {
-          type,
-          afterRetries: retries,
-        });
-        clearInterval(interval);
-        this.getToolsFromMCP(type);
-        return;
-      }
-
-      if (
-        this.stoppedCustomServers.includes(type) ||
-        !this.customServersProcesses[type] ||
-        retries >= maxRetries
-      ) {
-        logger.warn("[mcp] initCustomServer giving up", {
-          type,
-          retries,
-          stopped: this.stoppedCustomServers.includes(type),
-          processGone: !this.customServersProcesses[type],
-          exhausted: retries >= maxRetries,
-        });
-        clearInterval(interval);
-        return;
-      }
-
-      retries++;
-
+    const sendInitialize = (): boolean => {
+      attempts++;
       try {
         const initRequest = {
           jsonrpc: "2.0",
@@ -1246,19 +1244,51 @@ class CustomServers {
           },
         };
 
-        const initBody = JSON.stringify(initRequest);
-        const initMessage = `${initBody}\n`;
-
         logger.info("[mcp] initCustomServer → stdin(initialize)", {
           type,
-          attempt: retries,
+          attempt: attempts,
         });
-        process.stdin(initMessage);
+        process.stdin(`${JSON.stringify(initRequest)}\n`);
+        return true;
       } catch (error) {
         logger.error(`Error initializing custom server ${type}:`, error);
-        clearInterval(interval);
+        return false;
       }
-    }, 1000);
+    };
+
+    if (!sendInitialize()) return;
+
+    const interval = setInterval(() => {
+      if (this.initedCustomServers[type]) {
+        logger.info("[mcp] initCustomServer → inited", {
+          type,
+          attempts,
+        });
+        clearInterval(interval);
+        return;
+      }
+
+      // A restart swaps the process under this type; its own loop takes
+      // over, this one must not keep writing to the old handle.
+      const replaced = this.customServersProcesses[type] !== process;
+      if (
+        this.stoppedCustomServers.includes(type) ||
+        replaced ||
+        attempts >= maxAttempts
+      ) {
+        logger.warn("[mcp] initCustomServer giving up", {
+          type,
+          attempts,
+          stopped: this.stoppedCustomServers.includes(type),
+          processReplaced: replaced,
+          exhausted: attempts >= maxAttempts,
+        });
+        clearInterval(interval);
+        return;
+      }
+
+      if (!sendInitialize()) clearInterval(interval);
+    }, INIT_RETRY_MS);
   };
 
   getToolsFromHttpMCP = async (type: string) => {
