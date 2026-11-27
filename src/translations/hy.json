@@ -158,7 +158,7 @@
   "PromptSaved": "Հրահանգը պահվեց",
   "PromptSavedToFolder": "Հրահանգը պահվեց «{{folder}}» թղթապանակում",
   "WebSearchKeySaved": "API բանալին պահպանված է։",
-  "WebSearchAvailable": "Վեբ որոնումը հասանելի է AI Chat-ում։",
+  "WebSearchKeyNotVerified": "Բանալին ավտոմատ չի ստուգվում։ Եթե վեբ որոնումը չի աշխատում, ստուգեք ձեր բանալին։",
   "Close": "Փակել",
   "QuestionOther": "Այլ տարբերակ",
   "QuestionOtherAnswer": "Մուտքագրեք ձեր պատասխանը…",

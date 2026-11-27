@@ -28,6 +28,8 @@ vi.mock("../../icon", () => ({
 import type { ComponentProps } from "react";
 import { AskUserQuestionCall, AskUserQuestionPanel, useIsAskingUser } from "..";
 import { AskUserAnswerContext } from "../context";
+import { WidgetConfigProvider } from "../../../../widget-config";
+import type { WidgetConfig } from "../../../../widget-config";
 import { readAskUserQuestionsFromCall } from "../../../../shared/ask-user";
 import type { AskUserAnswers } from "../../../../shared/ask-user";
 
@@ -72,13 +74,16 @@ const pendingFor = (
 
 const renderPanel = (
   questions: unknown[],
-  answer = vi.fn<(answers: AskUserAnswers | null) => void>()
+  answer = vi.fn<(answers: AskUserAnswers | null) => void>(),
+  config: WidgetConfig = {}
 ) => {
   serversState.pendingQuestion = pendingFor("c1", questions);
   render(
-    <AskUserAnswerContext.Provider value={answer}>
-      <AskUserQuestionPanel />
-    </AskUserAnswerContext.Provider>
+    <WidgetConfigProvider config={config}>
+      <AskUserAnswerContext.Provider value={answer}>
+        <AskUserQuestionPanel />
+      </AskUserAnswerContext.Provider>
+    </WidgetConfigProvider>
   );
   return answer;
 };
@@ -87,6 +92,8 @@ const questionText = () =>
   screen.getByTestId("ask-user-question-text").textContent;
 
 beforeEach(() => {
+  // jsdom reports a window without focus; the widget's window has it.
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
   serversState.pendingQuestion = undefined;
   messageState._currentThreadId = "t1";
   messageState.isStreamRunning = false;
@@ -293,6 +300,18 @@ describe("AskUserQuestionPanel", () => {
     expect(answer).toHaveBeenCalledWith(null);
   });
 
+  it("keeps its Escape from the host's own Escape handling", () => {
+    const hostEscape = vi.fn();
+    document.addEventListener("keydown", hostEscape);
+    try {
+      renderPanel(DOCUMENT_QUESTIONS);
+      fireEvent.keyDown(screen.getByText("Report"), { key: "Escape" });
+      expect(hostEscape).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener("keydown", hostEscape);
+    }
+  });
+
   it("moves the focus between the rows with the arrow keys", () => {
     renderPanel([COPY_QUESTION]);
     const rows = screen.getAllByRole("radio");
@@ -309,6 +328,83 @@ describe("AskUserQuestionPanel", () => {
     fireEvent.keyDown(rows[1], { key: "ArrowUp" });
     fireEvent.keyDown(rows[0], { key: "ArrowUp" });
     expect(document.activeElement).toBe(rows[2]);
+  });
+
+  describe("focus", () => {
+    it("leaves the focus with the host's page outside the widget", () => {
+      // The host's editor next to the widget holds the caret when the
+      // question arrives (or is restored on opening the thread).
+      const editor = document.createElement("textarea");
+      document.body.appendChild(editor);
+      editor.focus();
+      const answer = renderPanel([COPY_QUESTION]);
+      expect(document.activeElement).toBe(editor);
+      // Escape in the host's editor does not reach the panel.
+      fireEvent.keyDown(editor, { key: "Escape" });
+      expect(answer).not.toHaveBeenCalled();
+      editor.remove();
+    });
+
+    it("leaves the focus alone while another window or frame holds it", () => {
+      vi.spyOn(document, "hasFocus").mockReturnValue(false);
+      renderPanel([COPY_QUESTION]);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it("takes the focus from elsewhere in the widget", () => {
+      const root = document.createElement("div");
+      root.className = "aui-root";
+      const field = document.createElement("textarea");
+      root.appendChild(field);
+      document.body.appendChild(root);
+      field.focus();
+      serversState.pendingQuestion = pendingFor("c1", [COPY_QUESTION]);
+      render(
+        <AskUserAnswerContext.Provider value={vi.fn()}>
+          <AskUserQuestionPanel />
+        </AskUserAnswerContext.Provider>,
+        { container: root }
+      );
+      expect(document.activeElement).toBe(screen.getByRole("radiogroup"));
+      root.remove();
+    });
+  });
+
+  describe("the host's gates on the composer", () => {
+    it("takes no input under composerDisabled", () => {
+      const answer = renderPanel([COPY_QUESTION], undefined, {
+        composerDisabled: true,
+      });
+      const panel = screen.getByTestId("ask-user-question-panel");
+      expect(panel.hasAttribute("inert")).toBe(true);
+      expect(panel.getAttribute("aria-disabled")).toBe("true");
+      expect(document.activeElement).toBe(document.body);
+      // `inert` keeps real input out; the handlers refuse it as well.
+      fireEvent.click(screen.getByText("Edit the original"));
+      fireEvent.click(button("ask-user-question-submit"));
+      fireEvent.keyDown(panel, { key: "Escape" });
+      fireEvent.click(button("ask-user-question-close"));
+      expect(answer).not.toHaveBeenCalled();
+    });
+
+    it("keeps Submit off under a notice that blocks sending, but lets the user close", () => {
+      const answer = renderPanel(DOCUMENT_QUESTIONS, undefined, {
+        composerNotice: { title: "Top up", blocksSending: true },
+      });
+      // Next only moves between the questions and stays available.
+      fireEvent.click(screen.getByText("Report"));
+      fireEvent.click(button("ask-user-question-submit"));
+      expect(questionText()).toBe("Which sections?");
+      fireEvent.click(screen.getByTestId("ask-user-question-other-option"));
+      const field = screen.getByTestId("ask-user-question-other");
+      fireEvent.change(field, { target: { value: "All" } });
+      expect(button("ask-user-question-submit").disabled).toBe(true);
+      fireEvent.keyDown(field, { key: "Enter" });
+      expect(answer).not.toHaveBeenCalled();
+      // Closing starts no round.
+      fireEvent.click(button("ask-user-question-close"));
+      expect(answer).toHaveBeenCalledWith(null);
+    });
   });
 
   it("picks the n-th row with a digit key, the last being Other", () => {
@@ -388,6 +484,81 @@ describe("AskUserQuestionPanel", () => {
       ];
       renderRestored();
       expect(screen.queryByTestId("ask-user-question-panel")).toBeNull();
+    });
+  });
+
+  describe("a live call the thread has moved past", () => {
+    // The call this session paused on, its message read back from storage.
+    const liveMessage = (result?: unknown) => ({
+      id: "m1",
+      role: "assistant",
+      content: [
+        {
+          type: "tool-call",
+          toolCallId: "c1",
+          toolName: "ask_user_question",
+          args: { questions: [COPY_QUESTION] },
+          ...(result === undefined ? {} : { result }),
+        },
+      ],
+    });
+
+    const renderLive = () => {
+      serversState.pendingQuestion = pendingFor("c1", [COPY_QUESTION]);
+      render(
+        <AskUserAnswerContext.Provider value={vi.fn()}>
+          <AskUserQuestionPanel />
+        </AskUserAnswerContext.Provider>
+      );
+    };
+
+    it("is still asked while its message waits on it", () => {
+      messageState.messages = [liveMessage()];
+      renderLive();
+      expect(questionText()).toBe(COPY_QUESTION.question);
+    });
+
+    it("is not asked once its message carries a result", () => {
+      // Answered or closed in another tab, then the list was read again.
+      messageState.messages = [liveMessage(JSON.stringify({ answers: [] }))];
+      renderLive();
+      expect(screen.queryByTestId("ask-user-question-panel")).toBeNull();
+    });
+
+    it("gives way to the thread's newest message once the thread went on", () => {
+      messageState.messages = [
+        liveMessage(),
+        { id: "m2", role: "assistant", content: [{ type: "text", text: "Done." }] },
+      ];
+      renderLive();
+      expect(screen.queryByTestId("ask-user-question-panel")).toBeNull();
+
+      // A newer question in the newest message is the one asked.
+      document.body.innerHTML = "";
+      messageState.messages = [
+        liveMessage(),
+        {
+          id: "m3",
+          role: "assistant",
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "c3",
+              toolName: "ask_user_question",
+              args: { questions: ["Which format?"] },
+            },
+          ],
+        },
+      ];
+      renderLive();
+      expect(questionText()).toBe("Which format?");
+    });
+
+    it("stands while a round runs, whatever the list shows", () => {
+      messageState.isStreamRunning = true;
+      messageState.messages = [{ id: "m0", role: "user", content: [] }];
+      renderLive();
+      expect(questionText()).toBe(COPY_QUESTION.question);
     });
   });
 });

@@ -48,6 +48,31 @@ export type {
   ToolCallData,
 } from "./ai";
 
+// The built-in `ask_user_question` tool. The engine strips it on
+// `disableAskUserTool`; a headless host offers it and answers the paused
+// call with these, without the root entry and the React it pulls in.
+export {
+  ASK_USER_MAX_OPTIONS,
+  ASK_USER_MAX_QUESTIONS,
+  ASK_USER_TOOL,
+  ASK_USER_TOOL_DEFINITION,
+  askUserCallProblem,
+  buildAskUserErrorResult,
+  buildAskUserResult,
+  isAskUserSkipped,
+  isAskUserTool,
+  readAskUserQuestions,
+  readAskUserQuestionsFromCall,
+  readAskUserResult,
+} from "../../shared/ask-user";
+export type {
+  AskUserAnswer,
+  AskUserAnswers,
+  AskUserOption,
+  AskUserQuestion,
+  AskUserResult,
+} from "../../shared/ask-user";
+
 export { DEFAULT_PROFILES_ROUTES, ProfilesEngine } from "./profiles";
 export type {
   CreateProfileInput,

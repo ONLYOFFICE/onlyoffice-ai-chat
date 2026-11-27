@@ -1,17 +1,11 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type React from "react";
 
 vi.mock("../../../providers/ThemeProvider", () => ({
   useTheme: () => ({ portalContainer: null }),
-}));
-
-const mockUseWidgetConfig = vi.fn(() => ({}) as Record<string, unknown>);
-
-vi.mock("../../../../widget-config", () => ({
-  useWidgetConfig: () => mockUseWidgetConfig(),
 }));
 
 vi.mock("../../icon-button", () => ({
@@ -37,9 +31,11 @@ const SRC = "data:image/png;base64,abc";
 const Harness = ({
   onParentClick,
   onDownload,
+  contained,
 }: {
   onParentClick?: () => void;
   onDownload?: () => void;
+  contained?: boolean;
 }) => {
   const [open, setOpen] = useState(true);
   return (
@@ -51,6 +47,7 @@ const Harness = ({
         open={open}
         onOpenChange={setOpen}
         onDownload={onDownload}
+        contained={contained}
       />
     </div>
   );
@@ -77,10 +74,6 @@ const imageTransform = () =>
     .transform;
 
 describe("ImageViewer", () => {
-  beforeEach(() => {
-    mockUseWidgetConfig.mockReturnValue({});
-  });
-
   it("shows the image full size with the file name as the dialog title", () => {
     render(<Harness />);
     expect(screen.getByTestId("image-viewer-image")).toHaveAttribute(
@@ -125,10 +118,18 @@ describe("ImageViewer", () => {
     expect(screen.getByTestId("state")).toHaveTextContent("closed");
   });
 
-  it("covers only the portal container when dialogs are fullscreen", () => {
-    mockUseWidgetConfig.mockReturnValue({ isDialogFullscreen: true });
+  it("covers the viewport by default", () => {
     render(<Harness />);
-    expect(screen.getByTestId("image-viewer").className).toContain("absolute");
+    const classes = screen.getByTestId("image-viewer").classList;
+    expect(classes).toContain("fixed");
+    expect(classes).not.toContain("absolute");
+  });
+
+  it("covers only the portal container when contained", () => {
+    render(<Harness contained />);
+    const classes = screen.getByTestId("image-viewer").classList;
+    expect(classes).toContain("absolute");
+    expect(classes).not.toContain("fixed");
   });
 
   it("always has the toolbar", () => {

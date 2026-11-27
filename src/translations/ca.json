@@ -158,7 +158,7 @@
   "PromptSaved": "S'ha desat el missatge",
   "PromptSavedToFolder": "S'ha desat el missatge a «{{folder}}»",
   "WebSearchKeySaved": "S'ha desat la clau API.",
-  "WebSearchAvailable": "La cerca web està disponible al Xat d'IA.",
+  "WebSearchKeyNotVerified": "La clau no es verifica automàticament. Si la cerca web falla, comproveu la clau.",
   "Close": "Tanca",
   "QuestionOther": "Una altra opció",
   "QuestionOtherAnswer": "Escriviu la vostra resposta…",

@@ -158,7 +158,7 @@
   "PromptSaved": "AI-запрос сохранён",
   "PromptSavedToFolder": "AI-запрос сохранён в папку «{{folder}}»",
   "WebSearchKeySaved": "Ключ API сохранён.",
-  "WebSearchAvailable": "Веб-поиск доступен в AI Chat.",
+  "WebSearchKeyNotVerified": "Ключ не проверяется автоматически. Если веб-поиск не работает, проверьте ключ.",
   "Close": "Закрыть",
   "QuestionOther": "Другой вариант",
   "QuestionOtherAnswer": "Введите свой ответ…",

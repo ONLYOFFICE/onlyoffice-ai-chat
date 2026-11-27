@@ -158,7 +158,7 @@
   "PromptSaved": "Poziv je shranjen",
   "PromptSavedToFolder": "Poziv je shranjen v »{{folder}}«",
   "WebSearchKeySaved": "API ključ je shranjen.",
-  "WebSearchAvailable": "Spletno iskanje je na voljo v storitvi AI klepet.",
+  "WebSearchKeyNotVerified": "Ključ se ne preveri samodejno. Če spletno iskanje ne deluje, preverite svoj ključ.",
   "Close": "Zapri",
   "QuestionOther": "Druga možnost",
   "QuestionOtherAnswer": "Vnesite svoj odgovor…",

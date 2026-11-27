@@ -141,6 +141,18 @@ export const ASK_USER_TOOL_DEFINITION: TMCPItem = {
 export const isAskUserTool = (toolName: string | null | undefined): boolean =>
   toolName === ASK_USER_TOOL;
 
+/**
+ * Whether an entry of a round's tool list is the built-in tool itself. A
+ * tool list holds MCP and host tools under their bare names next to their
+ * `serverType`, so a server's own tool of the same name is told apart by
+ * that field, which the built-in definition does not carry.
+ *
+ * @param tool - An entry of `actionArgs.tools`.
+ */
+export const isBuiltinAskUserTool = (
+  tool: Pick<TMCPItem, "name" | "serverType">
+): boolean => tool.name === ASK_USER_TOOL && !tool.serverType;
+
 const parseIfString = (value: unknown): unknown => {
   if (typeof value !== "string") return value;
   try {

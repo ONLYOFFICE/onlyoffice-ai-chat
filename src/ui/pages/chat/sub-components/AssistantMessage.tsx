@@ -580,6 +580,11 @@ const ReplyVersionPicker = () => {
   const { t, isRTL } = useI18n();
   const { useMessageStore } = useStores();
   const selectVersion = useMessageStore((s) => s.selectReplyVersion);
+  // A round still writing the list, Stop pressed or not, would overwrite
+  // the switch (see `selectReplyVersion`), so the arrows wait for it.
+  const isBusy = useMessageStore(
+    (s) => s.isStreamRunning || (s._openRounds ?? 0) > 0
+  );
   const message = useAuiState((s) => s.message);
   const position = getPickableVersionPosition(message);
 
@@ -599,7 +604,7 @@ const ReplyVersionPicker = () => {
           color="var(--icon-gray-secondary)"
           className={isRTL ? undefined : "rotate-180"}
           aria-label={t("PreviousResponse")}
-          disabled={index === 0}
+          disabled={isBusy || index === 0}
           onClick={() => void selectVersion(messageId, index - 1)}
           data-testid="assistant-message-version-prev"
         />
@@ -620,7 +625,7 @@ const ReplyVersionPicker = () => {
           color="var(--icon-gray-secondary)"
           className={isRTL ? "rotate-180" : undefined}
           aria-label={t("NextResponse")}
-          disabled={index === total - 1}
+          disabled={isBusy || index === total - 1}
           onClick={() => void selectVersion(messageId, index + 1)}
           data-testid="assistant-message-version-next"
         />

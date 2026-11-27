@@ -1,5 +1,5 @@
 import type { ActionArgs } from "../types";
-import { ASK_USER_TOOL, isAskUserTool } from "../../../shared/ask-user";
+import { ASK_USER_TOOL, isBuiltinAskUserTool } from "../../../shared/ask-user";
 import type { TMCPItem } from "../../../shared/mcp-item";
 import { isFallbackProfile } from "./fallback-tools";
 
@@ -40,7 +40,7 @@ export function withoutLoneAskUserTool(
   if (!tools || tools.length === 0 || !isFallbackProfile(profile)) {
     return tools;
   }
-  return tools.every((tool) => isAskUserTool(tool.name)) ? undefined : tools;
+  return tools.every(isBuiltinAskUserTool) ? undefined : tools;
 }
 
 /**
@@ -62,6 +62,6 @@ export function appendAskUserSection(
   basePrompt: string,
   tools: TMCPItem[] | undefined
 ): string {
-  if (!tools?.some((tool) => isAskUserTool(tool.name))) return basePrompt;
+  if (!tools?.some(isBuiltinAskUserTool)) return basePrompt;
   return `${basePrompt}\n\n${ASK_USER_PROMPT_SECTION}`;
 }

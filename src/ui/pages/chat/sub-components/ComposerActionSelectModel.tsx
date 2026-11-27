@@ -45,7 +45,12 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
     profilePickerReadOnly,
     onAddModel,
     onProfilePickerOpen,
+    hideSettingsButton,
   } = useWidgetConfig();
+  // "Add model..." creates a profile, as the settings do. A host that hides
+  // the settings button keeps users out of that, unless it supplies its own
+  // add flow.
+  const canAddModel = !hideSettingsButton || !!onAddModel;
   const { useProfilesStore, useServersStore, selectCurrentChatProfile } =
     useStores();
   const profiles = useProfilesStore((s) => s.profiles);
@@ -85,6 +90,15 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
   // sits at the foot of the model picker rather than among the composer's
   // request switches. `null` for a model that cannot think — no row then.
   const effortItem = useEffortMenuItem();
+  // The trigger shows that depth next to the model's name, so the stored
+  // pick is read as soon as there is a depth to show, not when the menu
+  // first opens. Until it is in, the store holds the default, and the
+  // trigger shows no depth rather than a wrong one.
+  const reasoningLevelLoaded = useProfilesStore((s) => s.reasoningLevelLoaded);
+  const showsDepth = effortItem !== null && !(profilePickerReadOnly && !locked);
+  React.useEffect(() => {
+    if (showsDepth && !reasoningLevelLoaded) void ensureReasoningLevel();
+  }, [showsDepth, reasoningLevelLoaded, ensureReasoningLevel]);
   // Permissions follows Effort in the same pinned footer.
   const permissionsItem = usePermissionsMenuItem();
   const [isAddModelOpen, setIsAddModelOpen] = React.useState(false);
@@ -184,13 +198,15 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
       checked: p.id === currentProfile?.id && p.name === currentProfile?.name,
     }));
 
-    profileItems.push({
-      text: t("AddModelMenuItem"),
-      id: "add-model",
-      "data-testid": "model-selector-add-model",
-      icon: <IconButton iconName="btn-zoomup" size={24} disableHover />,
-      onClick: () => void openAddModel(),
-    });
+    if (canAddModel) {
+      profileItems.push({
+        text: t("AddModelMenuItem"),
+        id: "add-model",
+        "data-testid": "model-selector-add-model",
+        icon: <IconButton iconName="btn-zoomup" size={24} disableHover />,
+        onClick: () => void openAddModel(),
+      });
+    }
 
     if (!profilePickerActions?.length) return profileItems;
 
@@ -240,6 +256,7 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
     locked,
     t,
     openAddModel,
+    canAddModel,
   ]);
 
   // Effort and Permissions are pinned below the list under their own
@@ -284,7 +301,9 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
         value={currentProfile?.name ?? ""}
         // The depth the model runs at sits right after its name; the name
         // truncates first so the depth stays readable as long as it can.
-        valueSuffix={effortItem?.trailingText}
+        valueSuffix={
+          reasoningLevelLoaded ? effortItem?.trailingText : undefined
+        }
         items={items}
         footerItems={footerItems}
         withoutBg

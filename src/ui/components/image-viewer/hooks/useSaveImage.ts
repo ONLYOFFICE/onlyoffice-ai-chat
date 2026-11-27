@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import logger from "../../../../shared/logger";
 import { usePlatform } from "../../../providers/PlatformProvider";
-import { downloadImage, imageFileName } from "../save-image";
+import { downloadImage, imageFileName, isSaveableImageSrc } from "../save-image";
 
 /**
  * Save a chat picture to the user's device: through the host's
@@ -21,6 +21,12 @@ const useSaveImage = (): ((
 
   return useCallback(
     async (src: string, name?: string) => {
+      // Checked before either path: the host's save gets no source the
+      // browser's own download would refuse.
+      if (!isSaveableImageSrc(src)) {
+        logger.warn("[image] refused to save a picture of that source kind");
+        return;
+      }
       const fileName = name?.trim() || imageFileName(src);
       try {
         if (file?.saveImage) await file.saveImage(src, fileName);

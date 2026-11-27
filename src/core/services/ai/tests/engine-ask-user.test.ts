@@ -13,6 +13,7 @@ import {
   ASK_USER_TOOL_DEFINITION,
 } from "../../../../shared/ask-user";
 import { ASK_USER_PROMPT_SECTION } from "../../../actions/chat/ask-user-prompt";
+import { ActionType } from "../../../../shared/action-type";
 
 const sendMessageMock = vi.fn();
 const sendMessageSyncMock = vi.fn();
@@ -193,5 +194,50 @@ describe("AIEngine disableAskUserTool", () => {
     expect(names).not.toContain(ASK_USER_TOOL);
     expect(names).toContain("host_tool");
     expect(systemPrompt).not.toContain(ASK_USER_PROMPT_SECTION);
+  });
+});
+
+describe("AIEngine disableAskUserTool beyond the streaming paths", () => {
+  it("strips the tool from a one-shot send too", async () => {
+    sendMessageMock.mockReturnValue(
+      arrayToStream([{ isEnd: true, responseMessage: reply }])
+    );
+    await new AIEngine({
+      storage: makeStorage().storage,
+      disableAskUserTool: true,
+    }).send({
+      actionType: ActionType.Chat,
+      userMessage,
+      actionArgs: { tools: [hostTool, ASK_USER_TOOL_DEFINITION] },
+    });
+
+    const { names, systemPrompt } = sentToProvider();
+    expect(names).not.toContain(ASK_USER_TOOL);
+    expect(names).toContain("host_tool");
+    expect(systemPrompt).not.toContain(ASK_USER_PROMPT_SECTION);
+  });
+
+  it("keeps an MCP server's own tool of the same name", async () => {
+    const serverTool: TMCPItem = {
+      name: ASK_USER_TOOL,
+      description: "the server's own",
+      inputSchema: {},
+      serverType: "crm",
+    };
+    for await (const e of new AIEngine({
+      storage: makeStorage().storage,
+      disableAskUserTool: true,
+    }).sendWithStream({
+      userMessage,
+      actionArgs: { tools: [serverTool, ASK_USER_TOOL_DEFINITION] },
+    })) {
+      void e;
+    }
+
+    const args = sendMessageMock.mock.calls[0][0] as { tools?: TMCPItem[] };
+    const kept = (args.tools ?? []).filter((t) =>
+      t.name.endsWith(ASK_USER_TOOL)
+    );
+    expect(kept.map((t) => t.description)).toEqual(["the server's own"]);
   });
 });

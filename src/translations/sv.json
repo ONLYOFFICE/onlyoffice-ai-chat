@@ -158,7 +158,7 @@
   "PromptSaved": "Prompten har sparats",
   "PromptSavedToFolder": "Prompten har sparats i ”{{folder}}”",
   "WebSearchKeySaved": "API-nyckeln har sparats.",
-  "WebSearchAvailable": "Webbsökning är tillgänglig i AI Chat.",
+  "WebSearchKeyNotVerified": "Nyckeln verifieras inte automatiskt. Om webbsökningen misslyckas kontrollerar du din nyckel.",
   "Close": "Stäng",
   "QuestionOther": "Annat svar",
   "QuestionOtherAnswer": "Skriv ditt eget svar…",

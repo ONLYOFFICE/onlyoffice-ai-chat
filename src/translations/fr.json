@@ -158,7 +158,7 @@
   "PromptSaved": "Prompt enregistré",
   "PromptSavedToFolder": "Prompt enregistré dans « {{folder}} »",
   "WebSearchKeySaved": "Clé API enregistrée.",
-  "WebSearchAvailable": "La recherche web est disponible dans Chat IA.",
+  "WebSearchKeyNotVerified": "La clé n'est pas vérifiée automatiquement. Si la recherche web échoue, vérifiez votre clé.",
   "Close": "Fermer",
   "QuestionOther": "Autre réponse",
   "QuestionOtherAnswer": "Saisissez votre propre réponse…",

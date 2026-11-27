@@ -35,6 +35,26 @@ const imageExtension = (src: string): string => {
 };
 
 /**
+ * Whether `src` is a picture source a save may follow: a `data:image/…`
+ * URL, a `blob:` URL, or an `http(s)` URL (a relative one resolves against
+ * the page). A picture's source can come from a model or an
+ * OpenAI-compatible endpoint, and the download clicks a link to it, so a
+ * `javascript:` URL would run in the host's origin and a `file:` or custom
+ * scheme would reach the desktop shell.
+ *
+ * @param src - The picture's `img` source.
+ */
+const isSaveableImageSrc = (src: string): boolean => {
+  if (/^data:image\//i.test(src)) return true;
+  try {
+    const { protocol } = new URL(src, window.location.href);
+    return protocol === "https:" || protocol === "http:" || protocol === "blob:";
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Whether a link to `src` leaves the page's origin, where browsers ignore
  * the `download` attribute. A `blob:` URL carries its creator's origin;
  * a URL that cannot be parsed counts as foreign.
@@ -92,10 +112,14 @@ const dataUrlToBlob = (dataUrl: string): Blob => {
  * target. A remote URL opens in a new tab when its origin differs, since
  * browsers ignore `download` across origins.
  *
- * @param src - The picture's `img` source.
+ * @param src - The picture's `img` source; see {@link isSaveableImageSrc}.
  * @param fileName - Name suggested for the saved file.
+ * @throws {Error} For a source of any other kind, without following it.
  */
 const downloadImage = (src: string, fileName: string): void => {
+  if (!isSaveableImageSrc(src)) {
+    throw new Error("Not an image source the download may follow");
+  }
   const link = document.createElement("a");
   link.download = fileName;
   link.rel = "noopener";
@@ -118,4 +142,10 @@ const downloadImage = (src: string, fileName: string): void => {
   }
 };
 
-export { dataUrlToBlob, downloadImage, imageExtension, imageFileName };
+export {
+  dataUrlToBlob,
+  downloadImage,
+  imageExtension,
+  imageFileName,
+  isSaveableImageSrc,
+};

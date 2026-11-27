@@ -202,7 +202,8 @@ through the tool rather than in its reply — even under a host `replace`
 prompt.
 
 A headless consumer can offer the same tool with the helpers exported
-from the package root:
+from `./services` and `./core`, which load no React and run in Node (the
+package root exports them too, along with the widget):
 
 ```ts
 import {
@@ -213,7 +214,7 @@ import {
   isAskUserSkipped,
   isAskUserTool,
   readAskUserQuestionsFromCall,
-} from "@onlyoffice/ai-chat";
+} from "@onlyoffice/ai-chat/services";
 
 // Send it with the round's tools…
 const actionArgs = { tools: [...myTools, ASK_USER_TOOL_DEFINITION] };
@@ -242,9 +243,11 @@ if (event.type === "tool-call-pending") {
       const answers = await askMyUser(questions); // string[] per question, or null
       const result = buildAskUserResult(questions, answers);
       if (isAskUserSkipped(result)) {
-        // Closed without answering: store the result, start no round.
+        // Closed without answering: store the result, start no round. Store
+        // it as a string, as the engine stores every result it resumes with:
+        // the stored call is replayed to the provider on later rounds.
         const parts = [...content];
-        parts[event.idx] = { ...part, result };
+        parts[event.idx] = { ...part, result: JSON.stringify(result) };
         await threads.updateMessage(event.messageId, { ...event.message, content: parts });
       } else {
         const resumed = ai.approveToolCall({ ...call, result });

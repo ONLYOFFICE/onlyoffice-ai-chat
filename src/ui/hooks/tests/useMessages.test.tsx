@@ -10,18 +10,35 @@ const {
 } = vi.hoisted(() => ({
   readToolCallMock: vi.fn(),
   patchToolCallArgsMock: vi.fn((m) => m),
-  patchToolCallResultMock: vi.fn((m) => m),
+  patchToolCallResultMock: vi.fn(
+    (m: unknown, _idx?: number, _result?: unknown): unknown => m
+  ),
   patchToolCallProgressMock: vi.fn(
     (_m: unknown, _idx: number, progress: unknown[]) => ({ progress })
   ),
 }));
 
-vi.mock("../../../core/services/ai/tool-call", () => ({
+vi.mock("../../../core/services/ai/tool-call", async (importOriginal) => ({
   readToolCall: readToolCallMock,
   patchToolCallArgs: patchToolCallArgsMock,
   patchToolCallResult: patchToolCallResultMock,
   patchToolCallProgress: patchToolCallProgressMock,
+  normalizeToolResult: (
+    await importOriginal<typeof import("../../../core/services/ai/tool-call")>()
+  ).normalizeToolResult,
 }));
+
+/**
+ * Make `patchToolCallResult` return a copy that records the result it was
+ * given, so a test can tell which patched message reached storage.
+ */
+const recordPatchedResults = () =>
+  patchToolCallResultMock.mockImplementation(
+    (m: unknown, _idx?: number, result?: unknown) => ({
+      ...(m as object),
+      patchedWith: result,
+    })
+  );
 
 const stores = {
   cloudsState: {
@@ -68,6 +85,15 @@ const stores = {
     settleReplyVersionWrites: vi.fn().mockResolvedValue(undefined),
     fetchPrevMessages: vi.fn().mockResolvedValue(undefined),
     claimThreadId: vi.fn(),
+    _openRounds: 0,
+    openRound: vi.fn(() => {
+      stores.messageState._openRounds += 1;
+    }),
+    closeRound: vi.fn(() => {
+      stores.messageState._openRounds -= 1;
+    }),
+    // Storage unreadable unless a test says otherwise.
+    reloadMessages: vi.fn().mockResolvedValue(false),
     _currentThreadId: "" as string | null,
     _streamEpoch: 0,
   },
@@ -259,11 +285,14 @@ beforeEach(() => {
   middlewareRunner.isEmpty = true;
   stores.messageState.isStreamRunning = false;
   stores.messageState._streamEpoch = 0;
+  stores.messageState._openRounds = 0;
+  stores.messageState.reloadMessages.mockResolvedValue(false);
   apiAi.sendWithStream.mockReset();
   apiAi.regenerateStream.mockReset();
   apiAi.approveToolCall.mockReset();
   apiAi.denyToolCall.mockReset();
   readToolCallMock.mockReset();
+  patchToolCallResultMock.mockImplementation((m) => m);
 });
 
 async function* arr(items: unknown[]) {
@@ -846,6 +875,29 @@ describe("useMessages tool progress", () => {
     });
     expect(patchToolCallProgressMock).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ["an object", { cancelled: true }, '{"cancelled":true}'],
+    ["nothing", undefined, "(empty result)"],
+  ])(
+    "stores %s a tool returned after Stop as the string a resume would",
+    async (_label, returned, expected) => {
+      recordPatchedResults();
+      servers.callTools.mockImplementationOnce(async () => {
+        // Stop pressed while the tool ran: the round does not resume.
+        stores.messageState.isStreamRunning = false;
+        return returned;
+      });
+
+      await runAutoAllowedTool();
+
+      expect(apiAi.approveToolCall).not.toHaveBeenCalled();
+      expect(apiThreads.updateMessage).toHaveBeenCalledWith(
+        "m1",
+        expect.objectContaining({ patchedWith: expected })
+      );
+    }
+  );
 
   it("ignores progress a tool reports after it has returned", async () => {
     widgetConfig.toolProgress = true;
@@ -2563,6 +2615,29 @@ describe("useMessages ask_user_question", () => {
     );
   });
 
+  it("stops resuming after the model keeps sending a call it cannot show", async () => {
+    stores.messageState.isStreamRunning = true;
+    stores.profilesState.chatProfile = profile;
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: ASK_USER_TOOL,
+      toolCallId: "c1",
+      args: { questions: ["Q1?", "Q2?", "Q3?", "Q4?", "Q5?"] },
+    });
+    apiAi.sendWithStream.mockReturnValue(arr([pendingEvent]));
+    // Every resume comes back with the same malformed call.
+    apiAi.approveToolCall.mockImplementation(() => arr([pendingEvent]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+    expect(apiAi.approveToolCall).toHaveBeenCalledTimes(2);
+    // The last error is stored, and no round follows it.
+    expect(apiThreads.updateMessage).toHaveBeenCalledTimes(1);
+  });
+
   it("answerQuestion resumes the round with the answer as the result", async () => {
     stores.profilesState.chatProfile = profile;
     stores.messageState._currentThreadId = "t1";
@@ -2629,6 +2704,159 @@ describe("useMessages ask_user_question", () => {
       "onToolCallResult",
       expect.objectContaining({ toolName: ASK_USER_TOOL, result: skipped })
     );
+  });
+
+  it("an answer given while the paused round drains its title keeps its own Stop and busy state", async () => {
+    // A first send pauses on the question, then waits for the new thread's
+    // title. The user answers in that window: the answer's round must not
+    // share the paused round's controller, or the tail's release clears
+    // it and the busy flags in the middle of the answer's round.
+    const ticks = async () => {
+      for (let i = 0; i < 10; i += 1) await new Promise((r) => setTimeout(r, 0));
+    };
+    stores.messageState.isStreamRunning = true;
+    stores.messageState._currentThreadId = "t1";
+    stores.profilesState.chatProfile = profile;
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: ASK_USER_TOOL,
+      toolCallId: "c1",
+      args: { questions: ["Copy?"] },
+    });
+    let releaseTitle = () => {};
+    const titleGate = new Promise<void>((r) => (releaseTitle = r));
+    apiAi.sendWithStream.mockReturnValue(
+      (async function* () {
+        yield pendingEvent;
+        await titleGate;
+        yield { type: "thread-title", threadId: "t1", title: "Copies" };
+      })()
+    );
+    let endAnswerRound = () => {};
+    const answerGate = new Promise<void>((r) => (endAnswerRound = r));
+    apiAi.approveToolCall.mockReturnValue(
+      (async function* () {
+        await answerGate;
+        yield* [];
+      })()
+    );
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+
+    let sent: Promise<void> = Promise.resolve();
+    await act(async () => {
+      sent = result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+      await ticks();
+    });
+    expect(stores.serversState.pendingQuestion).toBeDefined();
+    const pausedSignal = stores.messageState._abortController?.signal;
+
+    let answered: Promise<void> = Promise.resolve();
+    await act(async () => {
+      answered = result.current.answerQuestion([["Yes"]]);
+      await ticks();
+    });
+    const answerSignal =
+      apiAi.approveToolCall.mock.calls[0][0].actionArgs.signal;
+    expect(answerSignal).not.toBe(pausedSignal);
+    const flagCallsBeforeTail =
+      stores.messageState.setIsStreamRunning.mock.calls.length;
+
+    // The paused round drains its title in the middle of the answer's round.
+    await act(async () => {
+      releaseTitle();
+      await sent;
+    });
+    expect(
+      stores.messageState.setIsStreamRunning.mock.calls.slice(
+        flagCallsBeforeTail
+      )
+    ).not.toContainEqual([false]);
+    expect(stores.messageState._abortController?.signal).toBe(answerSignal);
+
+    // The answer's round ends and releases what is its own.
+    await act(async () => {
+      endAnswerRound();
+      await answered;
+    });
+    expect(stores.messageState.setIsStreamRunning).toHaveBeenLastCalledWith(
+      false
+    );
+    expect(stores.messageState._abortController).toBeUndefined();
+  });
+
+  it("answerQuestion(null) closes every question the turn asked", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.messageState._currentThreadId = "t1";
+    const call = (toolCallId: string, toolName = ASK_USER_TOOL) => ({
+      type: "tool-call",
+      toolCallId,
+      toolName,
+      args: { questions: ["Copy?"] },
+    });
+    stores.serversState.pendingQuestion = {
+      ...livePending(),
+      message: {
+        role: "assistant",
+        content: [call("c1"), call("c2"), call("c3", "search")],
+      },
+    };
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.answerQuestion(null);
+    });
+    // Both question calls get the closed result in storage; the other
+    // tool's call is left alone.
+    const storedPatches = patchToolCallResultMock.mock.calls.filter(
+      ([, , value]) => typeof value === "string"
+    );
+    expect(storedPatches.map(([, idx]) => idx)).toEqual([0, 1]);
+    expect(apiThreads.updateMessage).toHaveBeenCalledTimes(1);
+    expect(apiAi.approveToolCall).not.toHaveBeenCalled();
+  });
+
+  it("answerQuestion(null) stores the skipped result as a string", async () => {
+    // Nothing resumes, so `resumeChat` never serializes it: the widget
+    // stores it in the form every resumed result is stored in.
+    recordPatchedResults();
+    stores.profilesState.chatProfile = profile;
+    stores.messageState._currentThreadId = "t1";
+    stores.serversState.pendingQuestion = livePending();
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.answerQuestion(null);
+    });
+    const [, stored] = apiThreads.updateMessage.mock.calls[0];
+    expect(typeof stored.patchedWith).toBe("string");
+    expect(JSON.parse(stored.patchedWith)).toMatchObject({ skipped: true });
+  });
+
+  it("stores the error for a call it cannot show as a string after Stop", async () => {
+    recordPatchedResults();
+    stores.messageState.isStreamRunning = false;
+    stores.profilesState.chatProfile = profile;
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: ASK_USER_TOOL,
+      toolCallId: "c1",
+      args: { questions: ["Q1?", "Q2?", "Q3?", "Q4?", "Q5?"] },
+    });
+    apiAi.sendWithStream.mockReturnValue(arr([pendingEvent]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+    expect(apiAi.approveToolCall).not.toHaveBeenCalled();
+    expect(apiThreads.updateMessage).toHaveBeenCalledTimes(1);
+    const [messageId, stored] = apiThreads.updateMessage.mock.calls[0];
+    expect(messageId).toBe("m1");
+    expect(typeof stored.patchedWith).toBe("string");
+    expect(JSON.parse(stored.patchedWith)).toEqual({
+      error: expect.stringContaining("at most 4"),
+    });
   });
 
   it("answerQuestion answers a call restored from the thread's newest message", async () => {

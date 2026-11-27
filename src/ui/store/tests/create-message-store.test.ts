@@ -543,6 +543,73 @@ describe("createMessageStore", () => {
   });
 });
 
+describe("open rounds", () => {
+  it("counts rounds and drops the ones an orphaning detached", () => {
+    const store = createMessageStore({ ctx: makeCtx(), api: makeApi() });
+    const { openRound, closeRound } = store.getState();
+    openRound();
+    openRound();
+    closeRound(0);
+    expect(store.getState()._openRounds).toBe(1);
+
+    // A thread switch detaches the round still open: it no longer counts,
+    // and its late close does not eat a round of the new list.
+    store.getState().orphanStreams();
+    expect(store.getState()._openRounds).toBe(0);
+    openRound();
+    closeRound(0);
+    expect(store.getState()._openRounds).toBe(1);
+    closeRound(store.getState()._streamEpoch);
+    closeRound(store.getState()._streamEpoch);
+    expect(store.getState()._openRounds).toBe(0);
+  });
+});
+
+describe("reloadMessages", () => {
+  const stored = [
+    { ...makeMsg("user", "q"), id: "u1" },
+    { ...makeMsg("assistant", "old"), id: "a1" },
+    { ...makeMsg("assistant", "new"), id: "n1" },
+  ];
+
+  const setup = (read: () => Promise<ThreadMessageLike[]>) => {
+    const store = createMessageStore({
+      ctx: makeCtx(),
+      api: makeApi(vi.fn(read)),
+    });
+    store.setState({ _currentThreadId: "t1", messages: [stored[0]] });
+    return store;
+  };
+
+  it("shows the stored thread passed through adjust", async () => {
+    const store = setup(async () => stored);
+    const applied = await store
+      .getState()
+      .reloadMessages("t1", (m) => m.filter((x) => x.id !== "a1"));
+    expect(applied).toBe(true);
+    expect(store.getState().messages.map((m) => m.id)).toEqual(["u1", "n1"]);
+  });
+
+  it("leaves a list that changed during the read alone", async () => {
+    let finish: (m: ThreadMessageLike[]) => void = () => undefined;
+    const store = setup(() => new Promise((resolve) => (finish = resolve)));
+    const reload = store.getState().reloadMessages("t1");
+    // The user sent the next message while storage was read.
+    store.getState().addMessage({ ...makeMsg("user", "next"), id: "u2" });
+    finish(stored);
+    expect(await reload).toBe(false);
+    expect(store.getState().messages.map((m) => m.id)).toEqual(["u1", "u2"]);
+  });
+
+  it("reads nothing for a thread that is not shown", async () => {
+    const read = vi.fn(async () => stored);
+    const store = createMessageStore({ ctx: makeCtx(), api: makeApi(read) });
+    store.setState({ _currentThreadId: "t2" });
+    expect(await store.getState().reloadMessages("t1")).toBe(false);
+    expect(read).not.toHaveBeenCalled();
+  });
+});
+
 describe("selectReplyVersion", () => {
   /** A reply showing "new" with an earlier "old" version. */
   const versioned = (): ThreadMessageLike => ({
@@ -593,6 +660,21 @@ describe("selectReplyVersion", () => {
     expect(store.getState().messages[1].content).toEqual([
       { type: "text", text: "new" },
     ]);
+  });
+
+  it("does nothing after Stop until the round has finished", async () => {
+    const { store, updateMessage } = setup();
+    // Stop cleared the busy flag; the round still drains and stamps the
+    // stopped message, which would overwrite a switch made now.
+    store.getState().openRound();
+    store.getState().stopMessage();
+    expect(store.getState().isStreamRunning).toBe(false);
+    await store.getState().selectReplyVersion("a1", 0);
+    expect(updateMessage).not.toHaveBeenCalled();
+
+    store.getState().closeRound(store.getState()._streamEpoch);
+    await store.getState().selectReplyVersion("a1", 0);
+    expect(updateMessage).toHaveBeenCalledTimes(1);
   });
 
   it("does nothing for a reply later turns follow", async () => {

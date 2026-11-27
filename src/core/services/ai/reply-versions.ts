@@ -10,6 +10,15 @@ import { isCompactionMessage } from "../../actions/compaction/history";
 export const REPLY_VERSIONS_KEY = "replyVersions";
 
 /**
+ * Most versions a reply keeps, the active one included. The versions ride
+ * on every write of a regenerated reply — the periodic ones while it
+ * streams too, since the replaced row is gone by then and a round that
+ * dies mid-stream must not take them with it — so their number is capped
+ * rather than left to grow with every Regenerate. Past it, the oldest go.
+ */
+export const MAX_REPLY_VERSIONS = 10;
+
+/**
  * One version of an assistant reply, as it was before Regenerate replaced
  * it: the message minus its identity (`id` / `createdAt` / `role`) and
  * minus the version bookkeeping itself. `metadata` keeps the per-version
@@ -197,6 +206,9 @@ export function isArchivableReply(
  * stepped away from sits among the others by then, and would otherwise
  * outlive the Retry meant to throw it away.
  *
+ * At most {@link MAX_REPLY_VERSIONS} versions are kept, the new one
+ * included; the oldest go first, and their attachments with the old row.
+ *
  * @param replaced - The reply Regenerate is about to replace, if any.
  * @returns The value for `metadata.custom.replyVersions`, or `undefined`
  *   when nothing is worth keeping and the new reply stands alone.
@@ -207,7 +219,9 @@ export function versionsForRegenerate(
   if (!replaced) return undefined;
   const view = getReplyVersions(replaced);
   const all = view ? view.versions : [toVersion(replaced)];
-  const others = all.filter(isArchivableReply);
+  const others = all
+    .filter(isArchivableReply)
+    .slice(-(MAX_REPLY_VERSIONS - 1));
   if (others.length === 0) return undefined;
   return { index: others.length, others };
 }
@@ -315,6 +329,13 @@ export async function* stampReplyVersions(
  * and the version that was showing joins the others at its place. The
  * message keeps its `id`, `role` and `createdAt`.
  *
+ * The chosen version comes without its token usage (`metadata.steps`).
+ * Compaction trusts the newest reply's usage as the size of the prompt so
+ * far when the message postdates the last summary, judged by its
+ * `createdAt`; that is the newest version's date, while an older version's
+ * usage was measured on the history of its own time, possibly before a
+ * compaction. Without it, the size is estimated instead.
+ *
  * @param message - An assistant message carrying versions.
  * @param target - Position of the version to show, as in
  *   {@link getReplyVersions}.
@@ -330,6 +351,12 @@ export function selectReplyVersion(
   if (target < 0 || target >= view.versions.length) return message;
   const chosen = view.versions[target];
   const others = view.versions.filter((_, i) => i !== target);
+  let metadata = chosen.metadata;
+  if (metadata && "steps" in metadata) {
+    const { steps, ...rest } = metadata;
+    void steps;
+    metadata = Object.keys(rest).length > 0 ? rest : undefined;
+  }
   const next: ThreadMessageLike = {
     ...(message.id !== undefined ? { id: message.id } : {}),
     ...(message.createdAt !== undefined
@@ -338,7 +365,7 @@ export function selectReplyVersion(
     role: message.role,
     content: chosen.content,
     ...(chosen.status ? { status: chosen.status } : {}),
-    ...(chosen.metadata ? { metadata: chosen.metadata } : {}),
+    ...(metadata ? { metadata } : {}),
   };
   return withReplyVersions(next, { index: target, others });
 }

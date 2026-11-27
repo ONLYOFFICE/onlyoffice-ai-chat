@@ -128,8 +128,17 @@ const ComposerActionAttachment = () => {
   const webSearchActive =
     webSearchEnabled &&
     WEB_SEARCH_TOOL_NAMES.some((n) => !webSearchDisabledNames.includes(n));
-  const { composerActions, addLocalImageEnabled, attachFilesByPath } =
-    useWidgetConfig();
+  const {
+    composerActions,
+    addLocalImageEnabled,
+    attachFilesByPath,
+    hideSettingsButton,
+    onSettingsClick,
+  } = useWidgetConfig();
+  // A host that hides the settings button keeps users out of the settings,
+  // so the shortcut into them goes too — unless the host takes the click
+  // itself and decides where it leads.
+  const canOpenSettings = !hideSettingsButton || !!onSettingsClick;
 
   const selectRecentFile = React.useCallback(
     async (path: string, type: number) => {
@@ -454,38 +463,16 @@ const ComposerActionAttachment = () => {
     }
   }
 
-  // The groups of the menu, a separator between each two that have rows:
-  // the files, then what the request is built from (prompts, skills,
-  // knowledge), then the data it reads, then web search.
-  const groups: DropDownItemProps[][] = [
-    items,
-    [prompts.item, sources.skills, sources.knowledge].filter(
-      (row): row is DropDownItemProps => row !== null
-    ),
-    sources.dataSources ? [sources.dataSources] : [],
-  ];
-
-  const menuItems: DropDownItemProps[] = [];
-  for (const group of groups) {
-    if (group.length === 0) continue;
-    menuItems.push(...group);
-    menuItems.push({
-      text: "",
-      onClick: () => {
-        // ignore
-      },
-      isSeparator: true,
-    });
-  }
-
   // The globe in the weight of the menu's other rows; the hairline
   // "btn-web-search" stays on a web search's tool call in the thread.
   const webSearchIcon = (
     <IconButton iconName="source-web-search" size={24} disableHover />
   );
 
+  // Nothing when web search is off and the user cannot open its settings.
+  const webSearch: DropDownItemProps[] = [];
   if (webSearchEnabled) {
-    menuItems.push({
+    webSearch.push({
       text: t("WebSearch"),
       "data-testid": "attachment-menu-web-search",
       onClick: () => {
@@ -502,13 +489,40 @@ const ComposerActionAttachment = () => {
         eventBus.emit("tools-changed");
       },
     });
-  } else {
-    menuItems.push({
+  } else if (canOpenSettings) {
+    webSearch.push({
       text: t("SetUpWebSearch"),
       "data-testid": "attachment-menu-set-up-web-search",
       icon: webSearchIcon,
       onClick: () => openSettings("web-search"),
     });
+  }
+
+  // The groups of the menu, a separator between each two that have rows:
+  // the files, then what the request is built from (prompts, skills,
+  // knowledge), then the data it reads, then web search.
+  const groups: DropDownItemProps[][] = [
+    items,
+    [prompts.item, sources.skills, sources.knowledge].filter(
+      (row): row is DropDownItemProps => row !== null
+    ),
+    sources.dataSources ? [sources.dataSources] : [],
+    webSearch,
+  ];
+
+  const menuItems: DropDownItemProps[] = [];
+  for (const group of groups) {
+    if (group.length === 0) continue;
+    if (menuItems.length > 0) {
+      menuItems.push({
+        text: "",
+        onClick: () => {
+          // ignore
+        },
+        isSeparator: true,
+      });
+    }
+    menuItems.push(...group);
   }
 
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -23,10 +23,7 @@ import { Tooltip, TooltipTrigger } from "../../../components/tooltip";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import { useI18n } from "../../../providers/LocalesProvider";
 import { useStores } from "../../../store/context";
-import {
-  FOLDER_CONTEXTS_LIMIT,
-  type SelectedContextFolder,
-} from "../../../store/create-clouds-store";
+import type { SelectedContextFolder } from "../../../store/create-clouds-store";
 import { useWidgetConfig } from "../../../../widget-config";
 
 // The colour of the header and the hint. Set inline, not as a
@@ -183,121 +180,11 @@ const ROW_TEXT =
   "text-[length:var(--chat-skills-menu-font-size,13px)] leading-[var(--chat-skills-menu-line-height,20px)]";
 const ROW_BOX =
   "flex h-[var(--chat-skills-menu-item-height,32px)] min-w-0 cursor-pointer items-center gap-[8px] pe-[var(--chat-skills-menu-padding-x,12px)]";
-// A connected source's row: it lists the source and picks nothing.
-const SOURCE_ROW_BOX =
-  "flex h-[var(--chat-skills-menu-item-height,32px)] min-w-0 items-center gap-[8px] pe-[var(--chat-skills-menu-padding-x,12px)]";
+// The bin of a set's row (`group/set`): shown while the pointer is on the row
+// or the focus is on the bin; a touch screen keeps it shown.
 const REMOVE_BUTTON =
-  "flex size-[20px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] hover:text-[var(--drop-down-menu-item-color)] [&_svg_path]:fill-current";
+  "pointer-coarse:opacity-100 flex size-[20px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] opacity-0 group-hover/set:opacity-100 hover:text-[var(--drop-down-menu-item-color)] focus-visible:opacity-100 [&_svg_path]:fill-current";
 const MANAGE_ROW = `${ROW_BOX} ${ROW_TEXT} w-full border-0 bg-transparent ps-[var(--chat-skills-menu-padding-x,12px)] text-start text-[var(--chat-skill-ref-color,var(--text-link))] hover:bg-[var(--drop-down-menu-item-hover-color)]`;
-
-/**
- * A connected knowledge base or data source, as the menu lists it. A row
- * may carry its own icon and remove label (a room among folders); without
- * them it takes the section's.
- */
-type SourceRow = {
-  key: string;
-  name: string;
-  icon?: IconName;
-  removeLabel?: string;
-  onRemove?: () => void;
-};
-
-type SourcesSectionProps = {
-  kind: "knowledge" | "data-sources";
-  title: string;
-  /** What the assistant does with the sources of the section. */
-  hint: string;
-  icon: IconName;
-  rows: SourceRow[];
-  removeLabel: string;
-  manageLabel: string;
-  onManage?: () => void;
-  keepFocus: (e: ReactMouseEvent) => void;
-};
-
-/**
- * A section of the slash menu below the skills: a divider, a caption with
- * the line saying what the sources are for, the connected sources - each with a bin that disconnects it - and a row that
- * opens the host's picker. The rows are not options: the arrows walk the
- * skills only.
- */
-const SourcesSection = ({
-  kind,
-  title,
-  hint,
-  icon,
-  rows,
-  removeLabel,
-  manageLabel,
-  onManage,
-  keepFocus,
-}: SourcesSectionProps) => (
-  <div
-    role="group"
-    aria-label={title}
-    data-testid={`composer-skills-menu-${kind}`}
-  >
-    <div
-      role="separator"
-      className="my-[var(--chat-skills-menu-padding-y,8px)] h-px bg-[var(--drop-down-menu-border-color)]"
-    />
-    <SourceListHeader
-      title={title}
-      hint={hint}
-      testId={`composer-skills-menu-${kind}`}
-    />
-    {rows.map((row) => (
-      <div
-        key={row.key}
-        data-testid={`composer-skills-menu-${kind}-item`}
-        className={`${SOURCE_ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] text-[var(--drop-down-menu-item-color)] hover:bg-[var(--drop-down-menu-item-hover-color)]`}
-        onMouseDown={keepFocus}
-      >
-        <Icon
-          name={row.icon ?? icon}
-          size={16}
-          color="var(--icon-gray-secondary)"
-          className="shrink-0"
-        />
-        <span className="min-w-0 flex-1 truncate" title={row.name}>
-          {row.name}
-        </span>
-        {row.onRemove ? (
-          <button
-            type="button"
-            data-testid={`composer-skills-menu-${kind}-remove`}
-            aria-label={`${row.removeLabel ?? removeLabel}: ${row.name}`}
-            title={row.removeLabel ?? removeLabel}
-            className={REMOVE_BUTTON}
-            onMouseDown={keepFocus}
-            onClick={row.onRemove}
-          >
-            <Icon name="btn-remove" size={16} />
-          </button>
-        ) : null}
-      </div>
-    ))}
-    {onManage ? (
-      <button
-        type="button"
-        data-testid={`composer-skills-menu-${kind}-manage`}
-        className={MANAGE_ROW}
-        onMouseDown={keepFocus}
-        // The list stays open under the picker, as it does for the skills.
-        onClick={() => onManage()}
-      >
-        <Icon
-          name="btn-gear"
-          size={16}
-          color="var(--chat-skill-ref-color,var(--text-link))"
-          className="shrink-0"
-        />
-        <span className="min-w-0 flex-1 truncate">{manageLabel}</span>
-      </button>
-    ) : null}
-  </div>
-);
 
 /**
  * The draft with a skill's call added from the "+" menu's list: a "/query"
@@ -609,7 +496,7 @@ const SkillListBody = ({
                   role="presentation"
                   data-testid="composer-skills-menu-set"
                   data-folded={folded}
-                  className={`${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] hover:bg-[var(--drop-down-menu-item-hover-color)]`}
+                  className={`group/set ${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] hover:bg-[var(--drop-down-menu-item-hover-color)]`}
                   onMouseDown={keepFocus}
                   onClick={() => toggleSet(group.key)}
                 >
@@ -739,6 +626,132 @@ const SkillListBody = ({
 // (out of the input under the slash menu) before the click lands.
 const keepFocus = (e: ReactMouseEvent) => e.preventDefault();
 
+/** A row of {@link ComposerSourceList}. */
+export type ComposerSourceRow = {
+  id: string;
+  text: string;
+  /** An icon name of the widget, or the host's element. */
+  icon?: ReactNode;
+  /** A click on the row; without it the row only names its source. */
+  onClick?: () => void;
+  /** The bin that ends the row. */
+  remove?: { label: string; onClick: () => void };
+  /** The "Manage ..." row that ends the list, in the link colour. */
+  isManage?: boolean;
+};
+
+type ComposerSourceListProps = {
+  /** Names the rows for the tests: `attachment-menu-<section>-item`. */
+  section: string;
+  title: string;
+  /** What the assistant does with the sources of the list. */
+  hint: string;
+  rows: ComposerSourceRow[];
+};
+
+const sourceIcon = (
+  icon: ReactNode,
+  color: string,
+  size = 16,
+  className = "shrink-0"
+) =>
+  typeof icon === "string" ? (
+    <Icon
+      name={icon as IconName}
+      size={size}
+      color={color}
+      className={className}
+    />
+  ) : (
+    (icon ?? null)
+  );
+
+// A source's own icon: in the size the "+" menu draws its icons and in the
+// colour of the name beside it. Its box overhangs the 16px column of the
+// list's other icons, so the names stay in one line with "Manage ...".
+const SOURCE_ICON_SIZE = 24;
+const SOURCE_ICON_CLASS = "-mx-[4px] shrink-0";
+
+/**
+ * A list of the "+" menu's Knowledge bases or Data sources level, drawn as
+ * the Skill sets level draws a set: the caption and the hint, then every
+ * source as a row with its icon in the colour of its name, the name in the
+ * weight of a set's name and a bin that shows on the row, then the
+ * "Manage ..." row as the one under the skills. The rows keep the test ids
+ * of the dropdown rows they replace.
+ */
+export const ComposerSourceList = ({
+  section,
+  title,
+  hint,
+  rows,
+}: ComposerSourceListProps) => (
+  <div
+    data-testid={`attachment-menu-${section}-list`}
+    className="flex w-[var(--chat-skills-menu-width,320px)] max-w-full flex-col"
+  >
+    <SourceListHeader
+      title={title}
+      hint={hint}
+      testId={`attachment-menu-${section}`}
+    />
+    <div className="flex min-h-0 flex-col overflow-y-auto">
+      {rows.map((row) =>
+        row.isManage ? (
+          <button
+            key={row.id}
+            type="button"
+            data-testid={`attachment-menu-${section}-item`}
+            className={MANAGE_ROW}
+            onClick={row.onClick}
+          >
+            {sourceIcon(
+              row.icon ?? "btn-gear",
+              "var(--chat-skill-ref-color,var(--text-link))"
+            )}
+            <span className="min-w-0 flex-1 truncate">{row.text}</span>
+          </button>
+        ) : (
+          <div
+            key={row.id}
+            data-testid={`attachment-menu-${section}-item`}
+            className={`group/set ${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] hover:bg-[var(--drop-down-menu-item-hover-color)] ${
+              row.onClick ? "" : "cursor-default"
+            }`}
+            onClick={row.onClick}
+          >
+            {sourceIcon(
+              row.icon,
+              "var(--drop-down-menu-item-color)",
+              SOURCE_ICON_SIZE,
+              SOURCE_ICON_CLASS
+            )}
+            <span className="min-w-0 flex-1 truncate" title={row.text}>
+              {row.text}
+            </span>
+            {row.remove ? (
+              <button
+                type="button"
+                data-testid={`attachment-menu-${section}-item-action`}
+                aria-label={row.remove.label}
+                title={row.remove.label}
+                className={REMOVE_BUTTON}
+                onClick={(e) => {
+                  // Not a click on the row: its source must not open.
+                  e.stopPropagation();
+                  row.remove?.onClick();
+                }}
+              >
+                <Icon name="btn-remove" size={16} />
+              </button>
+            ) : null}
+          </div>
+        )
+      )}
+    </div>
+  </div>
+);
+
 /**
  * The "+" menu's Skill sets level, with `WidgetConfig.composerSkillList`:
  * the slash menu's list - the caption, the hint, every connected set as a
@@ -807,18 +820,9 @@ type ComposerSkillsMenuProps = {
  * ones picked here or in the "+" menu's list are ticked (see
  * {@link getCalledSkillIds} and {@link SkillPicksProvider}). With a host room picker
  * (`onPickContextRooms`) the row after the skills, "Manage skill sets",
- * opens it and the list stays open under it. Below come the chat's other
- * sources, each in a section of its own, under its caption and the line
- * saying what the assistant does with them: the connected knowledge bases and
- * data sources, a bin on each that disconnects it (a base's not with
- * `hideKnowledgeDisconnect`), and a row that opens the host's picker -
- * "Manage knowledge bases" (`onPickKnowledgeRooms`, not with
- * `hideKnowledgePicker`) and "Manage sources" (`onPickFolderContext`, until
- * the chat holds `FOLDER_CONTEXTS_LIMIT` of them). A section with nothing
- * to list and no picker is left out; a query narrows the sources by name
- * and hides the picker rows. `hideComposerContext` does not reach here: it
- * takes the sources out of the "+" menu only. Those rows are not options: the arrows walk the skills. Every
- * text in it has a fixed size rather than one scaled with the widget's font
+ * opens it and the list stays open under it. The menu lists the skill sets
+ * only: the chat's knowledge bases and data sources are in the "+" menu.
+ * Every text in it has a fixed size rather than one scaled with the widget's font
  * base, so the host's base size does not set the menu apart from the
  * DocSpace dropdowns (`--chat-skills-menu-font-size` overrides it). Escape
  * hides the list until the query changes or the draft stops being a slash
@@ -829,25 +833,7 @@ type ComposerSkillsMenuProps = {
  * arrows without the focus leaving it.
  */
 const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
-  const { t } = useI18n();
-  const {
-    onPickContextRooms,
-    onPickKnowledgeRooms,
-    hideKnowledgePicker,
-    hideKnowledgeDisconnect,
-    onPickFolderContext,
-  } = useWidgetConfig();
-  const { useCloudsStore } = useStores();
-  const selectedKnowledgeFolders = useCloudsStore(
-    (s) => s.selectedKnowledgeFolders
-  );
-  const deselectKnowledgeFolder = useCloudsStore(
-    (s) => s.deselectKnowledgeFolder
-  );
-  const selectedFolderContexts = useCloudsStore(
-    (s) => s.selectedFolderContexts
-  );
-  const deselectFolderContext = useCloudsStore((s) => s.deselectFolderContext);
+  const { onPickContextRooms } = useWidgetConfig();
   const text = useAuiState((s) => s.composer.text);
   const query = getSlashQuery(text);
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null);
@@ -953,39 +939,6 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
 
   if (!isOpen) return null;
 
-  // The chat's other sources. A query narrows them by name, as it does the
-  // skills, and leaves the picker rows out: they match nothing typed.
-  const needle = query.toLowerCase();
-  const matches = (name: string) =>
-    needle === "" || name.toLowerCase().includes(needle);
-  const knowledgeRows: SourceRow[] = selectedKnowledgeFolders
-    .filter((item) => matches(item.room.name))
-    .map((item) => ({
-      key: `${item.cloud}:${item.room.id}`,
-      name: item.room.name,
-      onRemove: hideKnowledgeDisconnect
-        ? undefined
-        : () => deselectKnowledgeFolder(item.cloud, item.room.id),
-    }));
-  const manageKnowledge =
-    hideKnowledgePicker || needle !== "" ? undefined : onPickKnowledgeRooms;
-  // A room is drawn and worded as a room; a folder, and an entry that does
-  // not say what it is, as a folder.
-  const dataSourceRows: SourceRow[] = selectedFolderContexts
-    .filter((item) => matches(item.room.name))
-    .map((item) => ({
-      key: `${item.cloud}:${item.room.id}`,
-      name: item.room.name,
-      ...(item.room.kind === "room"
-        ? { icon: "btn-room" as const, removeLabel: t("DisconnectRoom") }
-        : {}),
-      onRemove: () => deselectFolderContext(item.cloud, item.room.id),
-    }));
-  const manageDataSources =
-    needle !== "" || selectedFolderContexts.length >= FOLDER_CONTEXTS_LIMIT
-      ? undefined
-      : onPickFolderContext;
-
   return (
     // Sized as on the boards: the whole list shows (the cap only keeps a long
     // one on the screen), and it stands off the input by a gap.
@@ -1007,32 +960,6 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
           onManage={onPickContextRooms}
           keepFocus={keepFocus}
         />
-        {knowledgeRows.length > 0 || manageKnowledge ? (
-          <SourcesSection
-            kind="knowledge"
-            title={t("KnowledgeBases")}
-            hint={t("KnowledgeBasesHint")}
-            icon="source-knowledge"
-            rows={knowledgeRows}
-            removeLabel={t("DisconnectKnowledge")}
-            manageLabel={t("ManageKnowledgeBases")}
-            onManage={manageKnowledge}
-            keepFocus={keepFocus}
-          />
-        ) : null}
-        {dataSourceRows.length > 0 || manageDataSources ? (
-          <SourcesSection
-            kind="data-sources"
-            title={t("DataSources")}
-            hint={t("DataSourcesHint")}
-            icon="source-context"
-            rows={dataSourceRows}
-            removeLabel={t("DisconnectFolderContext")}
-            manageLabel={t("ManageDataSources")}
-            onManage={manageDataSources}
-            keepFocus={keepFocus}
-          />
-        ) : null}
       </div>
     </div>
   );

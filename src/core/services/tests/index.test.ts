@@ -20,4 +20,12 @@ describe("services/index re-exports", () => {
     }
     expect(services.DEFAULT_PREFERENCES).toBeDefined();
   });
+
+  it("exposes the ask_user_question helpers for a headless host", () => {
+    expect(services.ASK_USER_TOOL).toBe("ask_user_question");
+    expect(services.ASK_USER_TOOL_DEFINITION.name).toBe("ask_user_question");
+    expect(services.isAskUserTool("ask_user_question")).toBe(true);
+    expect(typeof services.buildAskUserResult).toBe("function");
+    expect(typeof services.readAskUserQuestionsFromCall).toBe("function");
+  });
 });

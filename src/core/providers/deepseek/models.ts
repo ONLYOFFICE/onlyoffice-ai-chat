@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { OPENAI_NO_ENV_OPTIONS } from "../openai/client";
 import { CapabilitiesUI } from "../../../shared/capabilities-ui";
 import type { Model } from "../../../shared/model";
 import type { ProviderCredentials } from "../../../shared/provider-credentials";
@@ -19,7 +20,8 @@ export const listModels = async (
   creds: ProviderCredentials
 ): Promise<Model[]> => {
   const client = new OpenAI({
-    apiKey: creds.apiKey,
+    ...OPENAI_NO_ENV_OPTIONS,
+    apiKey: creds.apiKey ?? "",
     baseURL: creds.baseUrl || deepseekInfo.baseUrl,
     dangerouslyAllowBrowser: true,
   });

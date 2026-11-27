@@ -2,7 +2,6 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import type React from "react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../../../shared/utils";
-import { useWidgetConfig } from "../../../widget-config";
 import { useI18n } from "../../providers/LocalesProvider";
 import { DialogOverlay, DialogPortal } from "../dialog";
 import { IconButton } from "../icon-button";
@@ -51,9 +50,21 @@ type ImageViewerProps = ImageViewerRequest & {
   open: boolean;
   /** Called with `false` when the user closes the viewer. */
   onOpenChange: (open: boolean) => void;
+  /**
+   * Cover only the portal container instead of the viewport. The chat's
+   * own viewer sets it from `WidgetConfig.isDialogFullscreen`, so an
+   * embedded widget never paints over its host page. Leave it off in a
+   * window of the host's own: the portal container there holds no in-flow
+   * content, and a contained viewer would have no height.
+   * @default false
+   */
+  contained?: boolean;
 };
 
-type ViewerStageProps = Omit<ImageViewerProps, "open" | "onOpenChange"> & {
+type ViewerStageProps = Omit<
+  ImageViewerProps,
+  "open" | "onOpenChange" | "contained"
+> & {
   onClose: () => void;
 };
 
@@ -117,7 +128,13 @@ const ViewerStage = ({ src, title, onDownload, onClose }: ViewerStageProps) => {
     measure();
     const area = areaRef.current;
     if (!area || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => {
+      measure();
+      // A smaller window shrinks the room the pan had, and the fit only
+      // changes for a picture on its side, so the pan is held to the new
+      // limits here as well.
+      reclampRef.current();
+    });
     observer.observe(area);
     return () => observer.disconnect();
   }, [measure]);
@@ -145,12 +162,16 @@ const ViewerStage = ({ src, title, onDownload, onClose }: ViewerStageProps) => {
 
   // A zoom out or a quarter turn shrinks the picture along an axis, which
   // can leave the earlier pan pointing past its edge.
-  useLayoutEffect(() => {
+  const reclamp = useCallback(() => {
     setOffset((current) => {
       const next = keepOnScreen(current);
       return next.x === current.x && next.y === current.y ? current : next;
     });
   }, [keepOnScreen]);
+  useLayoutEffect(reclamp, [reclamp]);
+  // The resize observer, set up once, reaches the current limits here.
+  const reclampRef = useRef(reclamp);
+  reclampRef.current = reclamp;
 
   const zoomTo = (next: number) => {
     setScale(next);
@@ -257,9 +278,12 @@ const ViewerStage = ({ src, title, onDownload, onClose }: ViewerStageProps) => {
  * A bar at the bottom zooms (the zoomed picture pans by dragging, as far
  * as its edges), rotates and, given `onDownload`, downloads the picture.
  *
- * Covers the viewport, or only the portal container when the widget is
- * configured with `isDialogFullscreen` — same rule as `DialogContent`, so
- * an embedded widget never paints over its host page.
+ * Covers the viewport, or only the portal container when `contained`.
+ *
+ * A host may render it in a window of its own that spans its whole page
+ * (exported for that, via `WidgetConfig.onOpenImage`). That window needs
+ * `PlatformProvider`, `I18nProvider`, `ThemeProvider` and `ImagesProvider`
+ * — see docs/ui/README.md.
  *
  * Render it outside any tooltip trigger: React bubbles events from a
  * portal through the component tree, so a pointer move over the viewer
@@ -271,10 +295,10 @@ const ImageViewer = ({
   open,
   onOpenChange,
   onDownload,
+  contained = false,
 }: ImageViewerProps) => {
   const { t, isRTL } = useI18n();
-  const { isDialogFullscreen } = useWidgetConfig();
-  const position = isDialogFullscreen ? "absolute inset-0" : "fixed inset-0";
+  const position = contained ? "absolute inset-0" : "fixed inset-0";
 
   const close = () => onOpenChange(false);
 
@@ -288,7 +312,7 @@ const ImageViewer = ({
       <DialogPortal>
         <DialogOverlay
           data-slot="image-viewer-overlay"
-          isFullscreen={isDialogFullscreen}
+          isFullscreen={contained}
           className="bg-[var(--image-viewer-overlay-background)]"
           style={{ zIndex: VIEWER_Z_INDEX }}
         />

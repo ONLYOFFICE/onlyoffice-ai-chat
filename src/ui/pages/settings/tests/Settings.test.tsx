@@ -8,6 +8,11 @@ const mockSetMcpConfigDirty = vi.fn();
 // Toggled per-test to simulate unsaved MCP edits.
 let mcpConfigDirty = true;
 let mockRouter = createRouterStore();
+// The profiles store as the page reads it; tests swap it to unload profiles.
+let profilesState: { profiles: { id: string }[]; profilesLoaded: boolean } = {
+  profiles: [{ id: "p1" }],
+  profilesLoaded: true,
+};
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -20,8 +25,7 @@ vi.mock("../../../../hooks/useDirection", () => ({
 vi.mock("../../../store/context", () => ({
   useStores: () => ({
     useProfilesStore: (selector?: (s: unknown) => unknown) => {
-      const state = { profiles: [{ id: "p1" }] };
-      return selector ? selector(state) : state;
+      return selector ? selector(profilesState) : profilesState;
     },
     useServersStore: (selector?: (s: unknown) => unknown) => {
       const state = {
@@ -64,6 +68,7 @@ import { WidgetConfigProvider } from "../../../../widget-config";
 describe("SettingsPage", () => {
   beforeEach(() => {
     mockRouter = createRouterStore();
+    profilesState = { profiles: [{ id: "p1" }], profilesLoaded: true };
   });
 
   it("renders settings header", () => {
@@ -91,6 +96,29 @@ describe("SettingsPage", () => {
       mockRouter.getState().goToSettings("web-search");
       render(<Settings />);
       expect(screen.getByTestId("web-search")).toBeInTheDocument();
+      expect(mockRouter.getState().requestedSettingsTab).toBeNull();
+    });
+
+    it("waits with a tab that is off until the profiles are read", () => {
+      profilesState = { profiles: [], profilesLoaded: false };
+      mockRouter.getState().goToSettings("web-search");
+      const { rerender } = render(<Settings />);
+      // The tab is off without a profile: not opened, the request kept.
+      expect(screen.getByTestId("models")).toBeInTheDocument();
+      expect(mockRouter.getState().requestedSettingsTab).toBe("web-search");
+
+      profilesState = { profiles: [{ id: "p1" }], profilesLoaded: true };
+      rerender(<Settings />);
+      expect(screen.getByTestId("web-search")).toBeInTheDocument();
+      expect(mockRouter.getState().requestedSettingsTab).toBeNull();
+    });
+
+    it("drops a request for a tab that stays off", () => {
+      profilesState = { profiles: [], profilesLoaded: true };
+      mockRouter.getState().goToSettings("web-search");
+      render(<Settings />);
+      expect(screen.getByTestId("models")).toBeInTheDocument();
+      expect(screen.queryByTestId("web-search")).toBeNull();
       expect(mockRouter.getState().requestedSettingsTab).toBeNull();
     });
 

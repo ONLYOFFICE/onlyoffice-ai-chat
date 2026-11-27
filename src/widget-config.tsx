@@ -97,11 +97,9 @@ export interface WidgetConfig {
    */
   hideKnowledgePicker?: boolean;
   /**
-   * Keep the composer's slash menu from disconnecting a knowledge base: its
-   * Knowledge bases section lists the connected bases without a bin. For a
-   * host that keeps the bases somewhere of its own (DocSpace saves them
-   * with an AI project), where a base dropped from the chat alone would
-   * come back.
+   * @deprecated Read nowhere: the composer's slash menu lists the skill sets
+   * only, so it has no knowledge base to disconnect. Kept so hosts that
+   * still pass it compile.
    */
   hideKnowledgeDisconnect?: boolean;
   /**
@@ -120,10 +118,6 @@ export interface WidgetConfig {
    * while no folder is connected, "Change folder" once one is. The host
    * calls the clouds store's `selectFolderContext` with the pick. Omitted →
    * no Data sources row until a folder is connected.
-   *
-   * The composer's slash menu opens it too, from "Manage sources" in its
-   * Data sources section, whatever builds the "+" menu's list; a host that
-   * connects several folders answers with `addFolderContext` there.
    */
   onPickFolderContext?: () => void;
   /**
@@ -164,9 +158,6 @@ export interface WidgetConfig {
    * {@link WidgetConfig.onPickContextRooms} does for the skills; the host
    * calls the clouds store's `selectKnowledgeFolders` with the pick.
    * Omitted → the engine's list (`getKnowledgeFolders`).
-   *
-   * The composer's slash menu opens it too, from "Manage knowledge bases"
-   * in its Knowledge bases section.
    */
   onPickKnowledgeRooms?: () => void;
   /**
@@ -248,6 +239,12 @@ export interface WidgetConfig {
   /**
    * Hide the settings (gear) button in the header. The settings page itself
    * remains reachable programmatically via the router store.
+   *
+   * The chat's own ways into what the settings do go with it: the "Set up
+   * Web search..." entry of the composer's "+" menu (kept when
+   * {@link WidgetConfig.onSettingsClick} takes the click) and the model
+   * picker's "Add model..." row (kept when {@link WidgetConfig.onAddModel}
+   * supplies the flow).
    */
   hideSettingsButton?: boolean;
   /**
@@ -345,6 +342,11 @@ export interface WidgetConfig {
    * Also called by in-chat shortcuts into settings (e.g. "Set up Web
    * search..." in the composer), with `tab` naming the settings tab to
    * open. The header button calls it without a tab.
+   *
+   * To show the widget's own settings page, call `router.goToSettings(tab)`.
+   * A `router.setCurrentPage("settings")` made right inside the callback
+   * opens it on `tab` too; made later (after an `await`), it opens on the
+   * default tab.
    */
   onSettingsClick?: (tab?: SettingsTab) => void;
   /**
@@ -554,7 +556,8 @@ export interface WidgetConfig {
   /**
    * Disable the composer entirely. The input becomes non-editable (no
    * typing, no Enter-to-send) and every composer control — attachments,
-   * prompts, model selector, send — is made non-interactive and dimmed.
+   * prompts, model selector, send — is made non-interactive and dimmed, as
+   * is the clarifying-question panel shown in the composer's place.
    * Pair it with {@link WidgetConfig.composerHeader} to explain why (e.g.
    * an "AI features aren't active" banner). The composer root also carries
    * a `composer-disabled` class for host CSS targeting. Defaults to `false`.
@@ -619,9 +622,10 @@ export interface WidgetConfig {
    * past-tense note in the history.
    *
    * With `blocksSending` the user can still type, but the Send button,
-   * Enter and the Retry of an interrupted answer are off until the notice
-   * is cleared — every send would only fail the same way again. Omit or
-   * pass `null` to render nothing.
+   * Enter, the Retry of an interrupted answer and the Submit of the
+   * clarifying-question panel are off until the notice is cleared — every
+   * send would only fail the same way again. Closing the questions starts
+   * no round and stays available. Omit or pass `null` to render nothing.
    */
   composerNotice?: ComposerNotice | null;
   /**

@@ -5,7 +5,31 @@ import {
   downloadImage,
   imageExtension,
   imageFileName,
+  isSaveableImageSrc,
 } from "../save-image";
+
+// Sources a model or a hostile endpoint can put in a picture's `src`.
+const HOSTILE_SOURCES = [
+  "javascript:alert(document.cookie)",
+  " JavaScript:alert(1)",
+  "data:text/html,<script>alert(1)</script>",
+  "vbscript:msgbox(1)",
+  "file:///etc/passwd",
+  "ms-settings:privacy",
+];
+
+describe("isSaveableImageSrc", () => {
+  it("takes image data URLs, blob URLs and http(s) URLs", () => {
+    expect(isSaveableImageSrc("data:image/png;base64,aGk=")).toBe(true);
+    expect(isSaveableImageSrc("blob:http://localhost/123")).toBe(true);
+    expect(isSaveableImageSrc("https://cdn.example.com/a.png")).toBe(true);
+    expect(isSaveableImageSrc("/api/attachments/a1")).toBe(true);
+  });
+
+  it.each(HOSTILE_SOURCES)("refuses %s", (src) => {
+    expect(isSaveableImageSrc(src)).toBe(false);
+  });
+});
 
 const DATE = new Date(2026, 10, 17, 14, 8, 3);
 
@@ -101,6 +125,12 @@ describe("downloadImage", () => {
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
     vi.runAllTimers();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock");
+  });
+
+  it.each(HOSTILE_SOURCES)("never clicks a link to %s", (src) => {
+    expect(() => downloadImage(src, "a.png")).toThrow();
+    expect(clicked).toHaveLength(0);
+    expect(document.querySelector("a")).toBeNull();
   });
 
   it("links a URL from another origin directly, in a new tab", () => {

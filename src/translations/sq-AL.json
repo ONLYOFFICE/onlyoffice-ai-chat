@@ -158,7 +158,7 @@
   "PromptSaved": "Prompt-i u ruajt",
   "PromptSavedToFolder": "Prompt-i u ruajt në “{{folder}}”",
   "WebSearchKeySaved": "Çelësi API u ruajt.",
-  "WebSearchAvailable": "Kërkimi në ueb është i disponueshëm në AI Chat.",
+  "WebSearchKeyNotVerified": "Çelësi nuk verifikohet automatikisht. Nëse kërkimi në ueb dështon, kontrolloni çelësin tuaj.",
   "Close": "Mbyll",
   "QuestionOther": "Opsion tjetër",
   "QuestionOtherAnswer": "Shkruani përgjigjen tuaj…",

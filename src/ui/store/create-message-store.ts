@@ -67,6 +67,40 @@ export interface MessageStoreState {
    * the engine and shows up when its thread is opened again.
    */
   orphanStreams: () => void;
+  /**
+   * Rounds of the shown list that have not finished yet. Unlike
+   * `isStreamRunning`, which Stop clears at once, a round stays open until
+   * it has drained its stream and made its last write to the list (the
+   * "stopped" stamp, a regenerate's reconcile with storage). The version
+   * picker waits for it: a switch made meanwhile would be overwritten by
+   * those writes, on screen and in storage. {@link orphanStreams} resets it,
+   * since an orphaned round writes into the list no more.
+   */
+  _openRounds: number;
+  /** Count a round of the shown list as open (see {@link _openRounds}). */
+  openRound: () => void;
+  /**
+   * Close a round opened with {@link openRound}. Ignored for a round of an
+   * earlier epoch: {@link orphanStreams} already dropped it from the count.
+   *
+   * @param epoch - The {@link _streamEpoch} the round started in.
+   */
+  closeRound: (epoch: number) => void;
+  /**
+   * Read the shown thread from storage again and show what storage holds,
+   * passed through `adjust` first. Used after a round whose outcome the
+   * list cannot know (a regenerate stopped before its reply reached the
+   * screen). Applied only while the list is still the one this call
+   * started from: a round started or a thread opened meanwhile wins.
+   *
+   * @param threadId - The thread to read; must be the shown one.
+   * @param adjust - Maps the stored messages to the list shown.
+   * @returns Whether the read was applied.
+   */
+  reloadMessages: (
+    threadId: string,
+    adjust?: (messages: ThreadMessageLike[]) => ThreadMessageLike[]
+  ) => Promise<boolean>;
   /** Abort controller for the in-flight streaming request, if any. */
   _abortController?: AbortController;
   /** Set the streaming flag. */
@@ -100,7 +134,8 @@ export interface MessageStoreState {
    * Show another version of a regenerated reply (the `‹ 1/2 ›` picker).
    * The chosen version becomes the message's content — on screen at once,
    * and in storage right after, so the next round sends it as history.
-   * No-op while a round streams, for an unknown id, for a reply that is
+   * No-op while a round streams or is still winding down after Stop (see
+   * {@link _openRounds}), for an unknown id, for a reply that is
    * not the thread's last message (the turns after it answered the version
    * shown — the thread is linear and has no branch to move them to), or
    * for the version already shown. A failed write puts the previous
@@ -246,15 +281,56 @@ export function createMessageStore(deps: {
     _currentThreadId: null,
     threadContextEntityId: undefined,
     _streamEpoch: 0,
+    _openRounds: 0,
     _abortController: undefined,
 
     orphanStreams: () => {
       set((s) => ({
         _streamEpoch: s._streamEpoch + 1,
+        _openRounds: 0,
         isStreamRunning: false,
         isRequestRunning: false,
         isToolPending: false,
       }));
+    },
+
+    openRound: () => set((s) => ({ _openRounds: s._openRounds + 1 })),
+
+    closeRound: (epoch) =>
+      set((s) =>
+        s._streamEpoch !== epoch || s._openRounds === 0
+          ? s
+          : { _openRounds: s._openRounds - 1 }
+      ),
+
+    reloadMessages: async (threadId, adjust) => {
+      const before = get();
+      if (!threadId || before._currentThreadId !== threadId) return false;
+      let loaded: { messages: ThreadMessageLike[]; hasMoreOlder: boolean };
+      try {
+        loaded = await readWindow(threadId);
+      } catch (error) {
+        reportStoreError(ctx.callbacksManager, "messages:load", error);
+        return false;
+      }
+      const after = get();
+      // Any write to the list replaces the array, so an unchanged
+      // reference means nothing happened to it while storage was read.
+      if (
+        after.messages !== before.messages ||
+        after._streamEpoch !== before._streamEpoch ||
+        after._currentThreadId !== threadId ||
+        after.isStreamRunning
+      ) {
+        return false;
+      }
+      const messages = adjust ? adjust(loaded.messages) : loaded.messages;
+      set({
+        messages,
+        hasMoreOlderMessages: loaded.hasMoreOlder,
+        threadContextEntityId: deriveThreadContext(messages),
+      });
+      return true;
     },
 
     fetchPrevMessages: async (threadId: string) => {
@@ -385,8 +461,9 @@ export function createMessageStore(deps: {
     },
 
     selectReplyVersion: (messageId, index) => {
-      const { messages, isStreamRunning } = get();
-      if (isStreamRunning) return Promise.resolve();
+      const { messages, isStreamRunning, _openRounds } = get();
+      // Not while a round is still writing the list, Stop pressed or not.
+      if (isStreamRunning || _openRounds > 0) return Promise.resolve();
       const current = messages[messages.length - 1];
       if (current?.id !== messageId) return Promise.resolve();
       const next = selectReplyVersion(current, index);

@@ -36,8 +36,7 @@ const platformValue = {
     locale: "en",
     devicePixelRatio: 1,
     onEnvironmentChange: undefined as
-      | ((cb: (info: EnvChangeInfo) => void) => () => void)
-      | undefined,
+      ((cb: (info: EnvChangeInfo) => void) => () => void) | undefined,
   },
 };
 
@@ -45,11 +44,16 @@ vi.mock("../../PlatformProvider/context", () => ({
   usePlatform: () => platformValue,
 }));
 
+const storesValue = {
+  useThemeStore: (selector?: (s: typeof themeStoreState) => unknown) =>
+    selector ? selector(themeStoreState) : themeStoreState,
+};
+// `null` stands for a host window rendering ThemeProvider without the
+// widget's StoresProvider.
+let mockStores: typeof storesValue | null = storesValue;
+
 vi.mock("../../../store/context", () => ({
-  useStores: () => ({
-    useThemeStore: (selector?: (s: typeof themeStoreState) => unknown) =>
-      selector ? selector(themeStoreState) : themeStoreState,
-  }),
+  useOptionalStores: () => mockStores,
 }));
 
 import { ThemeProvider, useTheme, getThemeType } from "../context";
@@ -62,7 +66,9 @@ function resetState() {
   themeStoreState.setScale.mockClear();
   themeStoreState.initFromPlatform.mockClear();
   platformValue.env.systemTheme = "light";
+  platformValue.env.theme = "theme-light";
   platformValue.env.onEnvironmentChange = undefined;
+  mockStores = storesValue;
 }
 
 describe("ThemeProvider", () => {
@@ -289,5 +295,39 @@ describe("ThemeProvider", () => {
     );
     const themed = container.querySelector(".theme-portal-dark") as HTMLElement;
     expect(themed.getAttribute("data-theme-type")).toBe("dark");
+  });
+
+  describe("without the widget's StoresProvider", () => {
+    it("seeds a theme store of its own from the platform", () => {
+      resetState();
+      mockStores = null;
+      platformValue.env.theme = "theme-night";
+      const { container } = render(
+        <ThemeProvider>
+          <span />
+        </ThemeProvider>
+      );
+      const themed = container.querySelector(".theme-night") as HTMLElement;
+      expect(themed.getAttribute("data-theme-type")).toBe("dark");
+      expect(themeStoreState.initFromPlatform).not.toHaveBeenCalled();
+    });
+
+    it("still follows the theme prop and platform theme changes", () => {
+      resetState();
+      mockStores = null;
+      let emit: ((info: EnvChangeInfo) => void) | undefined;
+      platformValue.env.onEnvironmentChange = (cb) => {
+        emit = cb;
+        return () => {};
+      };
+      const { container } = render(
+        <ThemeProvider theme="theme-dark">
+          <span />
+        </ThemeProvider>
+      );
+      expect(container.querySelector(".theme-dark")).not.toBeNull();
+      act(() => emit?.({ theme: "theme-white" }));
+      expect(container.querySelector(".theme-white")).not.toBeNull();
+    });
   });
 });

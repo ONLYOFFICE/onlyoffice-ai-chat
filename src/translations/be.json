@@ -158,7 +158,7 @@
   "PromptSaved": "Запыт захаваны",
   "PromptSavedToFolder": "Запыт захаваны ў «{{folder}}»",
   "WebSearchKeySaved": "API-ключ захаваны.",
-  "WebSearchAvailable": "Вэб-пошук даступны ў AI Chat.",
+  "WebSearchKeyNotVerified": "Ключ не правяраецца аўтаматычна. Калі вэб-пошук не працуе, праверце ключ.",
   "Close": "Закрыць",
   "QuestionOther": "Іншы варыянт",
   "QuestionOtherAnswer": "Увядзіце свой адказ…",

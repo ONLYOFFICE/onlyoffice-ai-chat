@@ -51,6 +51,15 @@ export interface InitAIChatI18nOptions {
   resources?: Record<string, { translation: object }>;
 }
 
+/**
+ * Init options only older i18next majors read. 25.8.0–25.10.x print a Locize
+ * promo through `console.info` on init, which is noise in the host's console,
+ * and the peer range still admits them. 27 dropped `showSupportNotice` from
+ * its types and ignores it, so the object is spread into `init` — a spread is
+ * not checked for excess properties, a literal property would be.
+ */
+const LEGACY_INIT_OPTIONS = { showSupportNotice: false };
+
 let initPromise: Promise<typeof i18n> | null = null;
 
 export const initAIChatI18n = (
@@ -90,6 +99,7 @@ export const initAIChatI18n = (
     }
 
     await i18n.use(initReactI18next).init({
+      ...LEGACY_INIT_OPTIONS,
       resources,
       lng: locale,
       fallbackLng: "en",

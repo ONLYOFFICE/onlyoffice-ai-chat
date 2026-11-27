@@ -8,7 +8,8 @@ import React, {
   useState,
 } from "react";
 import { usePlatform } from "../PlatformProvider/context";
-import { useStores } from "../../store/context";
+import { useOptionalStores } from "../../store/context";
+import { createThemeStore } from "../../store/create-theme-store";
 import type { ThemeType } from "./constants";
 import { getThemeType } from "./constants";
 import type { ThemeTokens } from "./generated-types";
@@ -64,6 +65,10 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
  * generates `<style>` blocks for any registered custom themes. Listens
  * for platform environment changes to switch themes dynamically.
  *
+ * Needs a `PlatformProvider`. Inside the widget's `StoresProvider` it shares
+ * the bundle's theme store; outside one — a host window rendering only the
+ * exported `ImageViewer` — it keeps a theme store of its own.
+ *
  * @example
  * ```tsx
  * <ThemeProvider theme="theme-dark" customTheme={{ "--color-primary": "#ff0" }}>
@@ -78,7 +83,14 @@ export const ThemeProvider = ({
   children,
 }: ThemeProviderProps) => {
   const platform = usePlatform();
-  const { useThemeStore } = useStores();
+  const stores = useOptionalStores();
+  // A host window rendering only the widget's viewer has no stores bundle;
+  // a theme store of its own, seeded from the platform, keeps it from
+  // having to build the whole one (storage, servers, API) for a theme.
+  const [ownThemeStore] = useState(
+    () => stores?.useThemeStore ?? createThemeStore({ platform })
+  );
+  const useThemeStore = stores?.useThemeStore ?? ownThemeStore;
   const themeId = useThemeStore((s) => s.themeId);
   const themeType = useThemeStore((s) => s.themeType);
   const scale = useThemeStore((s) => s.scale);

@@ -158,7 +158,7 @@
   "PromptSaved": "Prompt saved",
   "PromptSavedToFolder": "Prompt saved to “{{folder}}”",
   "WebSearchKeySaved": "API key saved.",
-  "WebSearchAvailable": "Web search is available in AI Chat.",
+  "WebSearchKeyNotVerified": "The key is not verified automatically. If web search fails, check your key.",
   "Close": "Close",
   "QuestionOther": "Other",
   "QuestionOtherAnswer": "Type your own answer…",

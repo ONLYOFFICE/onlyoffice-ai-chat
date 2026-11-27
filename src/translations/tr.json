@@ -158,7 +158,7 @@
   "PromptSaved": "İstem kaydedildi",
   "PromptSavedToFolder": "İstem “{{folder}}” klasörüne kaydedildi",
   "WebSearchKeySaved": "API anahtarı kaydedildi.",
-  "WebSearchAvailable": "Web araması AI Sohbet içinde kullanılabilir.",
+  "WebSearchKeyNotVerified": "Anahtar otomatik olarak doğrulanmaz. Web araması başarısız olursa anahtarınızı kontrol edin.",
   "Close": "Kapat",
   "QuestionOther": "Başka bir yanıt",
   "QuestionOtherAnswer": "Kendi yanıtınızı yazın…",

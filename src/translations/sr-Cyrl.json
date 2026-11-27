@@ -158,7 +158,7 @@
   "PromptSaved": "Упит је сачуван",
   "PromptSavedToFolder": "Упит је сачуван у „{{folder}}”",
   "WebSearchKeySaved": "API кључ је сачуван.",
-  "WebSearchAvailable": "Претрага веба је доступна у AI Chat.",
+  "WebSearchKeyNotVerified": "Кључ се не проверава аутоматски. Ако претрага веба не успе, проверите свој кључ.",
   "Close": "Затвори",
   "QuestionOther": "Друга опција",
   "QuestionOtherAnswer": "Унесите сопствени одговор…",

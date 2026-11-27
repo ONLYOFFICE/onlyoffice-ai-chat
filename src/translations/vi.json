@@ -158,7 +158,7 @@
   "PromptSaved": "Đã lưu prompt",
   "PromptSavedToFolder": "Đã lưu prompt vào “{{folder}}”",
   "WebSearchKeySaved": "Đã lưu khóa API.",
-  "WebSearchAvailable": "Tìm kiếm web đã khả dụng trong AI Chat.",
+  "WebSearchKeyNotVerified": "Khóa không được xác minh tự động. Nếu tìm kiếm web không thành công, hãy kiểm tra khóa của bạn.",
   "Close": "Đóng",
   "QuestionOther": "Lựa chọn khác",
   "QuestionOtherAnswer": "Nhập câu trả lời của bạn…",

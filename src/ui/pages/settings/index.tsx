@@ -58,6 +58,10 @@ const Settings = ({
   useEnsureProfiles({ full: true });
 
   const profiles = useProfilesStore((s) => s.profiles);
+  const profilesLoaded = useProfilesStore((s) => s.profilesLoaded);
+  // Every tab but AI Models needs a profile; see the `disabled` flags below.
+  const isTabAvailable = (tab: SettingsTab) =>
+    tab === "ai-settings" || profiles.length > 0;
   const mcpConfigDirty = useServersStore((s) => s.mcpConfigDirty);
   const setMcpConfigDirty = useServersStore((s) => s.setMcpConfigDirty);
 
@@ -65,7 +69,7 @@ const Settings = ({
   const requestSettingsTab = useRouter((s) => s.requestSettingsTab);
 
   const [activeTab, setActiveTab] = useState<SettingsTab>(
-    requestedTab ?? "ai-settings"
+    requestedTab && isTabAvailable(requestedTab) ? requestedTab : "ai-settings"
   );
 
   const frameStyle = {
@@ -95,11 +99,26 @@ const Settings = ({
   // A tab request (e.g. "Set up Web search..." in the composer) is consumed
   // once: the initial state already applied it on mount, and a request that
   // lands while the page is open goes through the MCP discard gate.
+  // A tab that is off is not opened: the request waits while the profiles
+  // are still being read (they enable it), and is dropped once they are
+  // in and none exists.
+  const isRequestAvailable = !!requestedTab && isTabAvailable(requestedTab);
   useEffect(() => {
     if (!requestedTab) return;
+    if (!isRequestAvailable) {
+      if (profilesLoaded) requestSettingsTab(null);
+      return;
+    }
     requestSettingsTab(null);
     if (requestedTab !== activeTab) void handleTabChange(requestedTab);
-  }, [requestedTab, activeTab, handleTabChange, requestSettingsTab]);
+  }, [
+    requestedTab,
+    isRequestAvailable,
+    profilesLoaded,
+    activeTab,
+    handleTabChange,
+    requestSettingsTab,
+  ]);
 
   return (
     <div

@@ -88,6 +88,34 @@ describe("mistral/models/listModels", () => {
     expect(out).toEqual([]);
   });
 
+  it("lists a card the SDK could not type from its raw JSON", async () => {
+    // What SDK 3 makes of a card without `type`, e.g. from a gateway.
+    modelsListMock.mockResolvedValueOnce({
+      data: [
+        {
+          isUnknown: true,
+          type: "UNKNOWN",
+          raw: { id: "gw-pixel", created: 5, capabilities: { vision: true } },
+        },
+        // Nothing to list: no id.
+        { isUnknown: true, type: "UNKNOWN", raw: { object: "model" } },
+      ],
+    });
+    const out = await listModels({
+      baseUrl: "https://gw.example",
+      apiKey: "sk",
+    });
+    expect(out).toEqual([
+      {
+        id: "gw-pixel",
+        name: "gw-pixel",
+        provider: "mistral",
+        capabilities: CapabilitiesUI.Chat | CapabilitiesUI.Vision,
+        created: 5,
+      },
+    ]);
+  });
+
   it("uses fallback id and name when a model has no id", async () => {
     modelsListMock.mockResolvedValueOnce({ data: [{}] });
     const out = await listModels({

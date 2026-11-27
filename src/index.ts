@@ -392,6 +392,7 @@ export type {
   AttachmentsStoreState,
   CreateStoresConfig,
   MessageStoreState,
+  MessageView,
   Page,
   PendingAttachmentInput,
   PendingQuestion,
@@ -605,10 +606,16 @@ export type {
 } from "./ui/providers/ImagesProvider";
 
 // ---------------------------------------------------------------------------
-// Image viewer — the picture handed to `WidgetConfig.onOpenImage`
+// Image viewer — the picture handed to `WidgetConfig.onOpenImage`, and the
+// viewer itself for a host that shows the picture in a window of its own
+// running the widget's providers
 // ---------------------------------------------------------------------------
 
-export type { ImageViewerRequest } from "./ui/components/image-viewer";
+export {
+  ImageViewer,
+  type ImageViewerProps,
+  type ImageViewerRequest,
+} from "./ui/components/image-viewer";
 
 // ---------------------------------------------------------------------------
 // Events / Callbacks

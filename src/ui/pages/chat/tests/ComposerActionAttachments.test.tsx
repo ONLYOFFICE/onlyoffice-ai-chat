@@ -80,6 +80,7 @@ let mockComposerActions: unknown = undefined;
 let mockAddLocalImageEnabled = false;
 let mockAttachFilesByPath = false;
 let mockOnSettingsClickEnabled = false;
+let mockHideSettingsButton = false;
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -111,6 +112,10 @@ vi.mock("../../../store/context", () => ({
       const state = {
         goToSettings: mockGoToSettings,
         requestSettingsTab: mockRequestSettingsTab,
+        requestSettingsTabFor: (tab: unknown, open: () => void) => {
+          mockRequestSettingsTab(tab);
+          open();
+        },
       };
       return typeof selector === "function" ? selector(state) : state;
     },
@@ -160,6 +165,7 @@ vi.mock("../../../../widget-config", () => ({
     composerActions: mockComposerActions,
     addLocalImageEnabled: mockAddLocalImageEnabled,
     attachFilesByPath: mockAttachFilesByPath,
+    hideSettingsButton: mockHideSettingsButton,
     onSettingsClick: mockOnSettingsClickEnabled
       ? mockOnSettingsClick
       : undefined,
@@ -303,6 +309,7 @@ describe("ComposerActionAttachment", () => {
     mockPromptsLoading = false;
     mockPromptsLoaded = false;
     mockOnSettingsClickEnabled = false;
+    mockHideSettingsButton = false;
     mockEnsureServers.mockImplementation(() => Promise.resolve());
     mockEnsurePrompts.mockImplementation(() => Promise.resolve());
   });
@@ -345,6 +352,17 @@ describe("ComposerActionAttachment", () => {
       };
       render(<ComposerActionAttachment />);
       expect(texts()).toEqual(["SkillSets", "|", "SetUpWebSearch"]);
+    });
+
+    it("ends on its last row, not a separator, when web search is hidden", () => {
+      mockHideSettingsButton = true;
+      mockSourceMenus = {
+        skills: { id: "skills", text: "SkillSets" },
+        knowledge: null,
+        dataSources: { id: "data-sources", text: "DataSources" },
+      };
+      render(<ComposerActionAttachment />);
+      expect(texts()).toEqual(["SkillSets", "|", "DataSources"]);
     });
 
     it("renders the prompt dialogs next to the menu", () => {
@@ -1165,6 +1183,21 @@ describe("ComposerActionAttachment", () => {
       expect(setUp).toBeDefined();
       expect(setUp?.withToggle).toBeFalsy();
       expect(setUp?.["data-testid"]).toBe("attachment-menu-set-up-web-search");
+    });
+
+    it("leaves out the shortcut when the host hides the settings button", () => {
+      mockHideSettingsButton = true;
+      render(<ComposerActionAttachment />);
+      const texts = (mockDropdownItems as { text: string }[]).map((i) => i.text);
+      expect(texts).not.toContain("SetUpWebSearch");
+    });
+
+    it("keeps it with the settings button hidden when the host takes the click", () => {
+      mockHideSettingsButton = true;
+      mockOnSettingsClickEnabled = true;
+      render(<ComposerActionAttachment />);
+      const texts = (mockDropdownItems as { text: string }[]).map((i) => i.text);
+      expect(texts).toContain("SetUpWebSearch");
     });
 
     it("opens the web search settings tab on click", () => {

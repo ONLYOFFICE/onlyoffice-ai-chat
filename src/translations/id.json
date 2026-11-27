@@ -158,7 +158,7 @@
   "PromptSaved": "Prompt disimpan",
   "PromptSavedToFolder": "Prompt disimpan ke “{{folder}}”",
   "WebSearchKeySaved": "Kunci API disimpan.",
-  "WebSearchAvailable": "Pencarian web tersedia di AI Chat.",
+  "WebSearchKeyNotVerified": "Kunci tidak diverifikasi secara otomatis. Jika pencarian web gagal, periksa kunci Anda.",
   "Close": "Tutup",
   "QuestionOther": "Pilihan lain",
   "QuestionOtherAnswer": "Ketik jawaban Anda sendiri…",

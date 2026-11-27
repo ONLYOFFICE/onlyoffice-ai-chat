@@ -158,7 +158,7 @@
   "PromptSaved": "Η οδηγία αποθηκεύτηκε",
   "PromptSavedToFolder": "Η οδηγία αποθηκεύτηκε στον φάκελο «{{folder}}»",
   "WebSearchKeySaved": "Το κλειδί API αποθηκεύτηκε.",
-  "WebSearchAvailable": "Η αναζήτηση στο διαδίκτυο είναι διαθέσιμη στο AI Chat.",
+  "WebSearchKeyNotVerified": "Το κλειδί δεν επαληθεύεται αυτόματα. Αν η αναζήτηση στο διαδίκτυο αποτύχει, ελέγξτε το κλειδί σας.",
   "Close": "Κλείσιμο",
   "QuestionOther": "Άλλη επιλογή",
   "QuestionOtherAnswer": "Πληκτρολογήστε τη δική σας απάντηση…",

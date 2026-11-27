@@ -52,7 +52,7 @@ const useImageViewer = ({
   title,
 }: UseImageViewerOptions): UseImageViewerResult => {
   const [open, setOpen] = useState(false);
-  const { onOpenImage } = useWidgetConfig();
+  const { onOpenImage, isDialogFullscreen } = useWidgetConfig();
   const saveImage = useSaveImage();
   // Set while the closing viewer returns focus to the trigger.
   const returningFocusRef = useRef(false);
@@ -84,6 +84,7 @@ const useImageViewer = ({
       open={open}
       onOpenChange={handleOpenChange}
       onDownload={download}
+      contained={isDialogFullscreen}
     />
   ) : null;
 

@@ -62,6 +62,32 @@ export const resolveReasoningModel = (model: string): string => {
   return reasoningModel ? reasoningModel[1] : model;
 };
 
+/** The fields `listModels` reads off a model card. */
+type CardFields = Pick<BaseModelCard | FTModelCard, "id" | "created"> & {
+  capabilities?: { vision?: boolean };
+};
+
+/**
+ * A model card the SDK could not type, read from its raw JSON: as a list of
+ * one when it carries an id, else none.
+ */
+const fromUnknownCard = (raw: unknown): CardFields[] => {
+  if (!raw || typeof raw !== "object") return [];
+  const card = raw as Record<string, unknown>;
+  if (typeof card.id !== "string" || !card.id) return [];
+  const capabilities =
+    card.capabilities && typeof card.capabilities === "object"
+      ? (card.capabilities as { vision?: boolean })
+      : undefined;
+  return [
+    {
+      id: card.id,
+      ...(typeof card.created === "number" ? { created: card.created } : {}),
+      ...(capabilities ? { capabilities } : {}),
+    },
+  ];
+};
+
 /**
  * Fetch all models from Mistral and decorate each with inferred
  * capabilities.
@@ -74,10 +100,14 @@ export const listModels = async (
 ): Promise<Model[]> => {
   const client = createMistralClient(creds);
   const response = await client.models.list();
-  // The SDK keeps a card of a type it doesn't know as an opaque
-  // `{ isUnknown: true, raw }` entry with no model fields — skip those.
-  const models = (response.data ?? []).filter(
-    (m): m is BaseModelCard | FTModelCard => !("isUnknown" in m)
+  // SDK 3 tells the cards apart by `type` ("base" / "fine-tuned") and keeps
+  // one without it, or of a type it doesn't know, as an opaque
+  // `{ isUnknown: true, raw }` entry. SDK 1 listed those as models, and a
+  // Mistral-compatible gateway may send no `type` at all, so such a card is
+  // read from its raw JSON (the fields used here keep their wire names)
+  // rather than dropped; only one without an id is left out.
+  const models = (response.data ?? []).flatMap((m) =>
+    "isUnknown" in m ? fromUnknownCard(m.raw) : [m]
   );
 
   return models.map((m) => ({

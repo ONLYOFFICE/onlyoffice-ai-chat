@@ -1,5 +1,5 @@
 import type { MouseEvent } from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
 import { useStores } from "../../../store/context";
 import type { Profile, ProviderType } from "../../../../types";
@@ -46,6 +46,22 @@ export const AddModelCard = ({
     aboutButtonSize = 20,
   } = useWidgetConfig();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Set once the form is left (Cancel, or the dialog closed some other way)
+  // while a save is out. The save itself cannot be taken back, so the new
+  // profile still lands in the list, but `onSuccess` — which makes it the
+  // chat's model and stores that choice — is not run for a form the user
+  // walked away from.
+  const isLeftRef = useRef(false);
+  useEffect(() => {
+    isLeftRef.current = false;
+    return () => {
+      isLeftRef.current = true;
+    };
+  }, []);
+  const handleCancel = () => {
+    isLeftRef.current = true;
+    onClose?.();
+  };
 
   const {
     values,
@@ -119,6 +135,7 @@ export const AddModelCard = ({
       setIsSubmitting(false);
     }
 
+    if (isLeftRef.current) return;
     if (result === true) {
       setValues(INITIAL_VALUES);
       setModels([]);
@@ -190,7 +207,7 @@ export const AddModelCard = ({
         <Button
           variant="default"
           data-testid="add-model-cancel-button"
-          onClick={onClose}
+          onClick={handleCancel}
         >
           {t("Cancel")}
         </Button>

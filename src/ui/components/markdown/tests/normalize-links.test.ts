@@ -133,6 +133,26 @@ describe("normalizeLinkDestinations", () => {
     expect(normalizeLinkDestinations(md)).toBe(md);
   });
 
+  it("does not open a code span on an escaped backtick", () => {
+    // The escaped backtick is literal, so the span is the two after it.
+    const md = "a \\` then `[a](/My Docs/a.png)` here";
+    expect(normalizeLinkDestinations(md)).toBe(md);
+    // ...and a link between two escaped backticks is prose, rewritten.
+    expect(normalizeLinkDestinations("\\`[a](/My Docs/a.png)\\`")).toBe(
+      "\\`[a](</My Docs/a.png>)\\`"
+    );
+    // An escaped backslash escapes nothing: the backtick opens a span.
+    const literal = "\\\\`[a](/My Docs/a.png)`";
+    expect(normalizeLinkDestinations(literal)).toBe(literal);
+  });
+
+  it("closes a code span on a backtick after a backslash", () => {
+    // Inside code a backslash is literal; the span ends at that backtick.
+    expect(normalizeLinkDestinations("`a\\` [b](/My Docs/b.png)")).toBe(
+      "`a\\` [b](</My Docs/b.png>)"
+    );
+  });
+
   it("rewrites links after a fence closes and after indented code", () => {
     expect(
       normalizeLinkDestinations("~~~\ncode\n~~~\n[a](/My Docs/a.png)")

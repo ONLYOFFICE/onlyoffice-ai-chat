@@ -158,7 +158,7 @@
   "PromptSaved": "提示詞已儲存",
   "PromptSavedToFolder": "提示詞已儲存至「{{folder}}」",
   "WebSearchKeySaved": "已儲存 API 金鑰。",
-  "WebSearchAvailable": "現在可以在 AI 聊天中使用網頁搜尋。",
+  "WebSearchKeyNotVerified": "系統不會自動驗證金鑰。如果網頁搜尋失敗，請檢查您的金鑰。",
   "Close": "關閉",
   "QuestionOther": "其他",
   "QuestionOtherAnswer": "輸入您自己的答案…",

@@ -12,6 +12,21 @@ import type { ProviderCredentials } from "../../../shared/provider-credentials";
 const PLACEHOLDER_API_KEY = "no-key";
 
 /**
+ * Options that keep the OpenAI SDK from reading the host's environment. It
+ * reads `OPENAI_ADMIN_KEY`, `OPENAI_ORG_ID` and `OPENAI_PROJECT_ID` for any
+ * option left out (`OPENAI_API_KEY` too, for a missing key), and sends the
+ * organization and project as headers on every request. A profile's
+ * credentials are all this library sends, so on a Node host none of the
+ * server's own may reach the profile's base URL. Spread into every
+ * `new OpenAI(...)`.
+ */
+export const OPENAI_NO_ENV_OPTIONS = {
+  adminAPIKey: null,
+  organization: null,
+  project: null,
+} as const;
+
+/**
  * Build a configured OpenAI SDK client.
  *
  * `dangerouslyAllowBrowser` is enabled so the SDK stays silent about its
@@ -38,6 +53,7 @@ export const createOpenAIClient = (creds: ProviderCredentials): OpenAI => {
   }
 
   return new OpenAI({
+    ...OPENAI_NO_ENV_OPTIONS,
     apiKey: creds.apiKey || PLACEHOLDER_API_KEY,
     baseURL: creds.baseUrl,
     dangerouslyAllowBrowser: true,
