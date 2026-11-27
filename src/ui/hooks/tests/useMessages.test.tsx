@@ -934,6 +934,40 @@ describe("useMessages.approveToolCall / denyToolCall", () => {
     expect((input.actionArgs.signal as AbortSignal).aborted).toBe(false);
   });
 
+  it("approveToolCall resumes with the live tool list, not the store snapshot", async () => {
+    // A call that changed the MCP catalog (list_changed) is already reflected
+    // in the live aggregator, while the store's `tools` still trails it.
+    stores.serversState.manageToolData = {
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      message: { role: "assistant", content: [] },
+    };
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: "search",
+      args: { q: 1 },
+    });
+    stores.serversState.tools = [{ name: "stale" }];
+    stores.serversState.getUserTools.mockResolvedValueOnce([
+      { name: "fresh", serverType: "docs" },
+    ]);
+    apiAi.approveToolCall.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.approveToolCall(false);
+    });
+    expect(stores.serversState.getUserTools).toHaveBeenCalledWith({
+      waitForServers: false,
+    });
+    const input = apiAi.approveToolCall.mock.calls[0][0] as {
+      actionArgs: { tools?: unknown };
+    };
+    expect(input.actionArgs.tools).toEqual([
+      { name: "fresh", serverType: "docs" },
+    ]);
+  });
+
   it("denyToolCall arms a fresh abort controller and passes its signal", async () => {
     stores.serversState.manageToolData = {
       threadId: "t1",

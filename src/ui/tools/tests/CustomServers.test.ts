@@ -1840,6 +1840,95 @@ describe("CustomServers", () => {
       expect(second.id).not.toBe(first.id);
     });
 
+    describe("during a tools/call", () => {
+      const startCall = () => {
+        const stdinMock = startListed();
+        customServers.tools.test = [{ name: "open_document" }];
+        const promise = customServers.callToolFromMCP(
+          "test",
+          "open_document",
+          {}
+        );
+        const call = JSON.parse(stdinMock.mock.calls[0][0] as string);
+        return { stdinMock, promise, callId: call.id as string };
+      };
+      const callReply = (id: string) =>
+        JSON.stringify({ jsonrpc: "2.0", id, result: { content: "ok" } });
+
+      it("should list right away instead of debouncing", () => {
+        const { stdinMock } = startCall();
+
+        customServers.onProcess("test", 0, `${listChanged}\n`);
+
+        expect(toolsListCalls(stdinMock)).toHaveLength(1);
+      });
+
+      it("should hold the result until the new list is in", async () => {
+        const { stdinMock, promise, callId } = startCall();
+        let settled = false;
+        void promise.then(() => {
+          settled = true;
+        });
+
+        // Server order: list_changed, then the call's reply.
+        customServers.onProcess(
+          "test",
+          0,
+          `${listChanged}\n${callReply(callId)}\n`
+        );
+        await vi.advanceTimersByTimeAsync(0);
+        expect(settled).toBe(false);
+
+        const list = JSON.parse(toolsListCalls(stdinMock)[0][0] as string);
+        customServers.onProcess(
+          "test",
+          0,
+          `${toolsResponse(list.id, ["open_document", "word_write"])}\n`
+        );
+
+        await expect(promise).resolves.toBe(JSON.stringify({ content: "ok" }));
+        expect(customServers.tools.test).toEqual([
+          { name: "open_document" },
+          { name: "word_write" },
+        ]);
+      });
+
+      it("should not hold the result when the catalog did not change", async () => {
+        const { stdinMock, promise, callId } = startCall();
+
+        customServers.onProcess("test", 0, `${callReply(callId)}\n`);
+
+        await expect(promise).resolves.toBe(JSON.stringify({ content: "ok" }));
+        expect(toolsListCalls(stdinMock)).toHaveLength(0);
+      });
+
+      it("should release the result when the listing is never answered", async () => {
+        const { promise, callId } = startCall();
+
+        customServers.onProcess(
+          "test",
+          0,
+          `${listChanged}\n${callReply(callId)}\n`
+        );
+        await vi.advanceTimersByTimeAsync(1500);
+
+        await expect(promise).resolves.toBe(JSON.stringify({ content: "ok" }));
+      });
+
+      it("should release the result when the process exits", async () => {
+        const { promise, callId } = startCall();
+
+        customServers.onProcess(
+          "test",
+          0,
+          `${listChanged}\n${callReply(callId)}\n`
+        );
+        customServers.onProcess("test", 2, "exit");
+
+        await expect(promise).resolves.toBe(JSON.stringify({ content: "ok" }));
+      });
+    });
+
     it("should ignore list_changed for a server that is not running", () => {
       customServers.customServersLogs.test = [];
       customServers.onProcess("test", 0, `${listChanged}\n`);
