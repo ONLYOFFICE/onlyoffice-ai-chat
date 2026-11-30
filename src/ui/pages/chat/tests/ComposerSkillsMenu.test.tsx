@@ -22,6 +22,7 @@ let mockHideKnowledgeDisconnect = false;
 const mockDeselectKnowledge = vi.fn();
 const mockDeselectFolder = vi.fn();
 const mockDeselect = vi.fn();
+const mockSelect = vi.fn();
 const mockDisconnected = vi.fn();
 const mockPick = vi.fn();
 
@@ -82,6 +83,7 @@ vi.mock("../../../store/context", () => ({
         disabledSkillIds: mockDisabled,
         selectedContextFolders: mockSelected,
         deselectContextFolder: mockDeselect,
+        selectContextFolder: mockSelect,
         selectedKnowledgeFolders: mockKnowledge,
         deselectKnowledgeFolder: mockDeselectKnowledge,
         selectedFolderContexts: mockDataSources,
@@ -279,7 +281,44 @@ describe("ComposerSkillsList", () => {
     mockHideDisconnect = false;
     mockSetText.mockClear();
     mockDeselect.mockClear();
+    mockSelect.mockClear();
     mockDisconnected.mockClear();
+  });
+
+  it("offers the sets it could connect after the connected ones, and connects one on a click", () => {
+    const legal = { id: "11", name: "Legal" };
+    render(
+      <ComposerSkillsList
+        offered={[{ cloud: "docspace", room: legal, label: "a.example.com" }]}
+      />
+    );
+    const offered = screen.getByTestId("composer-skills-menu-offered-set");
+    expect(offered).toHaveTextContent("Legal");
+    expect(offered).toHaveTextContent("a.example.com");
+    fireEvent.click(offered);
+    expect(mockSelect).toHaveBeenCalledWith("docspace", legal);
+    // The connected set and its skills stay as they were.
+    expect(screen.getByTestId("composer-skills-menu-set")).toHaveTextContent(
+      "Sales"
+    );
+  });
+
+  it("says nothing is connected only when there is nothing to connect either", () => {
+    mockRoomSkills = [];
+    mockSelected = [];
+    const { rerender } = render(
+      <ComposerSkillsList
+        offered={[{ cloud: "docspace", room: { id: "11", name: "Legal" } }]}
+      />
+    );
+    expect(screen.queryByTestId("composer-skills-menu-empty")).toBeNull();
+    expect(
+      screen.getByTestId("composer-skills-menu-offered-set")
+    ).toBeInTheDocument();
+    rerender(<ComposerSkillsList />);
+    expect(screen.getByTestId("composer-skills-menu-empty")).toHaveTextContent(
+      "NoConnectedSkills"
+    );
   });
 
   it("shows the slash menu's caption, hint and sets with their skills", () => {
