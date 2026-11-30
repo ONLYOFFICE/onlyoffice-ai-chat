@@ -555,10 +555,29 @@ describe("useSourceMenus", () => {
   describe("built-in Knowledge bases", () => {
     const wiki = { id: "7", name: "Wiki" };
 
-    it("lists the engine's bases at the first level and switches them", async () => {
-      mockClouds.knowledgeFolders = [{ cloud: "c1", rooms: [wiki] }];
+    it("lists the engine's bases under their clouds and switches them", async () => {
+      const handbook = { id: "8", name: "Handbook" };
+      mockClouds.knowledgeFolders = [
+        { cloud: "c1", rooms: [wiki] },
+        { cloud: "c2", rooms: [handbook] },
+      ];
+      mockClouds.selectedKnowledgeFolders = [{ cloud: "c2", room: handbook }];
       const { knowledge } = await renderMenus();
       expect(mockFetchKnowledgeFolders).toHaveBeenCalledTimes(1);
+      expect(texts(knowledge?.subMenu)).toEqual(["c1", "c2"]);
+      const [c1, c2] = knowledge?.subMenu ?? [];
+      expect(texts(c1?.subMenu)).toEqual(["Wiki"]);
+      expect(c2?.subMenu?.map((row) => row.checked)).toEqual([true]);
+
+      click(c1?.subMenu?.[0]);
+      expect(mockSelectKnowledgeFolder).toHaveBeenCalledWith("c1", wiki);
+      click(c2?.subMenu?.[0]);
+      expect(mockDeselectKnowledgeFolder).toHaveBeenCalledWith("c2", "8");
+    });
+
+    it("lists the bases at the first level without the clouds", async () => {
+      mockClouds.knowledgeFolders = [{ cloud: "c1", rooms: [wiki] }];
+      const { knowledge } = await renderMenus({ hideContextClouds: true });
       expect(texts(knowledge?.subMenu)).toEqual(["Wiki"]);
       click(knowledge?.subMenu?.[0]);
       expect(mockSelectKnowledgeFolder).toHaveBeenCalledWith("c1", wiki);

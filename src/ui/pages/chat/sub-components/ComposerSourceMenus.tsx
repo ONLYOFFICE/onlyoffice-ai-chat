@@ -586,7 +586,7 @@ const useSourceMenus = (closeMenu: () => void) => {
         "knowledge",
         hideKnowledgePicker ? [] : knowledgeFolders,
         selectedKnowledgeFolders,
-        true,
+        !!hideContextClouds,
         (cloud, room, connected) => {
           if (connected) deselectKnowledgeFolder(cloud, room.id);
           else selectKnowledgeFolder(cloud, room);
