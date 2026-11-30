@@ -58,11 +58,7 @@ const OPENAI_IMAGE_SIZES = new Set([
 const IMAGE_PARTIAL_FRAMES = 3;
 
 type OpenAIImageSize =
-  | "256x256"
-  | "512x512"
-  | "1024x1024"
-  | "1792x1024"
-  | "1024x1792";
+  "256x256" | "512x512" | "1024x1024" | "1792x1024" | "1024x1792";
 
 /**
  * Base URLs whose Responses API rejected `reasoning.summary`. Module-wide
@@ -230,6 +226,7 @@ class OpenAIProvider extends AbstractBaseProvider {
 
       yield* processStream(stream, signal, {
         splitInlineReasoning: this.splitInlineReasoning,
+        endAtFinish: !this.requestsStreamUsage(),
       });
     } catch (error) {
       if (isAbortError(error, signal)) {
