@@ -708,6 +708,12 @@ export const AIChatWidget = React.forwardRef<
       };
 
       const api = createServerAPI(serverApiConfig, engines);
+      const settingsStorage: SettingsAdapter = {
+        get: (key: string) => settingsRef.current.get(key),
+        set: (key: string, value: string) =>
+          settingsRef.current.set(key, value),
+        remove: (key: string) => settingsRef.current.remove(key),
+      };
       const stores = createStores({
         keys: storeKeys,
         ctx,
@@ -717,16 +723,14 @@ export const AIChatWidget = React.forwardRef<
         ...(threadSourcesScope !== null
           ? {
               threadSources: {
-                storage: {
-                  get: (key: string) => settingsRef.current.get(key),
-                  set: (key: string, value: string) =>
-                    settingsRef.current.set(key, value),
-                  remove: (key: string) => settingsRef.current.remove(key),
-                },
+                storage: settingsStorage,
                 scope: threadSourcesScope || undefined,
               },
             }
           : {}),
+        // The widget is always handed `settings`, so the AI Models list
+        // keeps the order the user picked without the host opting in.
+        modelsSort: { storage: settingsStorage },
       });
 
       return { ctx, stores, engines, serverApiConfig };

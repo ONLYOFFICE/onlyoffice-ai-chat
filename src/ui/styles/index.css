@@ -464,6 +464,10 @@
      model selector, the reasoning depth shown after the model name. */
   --combo-box-value-suffix-gap: 6px;
 
+  /* Gap between a combo-box caption and its value — the "Sort:" before the
+     order picked for the AI Models list. */
+  --combo-box-value-prefix-gap: 4px;
+
   /* Gap between the action buttons (copy, save, …) below a message. Each side
      owns its own token: the assistant's row sits inline under the reply, the
      user's is right-aligned under the bubble, so hosts tune them separately. */

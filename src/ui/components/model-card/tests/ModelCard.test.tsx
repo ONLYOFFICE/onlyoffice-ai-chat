@@ -207,6 +207,37 @@ describe("ModelCard", () => {
     expect(screen.getByText("cloud.example.com")).toBeInTheDocument();
   });
 
+  it("says how long ago the model was added, with the full date on hover", () => {
+    const yesterday = Date.now() - 86_400_000;
+    render(<Harness profile={{ ...profile, createdAt: yesterday }} />);
+    const added = screen.getByTestId("model-card-added");
+    expect(added).toHaveTextContent("Yesterday");
+    expect(added).toHaveAttribute(
+      "dateTime",
+      new Date(yesterday).toISOString()
+    );
+    expect(added.getAttribute("title")).toBeTruthy();
+  });
+
+  it("shows no date for a model without one", () => {
+    render(<Harness profile={{ ...profile, createdAt: 0 }} />);
+    expect(screen.queryByTestId("model-card-added")).toBeNull();
+  });
+
+  it("shows the date of a read-only model, without the menu", () => {
+    render(
+      <Harness
+        profile={{
+          ...profile,
+          providerType: "external",
+          createdAt: Date.now() - 86_400_000,
+        }}
+      />
+    );
+    expect(screen.getByTestId("model-card-added")).toBeInTheDocument();
+    expect(screen.queryByTestId("dropdown")).toBeNull();
+  });
+
   it("shows EditModelCard when Edit is clicked", async () => {
     render(<Harness profile={profile} />);
     expect(screen.queryByTestId("edit-card")).not.toBeInTheDocument();

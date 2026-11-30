@@ -1,9 +1,15 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useI18n } from "../../../providers/LocalesProvider";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import { ModelCard } from "../../../components/model-card";
 import { AddModelCard } from "../../../components/model-config-cards";
 import { useStores } from "../../../store/context";
+import {
+  MODELS_SORTS,
+  sortProfiles,
+  type ModelsSort,
+} from "../../../store/models-sort";
+import type { TranslationKey } from "../../../providers/LocalesProvider/generated-types";
 import { useWidgetConfig } from "../../../../widget-config";
 
 interface ModelsProps {
@@ -12,12 +18,28 @@ interface ModelsProps {
 
 type ActiveCard = null | "add" | { editingProfileId: string };
 
+// The trigger names the order in a word; the menu spells out the direction.
+const SORT_LABELS: Record<
+  ModelsSort,
+  { short: TranslationKey; full: TranslationKey }
+> = {
+  "date-added": { short: "SortDateAdded", full: "SortDateAddedNewestFirst" },
+  name: { short: "SortName", full: "SortNameAZ" },
+  provider: { short: "Provider", full: "Provider" },
+};
+
 export const Models = ({ isAddModelCardHorizontal }: ModelsProps) => {
-  const { Button } = useComponents();
-  const { t } = useI18n();
+  const { Button, ComboBox } = useComponents();
+  const { t, locale } = useI18n();
   const { onOpenCustomProvider } = useWidgetConfig();
   const { useProfilesStore } = useStores();
   const profiles = useProfilesStore((s) => s.profiles);
+  const modelsSort = useProfilesStore((s) => s.modelsSort);
+  const setModelsSort = useProfilesStore((s) => s.setModelsSort);
+  const sortedProfiles = useMemo(
+    () => sortProfiles(profiles, modelsSort, locale),
+    [profiles, modelsSort, locale]
+  );
   // Only one Add or Edit card may be open at a time across the whole list.
   const [activeCard, setActiveCard] = useState<ActiveCard>(null);
   const isAddCardOpen = activeCard === "add";
@@ -30,7 +52,7 @@ export const Models = ({ isAddModelCardHorizontal }: ModelsProps) => {
           isHorizontal={isAddModelCardHorizontal}
         />
       ) : (
-        <div className="flex gap-[var(--ai-models-actions-gap,8px)] self-start">
+        <div className="flex items-center gap-[var(--ai-models-actions-gap,8px)]">
           <Button
             data-testid="ai-models-add-button"
             onClick={() => setActiveCard("add")}
@@ -46,6 +68,24 @@ export const Models = ({ isAddModelCardHorizontal }: ModelsProps) => {
               {t("CustomProviders")}
             </Button>
           )}
+          {/* A single model has no order to pick. */}
+          {profiles.length > 1 && (
+            <ComboBox
+              className="ms-auto"
+              valuePrefix={t("SortLabel")}
+              value={t(SORT_LABELS[modelsSort].short)}
+              items={MODELS_SORTS.map((sort) => ({
+                text: t(SORT_LABELS[sort].full),
+                checked: sort === modelsSort,
+                onClick: () => setModelsSort(sort),
+                "data-testid": `ai-models-sort-${sort}`,
+              }))}
+              // The menu spells the orders out in full, wider than the
+              // trigger that names the picked one in a word.
+              matchTriggerWidth={false}
+              data-testid="ai-models-sort"
+            />
+          )}
         </div>
       )}
 
@@ -53,7 +93,7 @@ export const Models = ({ isAddModelCardHorizontal }: ModelsProps) => {
         data-testid="ai-models-list"
         className="flex flex-col gap-[var(--ai-models-list-gap,8px)]"
       >
-        {profiles.map((profile) => (
+        {sortedProfiles.map((profile) => (
           <ModelCard
             key={profile.id}
             profile={profile}

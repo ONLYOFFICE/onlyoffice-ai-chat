@@ -393,6 +393,8 @@ export type {
   CreateStoresConfig,
   MessageStoreState,
   MessageView,
+  ModelsSort,
+  ModelsSortConfig,
   Page,
   PendingAttachmentInput,
   PendingQuestion,
@@ -412,8 +414,11 @@ export type {
 export { FOLDER_CONTEXTS_LIMIT } from "./ui/store/create-clouds-store";
 export {
   createStores,
+  DEFAULT_MODELS_SORT,
+  MODELS_SORTS,
   messageViewOf,
   selectPendingQuestion,
+  sortProfiles,
   StoresProvider,
   useStores,
 } from "./ui/store";

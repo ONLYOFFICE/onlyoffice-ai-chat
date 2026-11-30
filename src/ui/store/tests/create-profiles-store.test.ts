@@ -1006,3 +1006,35 @@ describe("createProfilesStore", () => {
     });
   });
 });
+
+describe("modelsSort", () => {
+  const memory = () => {
+    const map = new Map<string, string>();
+    return {
+      map,
+      storage: {
+        get: (key: string) => map.get(key) ?? null,
+        set: (key: string, value: string) => void map.set(key, value),
+        remove: (key: string) => void map.delete(key),
+      },
+    };
+  };
+
+  it("starts newest first without a storage and keeps a pick in memory", () => {
+    const s = createProfilesStore(makeDeps());
+    expect(s.getState().modelsSort).toBe("date-added");
+    s.getState().setModelsSort("name");
+    expect(s.getState().modelsSort).toBe("name");
+  });
+
+  it("keeps the pick in the storage, where the next bundle reads it", () => {
+    const { map, storage } = memory();
+    const config = { storage, scope: "user-1" };
+    const first = createProfilesStore({ ...makeDeps(), modelsSort: config });
+    first.getState().setModelsSort("provider");
+    expect(map.get("ai-chat.models-sort.user-1")).toBe("provider");
+
+    const next = createProfilesStore({ ...makeDeps(), modelsSort: config });
+    expect(next.getState().modelsSort).toBe("provider");
+  });
+});

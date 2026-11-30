@@ -16,6 +16,12 @@ import { isRouteUnavailable } from "../providers/ApiProvider/fetcher";
 import type { ModelAssignmentTask } from "../providers/EventsProvider";
 import type { Profile } from "../../types";
 import {
+  readModelsSort,
+  writeModelsSort,
+  type ModelsSort,
+  type ModelsSortConfig,
+} from "./models-sort";
+import {
   defaultReasoningDepth,
   resolveProfileReasoningSupport,
 } from "./profile-reasoning-support";
@@ -121,6 +127,16 @@ export interface ProfilesStoreState {
   /** Set the extended-thinking depth; `"off"` turns the toggle off. */
   setReasoningLevel: (level: ReasoningLevel) => Promise<void>;
   reloadExtendedThinking: () => Promise<void>;
+
+  /**
+   * The order of the AI Models list in Settings. Read from
+   * `CreateStoresConfig.modelsSort` when the bundle is built, else
+   * `DEFAULT_MODELS_SORT` (newest first). Orders that list only: `profiles` keeps the
+   * order the storage returned.
+   */
+  modelsSort: ModelsSort;
+  /** Pick the AI Models list's order and keep it in `modelsSort`'s storage. */
+  setModelsSort: (sort: ModelsSort) => void;
 }
 
 const FIELD_TO_ACTION = {
@@ -145,8 +161,9 @@ export function createProfilesStore(deps: {
   ctx: AppContext;
   api: ServerAPI;
   getEntityId?: () => string | undefined;
+  modelsSort?: ModelsSortConfig;
 }): UseBoundStore<StoreApi<ProfilesStoreState>> {
-  const { ctx, api, getEntityId } = deps;
+  const { ctx, api, getEntityId, modelsSort } = deps;
   const entity = () => getEntityId?.();
 
   // Depth to restore when the toggle goes off → on. Seeded from the host on
@@ -362,6 +379,11 @@ export function createProfilesStore(deps: {
 
     return {
       initialized: false,
+      modelsSort: readModelsSort(modelsSort),
+      setModelsSort: (sort) => {
+        setState({ modelsSort: sort });
+        writeModelsSort(modelsSort, sort);
+      },
       profiles: [],
       profilesLoaded: false,
       hasProfiles: false,
