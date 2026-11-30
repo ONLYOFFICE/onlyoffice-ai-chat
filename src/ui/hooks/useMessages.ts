@@ -233,9 +233,14 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   );
   const setManageToolData = useServersStore((s) => s.setManageToolData);
   const setIsApprovingTool = useServersStore((s) => s.setIsApprovingTool);
-  // resume paths must read tools fresh from the store, not the stale render snapshot
-  const currentTools = useCallback(() => {
-    const t = useServersStore.getState().tools;
+  // Resume paths read the live aggregator, not the store's `tools`: that
+  // snapshot is rebuilt through API round trips after a `list_changed`, so
+  // the turn right after a call that changed the catalog would still be
+  // built from the old list. The engine applies the disabled map itself.
+  const currentTools = useCallback(async () => {
+    const t = await useServersStore
+      .getState()
+      .getUserTools({ waitForServers: false });
     return t.length > 0 ? t : undefined;
   }, [useServersStore]);
   // Same reason as `currentTools`: an MCP server may have (re)connected
@@ -381,17 +386,19 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   // default-model assignment and the user's model choice is silently lost
   // (the bug this centralisation prevents from recurring). Same `actionArgs`
   // the original `sendWithStream` sent, so the resumed round is identical.
+  // `tools` comes from `currentTools()`, awaited by the caller before any
+  // stop / orphan gate so no await sits between that gate and the resume.
   const resumeCommon = useCallback(
     // `signal` is set by a resume the user starts (`armRoundSignal`); the
     // in-stream resumes leave it out and share the round's controller.
-    (signal?: AbortSignal) => ({
+    (tools: TMCPItem[] | undefined, signal?: AbortSignal) => ({
       entityId,
       contextEntityId,
       profileId: currentProfile?.id,
       actionArgs: {
         isReasoning: extendedThinking,
         reasoningLevel,
-        tools: withAskUserTool(currentTools()),
+        tools: withAskUserTool(tools),
         toolInstructions: currentToolInstructions(),
         prompt: systemPrompt,
         contextRooms,
@@ -407,7 +414,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       currentProfile?.id,
       extendedThinking,
       reasoningLevel,
-      currentTools,
       withAskUserTool,
       currentToolInstructions,
       systemPrompt,
@@ -1083,11 +1089,12 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           }
           if (mw.action === "deny") {
             setIsToolPending(false);
+            const tools = await currentTools();
             const next = api.ai.denyToolCall({
               threadId: event.threadId,
               messageId: event.messageId,
               idx: event.idx,
-              ...resumeCommon(),
+              ...resumeCommon(tools),
             });
             await processStream(next, resolvedThreadId, {
               hasAssistantPlaceholder: true,
@@ -1140,6 +1147,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         const patched = patchToolCallResult(event.message, event.idx, result);
         if (!isOrphaned()) updateLastMessage(patched);
         const retries = (options?.askUserRetries ?? 0) + 1;
+        // Read before the stop gate, as the other in-stream resumes do.
+        const tools = await currentTools();
         // After Stop, once the round is orphaned, or once the model has had
         // its retries, nothing resumes. The result is still stored so the
         // call does not wait forever, as the string `resumeChat` would have
@@ -1168,7 +1177,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           messageId: event.messageId,
           idx: event.idx,
           result,
-          ...resumeCommon(),
+          ...resumeCommon(tools),
         });
         await processStream(next, event.threadId, {
           hasAssistantPlaceholder: true,
@@ -1183,6 +1192,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         event: Extract<ChatEvent, { type: "tool-call-pending" }>
       ) {
         setIsToolPending(false);
+        const tools = await currentTools();
         // No resume after Stop — or after the round was orphaned (the
         // flags were reset by `orphanStreams`, but a newer round may have
         // set them again, so the flag alone can't be trusted).
@@ -1192,7 +1202,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           messageId: event.messageId,
           idx: event.idx,
           result: undefined,
-          ...resumeCommon(),
+          ...resumeCommon(tools),
         });
         await processStream(next, event.threadId, {
           hasAssistantPlaceholder: true,
@@ -1254,6 +1264,10 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // chunk.
         setTimeout(() => setIsToolPending(false), 300);
 
+        // Read before the stop gate below; `callTools` already waited out
+        // the catalog refresh this call may have triggered.
+        const tools = await currentTools();
+
         // If the user pressed stop while the client-side tool was running,
         // don't resume — the original stream was already torn down. Unlike
         // engine-side tools (which execute inside the signalled request and
@@ -1289,7 +1303,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           messageId: event.messageId,
           idx: event.idx,
           result,
-          ...resumeCommon(),
+          ...resumeCommon(tools),
         });
         await processStream(next, event.threadId, {
           hasAssistantPlaceholder: true,
@@ -1316,6 +1330,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       setManageToolData,
       setPendingQuestion,
       useMessageStore,
+      currentTools,
       resumeCommon,
       callToolWithProgress,
       openRound,
@@ -1557,13 +1572,14 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // and streams the result back, which the watcher hands to the callback.
       if (data.serverExecuted) {
         setIsToolPending(false);
+        const tools = await currentTools();
         const stream = api.ai.approveToolCall({
           threadId: data.threadId,
           messageId: data.messageId,
           idx: data.idx,
           result: undefined,
           allowAlways,
-          ...resumeCommon(armRoundSignal()),
+          ...resumeCommon(tools, armRoundSignal()),
         });
         await processStream(stream, data.threadId, {
           hasAssistantPlaceholder: true,
@@ -1652,13 +1668,14 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
       setTimeout(() => setIsToolPending(false), 300);
 
+      const tools = await currentTools();
       const stream = api.ai.approveToolCall({
         threadId: data.threadId,
         messageId: data.messageId,
         idx: data.idx,
         result,
         allowAlways,
-        ...resumeCommon(armRoundSignal()),
+        ...resumeCommon(tools, armRoundSignal()),
       });
       await processStream(stream, data.threadId, {
         hasAssistantPlaceholder: true,
@@ -1679,6 +1696,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       setManageToolData,
       updateLastMessage,
       useServersStore,
+      currentTools,
       resumeCommon,
       callToolWithProgress,
     ]
@@ -1691,11 +1709,12 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
     setIsToolPending(false);
 
+    const tools = await currentTools();
     const stream = api.ai.denyToolCall({
       threadId: data.threadId,
       messageId: data.messageId,
       idx: data.idx,
-      ...resumeCommon(armRoundSignal()),
+      ...resumeCommon(tools, armRoundSignal()),
     });
     await processStream(stream, data.threadId, {
       hasAssistantPlaceholder: true,
@@ -1706,6 +1725,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     setIsToolPending,
     setManageToolData,
     useServersStore,
+    currentTools,
     resumeCommon,
     armRoundSignal,
   ]);
@@ -1769,12 +1789,13 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         return;
       }
 
+      const tools = await currentTools();
       const stream = api.ai.approveToolCall({
         threadId: data.threadId,
         messageId: data.messageId,
         idx: data.idx,
         result,
-        ...resumeCommon(armRoundSignal()),
+        ...resumeCommon(tools, armRoundSignal()),
       });
       await processStream(stream, data.threadId, {
         hasAssistantPlaceholder: true,
@@ -1789,6 +1810,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       updateLastMessage,
       useMessageStore,
       useServersStore,
+      currentTools,
       resumeCommon,
       armRoundSignal,
     ]

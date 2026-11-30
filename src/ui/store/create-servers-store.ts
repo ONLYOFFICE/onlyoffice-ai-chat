@@ -164,9 +164,14 @@ export interface ServersStoreState {
    * locally with no API round trip and tagged with each tool's
    * `serverType` so the engine can apply the persisted disabled map
    * itself. Used by the send / regenerate paths in place of a pre-send
-   * {@link getTools} refresh.
+   * {@link getTools} refresh, and by the resume (approve / deny) paths in
+   * place of the `tools` snapshot, which trails a `list_changed` refresh
+   * by the API round trips of {@link getTools}.
+   *
+   * `waitForServers: false` skips the wait for still-connecting MCP
+   * servers — a resume must not stall on a server that never came up.
    */
-  getUserTools: () => Promise<TMCPItem[]>;
+  getUserTools: (options?: { waitForServers?: boolean }) => Promise<TMCPItem[]>;
   /**
    * Per-server MCP `initialize` instructions for the next chat round,
    * keyed by server type — shipped as `actionArgs.toolInstructions` so
@@ -361,8 +366,10 @@ export function createServersStore(deps: {
    * "system" tools cannot leak in here: they only ever come from
    * `api.tools.listSystemTools`, never from the live aggregator.
    */
-  const buildUserTools = async (): Promise<TMCPItem[]> => {
-    await ctx.servers.waitUntilCustomServersReady();
+  const buildUserTools = async ({
+    waitForServers = true,
+  }: { waitForServers?: boolean } = {}): Promise<TMCPItem[]> => {
+    if (waitForServers) await ctx.servers.waitUntilCustomServersReady();
     const grouped = await ctx.servers.getTools();
     return Object.entries(grouped).flatMap(([serverType, items]) =>
       items.map((tool) => ({ ...tool, serverType }))
@@ -565,7 +572,7 @@ export function createServersStore(deps: {
       await readTools();
     },
 
-    getUserTools: () => buildUserTools(),
+    getUserTools: (options) => buildUserTools(options),
 
     getToolInstructions: () => ctx.servers.getToolInstructions(),
 

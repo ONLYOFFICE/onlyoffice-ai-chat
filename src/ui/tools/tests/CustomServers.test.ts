@@ -647,20 +647,35 @@ describe("CustomServers", () => {
   // ==========================================================================
 
   describe("initCustomServer", () => {
-    it("should send init request periodically", () => {
+    const methodsSent = (stdinMock: ReturnType<typeof vi.fn>) =>
+      stdinMock.mock.calls.map((c: string[]) => JSON.parse(c[0]).method);
+
+    it("should send the first init request right away", () => {
       customServers.setCustomServers({
         mcpServers: { test: { command: "npx" } },
       });
       customServers.startCustomServers();
 
-      vi.advanceTimersByTime(1000);
+      const proc = customServers.customServersProcesses.test;
+      const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;
+      expect(methodsSent(stdinMock)).toEqual(["initialize"]);
+    });
+
+    it("should re-send init while unanswered", () => {
+      customServers.setCustomServers({
+        mcpServers: { test: { command: "npx" } },
+      });
+      customServers.startCustomServers();
+
+      vi.advanceTimersByTime(2000);
 
       const proc = customServers.customServersProcesses.test;
       const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;
-      expect(stdinMock).toHaveBeenCalled();
-
-      const msg = stdinMock.mock.calls[0][0];
-      expect(msg).toContain("initialize");
+      expect(methodsSent(stdinMock)).toEqual([
+        "initialize",
+        "initialize",
+        "initialize",
+      ]);
     });
 
     it("should return early if no process", () => {
@@ -668,22 +683,65 @@ describe("CustomServers", () => {
       // Should not throw
     });
 
-    it("should stop after server is initialized", () => {
+    it("should list tools on the init answer and stop retrying", () => {
       customServers.setCustomServers({
         mcpServers: { test: { command: "npx" } },
       });
       customServers.startCustomServers();
-
-      customServers.initedCustomServers.test = true;
-
-      vi.advanceTimersByTime(1000);
-
       const proc = customServers.customServersProcesses.test;
-      const calls = (proc.stdin as ReturnType<typeof vi.fn>).mock.calls;
-      const hasToolsCall = calls.some((call: string[]) =>
-        call[0].includes("tools/list")
+      const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;
+
+      customServers.onProcess(
+        "test",
+        0,
+        JSON.stringify({ jsonrpc: "2.0", id: "init-test", result: {} })
       );
-      expect(hasToolsCall).toBe(true);
+
+      // No timer tick needed for the listing.
+      expect(methodsSent(stdinMock)).toEqual([
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+      ]);
+
+      vi.advanceTimersByTime(3000);
+      expect(methodsSent(stdinMock)).toHaveLength(3);
+    });
+
+    it("should ignore a duplicate init answer", () => {
+      customServers.setCustomServers({
+        mcpServers: { test: { command: "npx" } },
+      });
+      customServers.startCustomServers();
+      const proc = customServers.customServersProcesses.test;
+      const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;
+      const initAnswer = JSON.stringify({
+        jsonrpc: "2.0",
+        id: "init-test",
+        result: {},
+      });
+
+      customServers.onProcess("test", 0, `${initAnswer}\n${initAnswer}\n`);
+
+      expect(methodsSent(stdinMock)).toEqual([
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+      ]);
+    });
+
+    it("should stop retrying a process that was replaced by a restart", () => {
+      customServers.setCustomServers({
+        mcpServers: { test: { command: "npx" } },
+      });
+      customServers.startCustomServers();
+      const oldStdin = customServers.customServersProcesses.test
+        .stdin as unknown as ReturnType<typeof vi.fn>;
+
+      customServers.restartCustomServer("test");
+      vi.advanceTimersByTime(3000);
+
+      expect(methodsSent(oldStdin)).toEqual(["initialize"]);
     });
   });
 
@@ -1032,7 +1090,8 @@ describe("CustomServers", () => {
         path: "/test",
       });
 
-      const msg = stdinMock.mock.calls[0][0];
+      // The `initialize` sent on start precedes it: the call is the last write.
+      const msg = stdinMock.mock.calls[stdinMock.mock.calls.length - 1][0];
       const parsed = JSON.parse(msg.trim());
 
       proc.onprocess(
@@ -1061,7 +1120,8 @@ describe("CustomServers", () => {
 
       const proc = customServers.customServersProcesses.test;
       const stdinMock = proc.stdin as ReturnType<typeof vi.fn>;
-      const msg = stdinMock.mock.calls[0][0];
+      // The `initialize` sent on start precedes it: the call is the last write.
+      const msg = stdinMock.mock.calls[stdinMock.mock.calls.length - 1][0];
       const parsed = JSON.parse(msg.trim());
 
       proc.onprocess(
@@ -1093,10 +1153,14 @@ describe("CustomServers", () => {
       customServers.customServersLogs.httpTest = [];
     });
 
+    // The `initialize` the process is greeted with goes out first, so the
+    // call is looked up by method rather than by position.
     const sentRequest = () => {
       const proc = customServers.customServersProcesses.test;
       const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;
-      return JSON.parse(stdinMock.mock.calls[0][0].trim());
+      return stdinMock.mock.calls
+        .map(([line]) => JSON.parse((line as string).trim()))
+        .find((msg) => msg.method === "tools/call");
     };
 
     const progress = (token: string, value: number, message?: string) =>
@@ -1414,7 +1478,8 @@ describe("CustomServers", () => {
         path: "/test",
       });
 
-      const msg = stdinMock.mock.calls[0][0];
+      // The `initialize` sent on start precedes it: the call is the last write.
+      const msg = stdinMock.mock.calls[stdinMock.mock.calls.length - 1][0];
       const parsed = JSON.parse(msg.trim());
 
       // Send a response with different id (should be ignored)
@@ -1449,7 +1514,8 @@ describe("CustomServers", () => {
         path: "/test",
       });
 
-      const msg = stdinMock.mock.calls[0][0];
+      // The `initialize` sent on start precedes it: the call is the last write.
+      const msg = stdinMock.mock.calls[stdinMock.mock.calls.length - 1][0];
       const parsed = JSON.parse(msg.trim());
 
       // Send invalid JSON (should be ignored)
@@ -1477,7 +1543,8 @@ describe("CustomServers", () => {
         path: "/test",
       });
 
-      const msg = stdinMock.mock.calls[0][0];
+      // The `initialize` sent on start precedes it: the call is the last write.
+      const msg = stdinMock.mock.calls[stdinMock.mock.calls.length - 1][0];
       const parsed = JSON.parse(msg.trim());
 
       // Send stderr message (type 1), should be ignored
@@ -1841,13 +1908,17 @@ describe("CustomServers", () => {
         })
       );
 
-      expect(stdinMock).toHaveBeenCalledTimes(1);
+      // `initialized`, then the listing the answer triggers.
+      expect(stdinMock).toHaveBeenCalledTimes(2);
       const sent = JSON.parse(stdinMock.mock.calls[0][0] as string);
       expect(sent).toEqual({
         jsonrpc: "2.0",
         method: "notifications/initialized",
       });
       expect(stdinMock.mock.calls[0][0]).toMatch(/\n$/);
+      expect(JSON.parse(stdinMock.mock.calls[1][0] as string).method).toBe(
+        "tools/list"
+      );
       expect(customServers.serverCapabilities.test).toEqual({
         tools: { listChanged: true },
       });
@@ -2108,6 +2179,97 @@ describe("CustomServers", () => {
       expect(second.id).not.toBe(first.id);
     });
 
+    describe("during a tools/call", () => {
+      const startCall = () => {
+        const stdinMock = startListed();
+        customServers.tools.test = [
+          { name: "open_document", description: "", inputSchema: {} },
+        ];
+        const promise = customServers.callToolFromMCP(
+          "test",
+          "open_document",
+          {}
+        );
+        const call = JSON.parse(stdinMock.mock.calls[0][0] as string);
+        return { stdinMock, promise, callId: call.id as string };
+      };
+      const callReply = (id: string) =>
+        JSON.stringify({ jsonrpc: "2.0", id, result: { content: "ok" } });
+
+      it("should list right away instead of debouncing", () => {
+        const { stdinMock } = startCall();
+
+        customServers.onProcess("test", 0, `${listChanged}\n`);
+
+        expect(toolsListCalls(stdinMock)).toHaveLength(1);
+      });
+
+      it("should hold the result until the new list is in", async () => {
+        const { stdinMock, promise, callId } = startCall();
+        let settled = false;
+        void promise.then(() => {
+          settled = true;
+        });
+
+        // Server order: list_changed, then the call's reply.
+        customServers.onProcess(
+          "test",
+          0,
+          `${listChanged}\n${callReply(callId)}\n`
+        );
+        await vi.advanceTimersByTimeAsync(0);
+        expect(settled).toBe(false);
+
+        const list = JSON.parse(toolsListCalls(stdinMock)[0][0] as string);
+        customServers.onProcess(
+          "test",
+          0,
+          `${toolsResponse(list.id, ["open_document", "word_write"])}\n`
+        );
+
+        await expect(promise).resolves.toBe(JSON.stringify({ content: "ok" }));
+        expect(customServers.tools.test).toEqual([
+          { name: "open_document" },
+          { name: "word_write" },
+        ]);
+      });
+
+      it("should not hold the result when the catalog did not change", async () => {
+        const { stdinMock, promise, callId } = startCall();
+
+        customServers.onProcess("test", 0, `${callReply(callId)}\n`);
+
+        await expect(promise).resolves.toBe(JSON.stringify({ content: "ok" }));
+        expect(toolsListCalls(stdinMock)).toHaveLength(0);
+      });
+
+      it("should release the result when the listing is never answered", async () => {
+        const { promise, callId } = startCall();
+
+        customServers.onProcess(
+          "test",
+          0,
+          `${listChanged}\n${callReply(callId)}\n`
+        );
+        await vi.advanceTimersByTimeAsync(1500);
+
+        await expect(promise).resolves.toBe(JSON.stringify({ content: "ok" }));
+      });
+
+      it("should release the result when the process exits", async () => {
+        const { promise, callId } = startCall();
+
+        customServers.onProcess(
+          "test",
+          0,
+          `${listChanged}\n${callReply(callId)}\n`
+        );
+        customServers.onProcess("test", 2, "exit");
+
+        await expect(promise).resolves.toBe(JSON.stringify({ content: "ok" }));
+      });
+    });
+
     it("should ignore list_changed for a server that is not running", () => {
       customServers.customServersLogs.test = [];
       customServers.onProcess("test", 0, `${listChanged}\n`);
@@ -2175,7 +2337,6 @@ describe("CustomServers", () => {
 
       customServers.restartCustomServer("test");
       const stdinMock = lastProcess.stdin as ReturnType<typeof vi.fn>;
-      vi.advanceTimersByTime(1000);
 
       expect(customServers.stoppedCustomServers).not.toContain("test");
       expect(methodsSent(stdinMock)).toEqual(["initialize"]);
@@ -2199,7 +2360,6 @@ describe("CustomServers", () => {
       });
       customServers.startCustomServers();
       const stdinMock = lastProcess.stdin as ReturnType<typeof vi.fn>;
-      vi.advanceTimersByTime(1000);
 
       expect(methodsSent(stdinMock)).toEqual(["initialize"]);
     });
@@ -2215,12 +2375,12 @@ describe("CustomServers", () => {
         0,
         JSON.stringify({ jsonrpc: "2.0", id: "init-test", result: {} })
       );
-      vi.advanceTimersByTime(1000);
       expect(methodsSent(stdinMock)).toEqual([
+        "initialize",
         "notifications/initialized",
         "tools/list",
       ]);
-      const listId = JSON.parse(stdinMock.mock.calls[1][0] as string).id;
+      const listId = JSON.parse(stdinMock.mock.calls[2][0] as string).id;
 
       customServers.onProcess(
         "test",
@@ -2236,8 +2396,7 @@ describe("CustomServers", () => {
         })
       );
       expect(customServers.initedCustomServers.test).toBe(false);
-      vi.advanceTimersByTime(1000);
-      expect(methodsSent(stdinMock).slice(2)).toEqual(["initialize"]);
+      expect(methodsSent(stdinMock).slice(3)).toEqual(["initialize"]);
 
       // Second rejection does not loop.
       customServers.onProcess(
@@ -2245,7 +2404,7 @@ describe("CustomServers", () => {
         0,
         JSON.stringify({ jsonrpc: "2.0", id: "init-test", result: {} })
       );
-      vi.advanceTimersByTime(1000);
+      expect(methodsSent(stdinMock).slice(-1)).toEqual(["tools/list"]);
       const secondListId = JSON.parse(
         stdinMock.mock.calls[stdinMock.mock.calls.length - 1][0] as string
       ).id;

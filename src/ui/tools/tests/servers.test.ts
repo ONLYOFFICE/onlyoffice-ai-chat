@@ -122,6 +122,20 @@ describe("Servers", () => {
       );
       expect(result).toBe("custom-result");
     });
+
+    it("returns an error payload instead of throwing when an MCP call fails", async () => {
+      mockCustomServers.callToolFromMCP.mockRejectedValueOnce(
+        new Error("Timeout waiting for tool response from my-mcp")
+      );
+
+      const result = await servers.callTools("my-mcp", "custom_tool", {});
+
+      expect(result).toBe(
+        JSON.stringify({
+          error: "Timeout waiting for tool response from my-mcp",
+        })
+      );
+    });
   });
 
   describe("getServerType", () => {

@@ -200,6 +200,21 @@ const MAX_STDOUT_BUFFER = 4 * 1024 * 1024;
  */
 const LIST_CHANGED_DEBOUNCE_MS = 250;
 
+/**
+ * Upper bound a `tools/call` result is held back while the catalog it
+ * changed is re-listed (see `waitForToolsRefresh`). The re-listing itself
+ * is one stdio round trip; the bound only matters for a server that never
+ * answers it.
+ */
+const TOOLS_REFRESH_WAIT_MS = 1500;
+
+/**
+ * Pause between unanswered `initialize` attempts to a stdio server. The
+ * first attempt goes out as soon as the process is started; this only
+ * paces the re-sends for a server that is slow to read its stdin.
+ */
+const INIT_RETRY_MS = 1000;
+
 /** Shape of one JSON-RPC 2.0 message read off a server's stdout. */
 type JsonRpcMessage = {
   jsonrpc?: string;
@@ -276,6 +291,15 @@ class CustomServers {
    */
   private stdoutBuffers: Record<string, string>;
   private toolsRefresh: Record<string, ToolsRefreshState>;
+  /**
+   * Number of unanswered `tools/call` requests per stdio server. A
+   * `list_changed` that lands while one is open announces a catalog the
+   * call itself changed (e.g. a document of another type was opened), so
+   * it is listed right away instead of being debounced as a burst.
+   */
+  private callsInFlight: Record<string, number>;
+  /** Callers of `waitForToolsRefresh` parked until the refresh settles. */
+  private refreshWaiters: Record<string, Array<() => void>>;
   private requestCounter: number;
   private platform: PlatformAdapter;
   private eventBus: ChatEventBus;
@@ -298,6 +322,8 @@ class CustomServers {
     this.progressListeners = new Map();
     this.stdoutBuffers = {};
     this.toolsRefresh = {};
+    this.callsInFlight = {};
+    this.refreshWaiters = {};
     this.requestCounter = 0;
   }
 
@@ -590,13 +616,23 @@ class CustomServers {
           ?.protocolVersion,
       });
     } else if (jsonId === `init-${type}`) {
+      // A lenient server answers every `initialize` the retry loop sent
+      // before the first answer came back; only the first one completes
+      // the handshake, the rest would re-send `initialized` and re-list.
+      const alreadyInited = this.initedCustomServers[type] === true;
       this.captureInstructions(type, msg.result);
       this.captureCapabilities(type, msg.result);
       this.initedCustomServers[type] = true;
       this.stoppedCustomServers = this.stoppedCustomServers.filter(
         (s) => s !== type
       );
-      this.sendInitialized(type);
+      if (!alreadyInited) {
+        this.sendInitialized(type);
+        // List on the answer itself rather than on the retry loop's next
+        // tick, which kept a stdio server's tools out of the chat for up to
+        // a second more. HTTP servers are listed by `initHttpServer`.
+        if (this.customServersProcesses[type]) void this.getToolsFromMCP(type);
+      }
     }
 
     if (jsonId.startsWith(`tools-${type}`)) {
@@ -641,6 +677,7 @@ class CustomServers {
       state.queued = false;
       void this.getToolsFromMCP(type);
     }
+    this.releaseRefreshWaiters(type);
   };
 
   /**
@@ -648,8 +685,8 @@ class CustomServers {
    * always means the session was never initialized from the server's point
    * of view — the process was restarted under a stale `inited` flag, or the
    * server dropped the session. Run the handshake again, once per process;
-   * `initCustomServer` then re-issues `tools/list` on the new `initialize`
-   * answer. A server that still refuses stays empty and its log shows why.
+   * the new `initialize` answer then re-issues `tools/list`. A server that
+   * still refuses stays empty and its log shows why.
    */
   private reinitializeAfterListingError = (
     type: string,
@@ -785,6 +822,11 @@ class CustomServers {
    * is already in flight the refresh is queued behind it instead of being
    * sent in parallel, so answers can't land out of order and overwrite a
    * newer catalog with an older one.
+   *
+   * A notification that arrives while a `tools/call` to the same server is
+   * open is not debounced: the server announces the catalog that call
+   * produced, and the call's result is held until the new list is in (see
+   * `waitForToolsRefresh`) so the next model turn is built from it.
    */
   private scheduleToolsRefresh = (type: string) => {
     if (!this.customServersProcesses[type]) return;
@@ -796,11 +838,68 @@ class CustomServers {
       state.queued = true;
       return;
     }
+    if ((this.callsInFlight[type] ?? 0) > 0) {
+      if (state.timer) {
+        clearTimeout(state.timer);
+        state.timer = undefined;
+      }
+      void this.getToolsFromMCP(type);
+      return;
+    }
     if (state.timer) return;
     state.timer = setTimeout(() => {
       state.timer = undefined;
       void this.getToolsFromMCP(type);
     }, LIST_CHANGED_DEBOUNCE_MS);
+  };
+
+  /** No `list_changed` refresh is pending, on the wire, or queued. */
+  private isToolsRefreshIdle = (type: string): boolean => {
+    const state = this.toolsRefresh[type];
+    return !state || (!state.timer && !state.inFlight && !state.queued);
+  };
+
+  /** Resolve every `waitForToolsRefresh` caller once the refresh is over. */
+  private releaseRefreshWaiters = (type: string) => {
+    if (!this.isToolsRefreshIdle(type)) return;
+    const waiters = this.refreshWaiters[type];
+    if (!waiters) return;
+    delete this.refreshWaiters[type];
+    for (const release of waiters) release();
+  };
+
+  /**
+   * Resolve once no `list_changed` refresh is pending for `type` — right
+   * away when there is none, otherwise when the re-listing is answered
+   * (or the process exits). Bounded by `timeoutMs` so a server that never
+   * answers its listing cannot hold a tool result back indefinitely.
+   */
+  waitForToolsRefresh = (
+    type: string,
+    timeoutMs = TOOLS_REFRESH_WAIT_MS
+  ): Promise<void> => {
+    if (this.isToolsRefreshIdle(type)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const waiters = (this.refreshWaiters[type] ??= []);
+      const release = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        const list = this.refreshWaiters[type];
+        if (list) {
+          const at = list.indexOf(release);
+          if (at !== -1) list.splice(at, 1);
+          if (list.length === 0) delete this.refreshWaiters[type];
+        }
+        logger.warn("[mcp] tools/list refresh not answered in time", {
+          type,
+          timeoutMs,
+        });
+        resolve();
+      }, timeoutMs);
+      waiters.push(release);
+    });
   };
 
   /**
@@ -813,6 +912,8 @@ class CustomServers {
     const state = this.toolsRefresh[type];
     if (state?.timer) clearTimeout(state.timer);
     delete this.toolsRefresh[type];
+    // Nothing will answer a listing on a dead or restarted process.
+    this.releaseRefreshWaiters(type);
     delete this.listedCustomServers[type];
     delete this.serverCapabilities[type];
   };
@@ -1247,6 +1348,14 @@ class CustomServers {
     }
   };
 
+  /**
+   * Send `initialize` to a freshly started stdio process: once right away,
+   * then again every {@link INIT_RETRY_MS} until it is answered, so a
+   * server that is still booting (an `npx` download, a cold interpreter)
+   * gets the request once it reads stdin. The answer itself — handled in
+   * `handleJsonRpcMessage` — sends `initialized` and requests `tools/list`;
+   * this loop only re-sends and gives up.
+   */
   initCustomServer = (type: string) => {
     const process = this.customServersProcesses[type];
 
@@ -1255,39 +1364,12 @@ class CustomServers {
       return;
     }
 
-    let retries = 0;
-    const maxRetries = 30;
-    logger.info("[mcp] initCustomServer start", { type, maxRetries });
+    let attempts = 0;
+    const maxAttempts = 30;
+    logger.info("[mcp] initCustomServer start", { type, maxAttempts });
 
-    const interval = setInterval(() => {
-      if (this.initedCustomServers[type]) {
-        logger.info("[mcp] initCustomServer → inited, fetching tools", {
-          type,
-          afterRetries: retries,
-        });
-        clearInterval(interval);
-        this.getToolsFromMCP(type);
-        return;
-      }
-
-      if (
-        this.stoppedCustomServers.includes(type) ||
-        !this.customServersProcesses[type] ||
-        retries >= maxRetries
-      ) {
-        logger.warn("[mcp] initCustomServer giving up", {
-          type,
-          retries,
-          stopped: this.stoppedCustomServers.includes(type),
-          processGone: !this.customServersProcesses[type],
-          exhausted: retries >= maxRetries,
-        });
-        clearInterval(interval);
-        return;
-      }
-
-      retries++;
-
+    const sendInitialize = (): boolean => {
+      attempts++;
       try {
         const initRequest = {
           jsonrpc: "2.0",
@@ -1300,19 +1382,54 @@ class CustomServers {
           },
         };
 
-        const initBody = JSON.stringify(initRequest);
-        const initMessage = `${initBody}\n`;
-
         logger.info("[mcp] initCustomServer → stdin(initialize)", {
           type,
-          attempt: retries,
+          attempt: attempts,
         });
-        process.stdin(initMessage);
+        process.stdin(`${JSON.stringify(initRequest)}\n`);
+        return true;
       } catch (error) {
-        logger.error(`Error initializing custom server ${type}:`, errorForLog(error));
-        clearInterval(interval);
+        logger.error(
+          `Error initializing custom server ${type}:`,
+          errorForLog(error)
+        );
+        return false;
       }
-    }, 1000);
+    };
+
+    if (!sendInitialize()) return;
+
+    const interval = setInterval(() => {
+      if (this.initedCustomServers[type]) {
+        logger.info("[mcp] initCustomServer → inited", {
+          type,
+          attempts,
+        });
+        clearInterval(interval);
+        return;
+      }
+
+      // A restart swaps the process under this type; its own loop takes
+      // over, this one must not keep writing to the old handle.
+      const replaced = this.customServersProcesses[type] !== process;
+      if (
+        this.stoppedCustomServers.includes(type) ||
+        replaced ||
+        attempts >= maxAttempts
+      ) {
+        logger.warn("[mcp] initCustomServer giving up", {
+          type,
+          attempts,
+          stopped: this.stoppedCustomServers.includes(type),
+          processReplaced: replaced,
+          exhausted: attempts >= maxAttempts,
+        });
+        clearInterval(interval);
+        return;
+      }
+
+      if (!sendInitialize()) clearInterval(interval);
+    }, INIT_RETRY_MS);
   };
 
   getToolsFromHttpMCP = async (type: string) => {
@@ -1374,7 +1491,11 @@ class CustomServers {
     } catch (error) {
       const state = this.toolsRefresh[type];
       if (state) state.inFlight = false;
-      logger.error(`Error getting tools from MCP server ${type}:`, errorForLog(error));
+      logger.error(
+        `Error getting tools from MCP server ${type}:`,
+        errorForLog(error)
+      );
+      this.releaseRefreshWaiters(type);
     }
   };
 
@@ -1527,61 +1648,77 @@ class CustomServers {
     const requestBody = JSON.stringify(request);
     const requestMessage = `${requestBody}\n`;
 
-    return new Promise((resolve, reject) => {
-      const started = Date.now();
-      let timeout: ReturnType<typeof setTimeout> | undefined;
-      // Past the wait the call is given up as MCP asks of a timed-out
-      // request: the server is told with `notifications/cancelled`, and the
-      // caller stops waiting.
-      const giveUp = () => {
-        this._pendingRequests.delete(requestId);
-        this.progressListeners.delete(requestId);
-        this.writeStdio(serverType, {
-          jsonrpc: "2.0",
-          method: "notifications/cancelled",
-          params: { requestId, reason: "Request timed out" },
-        });
-        reject(
-          new Error(`Timeout waiting for tool response from ${serverType}`)
-        );
-      };
-      const arm = () => {
-        clearTimeout(timeout);
-        const left = STDIO_CALL_MAX_TIMEOUT_MS - (Date.now() - started);
-        timeout = setTimeout(giveUp, Math.min(STDIO_CALL_TIMEOUT_MS, left));
-      };
-      arm();
+    this.callsInFlight[serverType] = (this.callsInFlight[serverType] ?? 0) + 1;
+    let result: unknown;
+    try {
+      result = await new Promise((resolve, reject) => {
+        const started = Date.now();
+        let timeout: ReturnType<typeof setTimeout> | undefined;
+        // Past the wait the call is given up as MCP asks of a timed-out
+        // request: the server is told with `notifications/cancelled`, and the
+        // caller stops waiting.
+        const giveUp = () => {
+          this._pendingRequests.delete(requestId);
+          this.progressListeners.delete(requestId);
+          this.writeStdio(serverType, {
+            jsonrpc: "2.0",
+            method: "notifications/cancelled",
+            params: { requestId, reason: "Request timed out" },
+          });
+          reject(
+            new Error(`Timeout waiting for tool response from ${serverType}`)
+          );
+        };
+        const arm = () => {
+          clearTimeout(timeout);
+          const left = STDIO_CALL_MAX_TIMEOUT_MS - (Date.now() - started);
+          timeout = setTimeout(giveUp, Math.min(STDIO_CALL_TIMEOUT_MS, left));
+        };
+        arm();
 
-      if (onprogress) {
-        this.progressListeners.set(requestId, (progress) => {
-          arm();
-          onprogress(progress);
-        });
-      }
+        if (onprogress) {
+          this.progressListeners.set(requestId, (progress) => {
+            arm();
+            onprogress(progress);
+          });
+        }
 
-      this._pendingRequests.set(requestId, {
-        resolve: (value) => {
+        this._pendingRequests.set(requestId, {
+          resolve: (value) => {
+            clearTimeout(timeout);
+            this.progressListeners.delete(requestId);
+            resolve(value);
+          },
+          reject: (reason) => {
+            clearTimeout(timeout);
+            this.progressListeners.delete(requestId);
+            reject(reason);
+          },
+        });
+
+        try {
+          process.stdin(requestMessage);
+        } catch (error) {
+          // Never sent, so nothing to cancel: just drop the call.
+          this._pendingRequests.delete(requestId);
           clearTimeout(timeout);
           this.progressListeners.delete(requestId);
-          resolve(value);
-        },
-        reject: (reason) => {
-          clearTimeout(timeout);
-          this.progressListeners.delete(requestId);
-          reject(reason);
-        },
+          reject(error);
+        }
       });
+    } finally {
+      const open = (this.callsInFlight[serverType] ?? 1) - 1;
+      if (open > 0) this.callsInFlight[serverType] = open;
+      else delete this.callsInFlight[serverType];
+    }
 
-      try {
-        process.stdin(requestMessage);
-      } catch (error) {
-        // Never sent, so nothing to cancel: just drop the call.
-        this._pendingRequests.delete(requestId);
-        clearTimeout(timeout);
-        this.progressListeners.delete(requestId);
-        reject(error);
-      }
-    });
+    // A server that narrows its catalog per call (docbuilder-tools after
+    // `open_document` / `create_document`) announces it with `list_changed`
+    // before answering. Hand the result back only once that new list is in,
+    // otherwise the turn resumed with this result is built from the old one
+    // and the model can't see — or gets "not available" for — the new tools.
+    await this.waitForToolsRefresh(serverType);
+    return result;
   };
 
   getTools = () => {

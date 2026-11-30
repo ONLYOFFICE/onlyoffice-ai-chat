@@ -233,7 +233,7 @@ tool list changes; `useServers` subscribes to refresh the UI.
 | --- | --- |
 | `getTools()` | Returns host + MCP custom tools, grouped by source id |
 | `getToolInstructions()` | Per-server `initialize` instructions, keyed by server type (MCP servers only — host tools have no handshake) |
-| `callTools(type, name, args)` | Execute a tool by source type + name |
+| `callTools(type, name, args)` | Execute a tool by source type + name. Never throws: a failed host or MCP call resolves to a stringified `{ error }` payload |
 | `getServerType(name)` | Reverse-lookup the source type for a prefixed tool name |
 | `setCustomServers(config)` / `startCustomServers()` / `restartCustomServer(type)` / `deleteCustomServer(type)` | Custom MCP server lifecycle |
 | `getCustomServers()` / `getCustomServersStoped()` / `getCustomServersLogs()` | Custom MCP server runtime state |
