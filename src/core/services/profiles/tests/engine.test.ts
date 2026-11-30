@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ActionType } from "../../../../shared/action-type";
+import type { SendMessageArgs } from "../../../../shared/send-message-args";
 import { ProfilesEngine } from "../engine";
 import {
   checkProviderMock,
@@ -247,9 +248,11 @@ describe("ProfilesEngine probes (canUseTool + useResponsesApi)", () => {
     expect(saved.canUseTool).toBe(true);
     expect(saved.useResponsesApi).toBe(true);
     // The chat-completions probe is skipped once Responses succeeded — for
-    // a model that cannot stop thinking it is a guaranteed, logged 400.
-    expect(sendMessageProbeMock).toHaveBeenCalledTimes(1);
+    // a model that cannot stop thinking it is a guaranteed, logged 400. The
+    // second call is the strict probe on the same transport.
+    expect(sendMessageProbeMock).toHaveBeenCalledTimes(2);
     expect(sendMessageProbeMock.mock.calls[0]?.[0]?.useResponsesApi).toBe(true);
+    expect(sendMessageProbeMock.mock.calls[1]?.[0]?.useResponsesApi).toBe(true);
   });
 
   it("sets canUseTool true / useResponsesApi false when tools work on chat completions", async () => {
@@ -343,6 +346,141 @@ describe("ProfilesEngine probes (canUseTool + useResponsesApi)", () => {
     if (!result.success) throw new Error("unreachable");
     expect(result.profile.canUseTool).toBe(true);
     expect(result.profile.useResponsesApi).toBe(true);
+  });
+});
+
+describe("ProfilesEngine probes strict", () => {
+  const create = (engine: ProfilesEngine) =>
+    engine.create({
+      name: "p",
+      providerType: PROFILE_STUB_TYPE,
+      baseUrl: "https://x",
+      key: "k",
+      modelId: "m",
+    });
+  const isStrict = (args: SendMessageArgs) => args.tools?.[0]?.strict === true;
+
+  it("sends the working probe again with a strict, closed tool and saves strictTools", async () => {
+    checkProviderMock.mockResolvedValueOnce(true);
+    sendMessageProbeMock.mockImplementation(
+      (args) => args.useResponsesApi !== true
+    );
+    const { storage, snapshot } = makeStorage();
+    expect((await create(new ProfilesEngine({ storage }))).success).toBe(true);
+
+    const strictCall = sendMessageProbeMock.mock.calls.at(-1)?.[0];
+    expect(strictCall && isStrict(strictCall)).toBe(true);
+    expect(strictCall?.tools?.[0]?.inputSchema.additionalProperties).toBe(
+      false
+    );
+    expect(strictCall?.useResponsesApi).toBe(false);
+    expect(snapshot().profiles[0].strictTools).toBe(true);
+  });
+
+  it("saves strictTools false when the provider refuses strict", async () => {
+    checkProviderMock.mockResolvedValueOnce(true);
+    sendMessageProbeMock.mockImplementation((args) =>
+      isStrict(args) ? "rejected" : true
+    );
+    const { storage, snapshot } = makeStorage();
+    expect((await create(new ProfilesEngine({ storage }))).success).toBe(true);
+    expect(snapshot().profiles[0].canUseTool).toBe(true);
+    expect(snapshot().profiles[0].strictTools).toBe(false);
+  });
+
+  it("sends no strict probe without tool support", async () => {
+    checkProviderMock.mockResolvedValueOnce(true);
+    sendMessageProbeMock.mockReturnValue(false);
+    const { storage, snapshot } = makeStorage();
+    expect((await create(new ProfilesEngine({ storage }))).success).toBe(true);
+    expect(
+      sendMessageProbeMock.mock.calls.some(([args]) => isStrict(args))
+    ).toBe(false);
+    expect(snapshot().profiles[0].strictTools).toBe(false);
+  });
+});
+
+describe("ProfilesEngine probes reasoning off", () => {
+  const catalogue = {
+    thinks: true,
+    canDisable: true,
+    depths: ["low", "medium", "high"] as const,
+  };
+
+  const create = (engine: ProfilesEngine) =>
+    engine.create({
+      name: "p",
+      providerType: PROFILE_STUB_TYPE,
+      baseUrl: "https://x",
+      key: "k",
+      modelId: "mistralai/mistral-large-4-0",
+      reasoningSupport: { ...catalogue, depths: [...catalogue.depths] },
+    });
+
+  it("sends the probe with reasoning off, strictly, as the catalogue says", async () => {
+    checkProviderMock.mockResolvedValueOnce(true);
+    sendMessageProbeMock.mockReturnValue(true);
+    const { storage, snapshot } = makeStorage();
+
+    await create(new ProfilesEngine({ storage }));
+
+    const args = sendMessageProbeMock.mock.calls[0]?.[0];
+    expect(args?.reasoningLevel).toBe("off");
+    expect(args?.strictReasoning).toBe(true);
+    expect(probeCredsLog[0]?.reasoningSupport?.depths).toEqual([
+      "low",
+      "medium",
+      "high",
+    ]);
+    expect(snapshot().profiles[0].reasoningSupport?.canDisable).toBe(true);
+  });
+
+  it("saves canDisable false when off is refused and the lowest depth works", async () => {
+    checkProviderMock.mockResolvedValueOnce(true);
+    // Mistral behind OpenRouter: `none` is a 400, `low` calls the tool.
+    sendMessageProbeMock.mockImplementation((args) =>
+      args.reasoningLevel === "off" ? "rejected" : !args.useResponsesApi
+    );
+    const { storage, snapshot } = makeStorage();
+
+    const result = await create(new ProfilesEngine({ storage }));
+
+    expect(result.success).toBe(true);
+    const saved = snapshot().profiles[0];
+    expect(saved.canUseTool).toBe(true);
+    expect(saved.useResponsesApi).toBe(false);
+    expect(saved.reasoningSupport).toEqual({
+      thinks: true,
+      canDisable: false,
+      depths: ["low", "medium", "high"],
+    });
+    const levels = sendMessageProbeMock.mock.calls.map((c) => [
+      c[0].useResponsesApi,
+      c[0].reasoningLevel,
+      c[0].tools?.[0]?.strict === true,
+    ]);
+    // the strict probe repeats the call that worked: chat completions at low
+    expect(levels).toEqual([
+      [true, "off", false],
+      [true, "low", false],
+      [false, "off", false],
+      [false, "low", false],
+      [false, "low", true],
+    ]);
+  });
+
+  it("does not take a refusal of off for missing tools", async () => {
+    checkProviderMock.mockResolvedValueOnce(true);
+    sendMessageProbeMock.mockImplementation((args) =>
+      args.reasoningLevel === "off" ? "rejected" : false
+    );
+    const { storage, snapshot } = makeStorage();
+
+    await create(new ProfilesEngine({ storage }));
+
+    const saved = snapshot().profiles[0];
+    expect(saved.canUseTool).toBe(false);
+    expect(saved.reasoningSupport?.canDisable).toBe(true);
   });
 });
 

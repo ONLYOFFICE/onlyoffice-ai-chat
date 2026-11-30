@@ -220,6 +220,11 @@ consumer side, around this generator.
      default `"auto"`), `storage.toolPrefs.readAllowAlways()` and the
      tool's `requireApproval` and MCP `annotations` — see `resolveAutoAllow` in
      [`auto-allow.ts`](../../../src/core/services/tools/auto-allow.ts).
+   - several calls in one answer → each runs in turn, and the model is
+     asked again only after the last one has its result; a call that
+     repeats an earlier call of the answer (same tool, same arguments) or
+     comes after the first `MAX_TOOL_CALLS_PER_ANSWER` (10) is answered
+     without running — `settleExtraToolCalls` in `stream.ts`.
 6. **Wrap in [`runChatStream`](../../../src/core/services/ai/engine.ts).**
    For every `tool-call-pending`:
    - If the tool came from `toolsAdapter` / built-in source **and is

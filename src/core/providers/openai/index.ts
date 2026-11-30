@@ -199,6 +199,11 @@ class OpenAIProvider extends AbstractBaseProvider {
     return isOpenAIHost(this.creds.baseUrl);
   }
 
+  /** Fields only the streaming chat request carries, after {@link extraBody}: a one-shot prompt is never repeated. */
+  protected streamBody(_model: string): Record<string, unknown> {
+    return {};
+  }
+
   async *sendMessage(args: SendMessageArgs): AsyncGenerator<SendMessageResult> {
     if (args.useResponsesApi) {
       yield* this.sendMessageResponses(args);
@@ -219,6 +224,7 @@ class OpenAIProvider extends AbstractBaseProvider {
         tools: convertTools(tools ?? []),
         parallelToolCalls,
         reasoningLevel,
+        strictReasoning: args.strictReasoning,
         signal,
       });
 
@@ -362,6 +368,8 @@ class OpenAIProvider extends AbstractBaseProvider {
     /** Mirrors {@link SendMessageArgs.parallelToolCalls}. */
     parallelToolCalls?: boolean;
     reasoningLevel: ReasoningLevel;
+    /** See {@link SendMessageArgs.strictReasoning}; gateways with a reasoning fallback read it. */
+    strictReasoning?: boolean;
     signal?: AbortSignal;
   }) {
     return this.client.chat.completions.create(
@@ -383,6 +391,7 @@ class OpenAIProvider extends AbstractBaseProvider {
         ...this.reasoningRequestFields(params.model, params.reasoningLevel),
         ...this.cacheKeyFields(),
         ...this.extraBody(params.model),
+        ...this.streamBody(params.model),
       } as OpenAI.Chat.ChatCompletionCreateParamsStreaming,
       { signal: params.signal }
     );

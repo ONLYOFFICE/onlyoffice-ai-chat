@@ -332,7 +332,7 @@ describe("AIEngine parallelToolCalls", () => {
     ]);
   });
 
-  it("keeps the one-call-per-turn behaviour while the switch is off", async () => {
+  it("runs every call of the answer while the switch is off too", async () => {
     const turn: ThreadMessageLike = {
       role: "assistant",
       content: [call("a", "lookup_a"), call("b", "lookup_b")],
@@ -362,10 +362,10 @@ describe("AIEngine parallelToolCalls", () => {
     expect(sendMessageMock.mock.calls[0][0]).toMatchObject({
       parallelToolCalls: false,
     });
-    // The first result alone triggers a provider round, as it always has.
+    // a route may ignore parallel_tool_calls: false, so both run before the next round
     const history = sendMessageMock.mock.calls[1][0]
       .messages as ThreadMessageLike[];
     const assistant = history.find((m) => m.role === "assistant");
-    expect(results(assistant)).toEqual(["lookup_a-result"]);
+    expect(results(assistant)).toEqual(["lookup_a-result", "lookup_b-result"]);
   });
 });

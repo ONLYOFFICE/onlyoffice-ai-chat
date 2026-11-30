@@ -185,9 +185,9 @@ describe("OnlyOfficeProvider", () => {
       expect(hooks("anthropic/claude-opus-5", "off").chat).toEqual({
         reasoning: { effort: "none" },
       });
-      // Grok cannot stop upstream: off is the standard depth.
+      // Grok cannot stop upstream: off is the lowest depth.
       expect(hooks("x-ai/grok-4.6", "off").chat).toEqual({
-        reasoning: { effort: "medium" },
+        reasoning: { effort: "low" },
       });
     });
   });
@@ -204,7 +204,7 @@ describe("OnlyOfficeProvider on a route that rejects reasoning off", () => {
     chatCreateMock.mockReset();
   });
 
-  it("retries the stream once at the standard depth, cache control kept", async () => {
+  it("retries the stream once at the lowest depth, cache control kept", async () => {
     async function* completed() {
       yield { choices: [{ delta: {}, finish_reason: "stop", index: 0 }] };
     }
@@ -227,7 +227,7 @@ describe("OnlyOfficeProvider on a route that rejects reasoning off", () => {
       effort: "none",
     });
     expect(chatCreateMock.mock.calls[1]?.[0]?.reasoning).toEqual({
-      effort: "medium",
+      effort: "low",
     });
     // Both attempts carry the same two breakpoints, and the retry does
     // not stack a second marker on the first.
@@ -248,7 +248,7 @@ describe("OnlyOfficeProvider on a route that rejects reasoning off", () => {
     }
   });
 
-  it("retries the one-shot call at the profile's default depth", async () => {
+  it("retries the one-shot call at the profile's lowest depth", async () => {
     chatCreateMock
       .mockRejectedValueOnce(mandatory400)
       .mockResolvedValueOnce({ choices: [{ message: { content: "t" } }] });
@@ -271,7 +271,61 @@ describe("OnlyOfficeProvider on a route that rejects reasoning off", () => {
       })
     ).resolves.toBe("t");
     expect(chatCreateMock.mock.calls[1]?.[0]?.reasoning).toEqual({
-      effort: "high",
+      effort: "low",
     });
+  });
+});
+
+describe("OnlyOfficeProvider prompt caching", () => {
+  async function* completed() {
+    yield { choices: [{ delta: {}, finish_reason: "stop", index: 0 }] };
+  }
+
+  beforeEach(() => {
+    chatCreateMock.mockReset();
+  });
+
+  const streamed = async (model: string) => {
+    chatCreateMock.mockResolvedValueOnce(completed());
+    const p = new OnlyOfficeProvider({
+      baseUrl: "https://internal",
+      apiKey: "k",
+      entityId: "agent-7",
+    });
+    for await (const _ of p.sendMessage({
+      messages: [{ role: "user", content: "q" }],
+      model,
+      systemPrompt: "s",
+    }))
+      void _;
+    return chatCreateMock.mock.calls[0]?.[0];
+  };
+
+  it("asks for automatic caching on Claude routes, metadata kept", async () => {
+    const payload = await streamed("anthropic/claude-opus-5");
+    expect(payload.cache_control).toEqual({ type: "ephemeral" });
+    expect(payload).toHaveProperty("metadata");
+  });
+
+  it("leaves it off other routes and one-shot calls", async () => {
+    expect(await streamed("deepseek/deepseek-v4-pro")).not.toHaveProperty(
+      "cache_control"
+    );
+    chatCreateMock.mockReset();
+    chatCreateMock.mockResolvedValueOnce({
+      choices: [{ message: { content: "t" } }],
+    });
+    const p = new OnlyOfficeProvider({
+      baseUrl: "https://internal",
+      apiKey: "k",
+    });
+    await p.sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "anthropic/claude-opus-5",
+      systemPrompt: "s",
+    });
+    expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      "cache_control"
+    );
   });
 });

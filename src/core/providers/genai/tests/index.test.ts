@@ -191,19 +191,19 @@ describe("GenAIProvider", () => {
         });
       });
 
-      it("runs the standard depth when off on models that cannot stop", async () => {
+      it("runs the lowest depth when off on models that cannot stop", async () => {
         // No off switch on 2.5 Pro and Gemini 3: the composer offers none,
-        // and a stored off is medium (high on 3 Pro preview, which has none).
+        // and a stored off is their lowest depth.
         expect(await configFor("gemini-2.5-pro")).toEqual({
-          thinkingLevel: "MEDIUM",
+          thinkingLevel: "LOW",
           includeThoughts: true,
         });
         expect(await configFor("gemini-3-flash-preview")).toEqual({
-          thinkingLevel: "MEDIUM",
+          thinkingLevel: "LOW",
           includeThoughts: true,
         });
         expect(await configFor("gemini-3-pro-preview")).toEqual({
-          thinkingLevel: "HIGH",
+          thinkingLevel: "LOW",
           includeThoughts: true,
         });
       });

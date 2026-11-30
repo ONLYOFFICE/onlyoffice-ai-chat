@@ -9,6 +9,7 @@ import {
 } from "../../../providers";
 import type { StorageAdapter } from "../../../storage";
 import { AIEngine } from "../engine";
+import { EMPTY_TOOL_RESULT } from "../tool-call";
 
 const sendMessageMock = vi.fn();
 const sendMessageSyncMock = vi.fn();
@@ -664,6 +665,130 @@ describe("AIEngine approve / deny without a message snapshot (bug 84608)", () =>
       events.push(e);
     }
     expect(events.map((e) => e.type)).toEqual(["message-end"]);
+  });
+});
+
+describe("AIEngine several tool calls in one answer", () => {
+  // OpenRouter routes ignore `parallel_tool_calls: false`: one answer can
+  // carry several calls. Asking the model after each one hid the rest from
+  // it while they stayed queued, and the round never ended.
+  const batch: ThreadMessageLike = {
+    role: "assistant",
+    content: [
+      {
+        type: "tool-call",
+        toolCallId: "c1",
+        toolName: "search",
+        args: { q: 1 },
+      },
+      {
+        type: "tool-call",
+        toolCallId: "c2",
+        toolName: "read",
+        args: { id: 2 },
+      },
+      { type: "tool-call", toolCallId: "c3", toolName: "save", args: {} },
+    ],
+  } as ThreadMessageLike;
+  const tools = ["search", "read", "save"].map((name) => ({
+    name,
+    description: "",
+    inputSchema: {},
+  }));
+  const results = (m: ThreadMessageLike) =>
+    (m.content as unknown as Array<{ result?: unknown }>).map((p) => p.result);
+
+  async function approve(engine: AIEngine, idx: number, result: unknown) {
+    const events = [];
+    for await (const e of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx,
+      result,
+      actionArgs: { tools },
+    })) {
+      events.push(e);
+    }
+    return events;
+  }
+
+  it("runs every call of the answer before the model is asked again", async () => {
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([
+        {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [{ type: "text", text: "done" }],
+          },
+        },
+      ])
+    );
+    const store = makeStorage();
+    await store.storage.messages.create("t1", batch);
+    const engine = new AIEngine({ storage: store.storage });
+
+    const first = await approve(engine, 0, "r1");
+    expect(first).toEqual([
+      expect.objectContaining({
+        type: "tool-call-pending",
+        idx: 1,
+        messageId: "m1",
+      }),
+    ]);
+    expect(sendMessageMock).not.toHaveBeenCalled();
+
+    const second = await approve(engine, 1, "");
+    expect(second).toEqual([
+      expect.objectContaining({ type: "tool-call-pending", idx: 2 }),
+    ]);
+    expect(sendMessageMock).not.toHaveBeenCalled();
+
+    const last = await approve(engine, 2, "r3");
+    expect(last.map((e) => e.type)).toEqual(["message-end"]);
+    expect(sendMessageMock).toHaveBeenCalledTimes(1);
+    // The one request that follows carries all three calls with their results.
+    const sent = sendMessageMock.mock.calls[0][0]
+      .messages as ThreadMessageLike[];
+    const asked = sent.find((m) => m.role === "assistant") as ThreadMessageLike;
+    expect(results(asked).slice(0, 3)).toEqual(["r1", EMPTY_TOOL_RESULT, "r3"]);
+  });
+
+  it("answers calls to tools not offered this turn and asks the model once", async () => {
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([
+        {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [{ type: "text", text: "done" }],
+          },
+        },
+      ])
+    );
+    const store = makeStorage();
+    await store.storage.messages.create("t1", batch);
+    const engine = new AIEngine({ storage: store.storage });
+    const events = [];
+    for await (const e of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      result: "r1",
+      actionArgs: { tools: [tools[0]] },
+    })) {
+      events.push(e);
+    }
+    expect(events.map((e) => e.type)).toEqual(["message-end"]);
+    expect(sendMessageMock).toHaveBeenCalledTimes(1);
+    const stored = store.messages.find(
+      (m) => m.id === "m1"
+    ) as ThreadMessageLike;
+    expect(results(stored).slice(0, 3)).toEqual([
+      "r1",
+      JSON.stringify({ error: 'Tool "read" is not available.' }),
+      JSON.stringify({ error: 'Tool "save" is not available.' }),
+    ]);
   });
 });
 

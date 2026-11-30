@@ -6,6 +6,7 @@ import type { Profile, ProviderType } from "../../types";
 import { AssignmentsEngine } from "../assignments";
 import { credsOf, loadProfile, providerFor } from "./lookup";
 import { probeCapabilities } from "./probe-capabilities";
+import { probedReasoningSupport } from "./reasoning";
 import type {
   CreateProfileInput,
   ProfileMutationResult,
@@ -57,14 +58,15 @@ export class ProfilesEngine {
     const error = await validateProfile(existing, input);
     if (error) return { success: false, error };
 
-    const { canUseTool, useResponsesApi } = await probeCapabilities(
-      input,
-      credsOf(input, this.pickFetch(input))
-    );
+    const { canUseTool, useResponsesApi, reasoningOff, strictTools } =
+      await probeCapabilities(input, credsOf(input, this.pickFetch(input)));
+    const reasoningSupport = probedReasoningSupport(input, reasoningOff);
     const profile = await storage.profiles.create({
       ...input,
       canUseTool,
       useResponsesApi,
+      strictTools: strictTools === true,
+      ...(reasoningSupport ? { reasoningSupport } : {}),
     });
 
     // First profile ever — promote it to the default slot. Other
@@ -96,17 +98,30 @@ export class ProfilesEngine {
       prev.modelId !== profile.modelId ||
       prev.providerType !== profile.providerType ||
       prev.baseUrl !== profile.baseUrl;
-    const { canUseTool, useResponsesApi } = probeTriggers
-      ? await probeCapabilities(
-          profile,
-          credsOf(profile, this.pickFetch(profile))
-        )
-      : {
-          canUseTool: profile.canUseTool ?? prev.canUseTool,
-          useResponsesApi: profile.useResponsesApi ?? prev.useResponsesApi,
-        };
+    const { canUseTool, useResponsesApi, reasoningOff, strictTools } =
+      probeTriggers
+        ? await probeCapabilities(
+            profile,
+            credsOf(profile, this.pickFetch(profile))
+          )
+        : {
+            canUseTool: profile.canUseTool ?? prev.canUseTool,
+            useResponsesApi: profile.useResponsesApi ?? prev.useResponsesApi,
+            reasoningOff: undefined,
+            strictTools: profile.strictTools ?? prev.strictTools,
+          };
+    const reasoningSupport = probedReasoningSupport(profile, reasoningOff);
 
-    const next: Profile = { ...profile, canUseTool, useResponsesApi };
+    const next: Profile = {
+      ...profile,
+      canUseTool,
+      useResponsesApi,
+      // a probe always answers; an older record that was never probed stays unset
+      ...(probeTriggers || strictTools !== undefined
+        ? { strictTools: strictTools === true }
+        : {}),
+      ...(reasoningSupport ? { reasoningSupport } : {}),
+    };
     await storage.profiles.update(next);
     return { success: true, profile: next };
   }

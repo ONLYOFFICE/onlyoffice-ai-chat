@@ -354,13 +354,84 @@ describe("OpenRouterProvider with a profile reasoningSupport", () => {
         depths: ["low", "medium", "high", "max"],
         defaultDepth: "medium",
       })
-    ).toEqual({ reasoning: { effort: "medium" } });
+    ).toEqual({ reasoning: { effort: "low" } });
   });
 
   it("falls back to the id table without one", () => {
     expect(fieldsOf("x-ai/grok-4.6", "off")).toEqual({
-      reasoning: { effort: "medium" },
+      reasoning: { effort: "low" },
     });
+  });
+});
+
+describe("OpenRouterProvider prompt caching", () => {
+  beforeEach(() => {
+    chatCreateMock.mockReset();
+  });
+  const sentMessages = async (model: string) => {
+    chatCreateMock.mockResolvedValueOnce(completedChat());
+    const p = new OpenRouterProvider({
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "sk",
+    });
+    for await (const _ of p.sendMessage({
+      messages: [{ role: "user", content: "q" }],
+      model,
+      systemPrompt: "rules",
+    }))
+      void _;
+    return chatCreateMock.mock.calls[0]?.[0]?.messages as Array<{
+      role: string;
+      content: unknown;
+    }>;
+  };
+
+  it("asks for automatic caching on Claude routes only", async () => {
+    await sentMessages("anthropic/claude-sonnet-5.5");
+    expect(chatCreateMock.mock.calls[0]?.[0]?.cache_control).toEqual({
+      type: "ephemeral",
+    });
+    chatCreateMock.mockReset();
+    await sentMessages("openai/gpt-6-luna");
+    expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      "cache_control"
+    );
+  });
+
+  it("leaves the top-level marker off one-shot calls", async () => {
+    chatCreateMock.mockResolvedValueOnce({
+      choices: [{ message: { content: "t" } }],
+    });
+    const p = new OpenRouterProvider({
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "sk",
+    });
+    await p.sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "anthropic/claude-sonnet-5.5",
+      systemPrompt: "rules",
+    });
+    expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      "cache_control"
+    );
+  });
+
+  it("marks the system prompt and the last message on Claude routes", async () => {
+    const messages = await sentMessages("anthropic/claude-sonnet-5.5");
+    expect(messages[0]).toEqual({
+      role: "system",
+      content: [
+        { type: "text", text: "rules", cache_control: { type: "ephemeral" } },
+      ],
+    });
+    expect(JSON.stringify(messages[messages.length - 1])).toContain(
+      "cache_control"
+    );
+  });
+
+  it("leaves other routes as they were", async () => {
+    const messages = await sentMessages("z-ai/glm-5.3-flash");
+    expect(JSON.stringify(messages)).not.toContain("cache_control");
   });
 });
 
@@ -383,7 +454,7 @@ describe("OpenRouterProvider on a route that rejects reasoning off", () => {
     for await (const _ of gen) void _;
   };
 
-  it("retries the stream once at the standard depth", async () => {
+  it("retries the stream once at the lowest depth", async () => {
     chatCreateMock
       .mockRejectedValueOnce(mandatory400)
       .mockResolvedValueOnce(completedChat());
@@ -400,11 +471,11 @@ describe("OpenRouterProvider on a route that rejects reasoning off", () => {
       effort: "none",
     });
     expect(chatCreateMock.mock.calls[1]?.[0]?.reasoning).toEqual({
-      effort: "medium",
+      effort: "low",
     });
   });
 
-  it("retries the one-shot call at the catalogue's default depth", async () => {
+  it("retries the one-shot call at the lowest depth", async () => {
     chatCreateMock
       .mockRejectedValueOnce(mandatory400)
       .mockResolvedValueOnce({ choices: [{ message: { content: "t" } }] });
@@ -422,7 +493,7 @@ describe("OpenRouterProvider on a route that rejects reasoning off", () => {
     expect(out).toBe("t");
     expect(chatCreateMock).toHaveBeenCalledTimes(2);
     expect(chatCreateMock.mock.calls[1]?.[0]?.reasoning).toEqual({
-      effort: "high",
+      effort: "low",
     });
   });
 

@@ -73,9 +73,9 @@ const convertUserContent = (
 
 /**
  * Walk an assistant `ThreadMessageLike` and split it into Responses API
- * input items: one assistant message (text only), zero or more
- * `function_call` items, and the matching `function_call_output` items
- * for results that already exist. Reasoning parts from history are
+ * input items: assistant text messages and `function_call` items, each
+ * call followed by its `function_call_output` when the result already
+ * exists. Reasoning parts from history are
  * intentionally dropped — OpenAI's Responses API does not require prior
  * reasoning summaries to be replayed, and including them adds noise.
  */
@@ -94,13 +94,14 @@ const splitAssistantMessage = (
     return items;
   }
 
+  // stream order: a call appended later never changes the items already sent
   let assistantText = "";
-  const functionCalls: ResponseInputItem[] = [];
-  const functionOutputs: ResponseInputItem[] = [];
-  // Images the tools returned. `function_call_output.output` is a string
-  // in this SDK, so they follow the outputs as a `user` item with
-  // `input_image` parts — mirrors the chat-completions converter.
-  const toolImages: ResponseInputContent[] = [];
+  const flushText = () => {
+    if (assistantText.length > 0) {
+      items.push({ role: "assistant", content: assistantText });
+    }
+    assistantText = "";
+  };
 
   for (const part of message.content) {
     if (part.type === "text") {
@@ -115,9 +116,10 @@ const splitAssistantMessage = (
 
     if (part.type !== "tool-call") continue;
 
+    flushText();
     const callId = part.toolCallId ?? generateFallbackCallId();
 
-    functionCalls.push({
+    items.push({
       type: "function_call",
       call_id: callId,
       name: part.toolName,
@@ -130,39 +132,33 @@ const splitAssistantMessage = (
           ? part.result
           : JSON.stringify(part.result);
       const { text: output, images } = splitToolResultImages(raw);
-      functionOutputs.push({
+      items.push({
         type: "function_call_output",
         call_id: callId,
         output,
       });
+      // output is a string in this SDK: images follow as a user item
       if (images.length > 0) {
-        toolImages.push(
-          {
-            type: "input_text",
-            text: `Image(s) returned by the tool "${part.toolName}":`,
-          },
-          ...images.map(
-            (img): ResponseInputContent => ({
-              type: "input_image",
-              image_url: img.dataUrl,
-              detail: "high",
-            })
-          )
-        );
+        items.push({
+          role: "user",
+          content: [
+            {
+              type: "input_text",
+              text: `Image(s) returned by the tool "${part.toolName}":`,
+            },
+            ...images.map(
+              (img): ResponseInputContent => ({
+                type: "input_image",
+                image_url: img.dataUrl,
+                detail: "high",
+              })
+            ),
+          ],
+        });
       }
     }
   }
-
-  if (assistantText.length > 0) {
-    items.push({ role: "assistant", content: assistantText });
-  }
-  // function_call items must precede their function_call_output items —
-  // emit them in the order calls→outputs to keep the model's view of the
-  // exchange in sync.
-  items.push(...functionCalls, ...functionOutputs);
-  if (toolImages.length > 0) {
-    items.push({ role: "user", content: toolImages });
-  }
+  flushText();
 
   return items;
 };
@@ -213,5 +209,6 @@ export const convertToolsToResponses = (tools: TMCPItem[]): FunctionTool[] =>
     name: tool.name,
     description: tool.description,
     parameters: { ...tool.inputSchema },
-    strict: false,
+    // Responses tools default to strict, which most MCP schemas can't meet
+    strict: tool.strict === true,
   }));

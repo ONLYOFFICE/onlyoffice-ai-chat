@@ -14,9 +14,13 @@ import type { Profile } from "../types";
  * The `custom` action ignores this field; it already takes a raw
  * `systemPrompt: string`.
  */
-export type SystemPromptOverride =
+export type SystemPromptOverride = (
   | { mode: "replace"; text: string }
-  | { mode: "append"; text: string };
+  | { mode: "append"; text: string }
+) & {
+  /** Put before the thread's first user message: the system prompt stays the same for every room. */
+  context?: string;
+};
 
 export type ActionArgs = {
   profile: Pick<
@@ -32,6 +36,8 @@ export type ActionArgs = {
     | "useProxy"
     | "reasoningSupport"
     | "contextWindow"
+    | "capabilities"
+    | "strictTools"
   >;
   messages: ThreadMessageLike[];
   tools?: TMCPItem[];

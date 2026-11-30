@@ -54,7 +54,7 @@ describe("openRouterReasoningFields", () => {
     ).toEqual({ reasoning: { effort: "high" } });
   });
 
-  it("sends none when off, and the standard depth where the route cannot stop", () => {
+  it("sends none when off, and the lowest depth where the route cannot stop", () => {
     expect(openRouterReasoningFields("anthropic/claude-opus-5", "off")).toEqual(
       { reasoning: { effort: "none" } }
     );
@@ -62,11 +62,11 @@ describe("openRouterReasoningFields", () => {
       reasoning: { effort: "none" },
     });
     expect(openRouterReasoningFields("x-ai/grok-4.6", "off")).toEqual({
-      reasoning: { effort: "medium" },
+      reasoning: { effort: "low" },
     });
     expect(
       openRouterReasoningFields("anthropic/claude-fable-5.1", "off")
-    ).toEqual({ reasoning: { effort: "medium" } });
+    ).toEqual({ reasoning: { effort: "low" } });
   });
 });
 
@@ -148,10 +148,10 @@ describe("reasoningSupportFromCatalog", () => {
 
 describe("openRouterReasoningFields with the catalogue's support", () => {
   // The composer resolves the Effort row against `Profile.reasoningSupport`
-  // (the catalogue's record) and shows the standard depth after a stored Off
+  // (the catalogue's record) and shows the lowest depth after a stored Off
   // on a mandatory route. The wire must reach the same answer from the same
   // record, not from the id table that knows nothing about the route.
-  it("sends the standard depth for a stored off where the catalogue says mandatory", () => {
+  it("sends the lowest depth for a stored off where the catalogue says mandatory", () => {
     const mandatory = reasoningSupportFromCatalog(
       { mandatory: true, supported_efforts: ["low", "medium", "high"] },
       "openai/gpt-6-astra"
@@ -161,10 +161,10 @@ describe("openRouterReasoningFields with the catalogue's support", () => {
     });
     expect(
       openRouterReasoningFields("openai/gpt-6-astra", "off", mandatory)
-    ).toEqual({ reasoning: { effort: "medium" } });
+    ).toEqual({ reasoning: { effort: "low" } });
   });
 
-  it("prefers the catalogue's default depth on such a route", () => {
+  it("ignores the catalogue's default depth on such a route", () => {
     const support = reasoningSupportFromCatalog(
       {
         mandatory: true,
@@ -175,7 +175,7 @@ describe("openRouterReasoningFields with the catalogue's support", () => {
     );
     expect(
       openRouterReasoningFields("deepseek/deepseek-v4.1-flash", "off", support)
-    ).toEqual({ reasoning: { effort: "high" } });
+    ).toEqual({ reasoning: { effort: "low" } });
   });
 
   it("lets the catalogue re-enable the off switch the table denies", () => {
@@ -184,7 +184,7 @@ describe("openRouterReasoningFields with the catalogue's support", () => {
       "x-ai/grok-4.6"
     );
     expect(openRouterReasoningFields("x-ai/grok-4.6", "off")).toEqual({
-      reasoning: { effort: "medium" },
+      reasoning: { effort: "low" },
     });
     expect(
       openRouterReasoningFields("x-ai/grok-4.6", "off", switchable)
@@ -220,7 +220,7 @@ describe("mandatory reasoning fallback", () => {
     expect(isMandatoryReasoningError(new Error("boom"))).toBe(false);
   });
 
-  it("falls back to the catalogue's default depth, else the standard one", () => {
+  it("falls back to the lowest depth the route lists", () => {
     // DeepSeek V4: `mandatory: false` in the catalogue, `none` rejected live.
     const deepseek = reasoningSupportFromCatalog(
       {
@@ -232,8 +232,15 @@ describe("mandatory reasoning fallback", () => {
     );
     expect(
       mandatoryReasoningLevel("deepseek/deepseek-v4.1-flash", deepseek)
+    ).toBe("low");
+    expect(mandatoryReasoningLevel("deepseek/deepseek-v4-pro")).toBe("low");
+    expect(
+      mandatoryReasoningLevel("some/route", {
+        thinks: true,
+        canDisable: true,
+        depths: ["high", "max"],
+      })
     ).toBe("high");
-    expect(mandatoryReasoningLevel("deepseek/deepseek-v4-pro")).toBe("medium");
     // A route with an on/off switch only still gets a depth to retry at.
     expect(
       mandatoryReasoningLevel("some/route", {
@@ -241,7 +248,7 @@ describe("mandatory reasoning fallback", () => {
         canDisable: true,
         depths: [],
       })
-    ).toBe("medium");
+    ).toBe("low");
   });
 
   it("retries a round sent with off once at the fallback depth", async () => {
@@ -259,7 +266,26 @@ describe("mandatory reasoning fallback", () => {
       }
     );
     expect(out).toBe("ok");
-    expect(calls).toEqual(["off", "medium"]);
+    expect(calls).toEqual(["off", "low"]);
+  });
+
+  it("does not retry a strict round: the capability probe must see the refusal", async () => {
+    const calls: string[] = [];
+    await expect(
+      retryWhenReasoningMandatory(
+        {
+          model: "deepseek/deepseek-v4-pro",
+          level: "off",
+          support: FULL_REASONING_SUPPORT,
+          strict: true,
+        },
+        async (level) => {
+          calls.push(level);
+          throw mandatory400;
+        }
+      )
+    ).rejects.toBe(mandatory400);
+    expect(calls).toEqual(["off"]);
   });
 
   it("does not retry other failures, or a round that was not off", async () => {

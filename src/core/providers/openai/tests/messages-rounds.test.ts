@@ -78,7 +78,7 @@ describe("openai/messages/convertMessages — tool-call rounds", () => {
     });
   });
 
-  it("keeps consecutive tool calls in one round (parallel calls)", () => {
+  it("gives each of consecutive tool calls its own round", () => {
     const out = convertMessages([
       {
         role: "assistant",
@@ -94,12 +94,32 @@ describe("openai/messages/convertMessages — tool-call rounds", () => {
     expect(out.map((m) => m.role)).toEqual([
       "assistant",
       "tool",
+      "assistant",
       "tool",
       "assistant",
     ]);
-    expect(out[0].tool_calls?.map((t) => t.id)).toEqual(["a", "b"]);
+    expect(out[0].tool_calls?.map((t) => t.id)).toEqual(["a"]);
     expect(out[0].reasoning_content).toBe("R");
-    expect(out[3]).toEqual({ role: "assistant", content: "both done" });
+    expect(out[2].tool_calls?.map((t) => t.id)).toEqual(["b"]);
+    expect(out[2].reasoning_content).toBeUndefined();
+    expect(out[4]).toEqual({ role: "assistant", content: "both done" });
+  });
+
+  it("sends an earlier round unchanged after the next sequential call is appended", () => {
+    const before = convertMessages([
+      {
+        role: "assistant",
+        content: [toolCall("a", "ra")],
+      } as ThreadMessageLike,
+    ]);
+    const after = convertMessages([
+      {
+        role: "assistant",
+        content: [toolCall("a", "ra"), toolCall("b", "rb")],
+      } as ThreadMessageLike,
+    ]);
+
+    expect(after.slice(0, before.length)).toEqual(before);
   });
 
   it("leaves a single-round message in the flat shape it always had", () => {

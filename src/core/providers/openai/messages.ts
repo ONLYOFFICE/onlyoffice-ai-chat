@@ -157,10 +157,8 @@ const buildToolImagesMessage = (
  * `reasoning_content` (Bug 83335) — and for every other backend the
  * per-round form is simply what the model produced.
  *
- * A round ends once it holds a tool call and a non-tool part follows:
- * that part was streamed *after* the tool result, i.e. by the next
- * request. Consecutive tool calls stay in one round — the model may have
- * issued them in parallel, and the wire shape is valid either way.
+ * Every tool call ends its round: a message already sent never changes,
+ * so the provider's prompt cache holds.
  *
  * @param message - One assistant message from the thread.
  * @returns The rounds, in order; a message with no parts yields one empty
@@ -175,7 +173,7 @@ const splitAssistantRounds = (
   let round = createRound();
 
   for (const part of message.content) {
-    if (part.type !== "tool-call" && round.toolCalls.length > 0) {
+    if (round.toolCalls.length > 0) {
       rounds.push(round);
       round = createRound();
     }

@@ -65,23 +65,24 @@ describe("clampReasoningLevel", () => {
 });
 
 describe("effectiveReasoningLevel", () => {
-  it("turns off into the standard depth on a model that cannot be switched off", () => {
+  it("turns off into the lowest depth on a model that cannot be switched off", () => {
     const full = reasoningSupport(["low", "medium", "high", "max"], {
       canDisable: false,
     });
-    expect(effectiveReasoningLevel("off", full)).toBe("medium");
-    // Clamped like any other pick: no medium here, ties resolve upward.
+    expect(effectiveReasoningLevel("off", full)).toBe("low");
+    const highOnly = reasoningSupport(["high", "max"], { canDisable: false });
+    expect(effectiveReasoningLevel("off", highOnly)).toBe("high");
+    // Other picks are clamped as usual: no medium here, ties resolve upward.
     const twoDepths = reasoningSupport(["low", "high"], { canDisable: false });
-    expect(effectiveReasoningLevel("off", twoDepths)).toBe("high");
     expect(effectiveReasoningLevel("medium", twoDepths)).toBe("high");
   });
 
-  it("prefers the catalogue's default depth for off on a model that cannot stop", () => {
+  it("ignores the catalogue's default depth for off on a model that cannot stop", () => {
     const grok = reasoningSupport(["low", "medium", "high", "max"], {
       canDisable: false,
       defaultDepth: "high",
     });
-    expect(effectiveReasoningLevel("off", grok)).toBe("high");
+    expect(effectiveReasoningLevel("off", grok)).toBe("low");
   });
 
   it("keeps off where it works or where there is no knob", () => {
