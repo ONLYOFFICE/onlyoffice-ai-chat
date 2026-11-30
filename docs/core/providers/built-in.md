@@ -433,8 +433,15 @@ saved before the probe did this.
 The same probe then checks `strict`: it sends the call that worked once
 more with the tool marked `strict` and saves `Profile.strictTools`. For such
 a profile the chat action marks `strict` every tool whose schema is already
-strict-shaped (`isStrictSchema`: closed objects, every property required),
-and the converters pass it on: `function.strict` on chat completions,
+strict-shaped (`isStrictSchema`: an object at the root, closed objects,
+every property required, every value typed, and only the keywords a strict
+mode is known to take, so a schema with `$ref`, `oneOf`, `format` and the
+like is sent as before; `anyOf` may share its node only with `title` and
+`description`), as many as one request may carry: Anthropic refuses a
+request with more than 20 strict tools or more than 16 union-typed
+parameters (`anyOf`, a list of types) across them, so `markStrictTools`
+stops at `MAX_STRICT_TOOLS` / `MAX_STRICT_UNIONS`, the tools with the fewest
+arguments first, and the rest go out as before. The converters pass it on: `function.strict` on chat completions,
 `strict` on Responses tools (otherwise `false`, as their default `true`
 fits few MCP schemas) and on Anthropic tools. With `aiChatIntent` as their
 only argument the tools without arguments of their own are such tools, and

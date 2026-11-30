@@ -110,7 +110,16 @@ export class ProfilesEngine {
             reasoningOff: undefined,
             strictTools: profile.strictTools ?? prev.strictTools,
           };
-    const reasoningSupport = probedReasoningSupport(profile, reasoningOff);
+    // No probe ran, so nothing re-tested reasoning off: a refusal saved by
+    // the last probe outlives the catalogue record an edit form sends back
+    // (it says off is allowed, and every round would be a 400 again).
+    const refused =
+      !probeTriggers && prev.reasoningSupport?.canDisable === false
+        ? prev.reasoningSupport
+        : undefined;
+    const reasoningSupport = refused
+      ? { ...(profile.reasoningSupport ?? refused), canDisable: false }
+      : probedReasoningSupport(profile, reasoningOff);
 
     const next: Profile = {
       ...profile,

@@ -483,15 +483,21 @@ export async function* resumeChat(
   // or not: a route may ignore parallel_tool_calls: false. The engine's
   // `runChatStream` routes the event like any other — adapter tools run
   // in-engine, the rest reach the consumer.
-  const [next] = await resolvePendingToolCalls(
-    ctx.storage,
-    {
-      entityId: input.entityId,
-      defaultToolPermissionMode: ctx.defaultToolPermissionMode,
-      tools: input.tools,
-    },
-    updatedMessage
-  );
+  //
+  // Not after Stop: the rest of the answer must not run (a write tool
+  // would still change the document). The round below is then ended by
+  // the aborted signal, as it was when one result led straight to it.
+  const [next] = input.signal?.aborted
+    ? []
+    : await resolvePendingToolCalls(
+        ctx.storage,
+        {
+          entityId: input.entityId,
+          defaultToolPermissionMode: ctx.defaultToolPermissionMode,
+          tools: input.tools,
+        },
+        updatedMessage
+      );
   if (next) {
     yield {
       type: "tool-call-pending",

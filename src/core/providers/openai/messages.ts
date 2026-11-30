@@ -158,7 +158,9 @@ const buildToolImagesMessage = (
  * per-round form is simply what the model produced.
  *
  * Every tool call ends its round: a message already sent never changes,
- * so the provider's prompt cache holds.
+ * so the provider's prompt cache holds. That also parts the calls of one
+ * answer (`[reasoning, call A, call B]`), and B's round has no reasoning
+ * of its own — {@link convertMessages} sends it an empty one.
  *
  * @param message - One assistant message from the thread.
  * @returns The rounds, in order; a message with no parts yields one empty
@@ -209,12 +211,10 @@ const splitAssistantRounds = (
             type: "text",
             text: `Image(s) returned by the tool "${part.toolName}":`,
           },
-          ...images.map(
-            (img): ChatCompletionContentPart => ({
-              type: "image_url",
-              image_url: { url: img.dataUrl, detail: "high" },
-            })
-          )
+          ...images.map((img): ChatCompletionContentPart => ({
+            type: "image_url",
+            image_url: { url: img.dataUrl, detail: "high" },
+          }))
         );
       }
     }
@@ -309,6 +309,14 @@ export const convertMessages = (
       continue;
     }
 
+    // A backend that wrote reasoning into this message reads the field, and
+    // a thinking one (DeepSeek's shape behind any compatible route) wants
+    // it on every `tool_calls` message that follows: a call split off its
+    // answer's first one has none of its own, so it gets an empty one. Only
+    // the rounds after the first reasoning get it — an earlier round was
+    // already sent without the field and must not change.
+    let reasoningSeen = false;
+
     for (const round of splitAssistantRounds(
       message as ThreadMessageLike & {
         content: Exclude<ThreadMessageLike["content"], string>;
@@ -320,9 +328,14 @@ export const convertMessages = (
       };
 
       const reasoning = round.reasoning.join("\n");
-      if (reasoning || reasoningContent === "always") {
+      if (
+        reasoning ||
+        reasoningContent === "always" ||
+        (reasoningSeen && round.toolCalls.length > 0)
+      ) {
         assistantMessage.reasoning_content = reasoning;
       }
+      if (reasoning) reasoningSeen = true;
 
       if (round.toolCalls.length > 0) {
         assistantMessage.tool_calls = round.toolCalls;

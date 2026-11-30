@@ -57,7 +57,7 @@ export async function* chat(
     tools
   );
   const withContext = withLeadingContext(args.messages, args.prompt?.context);
-  const messages = takesImages(args.profile.capabilities)
+  const messages = takesImages(args.profile)
     ? withContext
     : withoutImages(withContext);
 

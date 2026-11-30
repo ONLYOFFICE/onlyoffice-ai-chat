@@ -482,6 +482,52 @@ describe("ProfilesEngine probes reasoning off", () => {
     expect(saved.canUseTool).toBe(false);
     expect(saved.reasoningSupport?.canDisable).toBe(true);
   });
+
+  it("keeps a saved refusal of off through an edit that does not probe", async () => {
+    checkProviderMock.mockResolvedValueOnce(true);
+    const seed = makeProfile({
+      id: "p1",
+      name: "Old",
+      modelId: "mistralai/mistral-large-4-0",
+      canUseTool: true,
+      reasoningSupport: { ...catalogue, canDisable: false },
+    });
+    const { storage } = makeStorage({ profiles: [seed] });
+
+    // a rename: the form sends the catalogue's record back, off allowed
+    const result = await new ProfilesEngine({ storage }).update({
+      ...seed,
+      name: "New",
+      reasoningSupport: { ...catalogue },
+    });
+
+    expect(sendMessageProbeMock).not.toHaveBeenCalled();
+    if (!result.success) throw new Error("expected success");
+    expect(result.profile.reasoningSupport).toEqual({
+      ...catalogue,
+      canDisable: false,
+    });
+  });
+
+  it("lets the probe decide again when the model changes", async () => {
+    checkProviderMock.mockResolvedValueOnce(true);
+    sendMessageProbeMock.mockImplementation((args) => !args.useResponsesApi);
+    const seed = makeProfile({
+      id: "p1",
+      modelId: "mistralai/mistral-large-4-0",
+      reasoningSupport: { ...catalogue, canDisable: false },
+    });
+    const { storage } = makeStorage({ profiles: [seed] });
+
+    const result = await new ProfilesEngine({ storage }).update({
+      ...seed,
+      modelId: "other/model",
+      reasoningSupport: { ...catalogue },
+    });
+
+    if (!result.success) throw new Error("expected success");
+    expect(result.profile.reasoningSupport?.canDisable).toBe(true);
+  });
 });
 
 describe("ProfilesEngine.testConnection", () => {

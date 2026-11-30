@@ -16,14 +16,37 @@ const preview = JSON.stringify({
 });
 
 describe("takesImages", () => {
-  it("follows the Vision bit; a profile without capabilities takes images", () => {
-    expect(takesImages(CapabilitiesUI.Chat | CapabilitiesUI.Tools)).toBe(false);
-    expect(
-      takesImages(
-        CapabilitiesUI.Chat | CapabilitiesUI.Vision | CapabilitiesUI.Tools
-      )
-    ).toBe(true);
-    expect(takesImages(undefined)).toBe(true);
+  const noVision = CapabilitiesUI.Chat | CapabilitiesUI.Tools;
+
+  it("follows the Vision bit of a catalogue provider", () => {
+    for (const providerType of ["openrouter", "onlyoffice"]) {
+      expect(takesImages({ providerType, capabilities: noVision })).toBe(false);
+      expect(
+        takesImages({
+          providerType,
+          capabilities: noVision | CapabilitiesUI.Vision,
+        })
+      ).toBe(true);
+    }
+  });
+
+  it("sends images where the bit is guessed from the model id", () => {
+    // xAI `grok-4`, Groq llama-4-scout, `mistral-small`: no "vision" in the
+    // id, so no Vision bit, yet the models take images.
+    for (const providerType of ["xai", "groq", "together", "mistral"]) {
+      expect(takesImages({ providerType, capabilities: noVision })).toBe(true);
+    }
+  });
+
+  it("sends images to a profile with no capabilities recorded", () => {
+    for (const capabilities of [undefined, null, CapabilitiesUI.None]) {
+      expect(
+        takesImages({
+          providerType: "openrouter",
+          capabilities: capabilities as number | undefined,
+        })
+      ).toBe(true);
+    }
   });
 });
 

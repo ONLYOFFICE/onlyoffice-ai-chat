@@ -221,6 +221,47 @@ describe("EditModelCard", () => {
     });
   });
 
+  describe("what the profile recorded about its model", () => {
+    const probed = {
+      thinks: true,
+      canDisable: false,
+      depths: ["low", "medium", "high"] as const,
+    };
+    const recorded: Profile = {
+      ...profile,
+      reasoning: true,
+      reasoningSupport: probed,
+      contextWindow: 128000,
+    };
+    const save = async () => {
+      render(
+        <EditModelCard
+          profile={recorded}
+          onClose={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      );
+      fireEvent.click(screen.getByText("SaveChanges"));
+      await waitFor(() => expect(mockEditProfile).toHaveBeenCalled());
+      return mockEditProfile.mock.calls[0][0] as Profile;
+    };
+
+    it("stays with the profile while the model is the same", async () => {
+      mockValues = { ...mockValues, profileName: "Changed Name" };
+      const sent = await save();
+      expect(sent.reasoningSupport).toEqual(probed);
+      expect(sent.contextWindow).toBe(128000);
+    });
+
+    it("is not carried over to another model the list says nothing about", async () => {
+      mockValues = { ...mockValues, model: "gpt-4o" };
+      const sent = await save();
+      expect(sent.reasoning).toBeUndefined();
+      expect(sent.reasoningSupport).toBeUndefined();
+      expect(sent.contextWindow).toBeUndefined();
+    });
+  });
+
   it("calls onClose on successful edit", async () => {
     mockValues = { ...mockValues, profileName: "Changed" };
     const onClose = vi.fn();

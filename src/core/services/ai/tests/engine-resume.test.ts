@@ -790,6 +790,33 @@ describe("AIEngine several tool calls in one answer", () => {
       JSON.stringify({ error: 'Tool "save" is not available.' }),
     ]);
   });
+
+  it("surfaces no further call of the answer after Stop", async () => {
+    sendMessageMock.mockReturnValueOnce(arrayToStream([]));
+    const store = makeStorage();
+    await store.storage.messages.create("t1", batch);
+    const engine = new AIEngine({ storage: store.storage });
+    const stop = new AbortController();
+    stop.abort();
+
+    const events = [];
+    for await (const e of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      result: "r1",
+      actionArgs: { tools, signal: stop.signal },
+    })) {
+      events.push(e);
+    }
+
+    // `read` and `save` would have run next; neither is offered.
+    expect(events.map((e) => e.type)).not.toContain("tool-call-pending");
+    const stored = store.messages.find(
+      (m) => m.id === "m1"
+    ) as ThreadMessageLike;
+    expect(results(stored).slice(0, 3)).toEqual(["r1", undefined, undefined]);
+  });
 });
 
 describe("AIEngine.denyToolCall", () => {

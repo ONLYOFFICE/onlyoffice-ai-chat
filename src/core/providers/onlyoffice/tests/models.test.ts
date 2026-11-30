@@ -69,4 +69,36 @@ describe("onlyoffice/models/listModels", () => {
     expect(out[2].reasoning).toBeUndefined();
     expect(out[2].reasoningSupport).toBeUndefined();
   });
+
+  it("drops the Vision bit where the entry lists no image input", async () => {
+    modelsListMock.mockResolvedValueOnce({
+      data: [
+        { id: "text-only", architecture: { input_modalities: ["text"] } },
+        {
+          id: "sees",
+          architecture: { input_modalities: ["text", "image"] },
+        },
+        { id: "legacy-text", architecture: { modality: "text->text" } },
+        { id: "legacy-sees", architecture: { modality: "text+image->text" } },
+        { id: "video", architecture: { input_modalities: ["text", "video"] } },
+        { id: "unstated", architecture: {} },
+      ],
+    });
+    const out = await listModels({ baseUrl: "https://internal", apiKey: "k" });
+    const sees = (id: string) =>
+      ((out.find((m) => m.id === id)?.capabilities ?? 0) &
+        CapabilitiesUI.Vision) !==
+      0;
+
+    expect(sees("text-only")).toBe(false);
+    expect(sees("legacy-text")).toBe(false);
+    expect(sees("sees")).toBe(true);
+    expect(sees("legacy-sees")).toBe(true);
+    expect(sees("video")).toBe(true);
+    expect(sees("unstated")).toBe(true);
+    // nothing but Vision is taken away
+    expect(out[0].capabilities).toBe(
+      CapabilitiesUI.Chat | CapabilitiesUI.Tools
+    );
+  });
 });
