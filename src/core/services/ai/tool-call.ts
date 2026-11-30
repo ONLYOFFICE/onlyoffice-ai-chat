@@ -479,31 +479,35 @@ export async function* resumeChat(
   // message in the runtime list).
   await ctx.storage.messages.update(input.messageId, updatedMessage);
 
-  // A parallel turn is sent back to the model whole: while a call of the
-  // message is still unanswered, surface it instead of the provider
-  // round. The engine's `runChatStream` routes the event like any other —
-  // adapter tools run in-engine, the rest reach the consumer.
-  if (ctx.parallelToolCalls) {
-    const [next] = await resolvePendingToolCalls(
-      ctx.storage,
-      {
-        entityId: input.entityId,
-        defaultToolPermissionMode: ctx.defaultToolPermissionMode,
-        tools: input.tools,
-      },
-      updatedMessage
-    );
-    if (next) {
-      yield {
-        type: "tool-call-pending",
-        message: { ...updatedMessage, id: input.messageId },
-        idx: next.idx,
-        messageId: input.messageId,
-        threadId: input.threadId,
-        autoAllow: next.autoAllow,
-      };
-      return;
-    }
+  // Every call of the answer runs before the next provider round, parallel
+  // or not: a route may ignore parallel_tool_calls: false. The engine's
+  // `runChatStream` routes the event like any other — adapter tools run
+  // in-engine, the rest reach the consumer.
+  //
+  // Not after Stop: the rest of the answer must not run (a write tool
+  // would still change the document). The round below is then ended by
+  // the aborted signal, as it was when one result led straight to it.
+  const [next] = input.signal?.aborted
+    ? []
+    : await resolvePendingToolCalls(
+        ctx.storage,
+        {
+          entityId: input.entityId,
+          defaultToolPermissionMode: ctx.defaultToolPermissionMode,
+          tools: input.tools,
+        },
+        updatedMessage
+      );
+  if (next) {
+    yield {
+      type: "tool-call-pending",
+      message: { ...updatedMessage, id: input.messageId },
+      idx: next.idx,
+      messageId: input.messageId,
+      threadId: input.threadId,
+      autoAllow: next.autoAllow,
+    };
+    return;
   }
 
   const history = stripUnresolvedToolCalls(

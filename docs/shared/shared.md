@@ -32,6 +32,7 @@ type SendMessageArgs = {
   withReasoning?: boolean;      // legacy on/off; reasoningLevel wins when both are set
   reasoningLevel?: ReasoningLevel; // "off" | "low" | "medium" | "high" | "max"
   useResponsesApi?: boolean;
+  strictReasoning?: boolean;    // the level as asked, no provider fallback (the capability probe)
   signal?: AbortSignal;
 };
 
@@ -610,7 +611,7 @@ const FULL_REASONING_SUPPORT: ReasoningSupport;  // every depth, off works
 const NO_REASONING_SUPPORT: ReasoningSupport;    // does not think
 function reasoningSupport(depths, { canDisable, thinks? }): ReasoningSupport;
 function clampReasoningLevel(level, support): ReasoningLevel;     // nearest listed depth, ties upward
-function effectiveReasoningLevel(level, support): ReasoningLevel; // clamp, and off → standard depth (medium) where off is impossible
+function effectiveReasoningLevel(level, support): ReasoningLevel; // clamp, and off → the lowest depth where off is impossible
 ```
 
 The provider-neutral depth of extended thinking. Providers call

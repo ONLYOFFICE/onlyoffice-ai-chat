@@ -370,24 +370,24 @@ sending a value the API would reject:
 
 | Provider | Knob | off | low | medium | high | max |
 | --- | --- | --- | --- | --- | --- | --- |
-| Anthropic 4.6+ / 5 / Fable | `thinking: adaptive` + `output_config.effort` | `disabled` (`effort: medium` on Fable / Mythos, which cannot stop) | `low` | `medium` | `high` | `max` |
+| Anthropic 4.6+ / 5 / Fable | `thinking: adaptive` + `output_config.effort` | `disabled` (`effort: low` on Fable / Mythos, which cannot stop) | `low` | `medium` | `high` | `max` |
 | Anthropic ≤ 4.5 | `thinking: enabled` + `budget_tokens` | omitted | 4000 | 10000 | 20000 | 28000 |
 | OpenAI gpt-5.1+ | `reasoning_effort` | `none` | `low` | `medium` | `high` | `max` (5.5+), `xhigh` (5.2+, codex-max), else `high` |
-| OpenAI gpt-6 | `reasoning_effort` | `minimal` (no `none`) | `low` | `medium` | `high` | `max` |
-| OpenAI gpt-5.0 | `reasoning_effort` | `medium` (no `none`) | `low` | `medium` | `high` | `high` |
-| OpenAI o-series | `reasoning_effort` | `medium` (no `none`) | `low` | `medium` | `high` | `high` |
+| OpenAI gpt-6 | `reasoning_effort` | `none` | `low` | `medium` | `high` | `max` |
+| OpenAI gpt-5.0 | `reasoning_effort` | `low` (no `none`) | `low` | `medium` | `high` | `high` |
+| OpenAI o-series | `reasoning_effort` | `low` (no `none`) | `low` | `medium` | `high` | `high` |
 | OpenAI `*-pro` | `reasoning_effort` | `medium` (never lower) | `medium` | `medium` | `high` | `max` / `xhigh` / `high` per family |
 | OpenAI-compatible backends, unknown ids | `reasoning_effort` | omitted | `low` | `medium` | `high` | `high` |
-| Google Gemini 3.x | `thinkingLevel` | `MEDIUM` (cannot stop; `HIGH` on 3 Pro preview) | `LOW` | `MEDIUM` (`HIGH` on 3 Pro preview, which has no medium) | `HIGH` | `HIGH` |
-| Google Gemini 2.5 | `thinkingLevel` | `thinkingBudget: 0` (Flash) / `MEDIUM` (Pro, cannot stop) | `LOW` | `MEDIUM` | `HIGH` | `HIGH` |
-| OpenRouter | `reasoning.effort` | `none` (`medium` on `x-ai/*` and Claude Fable / Mythos, which cannot stop) | `low` | `medium` | `high` | `xhigh` (`high` on `google/*`) |
+| Google Gemini 3.x | `thinkingLevel` | `LOW` (cannot stop) | `LOW` | `MEDIUM` (`HIGH` on 3 Pro preview, which has no medium) | `HIGH` | `HIGH` |
+| Google Gemini 2.5 | `thinkingLevel` | `thinkingBudget: 0` (Flash) / `LOW` (Pro, cannot stop) | `LOW` | `MEDIUM` | `HIGH` | `HIGH` |
+| OpenRouter | `reasoning.effort` | `none` (`low` on `x-ai/*`, Claude Fable / Mythos and the routes the catalogue marks mandatory, which cannot stop) | `low` | `medium` | `high` | `xhigh` (`high` on `google/*`) |
 | DeepSeek V4 | `thinking.type` + `reasoning_effort` | `disabled` | `low` | enabled, default depth | `high` | `max` |
 | DeepSeek `deepseek-reasoner` | — | omitted (thinks always) | — | — | — | — |
 | Groq Qwen 3.8+ | `reasoning_effort` | `none` | `low` | `default` | `high` | `high` |
 | Groq other Qwen (qwen3-32b, 3.6) | `reasoning_effort` | `none` | `default` | `default` | `default` | `default` |
-| Groq GPT-OSS | `reasoning_effort` | `medium` (cannot stop) | `low` | `medium` | `high` | `high` |
-| xAI grok-4.5+ | `reasoning_effort` | `medium` (cannot stop) | `low` | `medium` | `high` | `xhigh` (4.6+) else `high` |
-| xAI grok-3-mini | `reasoning_effort` | `high` (cannot stop, no medium) | `low` | `high` | `high` | `high` |
+| Groq GPT-OSS | `reasoning_effort` | `low` (cannot stop) | `low` | `medium` | `high` | `high` |
+| xAI grok-4.5+ | `reasoning_effort` | `low` (cannot stop) | `low` | `medium` | `high` | `xhigh` (4.6+) else `high` |
+| xAI grok-3-mini | `reasoning_effort` | `low` (cannot stop) | `low` | `high` | `high` | `high` |
 | xAI grok-4 / 4.1 / code-fast | — | omitted (reject the parameter) | — | — | — | — |
 | Zhipu GLM-4.5+ | `thinking.type` | `disabled` | `enabled` | `enabled` | `enabled` | `enabled` |
 | Mistral | model swap | original model | Magistral | Magistral | Magistral | Magistral |
@@ -414,7 +414,40 @@ stored on the model and copied onto the profile at save time
 (`Model.reasoningSupport` / `Profile.reasoningSupport`). Where present it
 overrides the id-based table: `mandatory` is the off switch (a request with
 `effort: "none"` on a mandatory model is a 400), `supported_efforts` the
-depths, `default_effort` what a stored off means on a mandatory model.
+depths, `default_effort` the depth a newly chosen model starts at.
+
+Neither the tables nor a catalogue can say for sure whether a route takes
+off: OpenRouter passes `effort: "none"` on to Mistral, which answers 400
+("supported values: high, low, medium"), and DeepSeek V4 is listed as not
+mandatory but refuses `none`. The capability probe run when a profile is
+saved (`probeCapabilities`) asks the provider itself: it sends its tool
+probe with reasoning off, strictly (`SendMessageArgs.strictReasoning`, no
+fallback), and when the provider rejects that request with a 400 while the
+same probe at the lowest depth gets a tool call, the profile is saved with
+`reasoningSupport.canDisable: false`. The composer then shows no off
+switch, and off goes out as the lowest depth. OpenRouter and ONLYOFFICE
+still retry a round once at the lowest depth when the route answers
+"reasoning is mandatory" (`retryWhenReasoningMandatory`), for profiles
+saved before the probe did this.
+
+The same probe then checks `strict`: it sends the call that worked once
+more with the tool marked `strict` and saves `Profile.strictTools`. For such
+a profile the chat action marks `strict` every tool whose schema is already
+strict-shaped (`isStrictSchema`: an object at the root, closed objects,
+every property required, every value typed, and only the keywords a strict
+mode is known to take, so a schema with `$ref`, `oneOf`, `format` and the
+like is sent as before; `anyOf` may share its node only with `title` and
+`description`), as many as one request may carry: Anthropic refuses a
+request with more than 20 strict tools or more than 16 union-typed
+parameters (`anyOf`, a list of types) across them, so `markStrictTools`
+stops at `MAX_STRICT_TOOLS` / `MAX_STRICT_UNIONS`, the tools with the fewest
+arguments first, and the rest go out as before. The converters pass it on: `function.strict` on chat completions,
+`strict` on Responses tools (otherwise `false`, as their default `true`
+fits few MCP schemas) and on Anthropic tools. With `aiChatIntent` as their
+only argument the tools without arguments of their own are such tools, and
+GPT-6 Luna wrote a stray key after the intent in most of their calls in a
+long tool history; under `strict` the provider allows only the end of the
+object there.
 
 The same table drives the composer. Each provider folder has an SDK-free
 `reasoning.ts` exporting `get<Provider>ReasoningSupport(model)` — a
@@ -423,8 +456,8 @@ registry serves synchronously through `getReasoningSupport(type, model)`
 and the request builders clamp to (`clampReasoningLevel`: nearest listed
 depth, ties upward). The composer's Effort row hides for a model that cannot
 think, lists no Off where thinking cannot be switched off (the "i" note
-says so; a stored off then means the standard depth, `medium` clamped to
-the model, on the wire and in the row alike — `effectiveReasoningLevel`), lists "No thinking" / On where
+says so; a stored off then means the model's lowest depth, on the wire
+and in the row alike — `effectiveReasoningLevel`), lists "No thinking" / On where
 there is a switch but no depth, and otherwise exactly the depths the
 model distinguishes; its value is the depth the model actually runs. Switching
 the chat model — a composer pick, a Chat assignment, an edit of the current

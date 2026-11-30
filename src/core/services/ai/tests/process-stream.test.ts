@@ -4,6 +4,7 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { SendMessageResult } from "../../../../shared/send-message-args";
 import {
   DEFAULT_PERSIST_INTERVAL_MS,
+  MAX_TOOL_CALLS_PER_ANSWER,
   MIN_PERSIST_INTERVAL_MS,
   processStream,
 } from "../stream";
@@ -222,6 +223,71 @@ describe("processStream", () => {
       messageId: "m1",
     });
     expect(create).toHaveBeenCalled();
+  });
+
+  it("answers repeated calls of one answer without running them", async () => {
+    const { storage, create } = makeStorage();
+    const call = (id: string, args: Record<string, unknown>) => ({
+      type: "tool-call",
+      toolCallId: id,
+      toolName: "run",
+      args,
+    });
+    const message = {
+      role: "assistant",
+      content: [
+        call("c1", { script: "ls", aiChatIntent: "Listing" }),
+        call("c2", { script: "pwd" }),
+        call("c3", { aiChatIntent: "Listing again", script: "ls" }),
+      ],
+    } as unknown as ThreadMessageLike;
+    const events = [];
+    for await (const e of processStream(
+      feed([{ isEnd: true, responseMessage: message }]),
+      { storage, threadId: "t" }
+    )) {
+      events.push(e);
+    }
+    expect(events[0]).toMatchObject({ type: "tool-call-pending", idx: 0 });
+    const stored = create.mock.calls[0][1].content as unknown as Array<{
+      result?: unknown;
+    }>;
+    expect(stored.map((p) => p.result)).toEqual([
+      undefined,
+      undefined,
+      "Not run: the same call as call 1 of this answer (same tool, same arguments).",
+    ]);
+  });
+
+  it("answers the calls past the limit of one answer without running them", async () => {
+    const { storage, create } = makeStorage();
+    const message = {
+      role: "assistant",
+      content: Array.from(
+        { length: MAX_TOOL_CALLS_PER_ANSWER + 2 },
+        (_, i) => ({
+          type: "tool-call",
+          toolCallId: `c${i}`,
+          toolName: "read",
+          args: { page: i },
+        })
+      ),
+    } as unknown as ThreadMessageLike;
+    for await (const _ of processStream(
+      feed([{ isEnd: true, responseMessage: message }]),
+      { storage, threadId: "t" }
+    ))
+      void _;
+    const results = (
+      create.mock.calls[0][1].content as unknown as Array<{ result?: unknown }>
+    ).map((p) => p.result);
+    expect(results.filter((r) => r === undefined)).toHaveLength(
+      MAX_TOOL_CALLS_PER_ANSWER
+    );
+    expect(results.slice(MAX_TOOL_CALLS_PER_ANSWER)).toEqual([
+      `Not run: at most ${MAX_TOOL_CALLS_PER_ANSWER} tool calls are run from one answer. Call it again if it is still needed.`,
+      `Not run: at most ${MAX_TOOL_CALLS_PER_ANSWER} tool calls are run from one answer. Call it again if it is still needed.`,
+    ]);
   });
 
   it("auto-allows tool-call when toolName is in allow list", async () => {

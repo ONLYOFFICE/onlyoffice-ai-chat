@@ -32,6 +32,17 @@ describe("openai/tools/convertTools", () => {
     ]);
   });
 
+  it("sends strict only for a tool marked strict", () => {
+    const [plain, strict] = convertTools([
+      { name: "a", description: "", inputSchema: {} },
+      { name: "b", description: "", inputSchema: {}, strict: true },
+    ]);
+    expect(plain.type === "function" && plain.function).not.toHaveProperty(
+      "strict"
+    );
+    expect(strict.type === "function" && strict.function.strict).toBe(true);
+  });
+
   it("clones inputSchema so mutations don't leak", () => {
     const schema = { type: "object" };
     const [out] = convertTools([

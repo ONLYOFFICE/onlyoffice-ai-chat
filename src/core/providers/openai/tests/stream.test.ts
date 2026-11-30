@@ -510,6 +510,46 @@ describe("openai/stream/processStream", () => {
     ]);
   });
 
+  it("ignores a trailing frame that has no choices", async () => {
+    const out = await collect(
+      processStream(
+        toStream([
+          createTextDeltaChunk("hi"),
+          createFinishChunk(),
+          { id: "meta", object: "chat.completion.chunk" } as never,
+        ])
+      )
+    );
+    const last = out[out.length - 1] as unknown as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.isEnd).toBe(true);
+    expect(last.responseMessage.status).toBeUndefined();
+    expect(last.responseMessage.content).toEqual([
+      { type: "text", text: "hi" },
+    ]);
+  });
+
+  it("ends at finish_reason without reading on when usage was not requested", async () => {
+    let readPastFinish = false;
+    async function* slowToClose() {
+      yield createTextDeltaChunk("hi");
+      yield createFinishChunk();
+      readPastFinish = true;
+      yield createTextDeltaChunk("late");
+    }
+    const out = await collect(
+      processStream(slowToClose() as never, undefined, { endAtFinish: true })
+    );
+    const last = out[out.length - 1] as unknown as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.isEnd).toBe(true);
+    expect(readPastFinish).toBe(false);
+  });
+
   it("still ends cleanly when a backend sends no usage chunk", async () => {
     const out = await collect(
       processStream(toStream([createTextDeltaChunk("hi"), createFinishChunk()]))

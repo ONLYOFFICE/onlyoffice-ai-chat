@@ -59,7 +59,7 @@ export function useEffortMenuItem(): DropDownItemProps | null {
         : [{ level: DEFAULT_REASONING_LEVEL, label: t("On") }]),
     ];
 
-    // Off on a model that cannot be switched off means the standard depth —
+    // Off on a model that cannot be switched off means the lowest depth —
     // that is what the request carries, so that is what the row shows.
     const effective = effectiveReasoningLevel(reasoningLevel, support);
     // With no depth knob every "on" level is the same "On" entry.

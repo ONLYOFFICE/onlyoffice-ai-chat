@@ -56,6 +56,13 @@ export type TMCPItem = {
    * `resolveAutoAllow`. Wire-serializable.
    */
   annotations?: ToolAnnotations;
+
+  /**
+   * Hold the model's arguments to `inputSchema` (`strict` of OpenAI and
+   * Anthropic tools). Set by the chat action for a closed schema on a
+   * profile whose provider takes it.
+   */
+  strict?: boolean;
 };
 
 /**

@@ -14,5 +14,6 @@ export function resolveSystemPrompt(
 ): string {
   if (!override) return defaultPrompt;
   if (override.mode === "replace") return override.text;
+  if (!override.text) return defaultPrompt;
   return `${defaultPrompt}\n\n${override.text}`;
 }

@@ -1,4 +1,5 @@
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
+import { isClaudeRoute } from "./openrouter/routing";
 
 /**
  * Anthropic-style prompt-caching marker for the OpenAI-compatible wire
@@ -8,6 +9,12 @@ import type { ChatCompletionMessageParam } from "openai/resources/chat/completio
  * SDK's types. A backend that does not know it ignores the field.
  */
 const EPHEMERAL = { type: "ephemeral" } as const;
+
+/** Top-level marker for a Claude route: it reaches the tool results of a tool loop, a message marker does not. */
+export const topLevelCacheControl = (
+  model: string
+): { cache_control?: typeof EPHEMERAL } =>
+  isClaudeRoute(model) ? { cache_control: EPHEMERAL } : {};
 
 /** A text content block carrying the caching marker. */
 type CacheableTextPart = {

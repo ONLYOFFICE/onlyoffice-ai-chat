@@ -74,10 +74,10 @@ export interface WidgetConfig {
    */
   hideContextRoomDisconnect?: boolean;
   /**
-   * Skip the cloud level of the built-in Skill sets list: the rooms of every
-   * cloud are listed at its first level, each still carrying its cloud when
-   * picked. For a host that is one cloud to the widget the account row
-   * would be a step with a single choice.
+   * Skip the cloud level of the built-in Skill sets and Knowledge bases
+   * lists: the rooms of every cloud are listed at their first level, each
+   * still carrying its cloud when picked. For a host that is one cloud to the
+   * widget the account row would be a step with a single choice.
    */
   hideContextClouds?: boolean;
   /**

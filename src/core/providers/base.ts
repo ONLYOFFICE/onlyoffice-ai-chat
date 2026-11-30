@@ -53,7 +53,7 @@ export abstract class AbstractBaseProvider {
    * ({@link ProviderCredentials.reasoningSupport}), else the provider's own
    * id-based `table`. The composer resolves the Effort row from exactly the
    * same pair, so a stored `off` on a route the catalogue marks mandatory
-   * becomes the same standard depth on the wire that the row displays —
+   * becomes the same lowest depth on the wire that the row displays —
    * instead of an `effort: "none"` the id table thought was allowed.
    */
   protected reasoningSupportFor(

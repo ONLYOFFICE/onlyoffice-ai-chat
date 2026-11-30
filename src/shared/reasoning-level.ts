@@ -77,9 +77,9 @@ export type ReasoningSupport = {
    */
   depths: readonly ReasoningDepth[];
   /**
-   * The depth the model runs at when nothing asks for one — what a stored
-   * `"off"` means on a model that cannot be switched off. Known only where
-   * a catalogue reports it (OpenRouter's `default_effort`); otherwise
+   * The depth the model runs at when nothing asks for one — where a newly
+   * chosen model starts. Known only where a catalogue reports it
+   * (OpenRouter's `default_effort`); otherwise
    * {@link DEFAULT_REASONING_LEVEL} clamped to `depths` is assumed.
    */
   defaultDepth?: ReasoningDepth;
@@ -150,10 +150,7 @@ export function clampReasoningLevel(
 /**
  * The level a request actually carries for `level` on this model: the
  * clamped depth, except that `"off"` on a model that cannot be switched
- * off has no meaning — the composer offers no switch there — and stands
- * for the model's default depth: the catalogue's `defaultDepth` when known,
- * otherwise {@link DEFAULT_REASONING_LEVEL} clamped to the model's depths,
- * exactly what the legacy boolean toggle meant when on.
+ * off stands for the least thinking it allows — its lowest depth.
  * That is also what the composer shows as the current value. A model with
  * no depth knob keeps `"off"` (there is nothing to send either way).
  */
@@ -163,10 +160,7 @@ export function effectiveReasoningLevel(
 ): ReasoningLevel {
   const clamped = clampReasoningLevel(level, support);
   if (clamped === "off" && !support.canDisable && support.depths.length > 0) {
-    return clampReasoningLevel(
-      support.defaultDepth ?? DEFAULT_REASONING_LEVEL,
-      support
-    );
+    return support.depths[0];
   }
   return clamped;
 }
