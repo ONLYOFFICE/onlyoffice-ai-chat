@@ -170,57 +170,57 @@ export async function resolvePendingToolCalls(
 /** Calls run from one answer; the rest are answered without running. */
 export const MAX_TOOL_CALLS_PER_ANSWER = 10;
 
-/** JSON with sorted keys, so equal arguments give equal text. */
-const canonical = (value: unknown): string => {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+function canonicalArgs(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalArgs).join(",")}]`;
   if (value && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([key]) => key !== "aiChatIntent")
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
+    const entries = Object.entries(value as Record<string, unknown>).sort(
+      ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)
+    );
+    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalArgs(item)}`).join(",")}}`;
   }
   return JSON.stringify(value) ?? "null";
-};
+}
 
-/**
- * Answer, without running them, the calls of one answer that repeat an
- * earlier call of it (same tool, same arguments) and the calls past
- * {@link MAX_TOOL_CALLS_PER_ANSWER}. Some models write dozens of calls in
- * one answer, each planned without the result of the one before.
- */
 export function settleExtraToolCalls(
   message: ThreadMessageLike
 ): ThreadMessageLike {
   if (!Array.isArray(message.content)) return message;
-  const seen = new Map<string, number>();
-  let order = 0;
+  const content = message.content;
+  const retained = new Map<string, number>();
+  const keys = content.map((part, index) => {
+    if (part?.type !== "tool-call" || !part.toolCallId) return undefined;
+    // Some compatible providers start numbering call IDs again on each reply.
+    const key = JSON.stringify([part.toolCallId, part.toolName, canonicalArgs(part.args ?? {})]);
+    const previous = retained.get(key);
+    if (
+      previous === undefined ||
+      (!isToolCallSettled(content[previous]) && isToolCallSettled(part))
+    ) {
+      retained.set(key, index);
+    }
+    return key;
+  });
+
   let runnable = 0;
   let changed = false;
-  const content = message.content.map((part) => {
-    const call = part as {
-      type?: string;
-      toolName?: string;
-      args?: unknown;
-      result?: unknown;
-    };
-    if (call?.type !== "tool-call" || isToolCallSettled(call)) return part;
-    order += 1;
-    const key = `${call.toolName}:${canonical(call.args ?? {})}`;
-    const same = seen.get(key);
-    let result: string | undefined;
-    if (same !== undefined) {
-      result = `Not run: the same call as call ${same} of this answer (same tool, same arguments).`;
-    } else if (runnable >= MAX_TOOL_CALLS_PER_ANSWER) {
-      result = `Not run: at most ${MAX_TOOL_CALLS_PER_ANSWER} tool calls are run from one answer. Call it again if it is still needed.`;
-    } else {
-      seen.set(key, order);
-      runnable += 1;
-      return part;
+  const settled = content.flatMap((part, index) => {
+    if (part?.type !== "tool-call") return [part];
+    const key = keys[index];
+    if (key !== undefined && retained.get(key) !== index) {
+      changed = true;
+      return [];
     }
+    if (isToolCallSettled(part)) return [part];
+    if (runnable < MAX_TOOL_CALLS_PER_ANSWER) {
+      runnable += 1;
+      return [part];
+    }
+
     changed = true;
-    return { ...part, result } as typeof part;
+    const result = `Not run: at most ${MAX_TOOL_CALLS_PER_ANSWER} tool calls are run from one answer. Call it again if it is still needed.`;
+    return [{ ...part, result }];
   });
-  return changed ? ({ ...message, content } as ThreadMessageLike) : message;
+  return changed ? { ...message, content: settled } : message;
 }
 
 /**
@@ -442,7 +442,7 @@ export async function* processStream(
   try {
     for await (const result of stream) {
       if ("isEnd" in result) {
-        const final = merge(result.responseMessage);
+        let final = merge(result.responseMessage);
 
         if (final.status?.type === "incomplete") {
           // Persist the terminal state (error / cancelled) so it survives a
@@ -468,14 +468,14 @@ export async function* processStream(
           // The first unresolved call is surfaced; the rest follow one at a
           // time from `resumeChat` as each result lands, so the consumer
           // handles every round the same way.
-          const settled = settleExtraToolCalls(final);
-          const [first] = await resolvePendingToolCalls(storage, ctx, settled);
+          final = settleExtraToolCalls(final);
+          const [first] = await resolvePendingToolCalls(storage, ctx, final);
           if (first) {
-            await persistFinal(settled);
+            await persistFinal(final);
 
             yield {
               type: "tool-call-pending",
-              message: withId(settled),
+              message: withId(final),
               idx: first.idx,
               messageId,
               threadId,
