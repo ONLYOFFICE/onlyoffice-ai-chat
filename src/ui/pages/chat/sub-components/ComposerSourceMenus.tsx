@@ -11,7 +11,7 @@ import {
   ComposerSourceList,
   SourceListHeader,
 } from "./ComposerSkillsMenu";
-import type { ComposerSourceRow } from "./ComposerSkillsMenu";
+import type { ComposerSourceRow, OfferedSkillSet } from "./ComposerSkillsMenu";
 
 /** How deep a host list may go below its section row. */
 const MAX_DEPTH = 2;
@@ -106,6 +106,32 @@ const sameRoom = (a: RoomRef, cloud: string, roomId: string) =>
   a.cloud === cloud && a.room.id === roomId;
 
 /**
+ * The engine's skill sets the chat is not connected to, in the engine's
+ * order. With several clouds (and their level not hidden) each names its
+ * cloud, so sets named alike can be told apart.
+ */
+export const offeredSkillSets = (
+  folders: ContextFolder[],
+  connected: RoomRef[],
+  hideClouds: boolean
+): OfferedSkillSet[] => {
+  const labelled =
+    !hideClouds && folders.filter((f) => f.rooms.length > 0).length > 1;
+  return folders.flatMap((folder) =>
+    folder.rooms
+      .filter(
+        (room) =>
+          !connected.some((item) => sameRoom(item, folder.cloud, room.id))
+      )
+      .map((room) => ({
+        cloud: folder.cloud,
+        room,
+        ...(labelled ? { label: folder.cloud } : {}),
+      }))
+  );
+};
+
+/**
  * The "+" menu's Skill sets, Knowledge bases and Data sources rows. Each one
  * lists what the host passes in `composerSkills` / `composerKnowledge` /
  * `composerDataSources`; while a list is unset the widget builds it from the
@@ -125,6 +151,7 @@ const useSourceMenus = (closeMenu: () => void) => {
     hideComposerContext,
     composerSkills,
     composerSkillList,
+    composerOfferSkillSets,
     onManageSkillSets,
     composerKnowledge,
     composerDataSources,
@@ -167,12 +194,18 @@ const useSourceMenus = (closeMenu: () => void) => {
 
   // The built-in lists read the engine's rooms on mount, so a row is already
   // there (or already absent) the first time the menu opens. A host with its
-  // own list or picker needs no read.
+  // own list or picker needs no read; the skill list that offers the engine's
+  // sets to connect (`composerOfferSkillSets`) reads them too.
+  const offersSkillSets =
+    !!composerSkillList &&
+    !!composerOfferSkillSets &&
+    !onManageSkillSets &&
+    !onPickContextRooms;
   const skillsFromEngine =
     !hideComposerContext &&
-    !composerSkillList &&
-    !composerSkills &&
-    !onPickContextRooms;
+    (composerSkillList
+      ? offersSkillSets
+      : !composerSkills && !onPickContextRooms);
   const knowledgeFromEngine =
     !hideComposerContext &&
     !composerKnowledge &&
@@ -361,19 +394,17 @@ const useSourceMenus = (closeMenu: () => void) => {
     footer: DropDownItemProps[]
   ): DropDownItemProps[] =>
     tidy([
-      ...selected.map(
-        ({ cloud, room }): DropDownItemProps => ({
-          id: `${section}:${cloud}:${room.id}`,
-          text: room.path || room.name,
-          checked: true,
-          withTruncateTooltip: true,
-          "data-testid": `attachment-menu-${section}-item`,
-          onClick: () => {
-            closeMenu();
-            onOpen?.(cloud, room);
-          },
-        })
-      ),
+      ...selected.map(({ cloud, room }): DropDownItemProps => ({
+        id: `${section}:${cloud}:${room.id}`,
+        text: room.path || room.name,
+        checked: true,
+        withTruncateTooltip: true,
+        "data-testid": `attachment-menu-${section}-item`,
+        onClick: () => {
+          closeMenu();
+          onOpen?.(cloud, room);
+        },
+      })),
       separator(),
       ...footer,
     ]);
@@ -415,17 +446,15 @@ const useSourceMenus = (closeMenu: () => void) => {
       ? folders.flatMap((folder) =>
           folder.rooms.map((room) => roomRow(folder.cloud, room))
         )
-      : folders.map(
-          (folder): DropDownItemProps => ({
-            id: `${section}-cloud:${folder.cloud}`,
-            text: folder.cloud,
-            icon: "onlyoffice",
-            withTruncateTooltip: true,
-            "data-testid": `attachment-menu-${section}-cloud`,
-            onClick: () => undefined,
-            subMenu: folder.rooms.map((room) => roomRow(folder.cloud, room)),
-          })
-        );
+      : folders.map((folder): DropDownItemProps => ({
+          id: `${section}-cloud:${folder.cloud}`,
+          text: folder.cloud,
+          icon: "onlyoffice",
+          withTruncateTooltip: true,
+          "data-testid": `attachment-menu-${section}-cloud`,
+          onClick: () => undefined,
+          subMenu: folder.rooms.map((room) => roomRow(folder.cloud, room)),
+        }));
     return [...orphans, ...listedRows];
   };
 
@@ -434,32 +463,43 @@ const useSourceMenus = (closeMenu: () => void) => {
   let skills: DropDownItemProps | null;
   if (composerSkillList) {
     // The slash menu's list, as a level of its own; "Manage skill sets..."
-    // closes the menu before it opens the host's picker or form.
+    // closes the menu before it opens the host's picker or form. A host that
+    // asks for it gets the engine's sets that are not connected yet.
     const onManage = onManageSkillSets ?? onPickContextRooms;
+    const offered: OfferedSkillSet[] = !offersSkillSets
+      ? []
+      : offeredSkillSets(
+          contextFolders,
+          selectedContextFolders,
+          !!hideContextClouds
+        );
     skills =
-      selectedContextFolders.length > 0 || onManage
-        ? {
-            id: "skills",
-            text: skillsText,
-            icon: skillsIcon,
-            "data-testid": "attachment-menu-skills",
-            onClick: () => undefined,
-            subMenuContent: (
-              <ComposerSkillsList
-                onManage={
-                  onManage
-                    ? () => {
-                        closeMenu();
-                        onManage();
-                      }
-                    : undefined
-                }
-              />
-            ),
-            subMenuMaxWidth: SKILL_LIST_MAX_WIDTH,
-            subMenuMaxHeight: SKILL_LIST_MAX_HEIGHT,
-          }
-        : null;
+      skillsLoading && selectedContextFolders.length === 0
+        ? loadingRow("skills", skillsText, skillsIcon)
+        : selectedContextFolders.length > 0 || onManage || offered.length > 0
+          ? {
+              id: "skills",
+              text: skillsText,
+              icon: skillsIcon,
+              "data-testid": "attachment-menu-skills",
+              onClick: () => undefined,
+              subMenuContent: (
+                <ComposerSkillsList
+                  onManage={
+                    onManage
+                      ? () => {
+                          closeMenu();
+                          onManage();
+                        }
+                      : undefined
+                  }
+                  offered={offered}
+                />
+              ),
+              subMenuMaxWidth: SKILL_LIST_MAX_WIDTH,
+              subMenuMaxHeight: SKILL_LIST_MAX_HEIGHT,
+            }
+          : null;
   } else if (composerSkills) {
     skills = sectionRow(
       "skills",

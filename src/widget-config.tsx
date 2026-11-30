@@ -438,11 +438,23 @@ export interface WidgetConfig {
    * through {@link WidgetConfig.onDisconnectContextRoom}) and "Manage skill
    * sets..." in the link colour. A click on a skill adds its call to the
    * end of the draft, or takes out a call the draft already has, and the
-   * menu stays open on the tick; the slash menu ticks the same skill.
-   * {@link WidgetConfig.composerSkills} is then ignored. The entry is left
-   * out while no set is connected and nothing can connect one.
+   * menu stays open on the tick; the slash menu takes the same skill as
+   * called. {@link WidgetConfig.composerSkills} is then ignored. The entry is
+   * left out while no set is connected and nothing can connect one.
    */
   composerSkillList?: boolean;
+  /**
+   * With {@link WidgetConfig.composerSkillList}, for a host with no picker of
+   * its own (neither {@link WidgetConfig.onManageSkillSets} nor
+   * {@link WidgetConfig.onPickContextRooms}): the list also offers the
+   * engine's sets that are not connected yet (`getContextFolders`), after
+   * the connected ones, each labelled by its cloud when there are several
+   * and {@link WidgetConfig.hideContextClouds} is off. A click connects one
+   * and its skills come under it. Off by default: a host that leaves the
+   * pickers out to lock the chat's sets (an agent's, for one who may not
+   * change them) must not get them offered.
+   */
+  composerOfferSkillSets?: boolean;
   /**
    * What "Manage skill sets..." of the "+" menu's skill list
    * ({@link WidgetConfig.composerSkillList}) opens, where it differs from

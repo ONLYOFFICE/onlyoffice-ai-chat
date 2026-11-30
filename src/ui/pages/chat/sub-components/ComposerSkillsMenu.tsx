@@ -15,7 +15,7 @@ import type {
   RefObject,
   SetStateAction,
 } from "react";
-import type { ConnectedRoomSkill } from "../../../../core/storage";
+import type { ConnectedRoomSkill, ContextRoom } from "../../../../core/storage";
 import { Icon } from "../../../components/icon";
 import type { IconName } from "../../../providers/ImagesProvider";
 import { skillLabel } from "../../../components/markdown/skill-refs";
@@ -445,14 +445,30 @@ type SkillListBodyProps = {
   keepFocus: (e: ReactMouseEvent) => void;
   /** Draws no tick on a skill the draft calls; the slash menu sets it. */
   hideTicks?: boolean;
+  /**
+   * Skill sets the chat could connect, listed after the connected ones: a
+   * click connects the set and its skills come under it. For a host with no
+   * picker of its own (see {@link ComposerSkillsList}).
+   */
+  offered?: OfferedSkillSet[];
+  onConnect?: (set: OfferedSkillSet) => void;
+};
+
+/** A skill set the chat is not connected to, as {@link ComposerSkillsList} offers it. */
+export type OfferedSkillSet = {
+  cloud: string;
+  room: ContextRoom;
+  /** Shown after the name, to tell apart the sets of several clouds. */
+  label?: string;
 };
 
 /**
  * The groups of a skill list - each set's row folds and unfolds its skills
  * and ends in a bin, each skill is ticked while the draft calls it (unless
  * `hideTicks`) - or the
- * line saying there is nothing to list, then "Manage skill sets..." when
- * there is somewhere to manage them.
+ * line saying there is nothing to list, then the sets that could be
+ * connected (`offered`), then "Manage skill sets..." when there is somewhere
+ * to manage them.
  */
 const SkillListBody = ({
   list,
@@ -464,6 +480,8 @@ const SkillListBody = ({
   onManage,
   keepFocus,
   hideTicks = false,
+  offered = [],
+  onConnect,
 }: SkillListBodyProps) => {
   const { t } = useI18n();
   const { TooltipContent } = useComponents();
@@ -474,14 +492,16 @@ const SkillListBody = ({
   return (
     <>
       {groups.length === 0 ? (
-        <p
-          data-testid="composer-skills-menu-empty"
-          className={`px-[var(--chat-skills-menu-padding-x,12px)] py-[6px] ${ROW_TEXT} text-[var(--text-secondary)]`}
-        >
-          {hasAny
-            ? t("NoMatchingSkills").replace("{{query}}", () => query)
-            : t("NoConnectedSkills")}
-        </p>
+        offered.length > 0 ? null : (
+          <p
+            data-testid="composer-skills-menu-empty"
+            className={`px-[var(--chat-skills-menu-padding-x,12px)] py-[6px] ${ROW_TEXT} text-[var(--text-secondary)]`}
+          >
+            {hasAny
+              ? t("NoMatchingSkills").replace("{{query}}", () => query)
+              : t("NoConnectedSkills")}
+          </p>
+        )
       ) : (
         <div
           ref={listRef}
@@ -606,6 +626,30 @@ const SkillListBody = ({
           })}
         </div>
       )}
+      {offered.map((set) => (
+        <button
+          key={`${set.cloud}:${set.room.id}`}
+          type="button"
+          data-testid="composer-skills-menu-offered-set"
+          className={`${ROW_BOX} ${ROW_TEXT} w-full border-0 bg-transparent ps-[var(--chat-skills-menu-padding-x,12px)] text-start text-[var(--text-secondary)] hover:bg-[var(--drop-down-menu-item-hover-color)]`}
+          onMouseDown={keepFocus}
+          onClick={() => onConnect?.(set)}
+        >
+          <Icon
+            name="arrow.bottom"
+            size={12}
+            isStroke
+            color="var(--icon-gray-secondary)"
+            className="shrink-0 -rotate-90 rtl:rotate-90"
+          />
+          <span className="min-w-0 flex-1 truncate">{set.room.name}</span>
+          {set.label ? (
+            <span className="shrink-0 truncate" style={TERTIARY_TEXT}>
+              {set.label}
+            </span>
+          ) : null}
+        </button>
+      ))}
       {onManage ? (
         <button
           type="button"
@@ -766,12 +810,23 @@ export const ComposerSourceList = ({
  * nothing typed. A click on a skill adds its call to the end of the draft,
  * or takes out a call the draft already has, and the menu stays open on the
  * tick, which the slash menu does not draw. A set's bin disconnects it as in the
- * slash menu. "Manage skill sets..." runs `onManage` when given.
+ * slash menu. "Manage skill sets..." runs `onManage` when given. A host with
+ * no picker of its own passes the sets it could connect (`offered`): they
+ * come after the connected ones, and a click connects one, its skills then
+ * listed under it.
  */
-export const ComposerSkillsList = ({ onManage }: { onManage?: () => void }) => {
+export const ComposerSkillsList = ({
+  onManage,
+  offered,
+}: {
+  onManage?: () => void;
+  offered?: OfferedSkillSet[];
+}) => {
   const aui = useAui();
   const text = useAuiState((s) => s.composer.text);
   const listboxId = useId();
+  const { useCloudsStore } = useStores();
+  const selectContextFolder = useCloudsStore((s) => s.selectContextFolder);
   const list = useSkillList({
     query: "",
     text,
@@ -790,6 +845,8 @@ export const ComposerSkillsList = ({ onManage }: { onManage?: () => void }) => {
         listboxId={listboxId}
         onManage={onManage}
         keepFocus={keepFocus}
+        offered={offered}
+        onConnect={(set) => selectContextFolder(set.cloud, set.room)}
       />
     </div>
   );

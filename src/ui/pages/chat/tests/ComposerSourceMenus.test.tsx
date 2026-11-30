@@ -395,11 +395,14 @@ describe("useSourceMenus", () => {
 
   describe("the shared skill list", () => {
     const sales = { cloud: "docspace", room: { id: "10", name: "Sales" } };
-    type ListProps = { onManage?: () => void };
+    type ListProps = {
+      onManage?: () => void;
+      offered?: { cloud: string; room: { id: string }; label?: string }[];
+    };
     const listProps = (row: DropDownItemProps | null) =>
       (row?.subMenuContent as { props: ListProps } | undefined)?.props;
 
-    it("opens the slash menu's list instead of the host's rows, and reads nothing", async () => {
+    it("opens the slash menu's list instead of the host's rows", async () => {
       mockClouds.selectedContextFolders = [sales];
       const { skills } = await renderMenus({
         composerSkillList: true,
@@ -411,8 +414,86 @@ describe("useSourceMenus", () => {
         (skills?.subMenuContent as { type?: { name?: string } }).type?.name
       ).toBe("ComposerSkillsList");
       expect(skills?.subMenuMaxWidth).toContain("--chat-skills-menu-width");
-      expect(mockFetchContextFolders).not.toHaveBeenCalled();
       expect(listProps(skills)?.onManage).toBeUndefined();
+    });
+
+    it("reads nothing and offers nothing for a host with its own picker", async () => {
+      mockClouds.contextFolders = [{ cloud: "docspace", rooms: [sales.room] }];
+      const { skills } = await renderMenus({
+        composerSkillList: true,
+        onManageSkillSets: vi.fn(),
+      });
+      expect(mockFetchContextFolders).not.toHaveBeenCalled();
+      expect(listProps(skills)?.offered).toEqual([]);
+    });
+
+    it("offers the engine's sets not connected yet to a host that asks for it", async () => {
+      const legal = { id: "11", name: "Legal" };
+      const wiki = { id: "12", name: "Wiki" };
+      mockClouds.contextFolders = [
+        { cloud: "c1", rooms: [sales.room, legal] },
+        { cloud: "c2", rooms: [wiki] },
+      ];
+      mockClouds.selectedContextFolders = [{ cloud: "c1", room: sales.room }];
+      const { skills } = await renderMenus({
+        composerSkillList: true,
+        composerOfferSkillSets: true,
+      });
+      expect(mockFetchContextFolders).toHaveBeenCalledTimes(1);
+      expect(listProps(skills)?.offered).toEqual([
+        { cloud: "c1", room: legal, label: "c1" },
+        { cloud: "c2", room: wiki, label: "c2" },
+      ]);
+      // One cloud to the widget: no label to tell the sets apart by.
+      const flat = await renderMenus({
+        composerSkillList: true,
+        composerOfferSkillSets: true,
+        hideContextClouds: true,
+      });
+      expect(listProps(flat.skills)?.offered?.map((set) => set.label)).toEqual([
+        undefined,
+        undefined,
+      ]);
+    });
+
+    it("has a row to connect a first set from", async () => {
+      mockClouds.contextFolders = [{ cloud: "c1", rooms: [sales.room] }];
+      const { skills } = await renderMenus({
+        composerSkillList: true,
+        composerOfferSkillSets: true,
+      });
+      expect(skills?.text).toBe("SkillSets");
+      expect(listProps(skills)?.offered).toHaveLength(1);
+    });
+
+    it("offers nothing to a host that locks the sets by leaving the pickers out", async () => {
+      // DocSpace inside an agent, for a member who may not change it.
+      mockClouds.contextFolders = [{ cloud: "docspace", rooms: [sales.room] }];
+      const locked = await renderMenus({
+        composerSkillList: true,
+        hideContextRoomDisconnect: true,
+      });
+      expect(mockFetchContextFolders).not.toHaveBeenCalled();
+      expect(locked.skills).toBeNull();
+
+      mockClouds.selectedContextFolders = [sales];
+      const withSet = await renderMenus({
+        composerSkillList: true,
+        hideContextRoomDisconnect: true,
+      });
+      expect(listProps(withSet.skills)?.offered).toEqual([]);
+      expect(mockFetchContextFolders).not.toHaveBeenCalled();
+    });
+
+    it("offers nothing to a host with a picker, even when it asks", async () => {
+      mockClouds.contextFolders = [{ cloud: "docspace", rooms: [sales.room] }];
+      const { skills } = await renderMenus({
+        composerSkillList: true,
+        composerOfferSkillSets: true,
+        onPickContextRooms: vi.fn(),
+      });
+      expect(mockFetchContextFolders).not.toHaveBeenCalled();
+      expect(listProps(skills)?.offered).toEqual([]);
     });
 
     it("closes the menu before Manage skill sets opens the host's form, else its picker", async () => {
