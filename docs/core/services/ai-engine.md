@@ -759,7 +759,9 @@ behind a toggle).
 and then the messages after `coversUntil`, older summaries left out. A
 regenerate deletes the tail after the re-rolled user message as before,
 except a summary that covers only turns before it, which survives; a
-rewind past a summary's covered stretch drops it. Both `sendWithStream`
+rewind past a summary's covered stretch drops it. A summary that ends on
+the re-rolled user message itself is dropped too: kept, it would fold the
+question away and leave the request with no user turn to answer. Both `sendWithStream`
 and `regenerateStream` run the measure, so a thread that outgrew its
 summary is compacted again.
 

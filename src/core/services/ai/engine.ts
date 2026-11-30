@@ -910,9 +910,13 @@ export class AIEngine {
     // it, so one that covers only turns before the re-rolled message sits
     // in the tail and must survive the re-roll; one that covers a turn
     // being re-rolled (a rewind past it) describes an answer that is about
-    // to change and goes with the rest of the tail.
+    // to change and goes with the rest of the tail. The re-rolled message
+    // itself counts as part of its turn: a summary that ends on it (the
+    // tail budget moved the cut past a large question) would fold the
+    // question away, leaving the request with the recap and no user turn
+    // to answer.
     const kept = stored.slice(0, userIdx + 1);
-    const keptIds = new Set(kept.map((m) => m.id));
+    const keptIds = new Set(stored.slice(0, userIdx).map((m) => m.id));
     const tail = stored.slice(userIdx + 1);
     // The turn's own reply, whose versions carry over. The UI picks the
     // same row through the same helper, so both keep it until the new

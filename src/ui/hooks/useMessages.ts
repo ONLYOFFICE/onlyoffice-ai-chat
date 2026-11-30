@@ -1864,10 +1864,11 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
       // What leaves the screen now, and what stays: the engine drops every
       // message after the turn except the summaries that cover only the
-      // turns before it, which go on reaching the model. The list mirrors
+      // turns before it, which go on reaching the model. A summary that
+      // ends on the re-rolled question itself goes too. The list mirrors
       // that, so no summary vanishes from the screen while still sent.
       const tail = msgs.slice(parentIndex + 1);
-      const keptIds = new Set(msgs.slice(0, parentIndex + 1).map((m) => m.id));
+      const keptIds = new Set(msgs.slice(0, parentIndex).map((m) => m.id));
       const keptSummaries = tail.filter((m) => {
         const meta = compactionMetaOf(m);
         return !!meta && keptIds.has(meta.coversUntil);

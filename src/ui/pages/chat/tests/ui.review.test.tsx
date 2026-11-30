@@ -712,6 +712,30 @@ describe("ui.review: a regenerate leaves the screen where storage is", () => {
     expect(ids()).toEqual(["u0", "a0", "u1", "s2", "n1"]);
   });
 
+  it("drops from screen a summary that ends on the re-rolled question", async () => {
+    // The engine drops it: kept, it would fold the question away.
+    stores.messageState.messages = [
+      { id: "u0", role: "user", content: text("q0") },
+      { id: "a0", role: "assistant", content: text("r0") },
+      { id: "u1", role: "user", content: text("q1") },
+      { id: "a1", role: "assistant", content: text("r1") },
+      { id: "u2", role: "user", content: text("q2") },
+      summaryCovering("s2", "u1"),
+      { id: "a2", role: "assistant", content: text("r2") },
+    ];
+    const reply = { id: "n1", role: "assistant", content: text("new") };
+    stores.apiAi.regenerateStream = () =>
+      arr([
+        { type: "message-start", message: reply, messageId: "n1" },
+        { type: "message-end", message: reply, messageId: "n1" },
+      ]);
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+    expect(ids()).toEqual(["u0", "a0", "u1", "n1"]);
+  });
+
   it("shows what storage holds when Stop drops the reply's first event", async () => {
     stores.messageState.messages = [
       { id: "u1", role: "user", content: text("q") },
