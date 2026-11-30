@@ -786,6 +786,43 @@ describe("settleRegenerateHandOff", () => {
     ]);
   });
 
+  it("drops an empty new reply the server has not marked cancelled yet", () => {
+    const shell = { id: "n1", role: "assistant", content: [] } as never;
+    const stored = [msg("u1", "user"), msg("a1", "assistant"), shell];
+    expect(settleRegenerateHandOff(stored, "a1").map((m) => m.id)).toEqual([
+      "u1",
+      "a1",
+    ]);
+  });
+
+  it("keeps a stopped reply that has a tool call, as the engine does", () => {
+    const partial = {
+      id: "n1",
+      role: "assistant",
+      content: [{ type: "tool-call", toolCallId: "c1", toolName: "x", args: {} }],
+      status: { type: "incomplete", reason: "cancelled" },
+    } as never;
+    const stored = [msg("u1", "user"), msg("a1", "assistant"), partial];
+    expect(settleRegenerateHandOff(stored, "a1").map((m) => m.id)).toEqual([
+      "u1",
+      "n1",
+    ]);
+  });
+
+  it("keeps an errored empty reply for Retry to throw away", () => {
+    const errored = {
+      id: "n1",
+      role: "assistant",
+      content: [],
+      status: { type: "incomplete", reason: "error" },
+    } as never;
+    const stored = [msg("u1", "user"), msg("a1", "assistant"), errored];
+    expect(settleRegenerateHandOff(stored, "a1").map((m) => m.id)).toEqual([
+      "u1",
+      "n1",
+    ]);
+  });
+
   it("leaves a settled thread alone", () => {
     const stored = [msg("u1", "user"), msg("n1", "assistant")];
     expect(settleRegenerateHandOff(stored, "a1")).toBe(stored);

@@ -397,16 +397,20 @@ A headless host reads and switches versions with `getReplyVersions`,
   call are dropped rather than kept — every version is checked, so an
   errored regeneration the user switched away from goes on the next
   Regenerate as well.
-- The old reply's row stays until the new reply's message exists (the
-  first event carrying its id). The attachments the kept versions
+- The old reply's row stays until the new reply has content (the first
+  event whose message shows any text, reasoning, tool call or file) or
+  the round ends. An empty opening chunk — Anthropic's `message_start`,
+  a role-only first delta — is not enough. The attachments the kept versions
   reference (generated images) move to the new message
   (`attachments.updateManyByIds`) and the row is deleted; a dropped
   version's attachments go with the row. The hand-off runs beside the
   stream, and a failed delete is logged rather than ending the round.
 - A round that stores nothing leaves the old reply in place. One stopped
-  before its first token stores the provider's empty `cancelled` shell:
-  the engine deletes that shell and does not yield its
-  `message-incomplete`, so the thread keeps the old reply.
+  before its first token stores an empty shell — the provider's
+  `cancelled` message, or just the opening chunk when the consumer stops
+  reading or the stream throws: the engine deletes that shell and does
+  not yield a cancelled shell's `message-incomplete`, so the thread keeps
+  the old reply.
 - Only the turn's single reply is versioned. A turn stored as several
   rows (tool hops as separate messages, as older threads keep them) is
   re-rolled without versions, and regenerating an older turn still

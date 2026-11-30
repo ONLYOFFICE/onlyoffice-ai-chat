@@ -9,7 +9,7 @@ import { toChatError } from "../../core/services";
 import {
   carryReplyVersions,
   findReplacedReply,
-  isArchivableReply,
+  hasReplyContent,
 } from "../../core/services/ai/reply-versions";
 import {
   compactionMetaOf,
@@ -173,11 +173,15 @@ function waitingAskUserCalls(message: ThreadMessageLike): number[] {
 
 /**
  * The messages a stopped regenerate leaves once the engine's hand-off
- * settles. The engine deletes the replaced reply beside the stream as soon
- * as a new reply exists, and deletes instead the empty shell of a round
- * stopped before its first token (`retireReplacedReply`). Read while a
- * server still runs that delete, storage holds both rows; this drops the
- * one about to go, so the screen shows where storage ends up.
+ * settles. The engine deletes the replaced reply beside the stream once
+ * the new reply has content, and deletes instead the new reply's empty
+ * shell when the round stops before its first token (`retireReplacedReply`).
+ * Read while a server still runs that delete, storage holds both rows; this
+ * drops the one about to go, so the screen shows where storage ends up.
+ *
+ * An empty new row is read as that shell whether or not the server has
+ * marked it cancelled yet. Only an errored one stays: the engine keeps it,
+ * so Retry can throw it away.
  *
  * @param messages - The thread as just read from storage.
  * @param replacedId - Storage id of the reply the round re-rolled.
@@ -191,10 +195,8 @@ export function settleRegenerateHandOff(
   const next = messages.slice(at + 1).find((m) => !isCompactionMessage(m));
   if (!next || next.role !== "assistant") return messages;
   const status = next.status as { type?: string; reason?: string } | undefined;
-  const isStoppedShell =
-    status?.type === "incomplete" &&
-    status.reason === "cancelled" &&
-    !isArchivableReply(next);
+  const isErrored = status?.type === "incomplete" && status.reason === "error";
+  const isStoppedShell = !isErrored && !hasReplyContent(next);
   const goingId = isStoppedShell ? next.id : replacedId;
   return messages.filter((m) => m.id !== goingId);
 }

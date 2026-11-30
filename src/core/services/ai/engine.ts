@@ -48,7 +48,7 @@ import {
   type ReplyVersionsCustom,
   collectReplyVersionRefIds,
   findReplacedReply,
-  isArchivableReply,
+  hasReplyContent,
   stampReplyVersions,
   versionsForRegenerate,
 } from "./reply-versions";
@@ -163,15 +163,24 @@ function entityMetaOf(
   };
 }
 
-/** Storage id of the reply an event belongs to, when the event carries one. */
-function newReplyIdOf(event: ChatEvent): string | undefined {
+/**
+ * The stored reply an event belongs to, when the event carries one: its
+ * storage id, its snapshot, and whether the event ends the round.
+ */
+function replyOf(
+  event: ChatEvent
+):
+  | { id: string | undefined; message: ThreadMessageLike; isTerminal: boolean }
+  | undefined {
   switch (event.type) {
     case "message-start":
+    case "message-delta":
+      return { id: event.messageId, message: event.message, isTerminal: false };
     case "message-end":
     case "tool-call-pending":
-      return event.messageId;
+      return { id: event.messageId, message: event.message, isTerminal: true };
     case "message-incomplete":
-      return event.message.id;
+      return { id: event.message.id, message: event.message, isTerminal: true };
     default:
       return undefined;
   }
@@ -185,7 +194,7 @@ function newReplyIdOf(event: ChatEvent): string | undefined {
 function isStoppedShell(event: ChatEvent): boolean {
   if (event.type !== "message-incomplete") return false;
   const status = event.message.status as { reason?: string } | undefined;
-  return status?.reason === "cancelled" && !isArchivableReply(event.message);
+  return status?.reason === "cancelled" && !hasReplyContent(event.message);
 }
 
 export class AIEngine {
@@ -1283,18 +1292,21 @@ export class AIEngine {
 
   /**
    * Pass a regenerated round's events through, deleting the reply it
-   * replaces as soon as the new reply's message exists in storage — the
-   * first event carrying its id. The new message already holds the old
-   * reply as a version, so from then on the old row is a duplicate; until
-   * then it is the only copy, and a round that ends with nothing stored
-   * leaves it in place.
+   * replaces once the new reply has something to show: the first event
+   * whose snapshot has content ({@link hasReplyContent}), or the event that
+   * ends the round. The new message already holds the old reply
+   * as a version, so from then on the old row is a duplicate; until then it
+   * is the only copy.
    *
-   * A round stopped before its first token still stores something: the
-   * provider's empty "stopped" shell. Keeping that shell as the active
-   * reply would push the real answer behind an arrow, and the UI — which
-   * stops reading at Stop and never sees the shell — puts the old reply
-   * back on screen. So the shell is deleted instead, its event is not
-   * passed on, and storage ends where the screen does: on the old reply.
+   * The new row is stored on the first chunk, and that chunk can be empty:
+   * Anthropic's `message_start`, or any provider's role-only opening delta.
+   * A round stopped before its first token therefore stores an empty shell
+   * — the provider's "stopped" message, or just the opening snapshot when
+   * the consumer stops reading. Keeping that shell as the active reply
+   * would push the real answer behind an arrow, and the UI — which stops
+   * reading at Stop and never sees the shell — puts the old reply back on
+   * screen. So the shell is deleted instead, a cancelled shell's event is
+   * not passed on, and storage ends where the screen does: on the old reply.
    *
    * The hand-off runs beside the stream rather than ahead of the event, so
    * the first token is not held up by two storage writes, and is awaited
@@ -1309,22 +1321,34 @@ export class AIEngine {
   ): AsyncGenerator<ChatEvent> {
     let handOff: Promise<void> | undefined;
     let isReplaced = false;
+    // The new reply's row while it is still empty: deleted if the round
+    // ends before it gets any content.
+    let shellId: string | undefined;
     try {
       for await (const event of stream) {
         if (!handOff) {
-          const newId = newReplyIdOf(event);
-          if (newId && newId !== replacedId) {
+          const reply = replyOf(event);
+          if (reply?.id && reply.id !== replacedId) {
             if (isStoppedShell(event)) {
-              handOff = this.dropStoppedShell(newId);
+              shellId = undefined;
+              handOff = this.dropStoppedShell(reply.id);
               continue;
             }
-            isReplaced = true;
-            handOff = this.handOffReply(replacedId, newId, versions);
+            if (reply.isTerminal || hasReplyContent(reply.message)) {
+              shellId = undefined;
+              isReplaced = true;
+              handOff = this.handOffReply(replacedId, reply.id, versions);
+            } else {
+              shellId = reply.id;
+            }
           }
         }
         yield event;
       }
     } finally {
+      // The round ended — Stop, the consumer stopped reading, or the stream
+      // threw — while the new reply was still empty.
+      if (!handOff && shellId) handOff = this.dropStoppedShell(shellId);
       await handOff;
       // A summary this round stored sits after the old reply when no new
       // reply came to follow it, which leaves the old reply short of the
