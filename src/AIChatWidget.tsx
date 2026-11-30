@@ -584,6 +584,16 @@ export const AIChatWidget = React.forwardRef<
       : typeof persistThreadSources === "object"
         ? persistThreadSources.scope
         : "";
+    // The fields, not the prop: `compaction={{ threshold: 0.7 }}` is a new
+    // object on every render and must not rebuild the stores either.
+    const compactionKey =
+      compaction === undefined
+        ? undefined
+        : JSON.stringify(
+            typeof compaction === "boolean"
+              ? { enabled: compaction }
+              : compaction
+          );
     // The memory reads `settings` through a ref: a host that passes a new
     // adapter object on every render must not rebuild the stores.
     const settingsRef = useRef(settings);
@@ -660,13 +670,8 @@ export const AIChatWidget = React.forwardRef<
         ...(enablePagination ? { pagination: true } : {}),
         ...(toolProgress ? { toolProgress: true } : {}),
         ...(parallelToolCalls ? { parallelToolCalls: true } : {}),
-        ...(compaction !== undefined
-          ? {
-              compaction:
-                typeof compaction === "boolean"
-                  ? { enabled: compaction }
-                  : compaction,
-            }
+        ...(compactionKey !== undefined
+          ? { compaction: JSON.parse(compactionKey) as CompactionOptions }
           : {}),
       });
 
@@ -742,7 +747,7 @@ export const AIChatWidget = React.forwardRef<
       threadSourcesScope,
       toolProgress,
       parallelToolCalls,
-      compaction,
+      compactionKey,
     ]);
 
     // Tear down MCP servers when this widget instance is replaced (ctx

@@ -399,4 +399,24 @@ describe("AIChatWidget", () => {
       expect(data.size).toBe(0);
     });
   });
+
+  describe("compaction", () => {
+    it("does not rebuild the stores for a literal object with the same fields", async () => {
+      const { rerender } = render(
+        <AIChatWidget {...defaultProps} compaction={{ threshold: 0.7 }} />
+      );
+      await vi.waitFor(() => expect(createStores).toHaveBeenCalled());
+      const built = vi.mocked(createStores).mock.calls.length;
+
+      rerender(
+        <AIChatWidget {...defaultProps} compaction={{ threshold: 0.7 }} />
+      );
+      expect(vi.mocked(createStores).mock.calls.length).toBe(built);
+
+      rerender(
+        <AIChatWidget {...defaultProps} compaction={{ threshold: 0.5 }} />
+      );
+      expect(vi.mocked(createStores).mock.calls.length).toBe(built + 1);
+    });
+  });
 });
