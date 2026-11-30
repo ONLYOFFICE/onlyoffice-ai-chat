@@ -48,7 +48,7 @@ export const generateImage = async (
     // there's no system-prompt slot, so we fold any caller override into
     // the prompt itself: `replace` swaps the user text out, `append` adds
     // it as an extra instruction line.
-    const prompt = args.prompt
+    const prompt = args.prompt?.text
       ? args.prompt.mode === "replace"
         ? args.prompt.text
         : `${userPrompt}\n\n${args.prompt.text}`

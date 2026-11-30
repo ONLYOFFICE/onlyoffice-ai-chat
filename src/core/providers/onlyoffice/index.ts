@@ -14,7 +14,7 @@ import {
   retryWhenReasoningMandatory,
 } from "../openrouter/reasoning";
 import { sourceMetadataFields } from "../../../shared/source-meta";
-import { withCacheControl } from "../cache-control";
+import { topLevelCacheControl, withCacheControl } from "../cache-control";
 import { onlyOfficeInfo } from "./info";
 import { listModels } from "./models";
 
@@ -102,6 +102,11 @@ class OnlyOfficeProvider extends OpenAIProvider {
     return Object.keys(metadata).length > 0 ? { metadata } : {};
   }
 
+  /** Claude routes: the tool loop's history is cached up to the last tool result, as on OpenRouter. */
+  protected override streamBody(model: string): Record<string, unknown> {
+    return topLevelCacheControl(model);
+  }
+
   /**
    * The ONLYOFFICE route is a one-to-one proxy in front of OpenRouter: the
    * same `vendor/model` ids and the same unified `reasoning` object, so
@@ -164,7 +169,7 @@ class OnlyOfficeProvider extends OpenAIProvider {
    * never resent and a cache write of it would be billed for nothing.
    *
    * As on OpenRouter, a route that answers "reasoning is mandatory" to a
-   * round sent with reasoning off is retried once at the standard depth —
+   * round sent with reasoning off is retried once at the lowest depth —
    * the proxy forwards OpenRouter's verdict one-to-one, catalogue lies
    * included (see {@link retryWhenReasoningMandatory}).
    */
@@ -173,6 +178,7 @@ class OnlyOfficeProvider extends OpenAIProvider {
     model: string;
     tools: OpenAI.Chat.ChatCompletionTool[];
     reasoningLevel: ReasoningLevel;
+    strictReasoning?: boolean;
     signal?: AbortSignal;
   }) {
     return retryWhenReasoningMandatory(
@@ -183,6 +189,7 @@ class OnlyOfficeProvider extends OpenAIProvider {
           params.model,
           getOpenRouterReasoningSupport
         ),
+        strict: params.strictReasoning,
       },
       (reasoningLevel) =>
         super.getStream({

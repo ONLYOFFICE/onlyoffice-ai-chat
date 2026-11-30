@@ -1,4 +1,6 @@
+import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { SendMessageResult } from "../../../shared/send-message-args";
+import { markStrictTools } from "../../../shared/strict-tools";
 import { augmentToolsWithIntent } from "../../../shared/tool-intent";
 import { providerFor } from "../provider";
 import { resolveSystemPrompt } from "../system-prompt";
@@ -10,6 +12,27 @@ import {
   appendAskUserSection,
   withoutLoneAskUserTool,
 } from "./ask-user-prompt";
+import { takesImages, withoutImages } from "./without-images";
+
+/** `context` as the first text part of the thread's first user message. */
+export function withLeadingContext(
+  messages: ThreadMessageLike[],
+  context: string | undefined
+): ThreadMessageLike[] {
+  const first = messages.findIndex((message) => message.role === "user");
+  if (!context || first === -1) return messages;
+  const { content } = messages[first];
+  const parts =
+    typeof content === "string"
+      ? [{ type: "text" as const, text: content }]
+      : content;
+  const out = [...messages];
+  out[first] = {
+    ...messages[first],
+    content: [{ type: "text", text: context }, ...parts],
+  };
+  return out;
+}
 
 /**
  * Streaming chat action — yields every delta as the provider produces it.
@@ -33,18 +56,27 @@ export async function* chat(
     args.toolInstructions,
     tools
   );
+  const withContext = withLeadingContext(args.messages, args.prompt?.context);
+  const messages = takesImages(args.profile)
+    ? withContext
+    : withoutImages(withContext);
 
   if (isFallbackProfile(args.profile) && (tools?.length ?? 0) > 0) {
-    yield* streamWithTextProtocol({ ...args, tools }, baseSystem);
+    yield* streamWithTextProtocol({ ...args, tools, messages }, baseSystem);
     return;
   }
 
   const provider = await providerFor(args);
+  const intentTools = tools && augmentToolsWithIntent(tools);
   yield* provider.sendMessage({
-    messages: args.messages,
+    messages,
     model: args.profile.modelId,
     systemPrompt: baseSystem,
-    tools: tools ? augmentToolsWithIntent(tools) : tools,
+    // strict only where the profile's probe saw the provider take it
+    tools:
+      intentTools && args.profile.strictTools
+        ? markStrictTools(intentTools)
+        : intentTools,
     parallelToolCalls: args.parallelToolCalls,
     withReasoning: args.isReasoning,
     reasoningLevel: args.reasoningLevel,

@@ -324,10 +324,10 @@ describe("AnthropicProvider", () => {
           thinking: { type: "adaptive" },
           output_config: { effort: "high" },
         });
-        // Fable cannot stop: a stored off is the standard depth.
+        // Fable cannot stop: a stored off is the lowest depth.
         expect(await fieldsFor("claude-fable-5-1", "off")).toEqual({
           thinking: { type: "adaptive" },
-          output_config: { effort: "medium" },
+          output_config: { effort: "low" },
         });
       });
 

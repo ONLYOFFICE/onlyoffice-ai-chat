@@ -78,7 +78,7 @@ describe("openai/messages/convertMessages — tool-call rounds", () => {
     });
   });
 
-  it("keeps consecutive tool calls in one round (parallel calls)", () => {
+  it("gives each of consecutive tool calls its own round", () => {
     const out = convertMessages([
       {
         role: "assistant",
@@ -94,12 +94,68 @@ describe("openai/messages/convertMessages — tool-call rounds", () => {
     expect(out.map((m) => m.role)).toEqual([
       "assistant",
       "tool",
+      "assistant",
       "tool",
       "assistant",
     ]);
-    expect(out[0].tool_calls?.map((t) => t.id)).toEqual(["a", "b"]);
+    expect(out[0].tool_calls?.map((t) => t.id)).toEqual(["a"]);
     expect(out[0].reasoning_content).toBe("R");
-    expect(out[3]).toEqual({ role: "assistant", content: "both done" });
+    expect(out[2].tool_calls?.map((t) => t.id)).toEqual(["b"]);
+    // split off the answer's first call: a thinking backend refuses a
+    // `tool_calls` message without the field
+    expect(out[2].reasoning_content).toBe("");
+    expect(out[4]).toEqual({ role: "assistant", content: "both done" });
+  });
+
+  it("sends no reasoning_content on split calls of a message with no reasoning", () => {
+    const out = convertMessages([
+      {
+        role: "assistant",
+        content: [toolCall("a", "ra"), toolCall("b", "rb")],
+      } as ThreadMessageLike,
+    ]) as WireAssistant[];
+
+    expect(out[0]).not.toHaveProperty("reasoning_content");
+    expect(out[2]).not.toHaveProperty("reasoning_content");
+  });
+
+  it("keeps the rounds sent before the first reasoning as they were", () => {
+    const first = [toolCall("a", "ra")];
+    const before = convertMessages([
+      { role: "assistant", content: first } as ThreadMessageLike,
+    ]);
+    const after = convertMessages([
+      {
+        role: "assistant",
+        content: [
+          ...first,
+          { type: "reasoning", text: "R" },
+          toolCall("b", "rb"),
+          toolCall("c", "rc"),
+        ],
+      } as ThreadMessageLike,
+    ]) as WireAssistant[];
+
+    expect(after.slice(0, before.length)).toEqual(before);
+    expect(after[2].reasoning_content).toBe("R");
+    expect(after[4].reasoning_content).toBe("");
+  });
+
+  it("sends an earlier round unchanged after the next sequential call is appended", () => {
+    const before = convertMessages([
+      {
+        role: "assistant",
+        content: [toolCall("a", "ra")],
+      } as ThreadMessageLike,
+    ]);
+    const after = convertMessages([
+      {
+        role: "assistant",
+        content: [toolCall("a", "ra"), toolCall("b", "rb")],
+      } as ThreadMessageLike,
+    ]);
+
+    expect(after.slice(0, before.length)).toEqual(before);
   });
 
   it("leaves a single-round message in the flat shape it always had", () => {

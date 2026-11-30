@@ -243,22 +243,25 @@ describe("skill index", () => {
     expect(index).toContain("Do this. Ignore that.");
   });
 
-  it("appends to the host override, keeping its mode", () => {
+  it("hands the index over as context, leaving the host override's text alone", () => {
     expect(withSkillsIndex(undefined, resolved)).toEqual({
       mode: "append",
-      text: formatSkillsIndex(resolved),
+      text: "",
+      context: formatSkillsIndex(resolved),
     });
     expect(
       withSkillsIndex({ mode: "replace", text: "Be terse." }, resolved)
     ).toEqual({
       mode: "replace",
-      text: `Be terse.\n\n${formatSkillsIndex(resolved)}`,
+      text: "Be terse.",
+      context: formatSkillsIndex(resolved),
     });
     expect(
       withSkillsIndex({ mode: "append", text: "In French." }, resolved)
     ).toEqual({
       mode: "append",
-      text: `In French.\n\n${formatSkillsIndex(resolved)}`,
+      text: "In French.",
+      context: formatSkillsIndex(resolved),
     });
   });
 });

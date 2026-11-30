@@ -167,6 +167,62 @@ export async function resolvePendingToolCalls(
   });
 }
 
+/** Calls run from one answer; the rest are answered without running. */
+export const MAX_TOOL_CALLS_PER_ANSWER = 10;
+
+/** JSON with sorted keys, so equal arguments give equal text. */
+const canonical = (value: unknown): string => {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([key]) => key !== "aiChatIntent")
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+};
+
+/**
+ * Answer, without running them, the calls of one answer that repeat an
+ * earlier call of it (same tool, same arguments) and the calls past
+ * {@link MAX_TOOL_CALLS_PER_ANSWER}. Some models write dozens of calls in
+ * one answer, each planned without the result of the one before.
+ */
+export function settleExtraToolCalls(
+  message: ThreadMessageLike
+): ThreadMessageLike {
+  if (!Array.isArray(message.content)) return message;
+  const seen = new Map<string, number>();
+  let order = 0;
+  let runnable = 0;
+  let changed = false;
+  const content = message.content.map((part) => {
+    const call = part as {
+      type?: string;
+      toolName?: string;
+      args?: unknown;
+      result?: unknown;
+    };
+    if (call?.type !== "tool-call" || isToolCallSettled(call)) return part;
+    order += 1;
+    const key = `${call.toolName}:${canonical(call.args ?? {})}`;
+    const same = seen.get(key);
+    let result: string | undefined;
+    if (same !== undefined) {
+      result = `Not run: the same call as call ${same} of this answer (same tool, same arguments).`;
+    } else if (runnable >= MAX_TOOL_CALLS_PER_ANSWER) {
+      result = `Not run: at most ${MAX_TOOL_CALLS_PER_ANSWER} tool calls are run from one answer. Call it again if it is still needed.`;
+    } else {
+      seen.set(key, order);
+      runnable += 1;
+      return part;
+    }
+    changed = true;
+    return { ...part, result } as typeof part;
+  });
+  return changed ? ({ ...message, content } as ThreadMessageLike) : message;
+}
+
 /**
  * Context passed to {@link processStream}. The engine resolves the
  * thread coordinates and supplies an optional {@link ToolDispatcher};
@@ -409,16 +465,17 @@ export async function* processStream(
         }
 
         if (final?.role === "assistant" && Array.isArray(final.content)) {
-          // The first unresolved call is surfaced; with parallel calls the
-          // rest follow one at a time from `resumeChat` as each result
-          // lands, so the consumer handles every round the same way.
-          const [first] = await resolvePendingToolCalls(storage, ctx, final);
+          // The first unresolved call is surfaced; the rest follow one at a
+          // time from `resumeChat` as each result lands, so the consumer
+          // handles every round the same way.
+          const settled = settleExtraToolCalls(final);
+          const [first] = await resolvePendingToolCalls(storage, ctx, settled);
           if (first) {
-            await persistFinal(final);
+            await persistFinal(settled);
 
             yield {
               type: "tool-call-pending",
-              message: withId(final),
+              message: withId(settled),
               idx: first.idx,
               messageId,
               threadId,

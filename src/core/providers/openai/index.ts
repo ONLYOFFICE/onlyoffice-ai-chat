@@ -58,11 +58,7 @@ const OPENAI_IMAGE_SIZES = new Set([
 const IMAGE_PARTIAL_FRAMES = 3;
 
 type OpenAIImageSize =
-  | "256x256"
-  | "512x512"
-  | "1024x1024"
-  | "1792x1024"
-  | "1024x1792";
+  "256x256" | "512x512" | "1024x1024" | "1792x1024" | "1024x1792";
 
 /**
  * Base URLs whose Responses API rejected `reasoning.summary`. Module-wide
@@ -199,6 +195,11 @@ class OpenAIProvider extends AbstractBaseProvider {
     return isOpenAIHost(this.creds.baseUrl);
   }
 
+  /** Fields only the streaming chat request carries, after {@link extraBody}: a one-shot prompt is never repeated. */
+  protected streamBody(_model: string): Record<string, unknown> {
+    return {};
+  }
+
   async *sendMessage(args: SendMessageArgs): AsyncGenerator<SendMessageResult> {
     if (args.useResponsesApi) {
       yield* this.sendMessageResponses(args);
@@ -219,11 +220,13 @@ class OpenAIProvider extends AbstractBaseProvider {
         tools: convertTools(tools ?? []),
         parallelToolCalls,
         reasoningLevel,
+        strictReasoning: args.strictReasoning,
         signal,
       });
 
       yield* processStream(stream, signal, {
         splitInlineReasoning: this.splitInlineReasoning,
+        endAtFinish: !this.requestsStreamUsage(),
       });
     } catch (error) {
       if (isAbortError(error, signal)) {
@@ -362,6 +365,8 @@ class OpenAIProvider extends AbstractBaseProvider {
     /** Mirrors {@link SendMessageArgs.parallelToolCalls}. */
     parallelToolCalls?: boolean;
     reasoningLevel: ReasoningLevel;
+    /** See {@link SendMessageArgs.strictReasoning}; gateways with a reasoning fallback read it. */
+    strictReasoning?: boolean;
     signal?: AbortSignal;
   }) {
     return this.client.chat.completions.create(
@@ -383,6 +388,7 @@ class OpenAIProvider extends AbstractBaseProvider {
         ...this.reasoningRequestFields(params.model, params.reasoningLevel),
         ...this.cacheKeyFields(),
         ...this.extraBody(params.model),
+        ...this.streamBody(params.model),
       } as OpenAI.Chat.ChatCompletionCreateParamsStreaming,
       { signal: params.signal }
     );

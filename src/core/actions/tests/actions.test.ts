@@ -115,6 +115,32 @@ describe("chat action", () => {
     ).toContain("aiChatIntent");
   });
 
+  it("marks strict-shaped tools strict only for a profile that takes strict", async () => {
+    const closed = {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    };
+    const tools = [
+      { name: "closed", description: "", inputSchema: closed, enabled: true },
+      { name: "open", description: "", inputSchema: {}, enabled: true },
+    ];
+    for (const strictTools of [true, false]) {
+      sendMessageMock.mockReturnValueOnce(asyncFromArray([]));
+      for await (const _ of chat({
+        ...baseArgs,
+        profile: { ...baseArgs.profile, strictTools },
+        tools,
+      })) {
+        // drain
+      }
+      const sent = sendMessageMock.mock.calls.at(-1)?.[0].tools;
+      expect(sent.map((t: { strict?: boolean }) => t.strict)).toEqual(
+        strictTools ? [true, undefined] : [undefined, undefined]
+      );
+    }
+  });
+
   it("respects the system-prompt 'replace' override", async () => {
     sendMessageMock.mockReturnValueOnce(asyncFromArray([]));
     const stream = chat({

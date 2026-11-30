@@ -26,8 +26,7 @@ class XAIProvider extends OpenAIProvider {
    * grok-4.5 `low` … `high`, grok-4.6+ up to `xhigh`, and the models that
    * reject the parameter (grok-4, 4.1-fast, code-fast) get nothing; the
    * inherited `"medium"` used to 400 there. Grok's reasoning cannot be
-   * disabled, so a stored off means the standard depth, `"medium"` (`"high"`
-   * on grok-3-mini, which has no medium).
+   * disabled, so a stored off means the lowest depth, `"low"`.
    */
   private reasoningEffort(
     model: string,

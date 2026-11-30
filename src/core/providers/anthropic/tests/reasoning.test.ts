@@ -85,7 +85,7 @@ describe("resolveThinkingParam with an explicit support", () => {
       })
     ).toEqual({
       thinking: { type: "adaptive" },
-      output_config: { effort: "medium" },
+      output_config: { effort: "low" },
     });
   });
 });

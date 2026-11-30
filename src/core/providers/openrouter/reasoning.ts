@@ -1,5 +1,4 @@
 import {
-  DEFAULT_REASONING_LEVEL,
   effectiveReasoningLevel,
   FULL_REASONING_SUPPORT,
   NO_REASONING_SUPPORT,
@@ -83,8 +82,8 @@ const EFFORT_TO_DEPTH: Record<string, ReasoningDepth | undefined> = {
  * - `supported_efforts` gives the depths (`minimal` folds into `low`,
  *   `xhigh` / `max` into `max`); without it the id-based table's depths
  *   stand in.
- * - `default_effort` becomes `defaultDepth`, what a stored off means on a
- *   mandatory model.
+ * - `default_effort` becomes `defaultDepth`, where a newly chosen model
+ *   starts.
  */
 export function reasoningSupportFromCatalog(
   meta: OpenRouterReasoningMeta | null | undefined,
@@ -114,8 +113,8 @@ export function reasoningSupportFromCatalog(
  * level, `max` → `"xhigh"`, `off` → `"none"` (reasoning disabled).
  *
  * Routes that cannot be switched off (Grok, Claude Fable / Mythos) have no
- * switch in the composer; a stored off means the standard depth,
- * `effort: "medium"`.
+ * switch in the composer; a stored off means the lowest depth,
+ * `effort: "low"`.
  */
 export function openRouterReasoningFields(
   model: string,
@@ -144,20 +143,13 @@ export function isMandatoryReasoningError(error: unknown): boolean {
 
 /**
  * The depth to reason at when a route turns out to be mandatory after all:
- * what a stored off means on a model that cannot stop — the catalogue's
- * default depth, else the standard depth clamped to the model — exactly what
- * the composer would have shown had the catalogue told the truth.
+ * the lowest one, as for any model that cannot stop thinking.
  */
 export function mandatoryReasoningLevel(
   model: string,
   support: ReasoningSupport = getOpenRouterReasoningSupport(model)
 ): ReasoningDepth {
-  const forced = effectiveReasoningLevel("off", {
-    ...support,
-    canDisable: false,
-    depths: support.depths.length ? support.depths : REASONING_DEPTHS,
-  });
-  return forced === "off" ? DEFAULT_REASONING_LEVEL : forced;
+  return (support.depths.length ? support.depths : REASONING_DEPTHS)[0];
 }
 
 /**
@@ -167,11 +159,19 @@ export function mandatoryReasoningLevel(
  * retry itself, propagates unchanged. The composer keeps showing Off for
  * the round — the catalogue gave it no reason to hide the switch — but the
  * round completes instead of surfacing the 400.
+ *
+ * `strict` (the profile probe) sends the level as asked, with no retry.
  */
 export async function retryWhenReasoningMandatory<T>(
-  params: { model: string; level: ReasoningLevel; support: ReasoningSupport },
+  params: {
+    model: string;
+    level: ReasoningLevel;
+    support: ReasoningSupport;
+    strict?: boolean;
+  },
   run: (level: ReasoningLevel) => Promise<T>
 ): Promise<T> {
+  if (params.strict) return run(params.level);
   try {
     return await run(params.level);
   } catch (error) {
