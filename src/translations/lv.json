@@ -161,6 +161,7 @@
   "PermissionsAllowWithoutAsking": "Atļaut bez jautāšanas",
   "DropFilesHere": "Nometiet failus šeit, lai pievienotu",
   "Uploading": "Notiek augšupielāde…",
+  "Stop": "Apturēt",
   "PromptSaved": "Uzvedne saglabāta",
   "PromptSavedToFolder": "Uzvedne saglabāta mapē “{{folder}}”",
   "WebSearchKeySaved": "API atslēga saglabāta.",

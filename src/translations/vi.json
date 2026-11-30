@@ -161,6 +161,7 @@
   "PermissionsAllowWithoutAsking": "Cho phép mà không hỏi",
   "DropFilesHere": "Thả tệp vào đây để đính kèm",
   "Uploading": "Đang tải lên…",
+  "Stop": "Dừng",
   "PromptSaved": "Đã lưu prompt",
   "PromptSavedToFolder": "Đã lưu prompt vào “{{folder}}”",
   "WebSearchKeySaved": "Đã lưu khóa API.",

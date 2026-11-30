@@ -161,6 +161,7 @@
   "PermissionsAllowWithoutAsking": "Toestaan zonder te vragen",
   "DropFilesHere": "Sleep bestanden hierheen om toe te voegen",
   "Uploading": "Uploaden…",
+  "Stop": "Stoppen",
   "PromptSaved": "Prompt opgeslagen",
   "PromptSavedToFolder": "Prompt opgeslagen in “{{folder}}”",
   "WebSearchKeySaved": "API-sleutel opgeslagen.",

@@ -161,6 +161,7 @@
   "PermissionsAllowWithoutAsking": "Թույլատրել առանց հարցնելու",
   "DropFilesHere": "Կցելու համար թափեք ֆայլերն այստեղ",
   "Uploading": "Վերբեռնում…",
+  "Stop": "Կանգնեցնել",
   "PromptSaved": "Հրահանգը պահվեց",
   "PromptSavedToFolder": "Հրահանգը պահվեց «{{folder}}» թղթապանակում",
   "WebSearchKeySaved": "API բանալին պահպանված է։",

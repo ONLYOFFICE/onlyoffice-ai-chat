@@ -161,6 +161,7 @@
   "PermissionsAllowWithoutAsking": "Povoliť bez pýtania",
   "DropFilesHere": "Sem presuňte súbory na priloženie",
   "Uploading": "Nahrávanie…",
+  "Stop": "Zastaviť",
   "PromptSaved": "Výzva bola uložená",
   "PromptSavedToFolder": "Výzva bola uložená do „{{folder}}“",
   "WebSearchKeySaved": "API kľúč bol uložený.",

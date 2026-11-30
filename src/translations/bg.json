@@ -161,6 +161,7 @@
   "PermissionsAllowWithoutAsking": "Разрешавай без питане",
   "DropFilesHere": "Пуснете файлове тук, за да ги прикачите",
   "Uploading": "Качване…",
+  "Stop": "Спиране",
   "PromptSaved": "Подканата е запазена",
   "PromptSavedToFolder": "Подканата е запазена в „{{folder}}“",
   "WebSearchKeySaved": "API ключът е запазен.",

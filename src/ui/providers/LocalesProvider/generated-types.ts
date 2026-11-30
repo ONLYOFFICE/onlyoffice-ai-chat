@@ -138,6 +138,7 @@ export type TranslationKey =
   | "SelectModel"
   | "SelectProvider"
   | "Settings"
+  | "Stop"
   | "Summarization"
   | "TextAnalysis"
   | "Thinking"

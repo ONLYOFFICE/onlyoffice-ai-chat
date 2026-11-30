@@ -161,6 +161,7 @@
   "PermissionsAllowWithoutAsking": "לאפשר ללא שאלה",
   "DropFilesHere": "גרור קבצים לכאן כדי לצרף",
   "Uploading": "מעלה…",
+  "Stop": "עצור",
   "PromptSaved": "הפרומפט נשמר",
   "PromptSavedToFolder": "הפרומפט נשמר בתיקייה „{{folder}}”",
   "WebSearchKeySaved": "מפתח ה-API נשמר.",
