@@ -443,11 +443,14 @@ type SkillListBodyProps = {
   onHover?: (index: number) => void;
   onManage?: () => void;
   keepFocus: (e: ReactMouseEvent) => void;
+  /** Draws no tick on a skill the draft calls; the slash menu sets it. */
+  hideTicks?: boolean;
 };
 
 /**
  * The groups of a skill list - each set's row folds and unfolds its skills
- * and ends in a bin, each skill is ticked while the draft calls it - or the
+ * and ends in a bin, each skill is ticked while the draft calls it (unless
+ * `hideTicks`) - or the
  * line saying there is nothing to list, then "Manage skill sets..." when
  * there is somewhere to manage them.
  */
@@ -460,6 +463,7 @@ const SkillListBody = ({
   onHover,
   onManage,
   keepFocus,
+  hideTicks = false,
 }: SkillListBodyProps) => {
   const { t } = useI18n();
   const { TooltipContent } = useComponents();
@@ -566,7 +570,7 @@ const SkillListBody = ({
                               >
                                 {skillLabel(skill.name)}
                               </span>
-                              {isCalled ? (
+                              {isCalled && !hideTicks ? (
                                 <span
                                   data-testid="composer-skills-menu-item-check"
                                   className="flex shrink-0"
@@ -758,7 +762,7 @@ export const ComposerSourceList = ({
  * group that folds (a set with no skill as an empty one), its skills - with
  * nothing typed. A click on a skill adds its call to the end of the draft,
  * or takes out a call the draft already has, and the menu stays open on the
- * tick, which the slash menu shows too. A set's bin disconnects it as in the
+ * tick, which the slash menu does not draw. A set's bin disconnects it as in the
  * slash menu. "Manage skill sets..." runs `onManage` when given.
  */
 export const ComposerSkillsList = ({ onManage }: { onManage?: () => void }) => {
@@ -811,13 +815,13 @@ type ComposerSkillsMenuProps = {
  * is unfolded and only the sets with a match are left. A click,
  * or Enter / Tab on the row the arrows moved to, picks the skill: the
  * "/query" becomes "/name " and the trailing space closes the list. A skill
- * the draft already calls stays listed, ticked, and picking it again takes
- * its "/name" out of the draft - the list stays open, as the "/query" does.
+ * the draft already calls stays listed, with no tick drawn here, and picking
+ * it again takes its "/name" out of the draft - the list stays open, as the "/query" does.
  * A set's row ends in a bin that disconnects the set, taking the calls of
- * its ticked skills out of the draft (not with `hideContextRoomDisconnect`);
+ * its called skills out of the draft (not with `hideContextRoomDisconnect`);
  * the host hears of it through `onDisconnectContextRoom`.
  * Skills are told apart by id, not by name: of several named alike only the
- * ones picked here or in the "+" menu's list are ticked (see
+ * ones picked here or in the "+" menu's list count as called (see
  * {@link getCalledSkillIds} and {@link SkillPicksProvider}). With a host room picker
  * (`onPickContextRooms`) the row after the skills, "Manage skill sets",
  * opens it and the list stays open under it. The menu lists the skill sets
@@ -959,6 +963,7 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
           // the "/query", and the sets picked there show up in it at once.
           onManage={onPickContextRooms}
           keepFocus={keepFocus}
+          hideTicks
         />
       </div>
     </div>

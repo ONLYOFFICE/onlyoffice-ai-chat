@@ -312,6 +312,9 @@ describe("ComposerSkillsList", () => {
     expect(
       screen.getAllByTestId("composer-skills-menu-item")[0]
     ).toHaveAttribute("aria-checked", "true");
+    expect(
+      screen.getAllByTestId("composer-skills-menu-item-check")
+    ).toHaveLength(1);
     fireEvent.click(screen.getAllByTestId("composer-skills-menu-item")[0]);
     expect(mockSetText).toHaveBeenLastCalledWith("Check this ");
   });
@@ -737,7 +740,7 @@ describe("ComposerSkillsMenu", () => {
     expect(screen.getByTestId("composer-skills-menu")).toBeInTheDocument();
   });
 
-  it("keeps a called skill listed, ticked, and offers the others", () => {
+  it("keeps a called skill listed, without a tick, and offers the others", () => {
     mockText = "/gollum /";
     render(<Menu />);
     const items = screen.getAllByTestId("composer-skills-menu-item");
@@ -745,9 +748,7 @@ describe("ComposerSkillsMenu", () => {
       "false",
       "true",
     ]);
-    expect(
-      screen.getAllByTestId("composer-skills-menu-item-check")
-    ).toHaveLength(1);
+    expect(screen.queryByTestId("composer-skills-menu-item-check")).toBeNull();
     fireEvent.click(items[0]);
     expect(mockPick).toHaveBeenCalledWith("/gollum /sales-report ");
   });
