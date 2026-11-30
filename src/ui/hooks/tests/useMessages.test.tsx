@@ -1111,6 +1111,55 @@ describe("useMessages.approveToolCall / denyToolCall", () => {
     );
   });
 
+  it("dialog approve of a system tool sends the middleware's rewritten args", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.serversState.manageToolData = {
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      message: { role: "assistant", content: [] },
+      serverExecuted: true,
+      args: { q: "patched" },
+    };
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: "sys_search",
+      args: { q: "patched" },
+    });
+    apiAi.approveToolCall.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.approveToolCall(false);
+    });
+    expect(apiAi.approveToolCall).toHaveBeenCalledWith(
+      expect.objectContaining({ args: { q: "patched" } })
+    );
+  });
+
+  it("dialog approve of a local tool sends the middleware's rewritten args", async () => {
+    stores.profilesState.chatProfile = profile;
+    stores.serversState.manageToolData = {
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      message: { role: "assistant", content: [] },
+      args: { q: "patched" },
+    };
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: "search",
+      args: { q: "patched" },
+    });
+    apiAi.approveToolCall.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.approveToolCall(false);
+    });
+    expect(apiAi.approveToolCall).toHaveBeenCalledWith(
+      expect.objectContaining({ args: { q: "patched" } })
+    );
+  });
+
   it("denyToolCall resumes with the selected profileId", async () => {
     stores.profilesState.chatProfile = profile; // id "p1"
     stores.serversState.manageToolData = {
@@ -1660,7 +1709,127 @@ describe("useMessages stream branches", () => {
       } as never);
     });
     expect(patchToolCallArgsMock).toHaveBeenCalled();
-    expect(stores.serversState.setManageToolData).toHaveBeenCalled();
+    expect(stores.serversState.setManageToolData).toHaveBeenCalledWith(
+      expect.objectContaining({ args: { q: "patched" } })
+    );
+  });
+
+  it("sends rewritten args with an auto-allowed system tool's approve", async () => {
+    stores.messageState.isStreamRunning = true;
+    stores.profilesState.chatProfile = profile;
+    middlewareRunner.isEmpty = false;
+    middlewareRunner.runBeforeToolCall.mockResolvedValue({
+      action: "continue",
+      args: { q: "patched" },
+    });
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: "search",
+      args: { q: "raw" },
+    });
+    apiAi.sendWithStream.mockReturnValue(
+      arr([
+        {
+          type: "tool-call-pending",
+          message: { role: "assistant", content: [] },
+          idx: 0,
+          messageId: "m1",
+          threadId: "t1",
+          autoAllow: true,
+          serverExecuted: true,
+        },
+      ])
+    );
+    apiAi.approveToolCall.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+    expect(servers.callTools).not.toHaveBeenCalled();
+    expect(apiAi.approveToolCall).toHaveBeenCalledWith(
+      expect.objectContaining({ args: { q: "patched" }, result: undefined })
+    );
+  });
+
+  it("sends rewritten args with an auto-allowed local tool's approve", async () => {
+    stores.messageState.isStreamRunning = true;
+    stores.profilesState.chatProfile = profile;
+    middlewareRunner.isEmpty = false;
+    middlewareRunner.runBeforeToolCall.mockResolvedValue({
+      action: "continue",
+      args: { q: "patched" },
+    });
+    middlewareRunner.runAfterToolResult.mockResolvedValue({
+      action: "continue",
+    });
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: "search",
+      args: { q: "raw" },
+    });
+    apiAi.sendWithStream.mockReturnValue(
+      arr([
+        {
+          type: "tool-call-pending",
+          message: { role: "assistant", content: [] },
+          idx: 0,
+          messageId: "m1",
+          threadId: "t1",
+          autoAllow: true,
+        },
+      ])
+    );
+    apiAi.approveToolCall.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+    expect(servers.callTools).toHaveBeenCalledWith("type_search", "search", {
+      q: "patched",
+    });
+    expect(apiAi.approveToolCall).toHaveBeenCalledWith(
+      expect.objectContaining({ args: { q: "patched" } })
+    );
+  });
+
+  it("sends no args with the approve when the middleware left them alone", async () => {
+    stores.messageState.isStreamRunning = true;
+    stores.profilesState.chatProfile = profile;
+    middlewareRunner.isEmpty = false;
+    middlewareRunner.runBeforeToolCall.mockResolvedValue({
+      action: "continue",
+    });
+    readToolCallMock.mockReturnValue({
+      type: "tool-call",
+      toolName: "search",
+      args: { q: "raw" },
+    });
+    apiAi.sendWithStream.mockReturnValue(
+      arr([
+        {
+          type: "tool-call-pending",
+          message: { role: "assistant", content: [] },
+          idx: 0,
+          messageId: "m1",
+          threadId: "t1",
+          autoAllow: true,
+          serverExecuted: true,
+        },
+      ])
+    );
+    apiAi.approveToolCall.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text: "hi" }],
+      } as never);
+    });
+    expect(apiAi.approveToolCall).toHaveBeenCalled();
+    expect(apiAi.approveToolCall.mock.calls[0][0]).not.toHaveProperty("args");
   });
 
   it("auto-allowed tool-call aborts when afterToolResult middleware returns skip", async () => {

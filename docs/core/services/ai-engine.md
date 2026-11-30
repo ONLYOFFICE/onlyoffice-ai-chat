@@ -456,6 +456,8 @@ type ApproveToolCallInput = ToolCallData & {
   result: unknown;
   /** Persist `toolName` to `storage.toolPrefs.allowAlways`. */
   allowAlways?: boolean;
+  /** Args rewritten by `beforeToolCall` middleware; omit when unchanged. */
+  args?: ReadonlyJSONObject;
 };
 // `ToolCallData` carries the original `actionArgs` and `entityId` —
 // when `allowAlways: true` is combined with a non-empty `entityId`,
@@ -466,6 +468,12 @@ type ApproveToolCallInput = ToolCallData & {
 Persists `result` onto the assistant message that issued the call
 and resumes the chat. Wrapped in `runChatStream` so any further
 adapter tool calls in the resumed round still auto-execute.
+
+The call is read from storage, not from the request. When the
+consumer's `beforeToolCall` middleware rewrote the arguments, send
+them as `args`: the engine puts them on the stored call first, so a
+server-executed (system) tool runs with them and the history shows
+what actually ran.
 
 When `allowAlways: true`, the engine appends the prefixed tool
 name to `storage.toolPrefs.allowAlways`; subsequent rounds surface

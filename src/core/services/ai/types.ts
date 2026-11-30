@@ -1,4 +1,5 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
+import type { ReadonlyJSONObject } from "assistant-stream/utils";
 import type { ActionType } from "../../../shared/action-type";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import type { SourceResolver } from "../../../shared/source-meta";
@@ -501,6 +502,16 @@ export type ApproveToolCallInput = ToolCallData & {
 
   /** Persist auto-approve for this tool's name. */
   allowAlways?: boolean;
+
+  /**
+   * Arguments the call runs with, when the consumer's `beforeToolCall`
+   * middleware rewrote the ones the model sent. The engine puts them on
+   * the stored message before resuming, so a server-executed (system)
+   * tool runs with them and the history shows what actually ran. Leave it
+   * out when the arguments are unchanged: sending them back would inflate
+   * the request (DocSpace bug 84608).
+   */
+  args?: ReadonlyJSONObject;
 };
 
 /**

@@ -1,4 +1,5 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
+import type { ReadonlyJSONObject } from "assistant-stream/utils";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type { AppContext } from "../../app-context";
 import type { CallbacksManager } from "../providers/EventsProvider";
@@ -103,6 +104,12 @@ export interface ServersStoreState {
      * executes it server-side.
      */
     serverExecuted?: boolean;
+    /**
+     * Arguments the `beforeToolCall` middleware rewrote, already patched
+     * onto `message`. Sent back with the approve so the engine runs and
+     * stores the call with them; unset when the arguments are unchanged.
+     */
+    args?: ReadonlyJSONObject;
   };
   /**
    * The `ask_user_question` call a round paused on in this session,

@@ -403,6 +403,100 @@ describe("AIEngine.approveToolCall", () => {
     expect(events.map((e) => e.type)).toContain("message-end");
   });
 
+  it("runs a system tool with the args the consumer's middleware rewrote", async () => {
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([
+        {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [{ type: "text", text: "done" }],
+          },
+        },
+      ])
+    );
+    const sysToolCallMessage: ThreadMessageLike = {
+      role: "assistant",
+      content: [
+        {
+          type: "tool-call",
+          toolCallId: "c1",
+          toolName: "sys_search",
+          args: { q: "raw" },
+        },
+      ],
+    } as ThreadMessageLike;
+    const callTool = vi.fn().mockResolvedValue(JSON.stringify({ ok: true }));
+    const toolsAdapter = {
+      getTools: vi.fn().mockResolvedValue({
+        sysSrv: [{ name: "sys_search", description: "", inputSchema: {} }],
+      }),
+      callTool,
+    };
+    const store = makeStorage();
+    await store.storage.messages.create("t1", sysToolCallMessage);
+    const engine = new AIEngine({
+      storage: store.storage,
+      toolsAdapter,
+      systemServerTypes: ["sysSrv"],
+    });
+
+    for await (const _ of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      result: undefined,
+      args: { q: "patched" },
+    })) {
+      void _;
+    }
+
+    expect(callTool).toHaveBeenCalledWith(
+      "sys_search",
+      { q: "patched" },
+      undefined
+    );
+    // The stored call shows the args it ran with.
+    const part = (
+      store.messages[0].content as unknown as { args?: unknown }[]
+    )[0];
+    expect(part.args).toEqual({ q: "patched" });
+  });
+
+  it("stores a local tool's rewritten args alongside the client result", async () => {
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([
+        {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [{ type: "text", text: "done" }],
+          },
+        },
+      ])
+    );
+    const store = makeStorage();
+    await store.storage.messages.create("t1", toolCallMessage);
+    const engine = new AIEngine({ storage: store.storage });
+    for await (const _ of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      result: "client-result",
+      args: { q: "patched" },
+    })) {
+      void _;
+    }
+    const part = (
+      store.messages[0].content as unknown as {
+        args?: unknown;
+        result?: unknown;
+      }[]
+    )[0];
+    expect(part.args).toEqual({ q: "patched" });
+    expect(part.result).toBe("client-result");
+  });
+
   it("uses the client result for non-system tools (no server-side exec)", async () => {
     sendMessageMock.mockReturnValueOnce(
       arrayToStream([

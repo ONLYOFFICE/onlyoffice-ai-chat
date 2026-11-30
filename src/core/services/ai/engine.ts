@@ -38,7 +38,12 @@ import {
 } from "./stream";
 import { allowAlwaysToken, isAllowAlwaysListed } from "../tools/allow-always";
 import { compactThread, resolveCompactionOptions } from "./compaction";
-import { loadPendingToolCall, readToolCall, resumeChat } from "./tool-call";
+import {
+  loadPendingToolCall,
+  patchToolCallArgs,
+  readToolCall,
+  resumeChat,
+} from "./tool-call";
 import {
   type ReplyVersionsCustom,
   collectReplyVersionRefIds,
@@ -1048,9 +1053,15 @@ export class AIEngine {
     // Decide on the persisted message, before any side effect (the host
     // hook, the always-allow pin): a replayed or stale approve must change
     // nothing (DocSpace bugs 84283, 84287, 84291).
+    const stored = await this.loadPendingToolCall(input);
+    // Arguments rewritten by the consumer's `beforeToolCall` middleware go
+    // onto the stored call: a system tool below runs with them, and the
+    // persisted history shows what actually ran.
     const pending: ApproveToolCallInput & PendingToolCallData = {
       ...input,
-      message: await this.loadPendingToolCall(input),
+      message: input.args
+        ? patchToolCallArgs(stored, input.idx, input.args)
+        : stored,
     };
     const contextScope = input.contextEntityId ?? input.entityId;
     // Resolved once here and handed to whichever branch resumes the chat, so

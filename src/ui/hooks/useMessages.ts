@@ -1073,6 +1073,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         const isServerExecuted = Boolean(event.serverExecuted);
 
         let toolArgs = (toolCall.args ?? {}) as Record<string, unknown>;
+        // Set only when the middleware rewrote the arguments; sent back with
+        // the approve so the engine runs and stores the call with them.
+        let rewrittenArgs: ReadonlyJSONObject | undefined;
 
         if (!middlewareRunner.isEmpty) {
           const mw = await middlewareRunner.runBeforeToolCall({
@@ -1104,21 +1107,25 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           }
           if (mw.action === "continue" && mw.args) {
             toolArgs = mw.args;
+            rewrittenArgs = mw.args as ReadonlyJSONObject;
           }
         }
 
-        const dialogMessage =
-          toolArgs !== toolCall.args
-            ? patchToolCallArgs(
-                event.message,
-                event.idx,
-                toolArgs as ReadonlyJSONObject
-              )
-            : event.message;
+        const dialogMessage = rewrittenArgs
+          ? patchToolCallArgs(event.message, event.idx, rewrittenArgs)
+          : event.message;
 
         if (event.autoAllow) {
-          if (isServerExecuted) await approveServerExecuted(event);
-          else await dispatchAndApprove(event, toolCall.toolName, toolArgs);
+          if (isServerExecuted) {
+            await approveServerExecuted(event, rewrittenArgs);
+          } else {
+            await dispatchAndApprove(
+              event,
+              toolCall.toolName,
+              toolArgs,
+              rewrittenArgs
+            );
+          }
           return;
         }
 
@@ -1133,6 +1140,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           idx: event.idx,
           messageId: event.messageId,
           ...(isServerExecuted ? { serverExecuted: true } : {}),
+          ...(rewrittenArgs ? { args: rewrittenArgs } : {}),
         });
       }
 
@@ -1188,8 +1196,11 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
       // Approve a server-executed (system) tool: no local dispatch — just
       // resume; the engine runs the tool in-process and streams the result.
+      // `rewrittenArgs` are the middleware's arguments for the call — the
+      // engine reads the call from storage, so they must travel with it.
       async function approveServerExecuted(
-        event: Extract<ChatEvent, { type: "tool-call-pending" }>
+        event: Extract<ChatEvent, { type: "tool-call-pending" }>,
+        rewrittenArgs?: ReadonlyJSONObject
       ) {
         setIsToolPending(false);
         const tools = await currentTools();
@@ -1202,6 +1213,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           messageId: event.messageId,
           idx: event.idx,
           result: undefined,
+          ...(rewrittenArgs ? { args: rewrittenArgs } : {}),
           ...resumeCommon(tools),
         });
         await processStream(next, event.threadId, {
@@ -1213,15 +1225,21 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       async function dispatchAndApprove(
         event: Extract<ChatEvent, { type: "tool-call-pending" }>,
         toolName: string,
-        toolArgs: Record<string, unknown>
+        toolArgs: Record<string, unknown>,
+        rewrittenArgs?: ReadonlyJSONObject
       ) {
         const serverType = servers.getServerType(toolName);
         const bareName = servers.toBareName(serverType, toolName);
+        // The call as it runs: with the middleware's arguments, so the card
+        // and the stored result show what actually ran.
+        const message = rewrittenArgs
+          ? patchToolCallArgs(event.message, event.idx, rewrittenArgs)
+          : event.message;
         let result: unknown = await callToolWithProgress(
           serverType,
           bareName,
           toolArgs,
-          event.message,
+          message,
           event.idx,
           isOrphaned
         );
@@ -1255,7 +1273,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // mirrors this write to storage inside `resumeChat`. Skipped when
         // the active thread changed while the tool ran — the list no
         // longer ends with this round's message.
-        const patched = patchToolCallResult(event.message, event.idx, result);
+        const patched = patchToolCallResult(message, event.idx, result);
         if (!isOrphaned()) updateLastMessage(patched);
 
         // Tool finished — give the UI a 300ms grace window before we
@@ -1287,7 +1305,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             await api.threads.updateMessage(
               event.messageId,
               patchToolCallResult(
-                event.message,
+                message,
                 event.idx,
                 normalizeToolResult(result)
               )
@@ -1303,6 +1321,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           messageId: event.messageId,
           idx: event.idx,
           result,
+          ...(rewrittenArgs ? { args: rewrittenArgs } : {}),
           ...resumeCommon(tools),
         });
         await processStream(next, event.threadId, {
@@ -1579,6 +1598,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           idx: data.idx,
           result: undefined,
           allowAlways,
+          ...(data.args ? { args: data.args } : {}),
           ...resumeCommon(tools, armRoundSignal()),
         });
         await processStream(stream, data.threadId, {
@@ -1675,6 +1695,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         idx: data.idx,
         result,
         allowAlways,
+        ...(data.args ? { args: data.args } : {}),
         ...resumeCommon(tools, armRoundSignal()),
       });
       await processStream(stream, data.threadId, {
