@@ -53,6 +53,11 @@ export class RouteError extends Error {
  * name, a missing folder) with 4xx and that body; the stores read
  * `success`, so the refusal is handed back as a value instead of surfacing
  * as a thrown `RouteError` the dialogs never catch.
+ *
+ * Only the engines' own shape counts — `error` as an object or `errors` as
+ * a list. A host whose error middleware wraps every failure in
+ * `{ success: false, error: "Not Found" }` still gets a `RouteError`, which
+ * is what the `isRouteUnavailable` fallbacks wait for.
  */
 async function readRefusal(res: Response): Promise<unknown> {
   let text: string;
@@ -68,7 +73,10 @@ async function readRefusal(res: Response): Promise<unknown> {
       typeof parsed === "object" &&
       (parsed as { success?: unknown }).success === false
     ) {
-      return parsed;
+      const { error, errors } = parsed as { error?: unknown; errors?: unknown };
+      const isEngineShape =
+        (error !== null && typeof error === "object") || Array.isArray(errors);
+      if (isEngineShape) return parsed;
     }
   } catch {
     // Not JSON — a plain error page or an empty body.
@@ -273,7 +281,11 @@ export function callRoute<
   const runFetch = () =>
     fetch(url, init).then(async (res) => {
       if (!res.ok) {
-        const refusal = await readRefusal(res);
+        // A read has no refused outcome: its callers expect the list or
+        // record itself, so an error body must never be handed to them as
+        // the value.
+        const refusal =
+          route.method === "GET" ? undefined : await readRefusal(res);
         if (refusal !== undefined) return refusal;
         throw new RouteError(res.status, res.statusText);
       }
