@@ -351,9 +351,8 @@ describe("ComposerSkillsList", () => {
     expect(
       screen.getAllByTestId("composer-skills-menu-item")[0]
     ).toHaveAttribute("aria-checked", "true");
-    expect(
-      screen.getAllByTestId("composer-skills-menu-item-check")
-    ).toHaveLength(1);
+    // Marked as called, with no tick drawn.
+    expect(screen.queryByTestId("composer-skills-menu-item-check")).toBeNull();
     fireEvent.click(screen.getAllByTestId("composer-skills-menu-item")[0]);
     expect(mockSetText).toHaveBeenLastCalledWith("Check this ");
   });
