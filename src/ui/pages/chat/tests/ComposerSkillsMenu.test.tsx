@@ -357,6 +357,15 @@ describe("ComposerSkillsList", () => {
     expect(mockSetText).toHaveBeenLastCalledWith("Check this ");
   });
 
+  it("tells the menu to close once a skill is picked", () => {
+    const onPicked = vi.fn();
+    render(<ComposerSkillsList onPicked={onPicked} />);
+    expect(onPicked).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByTestId("composer-skills-menu-item")[0]);
+    expect(mockSetText).toHaveBeenLastCalledWith("/sales-report ");
+    expect(onPicked).toHaveBeenCalledTimes(1);
+  });
+
   it("disconnects a set from its bin, unless the host keeps it", () => {
     const { rerender } = render(<ComposerSkillsList />);
     fireEvent.click(screen.getByTestId("composer-skills-menu-set-remove"));

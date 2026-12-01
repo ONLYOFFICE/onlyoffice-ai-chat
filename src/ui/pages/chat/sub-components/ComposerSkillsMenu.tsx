@@ -791,8 +791,9 @@ export const ComposerSourceList = ({
  * the slash menu's list - the caption, the hint, every connected set as a
  * group that folds (a set with no skill as an empty one), its skills - with
  * nothing typed. A click on a skill adds its call to the end of the draft,
- * or takes out a call the draft already has, and the menu stays open on the
- * tick, which the slash menu does not draw. A set's bin disconnects it as in the
+ * or takes out a call the draft already has, and then runs `onPicked` - the
+ * "+" menu closes on it, as the slash menu closes on a pick. A set's bin
+ * disconnects it as in the
  * slash menu. "Manage skill sets..." runs `onManage` when given. A host with
  * no picker of its own passes the sets it could connect (`offered`): they
  * come after the connected ones, and a click connects one, its skills then
@@ -801,9 +802,12 @@ export const ComposerSourceList = ({
 export const ComposerSkillsList = ({
   onManage,
   offered,
+  onPicked,
 }: {
   onManage?: () => void;
   offered?: OfferedSkillSet[];
+  /** Runs once a click on a skill has changed the draft. */
+  onPicked?: () => void;
 }) => {
   const aui = useAui();
   const text = useAuiState((s) => s.composer.text);
@@ -816,6 +820,13 @@ export const ComposerSkillsList = ({
     addCall: appendSkillCall,
     onDraft: (draft) => aui.composer.setText(draft),
   });
+  const pickAndClose = {
+    ...list,
+    pick: (skill: ConnectedRoomSkill) => {
+      list.pick(skill);
+      onPicked?.();
+    },
+  };
   return (
     <div
       data-testid="composer-skills-list"
@@ -823,7 +834,7 @@ export const ComposerSkillsList = ({
     >
       <SkillListHeader />
       <SkillListBody
-        list={list}
+        list={pickAndClose}
         query=""
         listboxId={listboxId}
         onManage={onManage}
