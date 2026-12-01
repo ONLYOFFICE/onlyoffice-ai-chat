@@ -283,7 +283,7 @@ const ComposerBody = () => {
           <ComposerPrimitive.Input
             ref={inputRef}
             placeholder={composerPlaceholder ?? t("AskAnything")}
-            className="composer-input max-h-[var(--chat-input-max-height,50vh)] min-h-[var(--chat-input-min-height,20px)] w-full resize-none outline-none select-text px-[4px]"
+            className="composer-input max-h-[var(--chat-input-max-height,min(10lh,40vh))] min-h-[var(--chat-input-min-height,20px)] w-full resize-none outline-none select-text px-[4px]"
             rows={1}
             autoFocus={!HAS_COARSE_POINTER}
             aria-label={t("MessageInput")}
