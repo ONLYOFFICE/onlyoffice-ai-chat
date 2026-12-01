@@ -78,6 +78,12 @@ domain.
 | `onExtendedThinkingUpdated` | `ExtendedThinkingUpdatedEvent` | — (carries `enabled` and the `level` now in effect; also fired when a chat model switch moves the level to the new model's default depth) |
 | `onSystemPromptAppendixUpdated` | `SystemPromptAppendixUpdatedEvent` | — (carries `appendix`) |
 
+### Attachments (1)
+
+| Callback | Event | Trigger |
+| --- | --- | --- |
+| `onDraftAttachmentRemoved` | `DraftAttachmentRemovedEvent` | The user drops an attachment from the draft before sending it: closes its chip, or dismisses its loading chip and the attachment made for it is dropped as it lands. Carries `id`, `kind` and `entryId` — the host file the attachment was made from, when its record names one — so a host that brought the file into its storage for the draft (an upload from the device) can remove it |
+
 ### Errors (1)
 
 | Callback | Event | Trigger |
