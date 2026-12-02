@@ -241,6 +241,12 @@ type ToolsRefreshState = {
    * refusing the listing is broken, not un-initialized.
    */
   reinitialized?: boolean;
+  /**
+   * A refused `tools/list` sent the process back through `initialize` and
+   * the listing that follows the handshake has not gone out yet: the
+   * refresh is not over, so `waitForToolsRefresh` callers stay parked.
+   */
+  reinitPending?: boolean;
 };
 
 class CustomServers {
@@ -607,6 +613,7 @@ class CustomServers {
         type,
         error: msg.error,
       });
+      this.endReinit(type);
     } else if (jsonId === `init-${type}` && !this.supportsRevisionOf(msg)) {
       // MCP asks a client to drop a server whose revision it does not
       // support; the server stays not ready.
@@ -615,6 +622,7 @@ class CustomServers {
         protocolVersion: (msg.result as { protocolVersion?: unknown })
           ?.protocolVersion,
       });
+      this.endReinit(type);
     } else if (jsonId === `init-${type}`) {
       // A lenient server answers every `initialize` the retry loop sent
       // before the first answer came back; only the first one completes
@@ -699,6 +707,7 @@ class CustomServers {
     });
     if (state.reinitialized) return;
     state.reinitialized = true;
+    state.reinitPending = true;
     logger.warn("[mcp] tools/list rejected — re-running initialize", {
       type,
       error: msg.error,
@@ -853,10 +862,24 @@ class CustomServers {
     }, LIST_CHANGED_DEBOUNCE_MS);
   };
 
-  /** No `list_changed` refresh is pending, on the wire, or queued. */
+  /** No `list_changed` refresh is pending, on the wire, queued, or re-initializing. */
   private isToolsRefreshIdle = (type: string): boolean => {
     const state = this.toolsRefresh[type];
-    return !state || (!state.timer && !state.inFlight && !state.queued);
+    return (
+      !state ||
+      (!state.timer && !state.inFlight && !state.queued && !state.reinitPending)
+    );
+  };
+
+  /**
+   * The re-initialize a refused listing started ended without a new
+   * listing (refused, unsupported, given up): release the parked callers.
+   */
+  private endReinit = (type: string) => {
+    const state = this.toolsRefresh[type];
+    if (!state?.reinitPending) return;
+    state.reinitPending = false;
+    this.releaseRefreshWaiters(type);
   };
 
   /** Resolve every `waitForToolsRefresh` caller once the refresh is over. */
@@ -1361,6 +1384,7 @@ class CustomServers {
 
     if (!process) {
       logger.warn("[mcp] initCustomServer skipped — no process", { type });
+      this.endReinit(type);
       return;
     }
 
@@ -1397,7 +1421,10 @@ class CustomServers {
       }
     };
 
-    if (!sendInitialize()) return;
+    if (!sendInitialize()) {
+      this.endReinit(type);
+      return;
+    }
 
     const interval = setInterval(() => {
       if (this.initedCustomServers[type]) {
@@ -1425,10 +1452,14 @@ class CustomServers {
           exhausted: attempts >= maxAttempts,
         });
         clearInterval(interval);
+        this.endReinit(type);
         return;
       }
 
-      if (!sendInitialize()) clearInterval(interval);
+      if (!sendInitialize()) {
+        clearInterval(interval);
+        this.endReinit(type);
+      }
     }, INIT_RETRY_MS);
   };
 
@@ -1487,6 +1518,8 @@ class CustomServers {
         queued: false,
       });
       state.inFlight = true;
+      // The listing after a re-initialize is out: `inFlight` covers it now.
+      state.reinitPending = false;
       process.stdin(requestMessage);
     } catch (error) {
       const state = this.toolsRefresh[type];
