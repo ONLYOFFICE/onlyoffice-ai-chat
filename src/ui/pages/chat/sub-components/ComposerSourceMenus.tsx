@@ -462,8 +462,9 @@ const useSourceMenus = (closeMenu: () => void) => {
   const skillsIcon = "source-skills";
   let skills: DropDownItemProps | null;
   if (composerSkillList) {
-    // The slash menu's list, as a level of its own; "Manage skill sets..."
-    // closes the menu before it opens the host's picker or form. A host that
+    // The slash menu's list, as a level of its own; a pick closes the menu,
+    // and "Manage skill sets..." closes it before it opens the host's picker
+    // or form. A host that
     // asks for it gets the engine's sets that are not connected yet.
     const onManage = onManageSkillSets ?? onPickContextRooms;
     const offered: OfferedSkillSet[] = !offersSkillSets
@@ -494,6 +495,7 @@ const useSourceMenus = (closeMenu: () => void) => {
                       : undefined
                   }
                   offered={offered}
+                  onPicked={closeMenu}
                 />
               ),
               subMenuMaxWidth: SKILL_LIST_MAX_WIDTH,

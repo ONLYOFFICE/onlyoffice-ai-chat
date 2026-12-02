@@ -9,6 +9,7 @@ export type {
   ChatCallbacks,
   ChatErrorEvent,
   CurrentChatProfileUpdatedEvent,
+  DraftAttachmentRemovedEvent,
   ExtendedThinkingUpdatedEvent,
   MessageSentEvent,
   ModelAssignmentTask,

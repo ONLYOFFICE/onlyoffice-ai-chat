@@ -443,8 +443,6 @@ type SkillListBodyProps = {
   onHover?: (index: number) => void;
   onManage?: () => void;
   keepFocus: (e: ReactMouseEvent) => void;
-  /** Draws no tick on a skill the draft calls; the slash menu sets it. */
-  hideTicks?: boolean;
   /**
    * Skill sets the chat could connect, listed after the connected ones: a
    * click connects the set and its skills come under it. For a host with no
@@ -464,9 +462,8 @@ export type OfferedSkillSet = {
 
 /**
  * The groups of a skill list - each set's row folds and unfolds its skills
- * and ends in a bin, each skill is ticked while the draft calls it (unless
- * `hideTicks`) - or the
- * line saying there is nothing to list, then the sets that could be
+ * and ends in a bin; a skill the draft calls is marked `aria-checked`, with
+ * no tick drawn - or the line saying there is nothing to list, then the sets that could be
  * connected (`offered`), then "Manage skill sets..." when there is somewhere
  * to manage them.
  */
@@ -479,7 +476,6 @@ const SkillListBody = ({
   onHover,
   onManage,
   keepFocus,
-  hideTicks = false,
   offered = [],
   onConnect,
 }: SkillListBodyProps) => {
@@ -593,19 +589,6 @@ const SkillListBody = ({
                               >
                                 {skillLabel(skill.name)}
                               </span>
-                              {isCalled && !hideTicks ? (
-                                <span
-                                  data-testid="composer-skills-menu-item-check"
-                                  className="flex shrink-0"
-                                >
-                                  <Icon
-                                    name="checked"
-                                    size={16}
-                                    isStroke
-                                    color="var(--chat-skill-ref-color,var(--text-link))"
-                                  />
-                                </span>
-                              ) : null}
                             </div>
                           </TooltipTrigger>
                           {skill.description ? (
@@ -808,8 +791,9 @@ export const ComposerSourceList = ({
  * the slash menu's list - the caption, the hint, every connected set as a
  * group that folds (a set with no skill as an empty one), its skills - with
  * nothing typed. A click on a skill adds its call to the end of the draft,
- * or takes out a call the draft already has, and the menu stays open on the
- * tick, which the slash menu does not draw. A set's bin disconnects it as in the
+ * or takes out a call the draft already has, and then runs `onPicked` - the
+ * "+" menu closes on it, as the slash menu closes on a pick. A set's bin
+ * disconnects it as in the
  * slash menu. "Manage skill sets..." runs `onManage` when given. A host with
  * no picker of its own passes the sets it could connect (`offered`): they
  * come after the connected ones, and a click connects one, its skills then
@@ -818,9 +802,12 @@ export const ComposerSourceList = ({
 export const ComposerSkillsList = ({
   onManage,
   offered,
+  onPicked,
 }: {
   onManage?: () => void;
   offered?: OfferedSkillSet[];
+  /** Runs once a click on a skill has changed the draft. */
+  onPicked?: () => void;
 }) => {
   const aui = useAui();
   const text = useAuiState((s) => s.composer.text);
@@ -833,6 +820,13 @@ export const ComposerSkillsList = ({
     addCall: appendSkillCall,
     onDraft: (draft) => aui.composer.setText(draft),
   });
+  const pickAndClose = {
+    ...list,
+    pick: (skill: ConnectedRoomSkill) => {
+      list.pick(skill);
+      onPicked?.();
+    },
+  };
   return (
     <div
       data-testid="composer-skills-list"
@@ -840,7 +834,7 @@ export const ComposerSkillsList = ({
     >
       <SkillListHeader />
       <SkillListBody
-        list={list}
+        list={pickAndClose}
         query=""
         listboxId={listboxId}
         onManage={onManage}
@@ -1023,7 +1017,6 @@ const ComposerSkillsMenu = ({ onPick, inputRef }: ComposerSkillsMenuProps) => {
           // the "/query", and the sets picked there show up in it at once.
           onManage={onPickContextRooms}
           keepFocus={keepFocus}
-          hideTicks
         />
       </div>
     </div>

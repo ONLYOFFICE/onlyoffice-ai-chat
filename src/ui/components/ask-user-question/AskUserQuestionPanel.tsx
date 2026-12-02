@@ -444,7 +444,7 @@ const QuestionSteps = ({ questions, answerQuestion }: QuestionStepsProps) => {
                   goNext();
                 }
               }}
-              className="box-border h-[var(--ask-user-question-input-height)] w-full min-w-0 rounded-[4px] border border-[var(--border-divider)] bg-transparent px-[12px] text-[var(--ask-user-question-color)] outline-none select-text placeholder:text-[var(--text-tertiary)] focus:border-[var(--input-active-border-color)]"
+              className="box-border h-[var(--ask-user-question-input-height)] w-full min-w-0 rounded-[4px] border border-[var(--border-divider)] bg-transparent px-[12px] text-[length:var(--ask-user-question-input-font-size)] text-[var(--ask-user-question-color)] outline-none select-text placeholder:text-[var(--text-tertiary)] focus:border-[var(--input-active-border-color)]"
             />
           ) : null}
         </QuestionRow>

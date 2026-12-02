@@ -25,7 +25,7 @@ const RadioButton = ({
       />
       <div
         className={`
-          w-[20px] h-[20px] rounded-full border-[1px] flex items-center justify-center transition-all
+          w-[20px] h-[20px] rounded-full border-[1px] flex items-center justify-center transition-all bg-[var(--radio-button-bg-color)]
           ${
             checked
               ? "border-[var(--radio-button-active-color)]"
