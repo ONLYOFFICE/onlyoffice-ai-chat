@@ -794,6 +794,30 @@ describe("createCloudsStore - several context folders", () => {
     expect(store.getState().selectedFolderContexts).toBe(before);
   });
 
+  it("keeps a stored path and kind when the folder is picked again without them", () => {
+    const store = makeStore();
+    store.getState().addFolderContext("docspace", { ...reports, kind: "folder" });
+    const before = store.getState().selectedFolderContexts;
+
+    store.getState().addFolderContext("docspace", { id: "2", name: "Reports" });
+    expect(store.getState().selectedFolderContexts).toBe(before);
+
+    store.getState().selectFolderContexts("docspace", [{ id: "2", name: "Reports" }]);
+    expect(store.getState().selectedFolderContexts).toBe(before);
+
+    store.getState().selectFolderContext("docspace", { id: "2", name: "Reports" });
+    expect(store.getState().selectedFolderContexts).toBe(before);
+
+    // A new name is still taken over, the known path with it.
+    store.getState().addFolderContext("docspace", { id: "2", name: "Reports 2026" });
+    expect(store.getState().selectedFolderContexts[0].room).toEqual({
+      id: "2",
+      name: "Reports 2026",
+      path: "Sales/Reports",
+      kind: "folder",
+    });
+  });
+
   it("makes a folder the only one for a host that picks a single folder", () => {
     const store = makeStore();
     store.getState().selectFolderContexts("docspace", [docs, reports]);
