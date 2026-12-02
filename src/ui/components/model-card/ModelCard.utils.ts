@@ -6,9 +6,12 @@ const startOfDay = (ts: number): number => {
   return d.getTime();
 };
 
+// Whole months: Jan 30 to Mar 1 is one month, not the two that the month
+// numbers alone would give, as Mar 1 has not reached the 30th yet.
 const monthsBetween = (from: Date, to: Date): number =>
   (to.getFullYear() - from.getFullYear()) * 12 +
-  (to.getMonth() - from.getMonth());
+  (to.getMonth() - from.getMonth()) -
+  (to.getDate() < from.getDate() ? 1 : 0);
 
 /**
  * How long ago a model was added, as a model card shows it: "Today",
@@ -18,7 +21,9 @@ const monthsBetween = (from: Date, to: Date): number =>
  * keys; the first letter is raised, as the label starts a line.
  *
  * Days are counted between calendar days, not 24-hour spans: a model
- * added late last night is "Yesterday" this morning.
+ * added late last night is "Yesterday" this morning. Weeks, months and
+ * years are whole ones gone by, rounded down: 29 days is "4 weeks ago",
+ * Jan 30 to Mar 1 is "Last month", 23 months is "Last year".
  *
  * @param createdAt - When the model was added (ms since epoch).
  * @param now - The current time (ms since epoch).
