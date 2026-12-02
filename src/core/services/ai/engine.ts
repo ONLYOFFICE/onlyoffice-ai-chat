@@ -309,11 +309,23 @@ export class AIEngine {
    * {@link callerTools} for the paths that pass `actionArgs` through as
    * given (`send`, `sendCustom`): `{ tools }` when the caller sent tools,
    * nothing otherwise, so an absent list stays absent.
+   *
+   * A `deferLoading` mark is dropped here: these one-shot paths have no
+   * tool round in which `search_tools` could answer, so a tool a caller
+   * marked would reach the provider deferred with nothing to find it.
    */
   private callerToolsArg(
     tools: TMCPItem[] | undefined
   ): { tools?: TMCPItem[] } {
-    return tools ? { tools: this.callerTools(tools) } : {};
+    if (!tools) return {};
+    return {
+      tools: this.callerTools(tools).map((tool) => {
+        if (tool.deferLoading === undefined) return tool;
+        const { deferLoading, ...rest } = tool;
+        void deferLoading;
+        return rest;
+      }),
+    };
   }
 
   /**
