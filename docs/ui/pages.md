@@ -22,7 +22,7 @@ import {
 | --- | --- |
 | `ChatPage` | Message list + composer + streaming. Renders the first-run setup wizard inline when no profiles exist; wires its own `AssistantRuntimeProvider`. |
 | `SettingsPage` | Top-level settings screen (entry to AI models, model assignment, MCP, web search, prompts). |
-| `AiModelsPage` | Add / edit / delete provider profiles. |
+| `AiModelsPage` | Add / edit / delete provider profiles. Lists them newest first, by name or by provider (the choice is kept through `CreateStoresConfig.modelsSort`), each card saying how long ago it was added. |
 | `ModelAssignmentPage` | Bind profiles to `ActionType` slots (Chat, Code, Summarization, Translation, OCR, Vision, …). |
 | `McpServersPage` | Configure custom MCP servers; toggle individual tools. |
 | `WebSearchPage` | Web-search provider config (Exa, ONLYOFFICE). |
