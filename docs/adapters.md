@@ -54,7 +54,8 @@ function namespaced(prefix: string): SettingsAdapter {
 
 A host that builds its own stores hands `createStores` an adapter for
 the choices the user makes in the widget's own UI. `AIChatWidget` passes
-its `settings` for you.
+its `settings` for you, with the scope from its `modelsSortScope` and
+`persistThreadSources: { scope }` props.
 
 | `CreateStoresConfig` field | Key | What is kept |
 | --- | --- | --- |

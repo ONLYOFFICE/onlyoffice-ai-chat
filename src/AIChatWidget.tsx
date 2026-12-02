@@ -239,6 +239,13 @@ export interface AIChatWidgetProps {
    */
   persistThreadSources?: boolean | { scope: string };
   /**
+   * Keeps the order picked for the AI Models list (kept in `settings`)
+   * apart for each user of one browser profile - pass the user id.
+   * Omitted: one order for everyone who opens the widget there. See
+   * `CreateStoresConfig.modelsSort`.
+   */
+  modelsSortScope?: string;
+  /**
    * Live progress of running tools (default false): the MCP-shaped
    * progress a tool reports while it works is drawn under its card until
    * the result arrives. Switches it on for the in-process engine
@@ -452,6 +459,7 @@ export const AIChatWidget = React.forwardRef<
       disableBuiltinImageTool,
       enablePagination,
       persistThreadSources,
+      modelsSortScope,
       toolProgress,
       parallelToolCalls,
       compaction,
@@ -730,7 +738,10 @@ export const AIChatWidget = React.forwardRef<
           : {}),
         // The widget is always handed `settings`, so the AI Models list
         // keeps the order the user picked without the host opting in.
-        modelsSort: { storage: settingsStorage },
+        modelsSort: {
+          storage: settingsStorage,
+          ...(modelsSortScope ? { scope: modelsSortScope } : {}),
+        },
       });
 
       return { ctx, stores, engines, serverApiConfig };
@@ -749,6 +760,7 @@ export const AIChatWidget = React.forwardRef<
       disableBuiltinImageTool,
       enablePagination,
       threadSourcesScope,
+      modelsSortScope,
       toolProgress,
       parallelToolCalls,
       compactionKey,
