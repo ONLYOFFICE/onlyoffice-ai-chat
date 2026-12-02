@@ -18,6 +18,7 @@ import type {
 import type { ConnectedRoomSkill, ContextRoom } from "../../../../core/storage";
 import { Item } from "@radix-ui/react-dropdown-menu";
 import { Icon } from "../../../components/icon";
+import { IconButton } from "../../../components/icon-button";
 import type { IconName } from "../../../providers/ImagesProvider";
 import { skillLabel } from "../../../components/markdown/skill-refs";
 import { Tooltip, TooltipTrigger } from "../../../components/tooltip";
@@ -671,6 +672,8 @@ export type ComposerSourceRow = {
   onClick?: () => void;
   /** The bin that ends the row. */
   remove?: { label: string; onClick: () => void };
+  /** The host marks the source as on (connected, selected): a tick ends the row. */
+  checked?: boolean;
   /** The "Manage ..." row that ends the list, in the link colour. */
   isManage?: boolean;
 };
@@ -760,6 +763,9 @@ export const ComposerSourceList = ({
             asChild
             textValue={row.text}
             onSelect={onSelect}
+            {...(row.checked !== undefined
+              ? { role: "menuitemcheckbox", "aria-checked": row.checked }
+              : {})}
             onKeyDown={(e) => {
               // The bin is out of reach of Tab inside a menu: Delete runs it.
               if (
@@ -786,6 +792,14 @@ export const ComposerSourceList = ({
               <span className="min-w-0 flex-1 truncate" title={row.text}>
                 {row.text}
               </span>
+              {row.checked ? (
+                <IconButton
+                  iconName="checked"
+                  size={24}
+                  disableHover
+                  isStroke
+                />
+              ) : null}
               {row.remove ? (
                 <button
                   type="button"

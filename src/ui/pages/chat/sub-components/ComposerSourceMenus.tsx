@@ -322,6 +322,7 @@ const useSourceMenus = (closeMenu: () => void) => {
         text: item.text,
         icon: item.icon,
         isManage: item.tone === "link",
+        checked: item.checked,
         onClick: onClick
           ? () => {
               closeMenu();

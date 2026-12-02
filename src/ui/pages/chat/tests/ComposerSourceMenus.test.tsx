@@ -264,6 +264,27 @@ describe("useSourceMenus", () => {
       expect(closeMenu).not.toHaveBeenCalled();
     });
 
+    it("marks the source the host checks", async () => {
+      const { knowledge } = await renderMenus({
+        composerKnowledge: [
+          { id: "a", text: "Wiki", checked: true },
+          { id: "b", text: "Docs", checked: false },
+          { id: "c", text: "Notes" },
+        ],
+      });
+      render(inMenu(knowledge?.subMenuContent));
+      const [on, off, plain] = screen.getAllByTestId(
+        "attachment-menu-knowledge-item"
+      );
+      expect(on).toHaveAttribute("role", "menuitemcheckbox");
+      expect(on).toHaveAttribute("aria-checked", "true");
+      expect(on.querySelector('[data-icon="checked"]')).not.toBeNull();
+      expect(off).toHaveAttribute("aria-checked", "false");
+      expect(off.querySelector('[data-icon="checked"]')).toBeNull();
+      expect(plain).toHaveAttribute("role", "menuitem");
+      expect(plain).not.toHaveAttribute("aria-checked");
+    });
+
     it("reaches the rows from the keyboard: Enter opens one, Delete runs its bin", async () => {
       const onOpen = vi.fn();
       const onRemove = vi.fn();
