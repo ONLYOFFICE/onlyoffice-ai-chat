@@ -381,6 +381,9 @@ export function createProfilesStore(deps: {
       initialized: false,
       modelsSort: readModelsSort(modelsSort),
       setModelsSort: (sort) => {
+        // Picking the order already shown changes nothing: no re-render, and
+        // no write to a host storage that may be a server round-trip.
+        if (sort === get().modelsSort) return;
         setState({ modelsSort: sort });
         writeModelsSort(modelsSort, sort);
       },

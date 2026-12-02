@@ -1037,4 +1037,21 @@ describe("modelsSort", () => {
     const next = createProfilesStore({ ...makeDeps(), modelsSort: config });
     expect(next.getState().modelsSort).toBe("provider");
   });
+
+  it("writes nothing when the order picked is the one already shown", () => {
+    const { storage } = memory();
+    const set = vi.spyOn(storage, "set");
+    const s = createProfilesStore({ ...makeDeps(), modelsSort: { storage } });
+    const listener = vi.fn();
+    s.subscribe(listener);
+
+    s.getState().setModelsSort("date-added");
+    expect(set).not.toHaveBeenCalled();
+    expect(listener).not.toHaveBeenCalled();
+
+    s.getState().setModelsSort("name");
+    s.getState().setModelsSort("name");
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
 });
