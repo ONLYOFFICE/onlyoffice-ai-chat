@@ -106,7 +106,7 @@ const WebSearch = ({
       if (changed && data) {
         // Top, not bottom: this form has no composer for the default stack
         // to sit above, so a bottom toast would float over empty space.
-        showToast(t("WebSearchAvailable"), {
+        showToast(t("WebSearchKeyNotVerified"), {
           heading: t("WebSearchKeySaved"),
           position: "top",
         });

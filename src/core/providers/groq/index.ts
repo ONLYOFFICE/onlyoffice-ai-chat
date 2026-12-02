@@ -20,6 +20,11 @@ import { getGroqReasoningSupport } from "./reasoning";
  * the model list (Groq excludes Whisper and flags vision-capable models).
  */
 class GroqProvider extends OpenAIProvider {
+  /** The backend accepts `stream_options`; see {@link OpenAIProvider.requestsStreamUsage}. */
+  protected override requestsStreamUsage(): boolean {
+    return true;
+  }
+
   /**
    * Groq's reasoning knobs differ per model family, and the reasoning
    * models think by default. The level is clamped to
@@ -28,8 +33,8 @@ class GroqProvider extends OpenAIProvider {
    *
    * - Qwen: `reasoning_effort: "none"` switches reasoning off; `medium`
    *   sends `"default"`, the one level every Qwen variant accepts.
-   * - GPT-OSS: cannot stop reasoning, so a stored off is the standard depth,
-   *   `"medium"`.
+   * - GPT-OSS: cannot stop reasoning, so a stored off is the lowest depth,
+   *   `"low"`.
    * - Everything else (Llama, …) has no reasoning and rejects the
    *   parameter, so nothing is sent.
    */

@@ -44,6 +44,7 @@ export {
   type ChatErrorAction,
   type ChatErrorContext,
   type ChatErrorOverride,
+  type ComposerNotice,
   type ToolCallApproveContext,
   type PromptDraft,
   type PromptFolderInfo,
@@ -59,7 +60,17 @@ export type {
 
 export type { ComposerAction } from "./ui/pages/chat/composer-actions";
 
+export type {
+  ComposerMenuItem,
+  ComposerMenuItemAction,
+} from "./ui/pages/chat/composer-menu-items";
+
 export type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
+
+export type {
+  ToolResultRenderProps,
+  ToolResultRenderer,
+} from "./ui/pages/chat/tool-result-renderers";
 
 export type { Suggestion } from "./ui/pages/chat/suggestions";
 
@@ -110,8 +121,10 @@ export {
   loadProvider,
   getProviderMetadata,
   getProviderName,
+  getContextWindow,
   getReasoningSupport,
   reasoningSupportFromCatalog,
+  contextWindowOf,
   getSupportedProviderTypes,
   isValidProviderType,
   registerProvider,
@@ -135,6 +148,7 @@ export {
   ContextEngine,
   DEFAULT_AI_ROUTES,
   DEFAULT_ASSIGNMENTS_ROUTES,
+  DEFAULT_COMPACTION,
   DEFAULT_CONTEXT_ROUTES,
   READ_SKILL_TOOL,
   SKILLS_TYPE,
@@ -155,6 +169,11 @@ export {
   composeToolsAdapters,
   defaultCanServe,
   meetsRequirements,
+  REPLY_VERSIONS_KEY,
+  getReplyVersionPosition,
+  getReplyVersions,
+  resolveCompactionOptions,
+  selectReplyVersion,
   toChatError,
   toOpenAIChatCompletionStream,
 } from "./core/services";
@@ -162,6 +181,7 @@ export type {
   AIEngineDeps,
   AIEngineMethod,
   ApproveToolCallInput,
+  CompactionOptions,
   AssignmentMutationResult,
   AssignmentsEngineDeps,
   AssignmentsEngineMethod,
@@ -220,6 +240,9 @@ export type {
   ContextEngineDeps,
   ContextEngineMethod,
   ResolvedRoomSkills,
+  ReplyVersion,
+  ReplyVersionsCustom,
+  ReplyVersionsView,
 } from "./core/services";
 
 // ---------------------------------------------------------------------------
@@ -291,6 +314,38 @@ export {
 // ---------------------------------------------------------------------------
 
 export type { ToolsAdapter } from "./core/tools-adapter";
+export {
+  readToolProgress,
+  type Progress,
+  type ProgressCallback,
+  type ToolCallOptions,
+  type ToolProgressArtifact,
+} from "./shared/tool-progress";
+
+// ---------------------------------------------------------------------------
+// Clarifying questions (the built-in `ask_user_question` tool) — for a
+// headless consumer that sends the tool and answers the paused call itself
+// ---------------------------------------------------------------------------
+
+export {
+  ASK_USER_MAX_OPTIONS,
+  ASK_USER_MAX_QUESTIONS,
+  ASK_USER_TOOL,
+  ASK_USER_TOOL_DEFINITION,
+  askUserCallProblem,
+  buildAskUserErrorResult,
+  buildAskUserResult,
+  isAskUserSkipped,
+  isAskUserTool,
+  readAskUserQuestions,
+  readAskUserQuestionsFromCall,
+  readAskUserResult,
+  type AskUserAnswer,
+  type AskUserAnswers,
+  type AskUserOption,
+  type AskUserQuestion,
+  type AskUserResult,
+} from "./shared/ask-user";
 
 // ---------------------------------------------------------------------------
 // Storage (core adapter contract — concrete implementations are host-supplied)
@@ -302,6 +357,7 @@ export type {
   AttachmentsStorage,
   ContextFolder,
   ContextRoom,
+  ContextRoomKind,
   McpServerConfig,
   McpServersStorage,
   MessagesCursor,
@@ -311,6 +367,7 @@ export type {
   PromptFoldersStorage,
   PromptsStorage,
   RoomSkill,
+  ConnectedRoomSkill,
   ContextRoomRef,
   StorageAdapter,
   ThreadsCursor,
@@ -335,18 +392,31 @@ export type {
   AttachmentsStoreState,
   CreateStoresConfig,
   MessageStoreState,
+  MessageView,
   Page,
   PendingAttachmentInput,
+  PendingQuestion,
   ProfilesStoreState,
   PromptsStoreState,
   RouterStoreState,
   ServersStoreState,
+  SettingsTab,
   Stores,
   ThemeStoreState,
   ThreadsStoreState,
+  ThreadSourceList,
+  ThreadSources,
+  ThreadSourcesConfig,
   TPendingAttachment,
 } from "./ui/store";
-export { createStores, StoresProvider, useStores } from "./ui/store";
+export { FOLDER_CONTEXTS_LIMIT } from "./ui/store/create-clouds-store";
+export {
+  createStores,
+  messageViewOf,
+  selectPendingQuestion,
+  StoresProvider,
+  useStores,
+} from "./ui/store";
 
 // ---------------------------------------------------------------------------
 // Tools
@@ -536,6 +606,18 @@ export type {
 } from "./ui/providers/ImagesProvider";
 
 // ---------------------------------------------------------------------------
+// Image viewer — the picture handed to `WidgetConfig.onOpenImage`, and the
+// viewer itself for a host that shows the picture in a window of its own
+// running the widget's providers
+// ---------------------------------------------------------------------------
+
+export {
+  ImageViewer,
+  type ImageViewerProps,
+  type ImageViewerRequest,
+} from "./ui/components/image-viewer";
+
+// ---------------------------------------------------------------------------
 // Events / Callbacks
 // ---------------------------------------------------------------------------
 
@@ -563,6 +645,7 @@ export type {
   StreamErrorEvent,
   StreamStartEvent,
   StreamStopEvent,
+  ContextCompactedEvent,
   ThreadsUpdateKind,
   ThreadsUpdatedEvent,
   ToolCallApprovedEvent,

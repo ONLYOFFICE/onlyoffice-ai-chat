@@ -48,6 +48,18 @@ export interface StreamEndEvent {
 }
 
 /**
+ * Fired when the engine compacted the thread before a round: the older
+ * turns were folded into a summary message, which is now part of the
+ * thread. `message` is that summary (user role, the marker in
+ * `metadata.custom.compaction`).
+ */
+export interface ContextCompactedEvent {
+  threadId: string;
+  messageUID: string;
+  message: ThreadMessageLike;
+}
+
+/**
  * Fired when the provider stream encounters an error and cannot continue.
  */
 export interface StreamErrorEvent {
@@ -65,6 +77,13 @@ export interface StreamErrorEvent {
      */
     code?: string;
   };
+  /**
+   * Provider type of the profile the round ran on (`"onlyoffice"` is the
+   * DocSpace gateway). Lets a host tell its own billing failure — an empty
+   * wallet — from a provider's own credits running out, which share the
+   * `insufficient_funds` code. Absent when no profile was selected.
+   */
+  providerType?: ProviderType;
 }
 
 /**
@@ -260,6 +279,22 @@ export interface ExtendedThinkingUpdatedEvent {
  * Does not wait for threads / prompts / tools to load — those run in
  * parallel and don't block the first message send.
  */
+/**
+ * An attachment the user dropped from the draft before sending it: its chip
+ * was closed, or its loading chip was dismissed and the attachment made for
+ * it is dropped as it lands. `entryId` is the host file the attachment was
+ * made from, when the record names one (`path` is `"<entryId>/<title>"`). A
+ * host that brought the file into its storage for this draft - an upload
+ * from the device - may remove it again; a file the user picked from their
+ * storage is theirs and stays.
+ */
+export interface DraftAttachmentRemovedEvent {
+  /** The attachment's storage id. */
+  id: string;
+  kind: "file" | "image";
+  entryId?: string;
+}
+
 export interface ReadyEvent {
   hasProfiles: boolean;
   currentProfileId: string | null;
@@ -313,6 +348,7 @@ export interface ChatCallbacks {
   onStreamEnd?: (data: StreamEndEvent) => void;
   onStreamError?: (data: StreamErrorEvent) => void;
   onStreamStop?: (data: StreamStopEvent) => void;
+  onContextCompacted?: (data: ContextCompactedEvent) => void;
   // Tool calls
   onToolCallPending?: (data: ToolCallPendingEvent) => void;
   onToolCallApproved?: (data: ToolCallApprovedEvent) => void;
@@ -329,6 +365,8 @@ export interface ChatCallbacks {
   /** Fired when the Web Search config is persisted (explicit save / blur save). */
   onWebSearchSaved?: (data: WebSearchUpdatedEvent) => void;
   onExtendedThinkingUpdated?: (data: ExtendedThinkingUpdatedEvent) => void;
+  // Attachments
+  onDraftAttachmentRemoved?: (data: DraftAttachmentRemovedEvent) => void;
   // Lifecycle
   onReady?: (data: ReadyEvent) => void;
   // Errors

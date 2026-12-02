@@ -1,8 +1,8 @@
 import {
   ComposerPrimitive,
   ThreadPrimitive,
-  useComposer,
-  useComposerRuntime,
+  useAui,
+  useAuiState,
 } from "@assistant-ui/react";
 import { useComponents } from "../../../providers/ComponentsProvider";
 import { useI18n } from "../../../providers/LocalesProvider";
@@ -17,7 +17,7 @@ const BUTTON_STYLES =
   "rounded-[4px] cursor-pointer disabled:cursor-not-allowed flex items-center justify-center shrink-0 bg-[var(--chat-composer-action-send-background-color)] hover:enabled:bg-[var(--chat-composer-action-send-background-hover-color)] active:enabled:bg-[var(--chat-composer-action-send-background-pressed-color)]";
 
 const ComposerActionSend = () => {
-  const { IconButton } = useComponents();
+  const { IconButton, TooltipIconButton } = useComponents();
   const { t } = useI18n();
   const {
     useAttachmentsStore,
@@ -35,10 +35,16 @@ const ComposerActionSend = () => {
   const hasAttachments = useAttachmentsStore(
     (s) => s.attachmentFiles.length > 0 || s.attachmentImages.length > 0
   );
-  const { composerActionSendSize = 17, composerActionSendBoxSize = 24 } =
-    useWidgetConfig();
-  const composerRuntime = useComposerRuntime();
-  const hasText = useComposer((s) => s.text.trim().length > 0);
+  const {
+    composerActionSendSize = 17,
+    composerActionSendBoxSize = 24,
+    composerNotice,
+  } = useWidgetConfig();
+  // A notice that blocks sending (an empty wallet): every send would fail
+  // the same way, so the button waits until the host clears the notice.
+  const isBlocked = !!composerNotice?.blocksSending;
+  const aui = useAui();
+  const hasText = useAuiState((s) => s.composer.text.trim().length > 0);
   // `ComposerPrimitive.Send`'s built-in disabled state gates on the
   // assistant-ui runtime's own `composer.isEmpty` (text + its *own*
   // attachment list), which never sees our custom `useAttachmentsStore` —
@@ -47,17 +53,20 @@ const ComposerActionSend = () => {
   // instead, allowing either text or a settled attachment/image.
 
   return isStreamRunning ? (
-    <ComposerPrimitive.Cancel asChild>
-      <IconButton
-        iconName="stop"
-        size={composerActionSendBoxSize}
-        className={BUTTON_STYLES}
-        width={composerActionSendSize}
-        height={composerActionSendSize}
-        color="var(--chat-composer-action-send-color)"
-        data-testid="stop-button"
-      />
-    </ComposerPrimitive.Cancel>
+    <TooltipIconButton tooltip={t("Stop")}>
+      <ComposerPrimitive.Cancel asChild>
+        <IconButton
+          iconName="stop"
+          size={composerActionSendBoxSize}
+          className={BUTTON_STYLES}
+          width={composerActionSendSize}
+          height={composerActionSendSize}
+          color="var(--chat-composer-action-send-color)"
+          aria-label={t("Stop")}
+          data-testid="stop-button"
+        />
+      </ComposerPrimitive.Cancel>
+    </TooltipIconButton>
   ) : (
     <ThreadPrimitive.If running={false}>
       <IconButton
@@ -70,9 +79,12 @@ const ComposerActionSend = () => {
         title={hasPending ? t("Uploading") : undefined}
         data-testid="send-button"
         disabled={
-          !currentProfile || hasPending || (!hasText && !hasAttachments)
+          !currentProfile ||
+          hasPending ||
+          isBlocked ||
+          (!hasText && !hasAttachments)
         }
-        onClick={() => composerRuntime.send()}
+        onClick={() => aui.composer.send()}
       />
     </ThreadPrimitive.If>
   );

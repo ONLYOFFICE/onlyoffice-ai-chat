@@ -8,6 +8,8 @@ import { selectImageBase64 } from "../../store/create-attachments-store";
 import type { TAttachmentFile, TAttachmentRef } from "../../../types";
 import { Icon } from "../icon";
 import { IconButton } from "../icon-button";
+import { useImageViewer } from "../image-viewer/hooks/useImageViewer";
+import { ImageViewerTrigger } from "../image-viewer/sub-components/ImageViewerTrigger";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 
 /**
@@ -71,6 +73,7 @@ const FileItem = ({ file, withoutClose }: FileItemProps) => {
     };
   }, [api, ref, cachedBase64]);
   const imageSrc = cachedBase64 ?? fetchedSrc;
+  const { triggerProps, viewer } = useImageViewer({ src: imageSrc, title });
 
   const handleDelete = () => {
     if (ref) {
@@ -110,11 +113,24 @@ const FileItem = ({ file, withoutClose }: FileItemProps) => {
     >
       {isImage ? (
         imageSrc ? (
-          <img
-            className={cn(thumbClassName, "object-cover")}
-            src={imageSrc}
-            alt=""
-          />
+          <ImageViewerTrigger
+            aria-label={title}
+            data-testid="file-item-image-button"
+            className={thumbClassName}
+            {...triggerProps}
+            onClick={(event) => {
+              // A `withoutClose` chip opens the file through the platform on
+              // click; the viewer replaces that for an image, not adds to it.
+              event.stopPropagation();
+              triggerProps.onClick();
+            }}
+          >
+            <img
+              className="block size-full object-cover"
+              src={imageSrc}
+              alt=""
+            />
+          </ImageViewerTrigger>
         ) : (
           <div
             className={cn(thumbClassName, "bg-[var(--background-tertiary)]")}
@@ -148,16 +164,22 @@ const FileItem = ({ file, withoutClose }: FileItemProps) => {
   // `asChild` keeps the chip itself as the trigger — an extra wrapper node
   // would become the row's flex item and undo the chip's own sizing.
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{chip}</TooltipTrigger>
-      <TooltipContent
-        className="max-w-[var(--file-item-tooltip-max-width,280px)] break-words"
-        side="top"
-        align="start"
-      >
-        {title}
-      </TooltipContent>
-    </Tooltip>
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>{chip}</TooltipTrigger>
+        <TooltipContent
+          className="max-w-[var(--file-item-tooltip-max-width,280px)] break-words"
+          side="top"
+          align="start"
+        >
+          {title}
+        </TooltipContent>
+      </Tooltip>
+      {/* A sibling of the tooltip, not a child of the chip: events from the
+          viewer's portal bubble through the React tree and would otherwise
+          reopen the tooltip under the pointer. */}
+      {viewer}
+    </>
   );
 };
 

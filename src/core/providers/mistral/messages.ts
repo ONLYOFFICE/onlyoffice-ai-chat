@@ -1,7 +1,7 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import type {
   AssistantMessage,
-  Messages,
+  ChatCompletionRequestMessage,
   ToolMessage,
   UserMessage,
 } from "@mistralai/mistralai/models/components";
@@ -18,9 +18,11 @@ import { parseGuardedImageDataUrl } from "../../../shared/image-data-url";
  * Images and files are folded into text — the Mistral SDK in use here
  * doesn't expose a binary content channel through this library yet.
  */
-const convertUserMessage = (msg: ThreadMessageLike): Messages[] => {
+const convertUserMessage = (
+  msg: ThreadMessageLike
+): ChatCompletionRequestMessage[] => {
   const content: UserMessage["content"] = [];
-  const toolContent: ToolMessage = { content: null };
+  const toolContent: ToolMessage = { role: "tool", content: null };
 
   if (msg.attachments && msg.attachments.length > 0) {
     for (const attachment of msg.attachments) {
@@ -67,9 +69,9 @@ const convertUserMessage = (msg: ThreadMessageLike): Messages[] => {
     }
   }
 
-  const out: Messages[] = [{ role: "user", content }];
+  const out: ChatCompletionRequestMessage[] = [{ role: "user", content }];
   if (toolContent.content) {
-    out.push({ role: "tool", ...toolContent });
+    out.push(toolContent);
   }
   return out;
 };
@@ -79,7 +81,9 @@ const convertUserMessage = (msg: ThreadMessageLike): Messages[] => {
  * `assistant` entry, folding reasoning and tool-calls into the SDK's
  * nested shapes.
  */
-const convertAssistantMessage = (msg: ThreadMessageLike): Messages[] => {
+const convertAssistantMessage = (
+  msg: ThreadMessageLike
+): ChatCompletionRequestMessage[] => {
   const content: AssistantMessage["content"] = [];
   const toolCalls: AssistantMessage["toolCalls"] = [];
 
@@ -118,7 +122,7 @@ const convertAssistantMessage = (msg: ThreadMessageLike): Messages[] => {
 };
 
 /**
- * Convert the thread into Mistral's `Messages[]` wire format.
+ * Convert the thread into Mistral's `ChatCompletionRequestMessage[]` wire format.
  *
  * A single `ThreadMessageLike` can produce more than one wire entry
  * (e.g. user message + trailing tool result).
@@ -126,8 +130,10 @@ const convertAssistantMessage = (msg: ThreadMessageLike): Messages[] => {
  * @param messages - Thread history + latest turn.
  * @returns A flat array ready for `client.chat.stream` / `client.chat.complete`.
  */
-export const convertMessages = (messages: ThreadMessageLike[]): Messages[] => {
-  const result: Messages[] = [];
+export const convertMessages = (
+  messages: ThreadMessageLike[]
+): ChatCompletionRequestMessage[] => {
+  const result: ChatCompletionRequestMessage[] = [];
   for (const msg of messages) {
     if (msg.role === "user") {
       result.push(...convertUserMessage(msg));

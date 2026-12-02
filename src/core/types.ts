@@ -243,11 +243,22 @@ export type Profile = {
   /**
    * Extended-thinking capabilities of the selected model as reported by
    * the provider's catalogue at save time (see `Model.reasoningSupport`).
-   * When present the composer's Effort row follows it exactly; when absent
-   * the provider's id-based table answers. Hosts persist it with the rest
-   * of the profile.
+   * The capability probe sets `canDisable: false` here when the provider
+   * refuses a request with reasoning off. When present the composer's
+   * Effort row follows it exactly; when absent the provider's id-based
+   * table answers. Hosts persist it with the rest of the profile.
    */
   reasoningSupport?: ReasoningSupport;
+
+  /**
+   * Size of the selected model's context window in tokens, as the
+   * provider's catalogue reported it at save time (see
+   * `Model.contextWindow`). The engine's history compaction measures the
+   * thread against it; when absent the id-based table answers, and when
+   * that has no row either, `CompactionOptions.defaultContextWindow`.
+   * Hosts persist it with the rest of the profile.
+   */
+  contextWindow?: number;
 
   /** Bitmask of capabilities supported by the selected model. */
   capabilities?: number;
@@ -269,6 +280,13 @@ export type Profile = {
    * probe never ran (legacy record) — readers treat that as `false`.
    */
   useResponsesApi?: boolean;
+
+  /**
+   * Whether the provider took a tool sent with `strict: true` in the
+   * profile probe. Then tools with a closed schema go out strict.
+   * `undefined` (never probed) means no strict.
+   */
+  strictTools?: boolean;
 
   /** Whether this profile uses a cloud-hosted provider (e.g. ONLYOFFICE DocSpace). */
   isCloudProvider?: boolean;

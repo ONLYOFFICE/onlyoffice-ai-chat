@@ -9,6 +9,7 @@ import {
 } from "../../../providers";
 import type { StorageAdapter } from "../../../storage";
 import { AIEngine } from "../engine";
+import { EMPTY_TOOL_RESULT } from "../tool-call";
 
 const sendMessageMock = vi.fn();
 const sendMessageSyncMock = vi.fn();
@@ -159,6 +160,51 @@ describe("AIEngine.approveToolCall", () => {
     }
     expect(events.map((e) => e.type)).toEqual(["message-end"]);
     expect(storage.messages.update).toHaveBeenCalled();
+  });
+
+  it("adds the resumed round's usage step after the first round's", async () => {
+    const final = {
+      role: "assistant",
+      content: [{ type: "text", text: "after-tool" }],
+      metadata: {
+        steps: [{ usage: { inputTokens: 30, outputTokens: 4 } }],
+      },
+    } as ThreadMessageLike;
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([{ isEnd: true, responseMessage: final }])
+    );
+    const store = makeStorage();
+    const { storage } = store;
+    const firstRound = {
+      ...toolCallMessage,
+      metadata: {
+        steps: [{ usage: { inputTokens: 10, outputTokens: 5 } }],
+      },
+    } as ThreadMessageLike;
+    await storage.messages.create("t1", firstRound);
+    const engine = new AIEngine({ storage });
+
+    const events = [];
+    for await (const e of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      message: firstRound,
+      result: "tool-result",
+    })) {
+      events.push(e);
+    }
+    const end = events[events.length - 1] as { message: ThreadMessageLike };
+    expect(end.message.metadata?.steps).toEqual([
+      { usage: { inputTokens: 10, outputTokens: 5 } },
+      { usage: { inputTokens: 30, outputTokens: 4 } },
+    ]);
+    // `store.messages` is a getter: `update` swaps the backing array, so
+    // the lookup must run after the round, not on a reference taken before.
+    const stored = store.messages.find(
+      (m) => (m as { id?: string }).id === "m1"
+    );
+    expect(stored?.metadata?.steps).toEqual(end.message.metadata?.steps);
   });
 
   it("keeps the MCP server instructions in the resumed round", async () => {
@@ -355,6 +401,100 @@ describe("AIEngine.approveToolCall", () => {
     // Engine executed the tool server-side rather than trusting the client.
     expect(callTool).toHaveBeenCalledWith("sys_search", { q: 1 }, undefined);
     expect(events.map((e) => e.type)).toContain("message-end");
+  });
+
+  it("runs a system tool with the args the consumer's middleware rewrote", async () => {
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([
+        {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [{ type: "text", text: "done" }],
+          },
+        },
+      ])
+    );
+    const sysToolCallMessage: ThreadMessageLike = {
+      role: "assistant",
+      content: [
+        {
+          type: "tool-call",
+          toolCallId: "c1",
+          toolName: "sys_search",
+          args: { q: "raw" },
+        },
+      ],
+    } as ThreadMessageLike;
+    const callTool = vi.fn().mockResolvedValue(JSON.stringify({ ok: true }));
+    const toolsAdapter = {
+      getTools: vi.fn().mockResolvedValue({
+        sysSrv: [{ name: "sys_search", description: "", inputSchema: {} }],
+      }),
+      callTool,
+    };
+    const store = makeStorage();
+    await store.storage.messages.create("t1", sysToolCallMessage);
+    const engine = new AIEngine({
+      storage: store.storage,
+      toolsAdapter,
+      systemServerTypes: ["sysSrv"],
+    });
+
+    for await (const _ of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      result: undefined,
+      args: { q: "patched" },
+    })) {
+      void _;
+    }
+
+    expect(callTool).toHaveBeenCalledWith(
+      "sys_search",
+      { q: "patched" },
+      undefined
+    );
+    // The stored call shows the args it ran with.
+    const part = (
+      store.messages[0].content as unknown as { args?: unknown }[]
+    )[0];
+    expect(part.args).toEqual({ q: "patched" });
+  });
+
+  it("stores a local tool's rewritten args alongside the client result", async () => {
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([
+        {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [{ type: "text", text: "done" }],
+          },
+        },
+      ])
+    );
+    const store = makeStorage();
+    await store.storage.messages.create("t1", toolCallMessage);
+    const engine = new AIEngine({ storage: store.storage });
+    for await (const _ of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      result: "client-result",
+      args: { q: "patched" },
+    })) {
+      void _;
+    }
+    const part = (
+      store.messages[0].content as unknown as {
+        args?: unknown;
+        result?: unknown;
+      }[]
+    )[0];
+    expect(part.args).toEqual({ q: "patched" });
+    expect(part.result).toBe("client-result");
   });
 
   it("uses the client result for non-system tools (no server-side exec)", async () => {
@@ -619,6 +759,157 @@ describe("AIEngine approve / deny without a message snapshot (bug 84608)", () =>
       events.push(e);
     }
     expect(events.map((e) => e.type)).toEqual(["message-end"]);
+  });
+});
+
+describe("AIEngine several tool calls in one answer", () => {
+  // OpenRouter routes ignore `parallel_tool_calls: false`: one answer can
+  // carry several calls. Asking the model after each one hid the rest from
+  // it while they stayed queued, and the round never ended.
+  const batch: ThreadMessageLike = {
+    role: "assistant",
+    content: [
+      {
+        type: "tool-call",
+        toolCallId: "c1",
+        toolName: "search",
+        args: { q: 1 },
+      },
+      {
+        type: "tool-call",
+        toolCallId: "c2",
+        toolName: "read",
+        args: { id: 2 },
+      },
+      { type: "tool-call", toolCallId: "c3", toolName: "save", args: {} },
+    ],
+  } as ThreadMessageLike;
+  const tools = ["search", "read", "save"].map((name) => ({
+    name,
+    description: "",
+    inputSchema: {},
+  }));
+  const results = (m: ThreadMessageLike) =>
+    (m.content as unknown as Array<{ result?: unknown }>).map((p) => p.result);
+
+  async function approve(engine: AIEngine, idx: number, result: unknown) {
+    const events = [];
+    for await (const e of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx,
+      result,
+      actionArgs: { tools },
+    })) {
+      events.push(e);
+    }
+    return events;
+  }
+
+  it("runs every call of the answer before the model is asked again", async () => {
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([
+        {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [{ type: "text", text: "done" }],
+          },
+        },
+      ])
+    );
+    const store = makeStorage();
+    await store.storage.messages.create("t1", batch);
+    const engine = new AIEngine({ storage: store.storage });
+
+    const first = await approve(engine, 0, "r1");
+    expect(first).toEqual([
+      expect.objectContaining({
+        type: "tool-call-pending",
+        idx: 1,
+        messageId: "m1",
+      }),
+    ]);
+    expect(sendMessageMock).not.toHaveBeenCalled();
+
+    const second = await approve(engine, 1, "");
+    expect(second).toEqual([
+      expect.objectContaining({ type: "tool-call-pending", idx: 2 }),
+    ]);
+    expect(sendMessageMock).not.toHaveBeenCalled();
+
+    const last = await approve(engine, 2, "r3");
+    expect(last.map((e) => e.type)).toEqual(["message-end"]);
+    expect(sendMessageMock).toHaveBeenCalledTimes(1);
+    // The one request that follows carries all three calls with their results.
+    const sent = sendMessageMock.mock.calls[0][0]
+      .messages as ThreadMessageLike[];
+    const asked = sent.find((m) => m.role === "assistant") as ThreadMessageLike;
+    expect(results(asked).slice(0, 3)).toEqual(["r1", EMPTY_TOOL_RESULT, "r3"]);
+  });
+
+  it("answers calls to tools not offered this turn and asks the model once", async () => {
+    sendMessageMock.mockReturnValueOnce(
+      arrayToStream([
+        {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [{ type: "text", text: "done" }],
+          },
+        },
+      ])
+    );
+    const store = makeStorage();
+    await store.storage.messages.create("t1", batch);
+    const engine = new AIEngine({ storage: store.storage });
+    const events = [];
+    for await (const e of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      result: "r1",
+      actionArgs: { tools: [tools[0]] },
+    })) {
+      events.push(e);
+    }
+    expect(events.map((e) => e.type)).toEqual(["message-end"]);
+    expect(sendMessageMock).toHaveBeenCalledTimes(1);
+    const stored = store.messages.find(
+      (m) => m.id === "m1"
+    ) as ThreadMessageLike;
+    expect(results(stored).slice(0, 3)).toEqual([
+      "r1",
+      JSON.stringify({ error: 'Tool "read" is not available.' }),
+      JSON.stringify({ error: 'Tool "save" is not available.' }),
+    ]);
+  });
+
+  it("surfaces no further call of the answer after Stop", async () => {
+    sendMessageMock.mockReturnValueOnce(arrayToStream([]));
+    const store = makeStorage();
+    await store.storage.messages.create("t1", batch);
+    const engine = new AIEngine({ storage: store.storage });
+    const stop = new AbortController();
+    stop.abort();
+
+    const events = [];
+    for await (const e of engine.approveToolCall({
+      threadId: "t1",
+      messageId: "m1",
+      idx: 0,
+      result: "r1",
+      actionArgs: { tools, signal: stop.signal },
+    })) {
+      events.push(e);
+    }
+
+    // `read` and `save` would have run next; neither is offered.
+    expect(events.map((e) => e.type)).not.toContain("tool-call-pending");
+    const stored = store.messages.find(
+      (m) => m.id === "m1"
+    ) as ThreadMessageLike;
+    expect(results(stored).slice(0, 3)).toEqual(["r1", undefined, undefined]);
   });
 });
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("../../../../hooks/useDirection", () => ({
   useDirection: () => ({ isRTL: false, direction: "ltr" }),
@@ -25,10 +25,24 @@ vi.mock("../../toggle-button", () => ({
 }));
 
 vi.mock("../../tooltip", () => ({
-  Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  TooltipContent: ({ children }: { children: React.ReactNode }) => (
-    <>{children}</>
+  Tooltip: ({
+    children,
+    open,
+  }: {
+    children: React.ReactNode;
+    open?: boolean;
+  }) => (
+    <div data-testid="tooltip" data-open={String(open)}>
+      {children}
+    </div>
   ),
+  TooltipContent: ({
+    children,
+    "data-testid": testId,
+  }: {
+    children: React.ReactNode;
+    "data-testid"?: string;
+  }) => <div data-testid={testId ?? "tooltip-content"}>{children}</div>,
   TooltipTrigger: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>
   ),
@@ -61,6 +75,7 @@ vi.mock("../../dropdown", () => ({
 }));
 
 import { ComboBox } from "../index";
+import type { DropDownItemProps } from "../../dropdown-item/DropDownItem.types";
 
 describe("ComboBox", () => {
   it("renders placeholder when no value", () => {
@@ -81,6 +96,45 @@ describe("ComboBox", () => {
       />
     );
     expect(screen.getByText("Option 1")).toBeInTheDocument();
+  });
+
+  it("renders the suffix right after the value, which shrinks first", () => {
+    render(
+      <ComboBox
+        value="Option 1"
+        valueSuffix="Low"
+        items={[{ text: "Option 1", onClick: vi.fn() }]}
+      />
+    );
+    const suffix = screen.getByTestId("combo-box-value-suffix");
+    expect(suffix).toHaveTextContent("Low");
+    // Both can truncate, so the trigger never outgrows its container.
+    expect(suffix).toHaveClass("min-w-0", "truncate");
+    expect(suffix).not.toHaveClass("shrink-[9999]");
+    const valueSpan = suffix.previousElementSibling;
+    expect(valueSpan).toHaveTextContent("Option 1");
+    expect(valueSpan).toHaveClass("min-w-0", "truncate", "shrink-[9999]");
+  });
+
+  it("leaves the value's shrink alone without a suffix", () => {
+    render(
+      <ComboBox
+        value="Option 1"
+        items={[{ text: "Option 1", onClick: vi.fn() }]}
+      />
+    );
+    expect(screen.getByText("Option 1")).not.toHaveClass("shrink-[9999]");
+  });
+
+  it("omits the suffix while showing the placeholder", () => {
+    render(
+      <ComboBox
+        placeholder="Select..."
+        valueSuffix="Low"
+        items={[{ text: "Option 1", onClick: vi.fn() }]}
+      />
+    );
+    expect(screen.queryByTestId("combo-box-value-suffix")).toBeNull();
   });
 
   it("renders arrow icon", () => {
@@ -238,6 +292,100 @@ describe("ComboBox", () => {
       expect(screen.getByTestId("combo").className).toContain(
         "pointer-events-none"
       );
+    });
+  });
+
+  describe("full-text tooltips for clipped labels", () => {
+    // jsdom has no layout, so clipping is simulated by overriding the
+    // measurements `useIsTruncated` reads.
+    const mockWidths = (scrollWidth: number, clientWidth: number) => {
+      const scroll = vi
+        .spyOn(HTMLElement.prototype, "scrollWidth", "get")
+        .mockReturnValue(scrollWidth);
+      const client = vi
+        .spyOn(HTMLElement.prototype, "clientWidth", "get")
+        .mockReturnValue(clientWidth);
+      return () => {
+        scroll.mockRestore();
+        client.mockRestore();
+      };
+    };
+
+    const longName = "deepseek/deepseek-v4-0324-instruct-long-context";
+
+    it("shows the full value in a tooltip when the value is clipped", () => {
+      const restore = mockWidths(300, 150);
+      render(
+        <ComboBox
+          data-testid="combo"
+          value={longName}
+          items={[{ text: longName, onClick: vi.fn() }]}
+        />
+      );
+      expect(screen.getByTestId("combo-value-tooltip")).toHaveTextContent(
+        longName
+      );
+      restore();
+    });
+
+    it("renders no value tooltip when the value fits", () => {
+      const restore = mockWidths(100, 150);
+      render(
+        <ComboBox
+          data-testid="combo"
+          value="short-model"
+          items={[{ text: "short-model", onClick: vi.fn() }]}
+        />
+      );
+      expect(screen.queryByTestId("combo-value-tooltip")).toBeNull();
+      restore();
+    });
+
+    it("renders no tooltip for a clipped placeholder", () => {
+      const restore = mockWidths(300, 150);
+      render(
+        <ComboBox
+          data-testid="combo"
+          placeholder="A very long placeholder"
+          items={[{ text: "A", onClick: vi.fn() }]}
+        />
+      );
+      expect(screen.queryByTestId("combo-value-tooltip")).toBeNull();
+      restore();
+    });
+
+    it("holds the value tooltip shut while the panel is open", () => {
+      const restore = mockWidths(300, 150);
+      render(
+        <ComboBox
+          data-testid="combo"
+          value={longName}
+          items={[{ text: longName, onClick: vi.fn() }]}
+        />
+      );
+      expect(screen.getByTestId("tooltip")).toHaveAttribute(
+        "data-open",
+        "undefined"
+      );
+      fireEvent.click(screen.getByTestId("dropdown-trigger-wrapper"));
+      expect(screen.getByTestId("tooltip")).toHaveAttribute(
+        "data-open",
+        "false"
+      );
+      restore();
+    });
+
+    it("asks every row for a truncation tooltip unless it opts out", () => {
+      render(
+        <ComboBox
+          items={[
+            { text: "A", onClick: vi.fn() },
+            { text: "B", onClick: vi.fn(), withTruncateTooltip: false },
+          ]}
+        />
+      );
+      const items = lastDropdownProps.items as DropDownItemProps[];
+      expect(items.map((i) => i.withTruncateTooltip)).toEqual([true, false]);
     });
   });
 });

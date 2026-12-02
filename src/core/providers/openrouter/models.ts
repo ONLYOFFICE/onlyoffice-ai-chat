@@ -49,6 +49,10 @@ type OpenRouterModel = {
  * | `supported_parameters` has `tools` | Tools                |
  *
  * If nothing matches, defaults to `Chat` so the model is still usable.
+ * An entry that states no input at all (no `architecture`, or one without
+ * modality fields) keeps Vision: the bit's absence is read as the
+ * catalogue's word that images must be held back (see `takesImages`), and
+ * an entry that says nothing has not said that.
  */
 export const inferCapabilities = (model: OpenRouterModel): number => {
   // Read off `supported_parameters` rather than guessed from the id: this
@@ -58,8 +62,10 @@ export const inferCapabilities = (model: OpenRouterModel): number => {
     ? CapabilitiesUI.Tools
     : 0;
 
+  const unstated = CapabilitiesUI.Chat | CapabilitiesUI.Vision | toolsCap;
+
   const arch = model.architecture;
-  if (!arch) return CapabilitiesUI.Chat | toolsCap;
+  if (!arch) return unstated;
 
   let modIn: string[];
   let modOut: string[];
@@ -69,7 +75,7 @@ export const inferCapabilities = (model: OpenRouterModel): number => {
     modOut = arch.output_modalities ?? [];
   } else {
     const modality = arch.modality ?? "";
-    if (!modality) return CapabilitiesUI.Chat | toolsCap;
+    if (!modality) return unstated;
     const [input, output] = modality.split("->");
     modIn = input?.split("+") ?? [];
     modOut = output?.split("+") ?? [];
@@ -188,5 +194,8 @@ export const listModels = async (
         : openrouterInfo.reasoningModels.includes(m.id),
     reasoningSupport: reasoningSupportFromCatalog(m.reasoning, m.id),
     capabilities: inferCapabilities(m),
+    ...(typeof m.context_length === "number" && m.context_length > 0
+      ? { contextWindow: m.context_length }
+      : {}),
   }));
 };

@@ -15,20 +15,22 @@ import { useWidgetConfig } from "../../../widget-config";
 import { useStores } from "../../store/context";
 import { useMessages, useSanitizedCopy } from "../../hooks";
 import useEnsureProfiles from "../../hooks/useEnsureProfiles";
-import useEnsureThreads from "../../hooks/useEnsureThreads";
-import useEnsurePrompts from "../../hooks/useEnsurePrompts";
 import useEnsureTools from "../../hooks/useEnsureTools";
 import useRoundContextEntityId from "../../hooks/useRoundContextEntityId";
+import useHostOwnedSources from "../../hooks/useHostOwnedSources";
 import { ManageToolDialog } from "../../components/manage-tool-dialog";
-import { Icon } from "../../components/icon";
+import { AskUserAnswerContext } from "../../components/ask-user-question/context";
 import { AssistantMessage } from "./sub-components/AssistantMessage";
 import { ThreadWelcome } from "./sub-components/Welcome";
 import { Composer } from "./sub-components/Composer";
 import { ComposerHeader } from "./sub-components/ComposerHeader";
+import { ComposerNotice } from "./sub-components/ComposerNotice";
 import { Suggestions } from "./sub-components/Suggestions";
 import { SuggestionsHeader } from "./sub-components/SuggestionsHeader";
 import { OlderMessages } from "./sub-components/OlderMessages";
 import { PreserveScrollOnHide } from "./sub-components/PreserveScrollOnHide";
+import { FollowImageLoads } from "./sub-components/FollowImageLoads";
+import { ScrollToBottomButton } from "./sub-components/ScrollToBottomButton";
 import { UserMessage } from "./sub-components/UserMessage";
 import { useChatDropAttachments } from "./useChatDropAttachments";
 
@@ -94,21 +96,34 @@ const ThreadInner = memo(() => {
     );
   });
 
+  // No reply of the round on screen yet: the list ends on the question (or
+  // a compaction divider), as right after a send or a Regenerate.
+  const awaitingReply = useMessageStore((s) => {
+    const last = s.messages[s.messages.length - 1];
+    return !!last && last.role !== "assistant";
+  });
+
   const analyzingReady =
     !isRequestRunning && isStreamRunning && !isToolPending && !hasOwnLoader;
 
-  // Defer the "Analyzing" indicator by 400ms so it doesn't flash for
-  // very fast responses. When the condition flips off, hide
-  // immediately — only the show edge is debounced.
+  // Between chunks of a reply already on screen, defer the indicator by
+  // 400ms so a short pause doesn't flash it. Before the first chunk there
+  // is nothing on screen to flash over — Regenerate has just removed the
+  // old reply — so it shows at once and fills that space. When the
+  // condition flips off, hide immediately.
   const [showAnalyzing, setShowAnalyzing] = useState(false);
   useEffect(() => {
     if (!analyzingReady) {
       setShowAnalyzing(false);
       return;
     }
+    if (awaitingReply) {
+      setShowAnalyzing(true);
+      return;
+    }
     const id = setTimeout(() => setShowAnalyzing(true), 400);
     return () => clearTimeout(id);
-  }, [analyzingReady]);
+  }, [analyzingReady, awaitingReply]);
 
   return (
     <div
@@ -144,6 +159,8 @@ const ThreadInner = memo(() => {
           </div>
 
           <ComposerHeader />
+
+          <ComposerNotice />
           <Composer />
         </ThreadPrimitive.If>
 
@@ -164,6 +181,10 @@ const ThreadInner = memo(() => {
               {/* Keeps the reading position when a host hides the chat
                   with `display: none` — see `PreserveScrollOnHide`. */}
               <PreserveScrollOnHide viewportRef={viewportRef} />
+
+              {/* Keeps a following reader at the end when a picture loads
+                  and grows the thread — see `FollowImageLoads`. */}
+              <FollowImageLoads viewportRef={viewportRef} />
 
               <ThreadPrimitive.Messages
                 components={{
@@ -190,29 +211,10 @@ const ThreadInner = memo(() => {
             </ThreadPrimitive.Viewport>
 
             {/* Floating "scroll to bottom" button (shown by default; hide
-                  via `hideScrollToBottomButton`). Sticks to the bottom of the
-                  scroll viewport and is auto-disabled by the primitive when
-                  the thread is already scrolled to the end — we fade it out
-                  via `disabled:` so it only appears while scrolled up. */}
+                  via `hideScrollToBottomButton`), only while there is
+                  something below to scroll to — see `ScrollToBottomButton`. */}
             {!hideScrollToBottomButton ? (
-              <div className="scroll-to-bottom pointer-events-none absolute inset-x-0 z-10 mx-auto flex w-full max-w-[var(--thread-max-width)] justify-end">
-                <ThreadPrimitive.ScrollToBottom asChild>
-                  <button
-                    type="button"
-                    aria-label={t("ScrollToBottom")}
-                    data-testid="scroll-to-bottom-button"
-                    className="scroll-to-bottom-btn pointer-events-auto m-0 box-border flex items-center justify-center border p-0 leading-none transition-opacity duration-150 disabled:pointer-events-none disabled:opacity-0"
-                  >
-                    <Icon
-                      name="dropdown-toggle"
-                      color="var(--icon-normal)"
-                      width={16}
-                      height={24}
-                      isStroke
-                    />
-                  </button>
-                </ThreadPrimitive.ScrollToBottom>
-              </div>
+              <ScrollToBottomButton viewportRef={viewportRef} />
             ) : null}
 
             {/* Top/bottom fade of the thread content into the panel
@@ -232,6 +234,8 @@ const ThreadInner = memo(() => {
           </div>
 
           <ComposerHeader />
+
+          <ComposerNotice />
           <Composer />
         </ThreadPrimitive.If>
       </ThreadPrimitive.Root>
@@ -254,25 +258,28 @@ const ThreadInner = memo(() => {
 const Thread = () => {
   const { useMessageStore, useProfilesStore, useRouter, useServersStore } =
     useStores();
+  // One read on mount: the assigned profiles. The threads, prompts,
+  // servers and tools are read when the history, the prompts menu, the
+  // attachments menu or the first round asks for them.
   useEnsureProfiles();
-  useEnsureThreads();
-  useEnsurePrompts();
-  useEnsureTools({ toolsEntityId: useRoundContextEntityId() });
+  useEnsureTools({ toolsEntityId: useRoundContextEntityId(), lazy: true });
+  useHostOwnedSources();
   const messages = useMessageStore((s) => s.messages);
   const stopMessage = useMessageStore((s) => s.stopMessage);
   // `isStreamRunning` spans the whole round (request → stream → tool calls);
   // feeding it to the runtime as `isRunning` lets assistant-ui emit
-  // `thread.run-start`, which drives its built-in scroll-to-bottom on send.
+  // `thread.runStart`, which drives its built-in scroll-to-bottom on send.
   const isStreamRunning = useMessageStore((s) => s.isStreamRunning);
   const profilesInitialized = useProfilesStore((s) => s.initialized);
-  const hasProfiles = useProfilesStore((s) => s.profiles.length > 0);
+  const hasProfiles = useProfilesStore((s) => s.hasProfiles);
   const currentPage = useRouter((s) => s.currentPage);
   const setCurrentPage = useRouter((s) => s.setCurrentPage);
   const manageToolData = useServersStore((s) => s.manageToolData);
   const setManageToolData = useServersStore((s) => s.setManageToolData);
-  const { onNew, regenerate, approveToolCall, denyToolCall } = useMessages({
-    isReady: true,
-  });
+  const { onNew, regenerate, approveToolCall, denyToolCall, answerQuestion } =
+    useMessages({
+      isReady: true,
+    });
 
   // Keep `router.currentPage` in sync with what the Thread actually
   // renders. When profiles are missing, this component shows the
@@ -343,7 +350,10 @@ const Thread = () => {
           needs a viewport, not just `AIChatWidget`. Nesting is a no-op when
           the widget already mounted one above. */}
       <ToastProvider>
-        <ThreadInner />
+        {/* Hands the clarifying-question panel the answer path. */}
+        <AskUserAnswerContext.Provider value={answerQuestion}>
+          <ThreadInner />
+        </AskUserAnswerContext.Provider>
         {/* Tool-approval dialog lives with the chat surface so every
             consumer of ChatPage (not just AIChatWidget) shows it — e.g.
             server-side system tools that pause for approval. */}

@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
 }));
 
 const mockSetSessionChatProfile = vi.fn();
+const mockReloadProfiles = vi.fn(async () => {});
 const mockSetReasoningLevel = vi.fn();
 const mockSetToolPermissionMode = vi.fn();
 let mockToolPermissionMode = "ask";
 let mockReasoningLevel = "off";
+// Read by default, so the depth shows; the lazy-read tests turn it off.
+let mockReasoningLevelLoaded = true;
+const mockEnsureReasoningLevel = vi.fn(async () => {});
 // Off by default so the existing item counts hold; the effort describe
 // switches it on.
 let mockReasoningSupport: {
@@ -46,6 +50,24 @@ vi.mock("../../../components/combo-box", () => ({
   },
 }));
 
+const mockShowToast = vi.fn();
+
+vi.mock("../../../components/toast", () => ({
+  useToast: () => ({ showToast: mockShowToast, dismissToast: vi.fn() }),
+}));
+
+let lastAddModelDialogProps: {
+  onClose: () => void;
+  onSuccess?: (profile?: unknown) => void;
+} | null = null;
+
+vi.mock("../../../components/model-config-cards", () => ({
+  AddModelDialog: (props: NonNullable<typeof lastAddModelDialogProps>) => {
+    lastAddModelDialogProps = props;
+    return <div data-testid="add-model-dialog" />;
+  },
+}));
+
 vi.mock("../../../../capabilities", () => ({
   CapabilitiesUI: {
     None: 0x00,
@@ -71,10 +93,15 @@ function setupStores(overrides?: {
     profiles,
     setSessionChatProfile: mockSetSessionChatProfile,
     getProfileById: (id: string) => profiles.find((p) => p.id === id) ?? null,
+    reloadProfiles: mockReloadProfiles,
     sessionChatProfile: currentProfile,
     chatProfile: null,
     defaultProfile: null,
     reasoningLevel: mockReasoningLevel,
+    get reasoningLevelLoaded() {
+      return mockReasoningLevelLoaded;
+    },
+    ensureReasoningLevel: mockEnsureReasoningLevel,
     setReasoningLevel: mockSetReasoningLevel,
   };
   const serversState = {
@@ -140,8 +167,9 @@ describe("SelectModel", () => {
     });
     render(<SelectModel />);
     const box = screen.getByTestId("combo-box");
-    // Chat Model (0x01 & 0x01 !== 0) + No Cap Model (no capabilities) = 2
-    expect(box.getAttribute("data-item-count")).toBe("2");
+    // Chat Model (0x01 & 0x01 !== 0) + No Cap Model (no capabilities) +
+    // "Add model..." = 3
+    expect(box.getAttribute("data-item-count")).toBe("3");
   });
 
   it("includes profiles with combined capabilities that include Chat", () => {
@@ -151,7 +179,7 @@ describe("SelectModel", () => {
     });
     render(<SelectModel />);
     const box = screen.getByTestId("combo-box");
-    expect(box.getAttribute("data-item-count")).toBe("1");
+    expect(box.getAttribute("data-item-count")).toBe("2");
   });
 });
 
@@ -231,10 +259,11 @@ describe("SelectModel profilePickerActions", () => {
     const items = renderWithActions([
       { id: "manage", text: "Manage models", onClick: () => {} },
     ]);
-    expect(items).toHaveLength(3);
+    expect(items).toHaveLength(4);
     expect(items[0].text).toBe("GPT-4");
-    expect(items[1].isSeparator).toBe(true);
-    expect(items[2].text).toBe("Manage models");
+    expect(items[1].text).toBe("AddModelMenuItem");
+    expect(items[2].isSeparator).toBe(true);
+    expect(items[3].text).toBe("Manage models");
   });
 
   it("renders no separator without actions", () => {
@@ -248,7 +277,7 @@ describe("SelectModel profilePickerActions", () => {
       </WidgetConfigProvider>
     );
     const items = lastComboBoxProps.items as DropDownItemProps[];
-    expect(items).toHaveLength(1);
+    expect(items).toHaveLength(2);
     expect(items.some((i) => i.isSeparator)).toBe(false);
   });
 
@@ -263,7 +292,7 @@ describe("SelectModel profilePickerActions", () => {
         items: [{ id: "a1", text: "Agent One", onClick: childClick }],
       },
     ]);
-    const row = items[2];
+    const row = items[3];
     expect(row.subMenu).toHaveLength(1);
     expect(row.subMenu?.[0].text).toBe("Agent One");
 
@@ -279,7 +308,7 @@ describe("SelectModel profilePickerActions", () => {
     const items = renderWithActions([
       { id: "manage", text: "Manage models", onClick },
     ]);
-    items[2].onClick(new Event("click"));
+    items[3].onClick(new Event("click"));
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
@@ -291,7 +320,7 @@ describe("SelectModel profilePickerActions", () => {
         items: [{ id: "a1", text: "Agent One", profileId: "1" }],
       },
     ]);
-    items[2].subMenu?.[0].onClick(new Event("click"));
+    items[3].subMenu?.[0].onClick(new Event("click"));
     expect(mockSetSessionChatProfile).toHaveBeenCalledWith({
       id: "1",
       name: "Agent One",
@@ -302,7 +331,7 @@ describe("SelectModel profilePickerActions", () => {
     const items = renderWithActions([
       { id: "a-gone", text: "Gone Agent", profileId: "missing" },
     ]);
-    items[2].onClick(new Event("click"));
+    items[3].onClick(new Event("click"));
     expect(mockSetSessionChatProfile).not.toHaveBeenCalled();
   });
 
@@ -324,7 +353,7 @@ describe("SelectModel profilePickerActions", () => {
     );
     const items = lastComboBoxProps.items as DropDownItemProps[];
     expect(items[0].checked).toBe(false);
-    expect(items[2].checked).toBe(true);
+    expect(items[3].checked).toBe(true);
     expect(lastComboBoxProps.value).toBe("Agent One");
   });
 
@@ -348,7 +377,7 @@ describe("SelectModel profilePickerActions", () => {
     );
     const items = lastComboBoxProps.items as DropDownItemProps[];
 
-    items[2].onClick(new Event("click"));
+    items[3].onClick(new Event("click"));
     expect(onProfilePickerSelect).toHaveBeenLastCalledWith(
       { id: "1", name: "Agent One" },
       "a1"
@@ -462,7 +491,11 @@ describe("SelectModel effort row", () => {
   it("pins Effort under its own separator below the profile list", () => {
     render(<SelectModel />);
     // Only the profiles scroll; Effort is a footer row and stays in view.
-    expect(items().map((i) => i.text)).toEqual(["GPT", "Claude"]);
+    expect(items().map((i) => i.text)).toEqual([
+      "GPT",
+      "Claude",
+      "AddModelMenuItem",
+    ]);
     expect(footer().map((i) => i.text)).toEqual(["", "Effort", "Permissions"]);
     expect(footer()[0].isSeparator).toBe(true);
     expect(effortRow()?.trailingText).toBe("ThinkingLevelMedium");
@@ -488,6 +521,7 @@ describe("SelectModel effort row", () => {
     expect(items().map((i) => i.text)).toEqual([
       "GPT",
       "Claude",
+      "AddModelMenuItem",
       "",
       "Agent A",
       "Agent B",
@@ -504,8 +538,45 @@ describe("SelectModel effort row", () => {
   it("drops Effort but keeps Permissions for a model that cannot think", () => {
     mockReasoningSupport = { thinks: false, canDisable: false, depths: [] };
     render(<SelectModel />);
-    expect(items().map((i) => i.text)).toEqual(["GPT", "Claude"]);
+    expect(items().map((i) => i.text)).toEqual([
+      "GPT",
+      "Claude",
+      "AddModelMenuItem",
+    ]);
     expect(footer().map((i) => i.text)).toEqual(["", "Permissions"]);
+  });
+
+  it("shows the current depth next to the model name", () => {
+    render(<SelectModel />);
+    expect(lastComboBoxProps.valueSuffix).toBe("ThinkingLevelMedium");
+  });
+
+  it("shows no depth for a model that cannot think", () => {
+    mockReasoningSupport = { thinks: false, canDisable: false, depths: [] };
+    render(<SelectModel />);
+    expect(lastComboBoxProps.valueSuffix).toBeUndefined();
+  });
+
+  describe("before the stored depth is read", () => {
+    beforeEach(() => {
+      mockReasoningLevelLoaded = false;
+      mockEnsureReasoningLevel.mockClear();
+    });
+    afterEach(() => {
+      mockReasoningLevelLoaded = true;
+    });
+
+    it("reads it at once and shows no depth meanwhile, not the default", () => {
+      render(<SelectModel />);
+      expect(mockEnsureReasoningLevel).toHaveBeenCalledTimes(1);
+      expect(lastComboBoxProps.valueSuffix).toBeUndefined();
+    });
+
+    it("reads nothing while there is no depth to show", () => {
+      mockReasoningSupport = { thinks: false, canDisable: false, depths: [] };
+      render(<SelectModel />);
+      expect(mockEnsureReasoningLevel).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -641,5 +712,162 @@ describe("SelectModel permissions row", () => {
     render(<SelectModel />);
     row()!.subMenu![2].onClick(new Event("click"));
     expect(mockSetToolPermissionMode).toHaveBeenCalledWith("allow");
+  });
+});
+
+describe("SelectModel add model", () => {
+  const items = () => lastComboBoxProps.items as DropDownItemProps[];
+  const addRow = () => items().find((i) => i.text === "AddModelMenuItem")!;
+
+  beforeEach(() => {
+    mockSetSessionChatProfile.mockClear();
+    lastAddModelDialogProps = null;
+    setupStores({
+      profiles: [{ id: "1", name: "GPT-4" }],
+      currentProfile: { id: "1", name: "GPT-4" },
+    });
+  });
+
+  it("leaves the row out when the host hides the settings button", () => {
+    render(
+      <WidgetConfigProvider config={{ hideSettingsButton: true }}>
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    expect(items().map((i) => i.text)).not.toContain("AddModelMenuItem");
+  });
+
+  it("keeps the row with the settings button hidden when the host adds models", () => {
+    render(
+      <WidgetConfigProvider
+        config={{ hideSettingsButton: true, onAddModel: async () => null }}
+      >
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    expect(items().map((i) => i.text)).toContain("AddModelMenuItem");
+  });
+
+  it("opens the dialog from the row below the profiles", () => {
+    render(<SelectModel />);
+    expect(screen.queryByTestId("add-model-dialog")).not.toBeInTheDocument();
+    act(() => addRow().onClick(new Event("click")));
+    expect(screen.getByTestId("add-model-dialog")).toBeInTheDocument();
+
+    act(() => lastAddModelDialogProps!.onClose());
+    expect(screen.queryByTestId("add-model-dialog")).not.toBeInTheDocument();
+  });
+
+  it("picks the added model and notifies the host", () => {
+    const onProfilePickerSelect = vi.fn();
+    render(
+      <WidgetConfigProvider config={{ onProfilePickerSelect }}>
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    act(() => addRow().onClick(new Event("click")));
+    const added = { id: "2", name: "Claude", capabilities: 0x01 };
+    act(() => lastAddModelDialogProps!.onSuccess?.(added));
+    expect(mockSetSessionChatProfile).toHaveBeenCalledWith(added, {
+      persistAssignment: true,
+    });
+    expect(onProfilePickerSelect).toHaveBeenCalledWith(added);
+  });
+
+  it("leaves the pick alone for a model that cannot chat", () => {
+    render(<SelectModel />);
+    act(() => addRow().onClick(new Event("click")));
+    act(() =>
+      lastAddModelDialogProps!.onSuccess?.({
+        id: "2",
+        name: "Image",
+        capabilities: 0x02,
+      })
+    );
+    expect(mockSetSessionChatProfile).not.toHaveBeenCalled();
+  });
+
+  it("hands the row to the host flow instead of the built-in dialog", async () => {
+    // The current profile is GPT-4; the host returns a different one.
+    setupStores({
+      profiles: [
+        { id: "1", name: "GPT-4" },
+        { id: "2", name: "Claude" },
+      ],
+      currentProfile: { id: "1", name: "GPT-4" },
+    });
+    const onAddModel = vi.fn(async () => "2");
+    render(
+      <WidgetConfigProvider config={{ onAddModel }}>
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    await act(async () => addRow().onClick(new Event("click")));
+    expect(onAddModel).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("add-model-dialog")).not.toBeInTheDocument();
+    expect(mockReloadProfiles).toHaveBeenCalled();
+    expect(mockSetSessionChatProfile).toHaveBeenCalledWith(
+      { id: "2", name: "Claude" },
+      { persistAssignment: true }
+    );
+  });
+
+  it("leaves the pick alone when the host flow is cancelled", async () => {
+    mockReloadProfiles.mockClear();
+    const onAddModel = vi.fn(async () => undefined);
+    render(
+      <WidgetConfigProvider config={{ onAddModel }}>
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    await act(async () => addRow().onClick(new Event("click")));
+    expect(onAddModel).toHaveBeenCalledTimes(1);
+    expect(mockReloadProfiles).not.toHaveBeenCalled();
+    expect(mockSetSessionChatProfile).not.toHaveBeenCalled();
+  });
+
+  it("shows a toast when the host flow fails", async () => {
+    mockShowToast.mockClear();
+    const onAddModel = vi.fn(async () => {
+      throw new Error("window failed");
+    });
+    render(
+      <WidgetConfigProvider config={{ onAddModel }}>
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    await act(async () => addRow().onClick(new Event("click")));
+    expect(mockShowToast).toHaveBeenCalledWith("ProfileCreateFailed");
+    expect(mockSetSessionChatProfile).not.toHaveBeenCalled();
+  });
+
+  it("shows a toast when the returned id is missing after reload", async () => {
+    mockShowToast.mockClear();
+    const onAddModel = vi.fn(async () => "missing");
+    render(
+      <WidgetConfigProvider config={{ onAddModel }}>
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    await act(async () => addRow().onClick(new Event("click")));
+    expect(mockReloadProfiles).toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith("ProfileCreateFailed");
+    expect(mockSetSessionChatProfile).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet when the host flow is cancelled", async () => {
+    mockShowToast.mockClear();
+    render(
+      <WidgetConfigProvider config={{ onAddModel: async () => undefined }}>
+        <SelectModel />
+      </WidgetConfigProvider>
+    );
+    await act(async () => addRow().onClick(new Event("click")));
+    expect(mockShowToast).not.toHaveBeenCalled();
+  });
+
+  it("is not offered when the picker is locked", () => {
+    render(<SelectModel locked />);
+    expect(items().some((i) => i.text === "AddModelMenuItem")).toBe(false);
   });
 });

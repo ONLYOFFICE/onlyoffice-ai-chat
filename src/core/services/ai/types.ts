@@ -1,4 +1,5 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
+import type { ReadonlyJSONObject } from "assistant-stream/utils";
 import type { ActionType } from "../../../shared/action-type";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import type { SourceResolver } from "../../../shared/source-meta";
@@ -128,6 +129,43 @@ export type AIEngineDeps = {
   disableBuiltinImageTool?: boolean | (() => boolean);
 
   /**
+   * Host opt-out for the built-in `ask_user_question` clarifying-question
+   * tool. The chat UI sends that tool with every round as a caller-supplied
+   * tool; when this is true the engine drops it from `actionArgs.tools`
+   * before the round, so the model is never offered it (nor told about it
+   * in the system prompt), whichever client sent the request. Default false.
+   * Pass a function to resolve lazily at request time.
+   */
+  disableAskUserTool?: boolean | (() => boolean);
+
+  /**
+   * Live progress of tools the engine runs itself (adapter and system
+   * tools), in the shape of MCP progress. When on, `ToolsAdapter.callTool`
+   * gets an `onprogress` callback (system MCP servers get a
+   * `progressToken`, and their `notifications/progress` are passed on),
+   * and every notification is streamed as a `message-delta` whose pending
+   * tool-call part carries the progress so far in `artifact.progress`. The
+   * tool card draws it until the result arrives; it never reaches the
+   * model or storage. Default false. Pass a function to resolve lazily at
+   * request time.
+   */
+  toolProgress?: boolean | (() => boolean);
+
+  /**
+   * Let the model call several tools in one turn (default false). Off,
+   * every provider with a switch is asked for one call per turn. On, the
+   * switch is released and the engine settles the whole turn before the
+   * next provider round: adapter-served tools (and unavailable names) run
+   * together, and the calls that need the consumer — host tools, system
+   * tools awaiting approval — surface one `tool-call-pending` at a time,
+   * each answered through `approveToolCall` / `denyToolCall` as before;
+   * the provider is called again only once every call has a result.
+   * Gemini has no switch and always allows parallel calls. Pass a
+   * function to resolve lazily.
+   */
+  parallelToolCalls?: boolean | (() => boolean);
+
+  /**
    * Global cursor-pagination switch. When enabled, every full-history
    * read the engine performs (`sendWithStream` / `regenerateStream` /
    * tool-call resume) fetches `storage.messages.readByThread` in pages
@@ -166,6 +204,57 @@ export type AIEngineDeps = {
    * the engine's own {@link ThreadsEngine} unless one is injected.
    */
   resolveSource?: SourceResolver;
+
+  /**
+   * Automatic history compaction. On unless `enabled` is `false`: before a
+   * chat round the engine measures the request it is about to send
+   * against the model's context window and, past the threshold, folds the
+   * older part of the thread into a summary message (see
+   * {@link CompactionOptions}). Pass a function to resolve lazily.
+   */
+  compaction?: CompactionOptions | (() => CompactionOptions);
+};
+
+/**
+ * How {@link AIEngine} compacts a thread that is about to fill its
+ * model's context window.
+ *
+ * The request size is the provider's reported usage of the last round
+ * plus an estimate of what came after it (or a pure estimate when the
+ * provider reports no usage). The window is the profile's
+ * `contextWindow`, else the id-based table (`getContextWindow`), else
+ * {@link CompactionOptions.defaultContextWindow}. Past
+ * `threshold × window` the engine asks the model for a recap of
+ * everything but the newest `keepRecent` messages, stores it as a
+ * user-role message carrying `metadata.custom.compaction`, yields
+ * `context-compacted`, and sends the recap in place of what it covers —
+ * on that round and on every later one, until the next compaction.
+ *
+ * The summary is produced by the thread's own profile unless
+ * `profileId` names another one. A failed summary request is logged and
+ * the round goes ahead on the full history.
+ */
+export type CompactionOptions = {
+  /** Master switch. Default `true`; `false` turns compaction off. */
+  enabled?: boolean;
+  /**
+   * Share of the window at which to compact, `0..1`. Default `0.8`.
+   */
+  threshold?: number;
+  /**
+   * Newest messages kept verbatim behind the summary, extended back to
+   * the nearest user turn. Default `4`.
+   */
+  keepRecent?: number;
+  /**
+   * The window assumed for a model that neither the profile nor the
+   * table knows, in tokens. Default `128000`.
+   */
+  defaultContextWindow?: number;
+  /**
+   * Profile that writes the summary. Default: the thread's own profile.
+   */
+  profileId?: string;
 };
 
 /**
@@ -413,6 +502,16 @@ export type ApproveToolCallInput = ToolCallData & {
 
   /** Persist auto-approve for this tool's name. */
   allowAlways?: boolean;
+
+  /**
+   * Arguments the call runs with, when the consumer's `beforeToolCall`
+   * middleware rewrote the ones the model sent. The engine puts them on
+   * the stored message before resuming, so a server-executed (system)
+   * tool runs with them and the history shows what actually ran. Leave it
+   * out when the arguments are unchanged: sending them back would inflate
+   * the request (DocSpace bug 84608).
+   */
+  args?: ReadonlyJSONObject;
 };
 
 /**
@@ -514,6 +613,19 @@ export type ChatEvent =
       threadId: string;
       title: string;
       profileId?: string;
+    }
+  | {
+      /**
+       * Emitted once per round that compacted the thread, after the
+       * summary message has been persisted and before the assistant
+       * stream starts. `message` is the stored summary (user role, the
+       * compaction marker in `metadata.custom.compaction`); the UI
+       * appends it to the thread and draws it as a divider.
+       */
+      type: "context-compacted";
+      threadId: string;
+      message: ThreadMessageLike;
+      messageId: string;
     };
 
 /**

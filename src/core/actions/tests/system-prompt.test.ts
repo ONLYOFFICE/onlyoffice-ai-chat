@@ -24,9 +24,19 @@ describe("resolveSystemPrompt", () => {
     );
   });
 
-  it("supports empty append text", () => {
+  it("keeps the default as it is for empty append text", () => {
     expect(resolveSystemPrompt("default", { mode: "append", text: "" })).toBe(
-      "default\n\n"
+      "default"
     );
+  });
+
+  it("never puts the context into the system prompt", () => {
+    expect(
+      resolveSystemPrompt("default", {
+        mode: "append",
+        text: "",
+        context: "## Skill index",
+      })
+    ).toBe("default");
   });
 });

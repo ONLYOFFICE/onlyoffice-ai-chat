@@ -2,10 +2,15 @@
 // Run `npm run generate:theme` to regenerate from theme-light.css.
 
 export interface ThemeTokens {
+  "--add-model-dialog-padding-bottom"?: string;
   "--ai-provider-item-background-color"?: string;
   "--ai-provider-item-color"?: string;
   "--ai-provider-item-description-color"?: string;
   "--ai-provider-item-shadow"?: string;
+  "--ask-user-question-color"?: string;
+  "--ask-user-question-gap"?: string;
+  "--ask-user-question-input-height"?: string;
+  "--ask-user-question-padding"?: string;
   "--aui-font-base"?: string;
   "--aui-font-scale"?: string;
   "--background-accent-button"?: string;
@@ -49,6 +54,10 @@ export interface ThemeTokens {
   "--chat-composer-background-color"?: string;
   "--chat-composer-border-color"?: string;
   "--chat-composer-hover-border-color"?: string;
+  "--chat-composer-notice-background-color"?: string;
+  "--chat-composer-notice-border-color"?: string;
+  "--chat-composer-notice-description-color"?: string;
+  "--chat-composer-notice-title-color"?: string;
   "--chat-composer-placeholder-color"?: string;
   "--chat-composer-room-background-color"?: string;
   "--chat-composer-room-border-color"?: string;
@@ -79,6 +88,8 @@ export interface ThemeTokens {
   "--chat-message-error-background-color"?: string;
   "--chat-message-error-border-color"?: string;
   "--chat-message-error-color"?: string;
+  "--chat-message-interrupted-action-color"?: string;
+  "--chat-message-interrupted-color"?: string;
   "--chat-message-link-color"?: string;
   "--chat-message-td-color"?: string;
   "--chat-message-th-color"?: string;
@@ -90,9 +101,24 @@ export interface ThemeTokens {
   "--chat-message-tool-call-pre-background-color"?: string;
   "--chat-message-tool-call-pre-border-color"?: string;
   "--chat-message-tool-call-pre-color"?: string;
+  "--chat-message-tool-call-progress-current-color"?: string;
+  "--chat-message-tool-call-progress-line-color"?: string;
+  "--chat-message-tool-call-progress-step-color"?: string;
   "--chat-scroll-to-bottom-background-color"?: string;
   "--chat-scroll-to-bottom-border-color"?: string;
   "--chat-scroll-to-bottom-shadow"?: string;
+  "--chat-source-context-background-color"?: string;
+  "--chat-source-context-color"?: string;
+  "--chat-source-context-icon-color"?: string;
+  "--chat-source-empty-border-color"?: string;
+  "--chat-source-empty-color"?: string;
+  "--chat-source-hover-brightness"?: string;
+  "--chat-source-knowledge-background-color"?: string;
+  "--chat-source-knowledge-color"?: string;
+  "--chat-source-knowledge-icon-color"?: string;
+  "--chat-source-skills-background-color"?: string;
+  "--chat-source-skills-color"?: string;
+  "--chat-source-skills-icon-color"?: string;
   "--chat-user-message-background"?: string;
   "--chat-user-message-color"?: string;
   "--chat-welcome-color"?: string;
@@ -110,6 +136,7 @@ export interface ThemeTokens {
   "--checkbox-check-mark-background"?: string;
   "--checkbox-color"?: string;
   "--combo-box-height"?: string;
+  "--combo-box-value-suffix-gap"?: string;
   "--drop-down-menu-background-color"?: string;
   "--drop-down-menu-border-color"?: string;
   "--drop-down-menu-item-active-color"?: string;
@@ -117,6 +144,7 @@ export interface ThemeTokens {
   "--drop-down-menu-item-hover-color"?: string;
   "--drop-down-menu-separator-color"?: string;
   "--drop-down-menu-shadow"?: string;
+  "--dropdown-prompts-submenu-width"?: string;
   "--empty-screen-color"?: string;
   "--empty-screen-description-color"?: string;
   "--field-container-error-color"?: string;
@@ -128,6 +156,10 @@ export interface ThemeTokens {
   "--file-items-chat-pressed-background-color"?: string;
   "--file-items-color"?: string;
   "--file-items-ext-color"?: string;
+  "--generated-image-action-background-color"?: string;
+  "--generated-image-action-color"?: string;
+  "--generated-image-action-hover-background-color"?: string;
+  "--generated-image-action-pressed-background-color"?: string;
   "--header-background-color"?: string;
   "--header-border-color"?: string;
   "--header-color"?: string;
@@ -151,6 +183,14 @@ export interface ThemeTokens {
   "--icon-gray-secondary"?: string;
   "--icon-normal"?: string;
   "--icon-success"?: string;
+  "--image-viewer-close-color"?: string;
+  "--image-viewer-close-hover-background-color"?: string;
+  "--image-viewer-close-pressed-background-color"?: string;
+  "--image-viewer-overlay-background"?: string;
+  "--image-viewer-toolbar-background-color"?: string;
+  "--image-viewer-toolbar-color"?: string;
+  "--image-viewer-toolbar-hover-background-color"?: string;
+  "--image-viewer-toolbar-separator-color"?: string;
   "--input-active-background-color"?: string;
   "--input-active-border-color"?: string;
   "--input-background-color"?: string;
@@ -168,6 +208,7 @@ export interface ThemeTokens {
   "--modal-dialog-overlay-background"?: string;
   "--modal-dialog-shadows"?: string;
   "--radio-button-active-color"?: string;
+  "--radio-button-bg-color"?: string;
   "--radio-button-color"?: string;
   "--servers-available-tools-border-color"?: string;
   "--servers-available-tools-current-tool-color"?: string;

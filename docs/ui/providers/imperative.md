@@ -48,7 +48,7 @@ The ref is null until the widget mounts — always use `?.` or guard.
 | Method | Signature | Description |
 | --- | --- | --- |
 | `openChat` | `() => void` | Navigate to the chat page. |
-| `openSettings` | `() => void` | Navigate to the settings page. |
+| `openSettings` | `(tab?: SettingsTab) => void` | Navigate to the settings page, optionally on a tab (`"ai-settings"`, `"model-assignment"`, `"mcp-servers"`, `"web-search"`). |
 | `openHistory` | `() => void` | Navigate to the thread history page. |
 | `getCurrentPage` | `() => Page` | Get the current page id. |
 

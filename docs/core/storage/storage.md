@@ -273,6 +273,15 @@ deleteByThread(threadId: string): Promise<void>;
 - **`create` assigns `id` and `createdAt`.** Callers pass only the
   message body; storage owns identifier generation and ordering and
   returns the persisted entity.
+- **Store the whole message, `metadata` included.** The engine records
+  the provider's token usage in `metadata.steps[]`, and
+  [automatic compaction](../services/ai-engine.md#automatic-compaction)
+  persists its summary as a user-role message whose only distinguishing
+  mark is `metadata.custom.compaction`. A regenerated reply keeps its
+  earlier versions in `metadata.custom.replyVersions`. A backend that
+  drops `metadata` loses all three: the summary comes back as an
+  ordinary user message, the next round sends the full history again,
+  and Regenerate erases the previous reply as it used to.
 
 ---
 

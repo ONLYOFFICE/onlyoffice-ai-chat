@@ -137,6 +137,18 @@
   --modal-dialog-header-color: var(--text-normal);
   --modal-dialog-shadows: 0px 8px 16px 0px #040f1b29, 0px 0px 4px 0px #040f1b1f;
   --modal-dialog-overlay-background: var(--background-scrim);
+  --image-viewer-overlay-background: #000000cc;
+  --image-viewer-close-color: #ffffff;
+  --image-viewer-close-hover-background-color: #ffffff26;
+  --image-viewer-close-pressed-background-color: #ffffff40;
+  --image-viewer-toolbar-background-color: #555555;
+  --image-viewer-toolbar-hover-background-color: #616161;
+  --image-viewer-toolbar-color: #ffffff;
+  --image-viewer-toolbar-separator-color: #a3a9ae;
+  --generated-image-action-color: #ffffff;
+  --generated-image-action-background-color: #00000099;
+  --generated-image-action-hover-background-color: #000000b3;
+  --generated-image-action-pressed-background-color: #000000cc;
 
   /* field container */
   --field-container-header-color: var(--text-normal);
@@ -157,6 +169,7 @@
   /* radio button */
   --radio-button-color: var(--checkbox-border-normal);
   --radio-button-active-color: var(--background-accent-button);
+  --radio-button-bg-color: var(--checkbox-bg-color);
 
   /* toggle button */
   --toggle-button-background-color: var(--background-accent-button);
@@ -182,6 +195,22 @@
     --file-items-chat-hover-background-color
   );
   --chat-composer-room-border-color: var(--file-items-border-color);
+  /* The composer's source slots: a tinted pill per role (skills room,
+     knowledge base, context folder), a dashed placeholder while empty. */
+  --chat-source-skills-background-color: #3a2d52;
+  --chat-source-skills-color: var(--text-normal);
+  --chat-source-skills-icon-color: #b08cf0;
+  --chat-source-knowledge-background-color: #1f3d33;
+  --chat-source-knowledge-color: var(--text-normal);
+  --chat-source-knowledge-icon-color: #4fd1a0;
+  --chat-source-context-background-color: var(
+    --chat-composer-room-background-color
+  );
+  --chat-source-context-color: var(--text-normal);
+  --chat-source-context-icon-color: var(--icon-normal);
+  --chat-source-empty-color: var(--text-secondary);
+  --chat-source-empty-border-color: var(--chat-composer-room-border-color);
+  --chat-source-hover-brightness: 1.15;
   --file-items-chat-pressed-background-color: var(--highlight-button-pressed);
 
   /* tooltip */
@@ -221,6 +250,9 @@
 
   /* tool fallback */
   --tool-fallback-color: var(--text-normal);
+
+  /* ask user question */
+  --ask-user-question-color: var(--text-normal);
 
   /* checkbox */
   --checkbox-color: var(--checkbox-border-normal);
@@ -333,6 +365,12 @@
   --chat-message-error-color: var(--text-normal);
   --chat-message-error-background-color: #ffbdbd47;
   --chat-message-error-border-color: transparent;
+  --chat-message-interrupted-color: var(--text-secondary);
+  --chat-message-interrupted-action-color: var(--background-accent-button);
+  --chat-composer-notice-background-color: #edc4091f;
+  --chat-composer-notice-border-color: #c9a50f;
+  --chat-composer-notice-title-color: var(--text-normal);
+  --chat-composer-notice-description-color: var(--text-secondary);
   --chat-message-tool-call-header-color: var(--text-normal);
   --chat-message-tool-call-name-color: var(--text-normal);
   --chat-message-tool-call-name-background-color: var(
@@ -345,5 +383,8 @@
   --chat-message-tool-call-pre-border-color: var(--border-divider);
   --chat-message-tool-call-pre-background-color: var(--background-normal);
   --chat-message-tool-call-pre-color: var(--text-normal);
+  --chat-message-tool-call-progress-line-color: var(--border-divider);
+  --chat-message-tool-call-progress-step-color: var(--text-tertiary);
+  --chat-message-tool-call-progress-current-color: var(--text-secondary);
   --chat-message-analyze-color: var(--text-normal);
 }

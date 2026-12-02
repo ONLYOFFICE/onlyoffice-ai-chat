@@ -37,17 +37,25 @@ import {
   createThreadsStore,
   type ThreadsStoreState,
 } from "./create-threads-store";
+import { bindThreadSources, type ThreadSourcesConfig } from "./thread-sources";
 
 export type { AttachmentsStoreState } from "./create-attachments-store";
 export type {
   CloudsStoreState,
   CreateCloudsStoreConfig,
   SelectedContextFolder,
+  ThreadSourceList,
+  ThreadSources,
 } from "./create-clouds-store";
+export type { ThreadSourcesConfig } from "./thread-sources";
 export type { MessageStoreState } from "./create-message-store";
 export type { ProfilesStoreState } from "./create-profiles-store";
 export type { PromptsStoreState } from "./create-prompts-store";
-export type { Page, RouterStoreState } from "./create-router-store";
+export type {
+  Page,
+  RouterStoreState,
+  SettingsTab,
+} from "./create-router-store";
 export type { ServersStoreState } from "./create-servers-store";
 export type { ThemeStoreState } from "./create-theme-store";
 export type { ThreadsStoreState } from "./create-threads-store";
@@ -106,6 +114,17 @@ export interface CreateStoresConfig {
    * backend that honors those parameters.
    */
   enablePagination?: boolean;
+  /**
+   * Remember the sources connected to each conversation - its skill sets,
+   * knowledge bases and data sources - and bring them back when it is
+   * opened again, after a page reload too; the unsent new chat keeps its
+   * own. The thread storage has no field for them, so they are kept in
+   * `storage` (the host's `SettingsAdapter` will do), per conversation and
+   * per `scope` (the user). Omitted: the sources live as long as the
+   * bundle, as before. Lists the host sets itself are not brought back -
+   * see `CloudsStoreState.hostOwnedSources`.
+   */
+  threadSources?: ThreadSourcesConfig;
 }
 
 /**
@@ -117,7 +136,7 @@ export interface CreateStoresConfig {
  * mutable state.
  */
 export function createStores(config: CreateStoresConfig): Stores {
-  const { keys, ctx, api, entityId, enablePagination } = config;
+  const { keys, ctx, api, entityId, enablePagination, threadSources } = config;
 
   // Mutable scope holder: scoped stores read it per call, so the host can
   // re-scope the live bundle via `setEntityId` instead of re-creating it.
@@ -135,7 +154,10 @@ export function createStores(config: CreateStoresConfig): Stores {
   const useAttachmentsStore = createAttachmentsStore({
     attachments: api.attachments,
     getEntityId,
+    callbacksManager: ctx.callbacksManager,
   });
+  // Bound once the sources memory exists, below.
+  let forgetThreadSources: (threadId: string) => void = () => undefined;
   const useThreadsStore = createThreadsStore({
     api,
     platform: ctx.platform,
@@ -144,6 +166,7 @@ export function createStores(config: CreateStoresConfig): Stores {
     useAttachmentsStore,
     callbacksManager: ctx.callbacksManager,
     getPagination,
+    onThreadDeleted: (threadId) => forgetThreadSources(threadId),
   });
   const useServersStore = createServersStore({
     ctx,
@@ -156,8 +179,18 @@ export function createStores(config: CreateStoresConfig): Stores {
     callbacksManager: ctx.callbacksManager,
   });
   const useThemeStore = createThemeStore(ctx);
-  const useRouter = createRouterStore();
+  const useRouter = createRouterStore({
+    beforeHistory: () => useThreadsStore.getState().ensureThreads(getEntityId()),
+  });
   const useCloudsStore = createCloudsStore({ ctx, api });
+  if (threadSources) {
+    const binding = bindThreadSources({
+      config: threadSources,
+      useThreadsStore,
+      useCloudsStore,
+    });
+    forgetThreadSources = binding.forget;
+  }
 
   const selectCurrentChatProfile = (s: ProfilesStoreState) =>
     s.sessionChatProfile ?? s.chatProfile ?? s.defaultProfile;

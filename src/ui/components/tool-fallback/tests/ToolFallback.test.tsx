@@ -71,6 +71,27 @@ vi.mock("../../icon-button", () => ({
   ),
 }));
 
+// The picture's own behaviour (viewer, download) is covered by its tests;
+// here only which pictures render, and with which height cap, matters.
+vi.mock("../../generated-image", () => ({
+  GeneratedImage: ({
+    src,
+    alt,
+    maxHeightVar,
+  }: {
+    src: string;
+    alt?: string;
+    maxHeightVar?: string;
+  }) => (
+    <img
+      data-testid="tool-call-generated-image"
+      src={src}
+      alt={alt}
+      data-max-height-var={maxHeightVar}
+    />
+  ),
+}));
+
 vi.mock("../../loader", () => ({
   Loader: ({ size }: { size: number }) => (
     <div data-testid="loader" data-size={size}>
@@ -85,6 +106,8 @@ vi.mock("../../markdown/hooks/useCopyToClipboard", () => ({
 }));
 
 import { ToolFallback } from "../index";
+import { WidgetConfigProvider } from "../../../../widget-config";
+import type { ToolResultRenderProps } from "../../../pages/chat/tool-result-renderers";
 
 const defaultProps = {
   toolName: "custom_my_tool",
@@ -96,6 +119,7 @@ const defaultProps = {
   args: { query: "hello" },
   addResult: vi.fn(),
   resume: vi.fn(),
+  respondToApproval: vi.fn(),
 };
 
 describe("ToolFallback", () => {
@@ -390,7 +414,44 @@ describe("ToolFallback", () => {
       .getByText(/web_crawling/)
       .closest("[class*='cursor-pointer']")!;
     fireEvent.click(clickable);
-    expect(windowOpen).toHaveBeenCalledWith("https://example.com", "_blank");
+    expect(windowOpen).toHaveBeenCalledWith(
+      "https://example.com/",
+      "_blank",
+      "noopener,noreferrer"
+    );
+    windowOpen.mockRestore();
+  });
+
+  it("does not open a non-http(s) web_crawling URL", () => {
+    const windowOpen = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(
+      <ToolFallback
+        {...defaultProps}
+        toolName="custom_web_crawling"
+        argsText='{"urls":["javascript:alert(document.domain)"]}'
+        result="done"
+      />
+    );
+    expect(screen.queryByTestId("icon-btn-external")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("tool-call-header"));
+    expect(windowOpen).not.toHaveBeenCalled();
+    // Falls back to an ordinary card, so the suspicious arguments can be read.
+    expect(screen.getByTestId("tool-call-body")).toBeInTheDocument();
+    windowOpen.mockRestore();
+  });
+
+  it("does not open anything while web_crawling args are streaming", () => {
+    const windowOpen = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(
+      <ToolFallback
+        {...defaultProps}
+        toolName="custom_web_crawling"
+        argsText='{"urls":["https://exa'
+        result={undefined}
+      />
+    );
+    fireEvent.click(screen.getByTestId("tool-call-header"));
+    expect(windowOpen).not.toHaveBeenCalled();
     windowOpen.mockRestore();
   });
 
@@ -449,7 +510,32 @@ describe("ToolFallback", () => {
 
     // Click a result to open URL
     fireEvent.click(screen.getByText("Result One"));
-    expect(windowOpen).toHaveBeenCalledWith("https://result1.com", "_blank");
+    expect(windowOpen).toHaveBeenCalledWith(
+      "https://result1.com/",
+      "_blank",
+      "noopener,noreferrer"
+    );
+    windowOpen.mockRestore();
+  });
+
+  it("does not open a web search result with a non-http(s) URL", () => {
+    const windowOpen = vi.spyOn(window, "open").mockImplementation(() => null);
+    const searchResult = JSON.stringify({
+      data: [{ id: "r1", title: "Evil", url: "javascript:alert(1)" }],
+    });
+    render(
+      <ToolFallback
+        {...defaultProps}
+        toolName="custom_web_search"
+        argsText='{"query":"test"}'
+        result={searchResult}
+      />
+    );
+    fireEvent.click(
+      screen.getByText("test").closest("[class*='cursor-pointer']")!
+    );
+    fireEvent.click(screen.getByText("Evil"));
+    expect(windowOpen).not.toHaveBeenCalled();
     windowOpen.mockRestore();
   });
 
@@ -704,9 +790,10 @@ describe("ToolFallback", () => {
         />
       );
       expect(
-        (screen.getByTestId("tool-call-generated-image") as HTMLImageElement)
-          .style.maxHeight
-      ).toBe("var(--chat-message-tool-call-image-max-height)");
+        screen
+          .getByTestId("tool-call-generated-image")
+          .getAttribute("data-max-height-var")
+      ).toBe("--chat-message-tool-call-image-max-height");
       unmount();
 
       render(
@@ -718,9 +805,10 @@ describe("ToolFallback", () => {
         />
       );
       expect(
-        (screen.getByTestId("tool-call-generated-image") as HTMLImageElement)
-          .style.maxHeight
-      ).toBe("");
+        screen
+          .getByTestId("tool-call-generated-image")
+          .getAttribute("data-max-height-var")
+      ).toBeNull();
     });
 
     it("shows at most 5 pictures and leaves the rest unfetched", async () => {
@@ -818,6 +906,283 @@ describe("ToolFallback", () => {
       );
       expect(screen.queryByTestId("tool-call-generated-image")).toBeNull();
       expect(screen.queryByLabelText("CreatingImage")).toBeNull();
+    });
+  });
+
+  describe("host renderers of named tools", () => {
+    const DocCard = (props: ToolResultRenderProps) =>
+      props.isRunning ? null : (
+        <div data-testid="doc-card">
+          {(props.parsedResult as { title?: string }).title}
+        </div>
+      );
+
+    it("draws the host's renderer under the row, keyed by the full name", () => {
+      serverTypeSpy.mockImplementation(() => "docspace");
+      const spy = vi.fn(DocCard);
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { docspace_create_file: spy } }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            toolName="docspace_create_file"
+            toolCallId="call-1"
+            argsText={JSON.stringify({
+              aiChatIntent: "Creating the proposal",
+              title: "Proposal for Acme Corp.docx",
+            })}
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({
+              id: 42,
+              title: "Proposal for Acme Corp.docx",
+            })}
+          />
+        </WidgetConfigProvider>
+      );
+
+      expect(screen.getByTestId("doc-card")).toHaveTextContent(
+        "Proposal for Acme Corp.docx"
+      );
+      // The call's row stays above the card.
+      expect(screen.getByTestId("tool-call-header")).toBeInTheDocument();
+      expect(spy.mock.calls.at(-1)?.[0]).toEqual({
+        toolName: "docspace_create_file",
+        name: "create_file",
+        serverType: "docspace",
+        toolCallId: "call-1",
+        args: { title: "Proposal for Acme Corp.docx" },
+        result: JSON.stringify({
+          id: 42,
+          title: "Proposal for Acme Corp.docx",
+        }),
+        parsedResult: { id: 42, title: "Proposal for Acme Corp.docx" },
+        isRunning: false,
+        isError: false,
+      });
+    });
+
+    it("finds the renderer by the bare name too, and tells it the call still runs", () => {
+      serverTypeSpy.mockImplementation(() => "docspace");
+      const spy = vi.fn(DocCard);
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { create_file: spy } }}
+        >
+          <ToolFallback {...defaultProps} toolName="docspace_create_file" />
+        </WidgetConfigProvider>
+      );
+      expect(spy).toHaveBeenCalled();
+      expect(spy.mock.calls.at(-1)?.[0]).toMatchObject({
+        isRunning: true,
+        result: undefined,
+      });
+      expect(screen.queryByTestId("doc-card")).toBeNull();
+    });
+
+    it("reports an error result to the renderer", () => {
+      const spy = vi.fn((_props: ToolResultRenderProps) => null);
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { my_tool: spy } }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({
+              isError: true,
+              content: [{ type: "text", text: "no rights" }],
+            })}
+          />
+        </WidgetConfigProvider>
+      );
+      expect(spy.mock.calls.at(-1)?.[0]).toMatchObject({ isError: true });
+    });
+
+    it("draws in place of the widget's pictures for that tool", () => {
+      render(
+        <WidgetConfigProvider
+          config={{
+            toolResultRenderers: {
+              generate_image: () => <div data-testid="host-image" />,
+            },
+          }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            toolName="generate_image"
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({ data: { base64: "BBBB" } })}
+          />
+        </WidgetConfigProvider>
+      );
+      expect(screen.getByTestId("host-image")).toBeInTheDocument();
+      expect(screen.queryByTestId("tool-call-generated-image")).toBeNull();
+    });
+
+    it("leaves other tools to the widget", () => {
+      render(
+        <WidgetConfigProvider
+          config={{
+            toolResultRenderers: {
+              other_tool: () => <div data-testid="host-other" />,
+            },
+          }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            toolName="generate_image"
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({ data: { base64: "BBBB" } })}
+          />
+        </WidgetConfigProvider>
+      );
+      expect(screen.queryByTestId("host-other")).toBeNull();
+      expect(
+        screen.getByTestId("tool-call-generated-image")
+      ).toBeInTheDocument();
+    });
+
+    it("falls back to the widget's drawing when the renderer throws", () => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const Broken = () => {
+        throw new Error("boom");
+      };
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { generate_image: Broken } }}
+        >
+          <ToolFallback
+            {...defaultProps}
+            toolName="generate_image"
+            status={{ type: "complete" as const }}
+            result={JSON.stringify({ data: { base64: "BBBB" } })}
+          />
+        </WidgetConfigProvider>
+      );
+      expect(
+        screen.getByTestId("tool-call-generated-image")
+      ).toBeInTheDocument();
+      expect(screen.getByTestId("tool-call-header")).toBeInTheDocument();
+      consoleError.mockRestore();
+    });
+  });
+
+  describe("tool progress", () => {
+    const steps = [
+      "Open Q3-report.docx",
+      "Read the document structure",
+      "Find the revenue table",
+      "Recalculate the totals",
+      "Build the chart",
+    ];
+    const entries = steps.map((message, i) => ({ progress: i + 1, message }));
+    const stepTexts = () =>
+      screen
+        .getAllByTestId("tool-call-progress-step")
+        .map((el) => el.textContent?.replace(/\.+$/, ""));
+
+    it("draws every step under the header while the call runs", () => {
+      render(
+        <ToolFallback {...defaultProps} artifact={{ progress: entries }} />
+      );
+      expect(stepTexts()).toEqual(steps);
+      const current = screen
+        .getAllByTestId("tool-call-progress-step")
+        .filter((el) => el.dataset.current);
+      expect(current.map((el) => el.textContent)).toEqual([
+        "Build the chart...",
+      ]);
+    });
+
+    it("keeps a long log in its scrolled box, with no toggle", () => {
+      const long = Array.from({ length: 60 }, (_, i) => ({
+        progress: i + 1,
+        message: `Step ${i + 1}`,
+      }));
+      render(<ToolFallback {...defaultProps} artifact={{ progress: long }} />);
+      expect(screen.getAllByTestId("tool-call-progress-step")).toHaveLength(60);
+      expect(screen.getByTestId("tool-call-progress").className).toContain(
+        "overflow-y-auto"
+      );
+      expect(screen.queryByTestId("tool-call-progress-earlier")).toBeNull();
+    });
+
+    it("goes away once the result lands", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          status={{ type: "complete" as const }}
+          result="ok"
+          artifact={{ progress: entries }}
+        />
+      );
+      expect(screen.queryByTestId("tool-call-progress")).toBeNull();
+    });
+
+    it("ignores an artifact without usable lines", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          artifact={{ progress: [42, "Open", { message: "No number" }] }}
+        />
+      );
+      expect(screen.queryByTestId("tool-call-progress")).toBeNull();
+    });
+
+    it("shows the share done on the current step when there is a total", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          artifact={{
+            progress: [
+              { progress: 1, message: "Copy" },
+              { progress: 3, total: 4, message: "Index" },
+            ],
+          }}
+        />
+      );
+      const percents = screen.getAllByTestId("tool-call-progress-percent");
+      expect(percents).toHaveLength(1);
+      expect(percents[0]).toHaveTextContent("75%");
+    });
+
+    it("labels a numbers-only entry with its share", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          artifact={{ progress: [{ progress: 1, total: 4 }] }}
+        />
+      );
+      expect(stepTexts()).toEqual(["25%"]);
+    });
+
+    it("labels a finished numbers-only entry, and one without a total by its value", () => {
+      render(
+        <ToolFallback
+          {...defaultProps}
+          artifact={{
+            progress: [
+              { progress: 1, total: 4 },
+              { progress: 7, message: "Index" },
+            ],
+          }}
+        />
+      );
+      expect(stepTexts()).toEqual(["25%", "Index"]);
+    });
+
+    it("keeps each step's marker outside any clipped box", () => {
+      render(
+        <ToolFallback {...defaultProps} artifact={{ progress: entries }} />
+      );
+      for (const step of screen.getAllByTestId("tool-call-progress-step")) {
+        // The marker is positioned outside the step's start edge, so the
+        // step itself must not clip (truncate = overflow: hidden).
+        expect(step.className).not.toMatch(/\btruncate\b/);
+      }
     });
   });
 });

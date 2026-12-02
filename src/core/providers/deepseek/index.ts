@@ -16,6 +16,11 @@ import { listModels } from "./models";
  * identity, the model list and the thinking switch.
  */
 class DeepSeekProvider extends OpenAIProvider {
+  /** The backend accepts `stream_options`; see {@link OpenAIProvider.requestsStreamUsage}. */
+  protected override requestsStreamUsage(): boolean {
+    return true;
+  }
+
   /**
    * DeepSeek's thinking mode checks that every assistant message of a
    * request carrying `tools` has a `reasoning_content` field — even an

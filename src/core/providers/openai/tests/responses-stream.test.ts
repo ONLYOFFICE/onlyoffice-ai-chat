@@ -89,10 +89,13 @@ const functionCallArgsDone = (
     sequence_number: ++seq,
   }) as ResponseStreamEvent;
 
-const completed = (): ResponseStreamEvent =>
+const completed = (usage?: {
+  input_tokens: number;
+  output_tokens: number;
+}): ResponseStreamEvent =>
   ({
     type: "response.completed",
-    response: {} as never,
+    response: (usage ? { usage } : {}) as never,
     sequence_number: ++seq,
   }) as ResponseStreamEvent;
 
@@ -250,6 +253,31 @@ describe("processResponsesStream", () => {
     expect(msg.status?.reason).toBe("error");
   });
 
+  it("records nothing when response.completed carries no usage", async () => {
+    const results = await collect(
+      processResponsesStream(iter([textDelta("hi"), completed()]))
+    );
+    const final = lastTerminal(results);
+    if (!("isEnd" in final)) throw new Error("expected terminal");
+    expect(final.responseMessage.metadata).toBeUndefined();
+  });
+
+  it("records response.usage as the round's step", async () => {
+    const results = await collect(
+      processResponsesStream(
+        iter([
+          textDelta("hi"),
+          completed({ input_tokens: 9, output_tokens: 3 }),
+        ])
+      )
+    );
+    const final = lastTerminal(results);
+    if (!("isEnd" in final)) throw new Error("expected terminal");
+    expect(final.responseMessage.metadata?.steps).toEqual([
+      { usage: { inputTokens: 9, outputTokens: 3 } },
+    ]);
+  });
+
   it("stream ends without response.completed and with content — surfaces what we have", async () => {
     const results = await collect(
       processResponsesStream(iter([textDelta("partial")]))
@@ -292,5 +320,110 @@ describe("processResponsesStream", () => {
     if (!("isEnd" in final)) throw new Error("expected terminal");
     const msg = final.responseMessage as { status?: { reason?: string } };
     expect(msg.status?.reason).toBe("cancelled");
+  });
+
+  // Gateways that skip `output_item.added` / the argument events deliver
+  // the whole call only in the closing events.
+  it("takes a function call that only appears in output_item.done", async () => {
+    const results = await collect(
+      processResponsesStream(
+        iter([
+          {
+            type: "response.output_item.done",
+            output_index: 0,
+            sequence_number: ++seq,
+            item: {
+              id: "fc-1",
+              type: "function_call",
+              call_id: "call-1",
+              name: "search",
+              arguments: '{"q":"x"}',
+            },
+          } as ResponseStreamEvent,
+          completed(),
+        ])
+      )
+    );
+    const final = lastTerminal(results);
+    if (!("isEnd" in final)) throw new Error("expected terminal");
+    expect(final.responseMessage.content).toEqual([
+      expect.objectContaining({
+        type: "tool-call",
+        toolCallId: "call-1",
+        toolName: "search",
+        args: { q: "x" },
+      }),
+    ]);
+  });
+
+  it("takes a function call and text that only appear in response.completed", async () => {
+    const results = await collect(
+      processResponsesStream(
+        iter([
+          {
+            type: "response.completed",
+            sequence_number: ++seq,
+            response: {
+              output: [
+                {
+                  type: "message",
+                  content: [{ type: "output_text", text: "Checking." }],
+                },
+                {
+                  id: "fc-1",
+                  type: "function_call",
+                  call_id: "call-1",
+                  name: "search",
+                  arguments: '{"q":"x"}',
+                },
+              ],
+            } as never,
+          } as ResponseStreamEvent,
+        ])
+      )
+    );
+    const final = lastTerminal(results);
+    if (!("isEnd" in final)) throw new Error("expected terminal");
+    expect(final.responseMessage.content).toEqual([
+      { type: "text", text: "Checking." },
+      expect.objectContaining({ toolCallId: "call-1", args: { q: "x" } }),
+    ]);
+  });
+
+  it("does not duplicate a streamed call or text from response.completed", async () => {
+    const results = await collect(
+      processResponsesStream(
+        iter([
+          textDelta("Hi"),
+          functionCallAdded("fc-1", "call-1", "search"),
+          functionCallArgsDelta("fc-1", '{"q":"x"}'),
+          {
+            type: "response.completed",
+            sequence_number: ++seq,
+            response: {
+              output: [
+                {
+                  type: "message",
+                  content: [{ type: "output_text", text: "Hi" }],
+                },
+                {
+                  id: "fc-1",
+                  type: "function_call",
+                  call_id: "call-1",
+                  name: "search",
+                  arguments: '{"q":"x"}',
+                },
+              ],
+            } as never,
+          } as ResponseStreamEvent,
+        ])
+      )
+    );
+    const final = lastTerminal(results);
+    if (!("isEnd" in final)) throw new Error("expected terminal");
+    const content = final.responseMessage.content as ReadonlyArray<{
+      type: string;
+    }>;
+    expect(content.map((p) => p.type)).toEqual(["text", "tool-call"]);
   });
 });

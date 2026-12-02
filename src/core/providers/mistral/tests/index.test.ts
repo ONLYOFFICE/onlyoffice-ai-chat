@@ -112,6 +112,24 @@ describe("MistralProvider", () => {
       expect(chatStreamMock.mock.calls[0]?.[0]?.parallelToolCalls).toBe(false);
     });
 
+    it("releases parallelToolCalls when the engine asks for parallel calls", async () => {
+      chatStreamMock.mockResolvedValueOnce(iter([]));
+      const p = new MistralProvider({
+        baseUrl: "https://api.mistral.ai",
+        apiKey: "sk",
+      });
+      await drain(
+        p.sendMessage({
+          messages: [],
+          model: "mistral-large",
+          systemPrompt: "",
+          tools: [{ name: "t", description: "d", inputSchema: {} }],
+          parallelToolCalls: true,
+        })
+      );
+      expect(chatStreamMock.mock.calls[0]?.[0]?.parallelToolCalls).toBe(true);
+    });
+
     it("yields cancelled on abort", async () => {
       const err = new Error("x");
       err.name = "AbortError";

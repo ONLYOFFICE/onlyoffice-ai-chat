@@ -108,9 +108,21 @@ for await (const event of stream) {
     case "thread-title":
       console.log("Auto-titled:", event.title);
       break;
+    case "context-compacted":
+      // With `compaction.enabled` on the engine: the older turns were
+      // folded into event.message, now stored in the thread.
+      break;
   }
 }
 ```
+
+A long thread fills the model's context window eventually. `AIEngine`
+(unless given `compaction: { enabled: false }`) folds the older
+turns into a summary message before the round that would overflow — see
+[Automatic compaction](./core/services/ai-engine.md#automatic-compaction).
+A host that keeps its own history and calls `chat()` directly runs the
+same decision through
+[`compactHistory`](./core/actions/actions.md#compacthistory).
 
 See [`core/services/ai-engine.md`](./core/services/ai-engine.md)
 for the full input/output schema.
@@ -177,6 +189,129 @@ writes), pass them through `actionArgs.tools` — those surface as
 `tool-call-pending` events for you to handle, and resume via
 `ai.approveToolCall({ ..., result })` / `ai.denyToolCall(...)`.
 
+The chat UI uses this to ask clarifying questions. It sends the
+built-in `ask_user_question` tool (`ASK_USER_TOOL_DEFINITION`) with every
+round. Instead of running anything, it shows up to 4 multiple-choice
+questions in a panel in place of the composer and resumes with
+`ai.approveToolCall({ ..., result: { answers: [...] } })`. Once answered,
+the call is drawn in the thread as a short "question → answer" summary.
+While the tool is in the round, the chat action also appends a short rule
+to the system prompt (`ASK_USER_PROMPT_SECTION` in
+`src/core/actions/chat/ask-user-prompt.ts`) telling the model to ask
+through the tool rather than in its reply — even under a host `replace`
+prompt.
+
+A headless consumer can offer the same tool with the helpers exported
+from `./services` and `./core`, which load no React and run in Node (the
+package root exports them too, along with the widget):
+
+```ts
+import {
+  ASK_USER_TOOL_DEFINITION,
+  askUserCallProblem,
+  buildAskUserErrorResult,
+  buildAskUserResult,
+  isAskUserSkipped,
+  isAskUserTool,
+  readAskUserQuestionsFromCall,
+} from "@onlyoffice/ai-chat/services";
+
+// Send it with the round's tools…
+const actionArgs = { tools: [...myTools, ASK_USER_TOOL_DEFINITION] };
+
+// …and on `tool-call-pending` for it, ask your user and resume.
+if (event.type === "tool-call-pending") {
+  const content = Array.isArray(event.message.content) ? event.message.content : [];
+  const part = content[event.idx];
+  if (part?.type === "tool-call" && isAskUserTool(part.toolName)) {
+    const call = {
+      threadId: event.threadId,
+      messageId: event.messageId,
+      idx: event.idx,
+      actionArgs,
+    };
+    const questions = readAskUserQuestionsFromCall(part.args, part.argsText);
+    const problem = askUserCallProblem(questions);
+    if (problem || !questions) {
+      // Nothing to show: let the model correct the call.
+      const resumed = ai.approveToolCall({
+        ...call,
+        result: buildAskUserErrorResult(problem ?? "No question."),
+      });
+      // …consume `resumed` like the first stream.
+    } else {
+      const answers = await askMyUser(questions); // string[] per question, or null
+      const result = buildAskUserResult(questions, answers);
+      if (isAskUserSkipped(result)) {
+        // Closed without answering: store the result, start no round. Store
+        // it as a string, as the engine stores every result it resumes with:
+        // the stored call is replayed to the provider on later rounds.
+        const parts = [...content];
+        parts[event.idx] = { ...part, result: JSON.stringify(result) };
+        await threads.updateMessage(event.messageId, { ...event.message, content: parts });
+      } else {
+        const resumed = ai.approveToolCall({ ...call, result });
+        // …consume `resumed` like the first stream.
+      }
+    }
+  }
+}
+```
+
+A call is shown only when `askUserCallProblem` finds nothing wrong: at
+least one question, at most `ASK_USER_MAX_QUESTIONS` (4) of them, at most
+`ASK_USER_MAX_OPTIONS` (4) options each. Otherwise it is answered with an
+error result and the round resumes, so the model asks again with a call
+that fits. `buildAskUserResult(questions, null)` builds the "closed
+without answering" result. Its note tells the model not to guess and to
+wait for the user's next message. Like Claude Code's question panel, the
+widget only stores that result and does not resume, so closing the
+questions costs no model round. The user's next message continues the
+thread with the call settled.
+
+Because the tool travels as a caller-supplied tool, it works with every
+provider — natively, or through the text tool protocol for profiles with
+`canUseTool: false`. On such a profile, though, the chat action drops it
+when it is the round's only tool, so a plain chat round is not switched
+onto the text protocol for it. The engine pauses on the tool like on any
+other caller tool. The widget does not run `beforeToolCall` /
+`afterToolResult` middleware for it, since there is nothing to run, but it
+does emit `onToolCallResult` with the result. A headless consumer that
+does not render the questions just doesn't send the tool; the widget
+drops it with `disableAskUserTool`.
+The host that owns the engine can switch it off for every client with
+`AIEngineDeps.disableAskUserTool` (a boolean or a lazy function): the
+engine strips `ask_user_question` from `actionArgs.tools` before the
+round, so the model neither sees the tool nor gets the prompt rule — useful
+for a server-side engine whose clients would otherwise send it:
+
+```ts
+const ai = new AIEngine({ storage, toolsAdapter, disableAskUserTool: true });
+```
+
+### Parallel tool calls
+
+By default every provider that has a switch is asked for one tool call
+per turn. `parallelToolCalls` releases it, so a model can call several
+tools at once (a sub-agent fanning out over a few lookups, say):
+
+```ts
+const ai = new AIEngine({ storage, toolsAdapter, parallelToolCalls: true });
+
+// The widget's in-process engine takes the same switch as a prop.
+<AIChatWidget parallelToolCalls /* … */ />
+```
+
+The engine settles the whole turn before the next provider round.
+Adapter-served tools that need no approval run side by side and are
+written back together; the calls that need you — tools from
+`actionArgs.tools`, system tools awaiting approval — surface as
+`tool-call-pending` one at a time, in the order the model emitted them,
+and each `approveToolCall` / `denyToolCall` either surfaces the next one
+or, once every call has a result, resumes the model. Nothing changes in
+how you handle the events. OpenAI (both APIs), Anthropic and Mistral
+honour the switch; Gemini always allows parallel calls.
+
 ### System (server-side) MCP tools
 
 `SystemToolsSource` is a built-in `ToolsAdapter` that connects to
@@ -230,6 +365,91 @@ the normal `setDisabled` flow.
 > `DEFAULT_TOOLS_ROUTES`: if your route layer binds every entry to a
 > controller handler, add a `listSystemTools` handler or startup will
 > fail on the missing route.
+
+### MCP protocol
+
+Both MCP clients, the server-side one behind `SystemToolsSource` and the
+widget's own for custom servers, follow the
+[2025-06-18 revision](https://modelcontextprotocol.io/specification/2025-06-18):
+
+- `initialize` asks for `2025-06-18` with no optional client
+  capabilities. A server may answer with `2025-03-26` or `2024-11-05`; a
+  server that refuses `initialize` or answers with any other revision is
+  dropped. `notifications/initialized` follows every successful
+  `initialize`.
+- Over Streamable HTTP every POST sends
+  `Accept: application/json, text/event-stream`, and every request after
+  `initialize` carries `MCP-Protocol-Version` with the negotiated
+  revision and, for a stateful server, `Mcp-Session-Id`. Responses are
+  read as JSON or as an SSE stream.
+- Request ids are unique within a session.
+
+### Live progress of a running tool
+
+A tool that works for a while (a sub-agent, a long MCP job) can report
+its progress, and the chat shows it under the tool card until the
+result arrives. Progress follows
+[MCP progress](https://modelcontextprotocol.io/specification/2025-06-18/basic/utilities/progress)
+end to end, with the names the MCP TypeScript SDK uses. It is off by
+default; switch it on where tools run:
+
+```ts
+// Tools the engine runs: adapter and system (server-side MCP) tools.
+const ai = new AIEngine({ storage, toolsAdapter, toolProgress: true });
+
+// Tools the widget runs itself: host tools and custom MCP servers. The
+// prop also switches the in-process engine on.
+<AIChatWidget toolProgress /* … */ />
+```
+
+While it is on, every call gets an `onprogress` callback (the SDK's
+`ProgressCallback`), which takes a `Progress`: the params of
+`notifications/progress` without the token.
+
+```ts
+interface Progress {
+  progress: number; // increases with each notification, may be fractional
+  total?: number; // when known
+  message?: string; // human-readable description of the current step
+}
+```
+
+Each source reports through it:
+
+- a `ToolsAdapter` reads `options.onprogress` in
+  `callTool(name, args, entityId, options)`;
+- a host tool reads it in `handler(args, options)`;
+- an MCP server (system or custom, HTTP or stdio) gets the request id as
+  `_meta.progressToken` with `tools/call` (ids are unique per call), and
+  its `notifications/progress` for that token are passed on as they
+  arrive; an HTTP response is read as a stream for that.
+
+```ts
+const adapter: ToolsAdapter = {
+  getTools: async () => ({ jobs: [reportTool] }),
+  async callTool(name, args, entityId, options) {
+    options?.onprogress?.({ progress: 1, total: 2, message: "Collecting the data" });
+    const data = await collect(args);
+    options?.onprogress?.({ progress: 2, total: 2, message: "Building the report" });
+    return build(data);
+  },
+};
+```
+
+A stdio call follows the MCP timeout rules: the 30-second wait restarts
+on each progress notification but never runs past 10 minutes in total,
+and a call that times out is cancelled with `notifications/cancelled`.
+
+The notifications travel on the pending tool-call part as
+`artifact: { progress: Progress[] }`, one entry per distinct `message`
+(a notification that repeats the last message, or has none, updates the
+numbers of the last entry), the newest 40 kept. The engine streams them
+as `message-delta` events, coalescing a burst into one; the widget
+patches its own message. A host that streams the events itself can set
+the same field. The card draws one step per entry and, when the tool
+gives a `total`, the share done on the current one. The progress is only
+for display: it never reaches the model, is not persisted, and is gone
+once the call has a `result`.
 
 ## Middleware
 

@@ -10,10 +10,13 @@ import {
 } from "../reasoning";
 
 describe("supportsNoneReasoning", () => {
-  it("is true for non-pro gpt-5.1 and newer (5.1, 5.2, 5.5)", () => {
+  it("is true for non-pro gpt-5.1 and newer (5.1, 5.2, 5.5) and gpt-6", () => {
     expect(supportsNoneReasoning("gpt-5.1")).toBe(true);
     expect(supportsNoneReasoning("gpt-5.2-2025-12-11")).toBe(true);
     expect(supportsNoneReasoning("gpt-5.5")).toBe(true);
+    expect(supportsNoneReasoning("gpt-6-luna")).toBe(true);
+    expect(supportsNoneReasoning("gpt-6.1-terra")).toBe(true);
+    expect(supportsNoneReasoning("gpt-6-pro")).toBe(false);
   });
 
   it("is false for pro variants (no effort below medium)", () => {
@@ -60,8 +63,13 @@ describe("getOpenAIReasoningSupport", () => {
     });
     expect(getOpenAIReasoningSupport("gpt-6-astra")).toEqual({
       thinks: true,
-      canDisable: false,
+      canDisable: true,
       depths: ["low", "medium", "high", "max"],
+    });
+    expect(getOpenAIReasoningSupport("gpt-6-pro")).toEqual({
+      thinks: true,
+      canDisable: false,
+      depths: ["medium", "high", "max"],
     });
   });
 
@@ -130,16 +138,17 @@ describe("resolveReasoningEffort", () => {
     expect(resolveReasoningEffort("o3", "max")).toBe("high");
   });
 
-  it("sends the standard depth when off on models that cannot stop", () => {
-    expect(resolveReasoningEffort("gpt-6-astra", "off")).toBe("medium");
-    expect(resolveReasoningEffort("gpt-5", "off")).toBe("medium");
-    expect(resolveReasoningEffort("o3", "off")).toBe("medium");
+  it("sends the lowest depth when off on models that cannot stop", () => {
+    expect(resolveReasoningEffort("gpt-5", "off")).toBe("low");
+    expect(resolveReasoningEffort("o3", "off")).toBe("low");
+    // The pro variants never go below medium.
     expect(resolveReasoningEffort("gpt-6-pro", "off")).toBe("medium");
   });
 
   it("returns none when off for models that support it", () => {
     expect(resolveReasoningEffort("gpt-5.5", "off")).toBe("none");
     expect(resolveReasoningEffort("gpt-5.1", "off")).toBe("none");
+    expect(resolveReasoningEffort("gpt-6.1-terra", "off")).toBe("none");
   });
 
   it("never goes below medium on pro models", () => {
@@ -177,7 +186,7 @@ describe("resolveReasoningParam", () => {
       effort: "none",
     });
     expect(resolveReasoningParam("gpt-5", "off", { summary: true })).toEqual({
-      effort: "medium",
+      effort: "low",
     });
     expect(
       resolveReasoningParam("gpt-4o", "off", { summary: true })
@@ -188,7 +197,7 @@ describe("resolveReasoningParam", () => {
 describe("resolveReasoningEffort with an explicit support", () => {
   it("resolves against the record it is given instead of the id table", () => {
     // gpt-5.1 can stop per the table; a catalogue that says otherwise wins,
-    // so a stored off becomes the standard depth.
+    // so a stored off becomes the lowest depth.
     expect(resolveReasoningEffort("gpt-5.1", "off")).toBe("none");
     expect(
       resolveReasoningEffort("gpt-5.1", "off", {
@@ -196,7 +205,7 @@ describe("resolveReasoningEffort with an explicit support", () => {
         canDisable: false,
         depths: ["low", "medium", "high"],
       })
-    ).toBe("medium");
+    ).toBe("low");
     // …and a record that says the model does not think sends nothing.
     expect(
       resolveReasoningEffort("gpt-5.1", "high", NO_REASONING_SUPPORT)
@@ -215,6 +224,6 @@ describe("resolveReasoningEffort with an explicit support", () => {
           depths: ["low", "medium", "high"],
         }
       )
-    ).toEqual({ effort: "medium" });
+    ).toEqual({ effort: "low" });
   });
 });

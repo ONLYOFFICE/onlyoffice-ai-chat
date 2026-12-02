@@ -183,10 +183,22 @@ vi.mock("../ui/providers/ThemeProvider", () => ({
   useOptionalTheme: () => null,
 }));
 
+// The config the widget built, for the tests that check what reaches it.
+const mockWidgetConfig: { current: Record<string, unknown> | null } = {
+  current: null,
+};
+
 vi.mock("../widget-config", () => ({
-  WidgetConfigProvider: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
+  WidgetConfigProvider: ({
+    children,
+    config,
+  }: {
+    children: React.ReactNode;
+    config: Record<string, unknown>;
+  }) => {
+    mockWidgetConfig.current = config;
+    return <div>{children}</div>;
+  },
   useWidgetConfig: () => ({ entityId: undefined, systemPrompt: undefined }),
 }));
 
@@ -236,6 +248,7 @@ vi.mock("../ui/pages/settings", () => ({
 }));
 
 import { AIChatWidget } from "../AIChatWidget";
+import { createStores } from "../ui/store/create-stores";
 
 const mockStorage = {} as Parameters<typeof AIChatWidget>[0]["storage"];
 const mockSettings = {} as Parameters<typeof AIChatWidget>[0]["settings"];
@@ -279,6 +292,14 @@ describe("AIChatWidget", () => {
     const { container } = render(<AIChatWidget {...defaultProps} />);
     await vi.waitFor(() => {
       expect(container.innerHTML).not.toBe("");
+    });
+  });
+
+  it("passes onOpenImage into the widget config", async () => {
+    const onOpenImage = vi.fn();
+    render(<AIChatWidget {...defaultProps} onOpenImage={onOpenImage} />);
+    await vi.waitFor(() => {
+      expect(mockWidgetConfig.current).toMatchObject({ onOpenImage });
     });
   });
 
@@ -341,6 +362,61 @@ describe("AIChatWidget", () => {
     });
     await vi.waitFor(() => {
       expect(screen.getByTestId("layout")).toBeInTheDocument();
+    });
+  });
+
+  describe("persistThreadSources", () => {
+    const lastStoresConfig = () =>
+      vi.mocked(createStores).mock.calls.at(-1)?.[0];
+
+    it("keeps no memory of the sources unless asked", async () => {
+      render(<AIChatWidget {...defaultProps} />);
+      await vi.waitFor(() => expect(createStores).toHaveBeenCalled());
+      expect(lastStoresConfig()?.threadSources).toBeUndefined();
+    });
+
+    it("keeps the sources in the host's settings, under the user it names", async () => {
+      const data = new Map<string, string>();
+      const settings = {
+        get: (key: string) => data.get(key) ?? null,
+        set: (key: string, value: string) => void data.set(key, value),
+        remove: (key: string) => void data.delete(key),
+      };
+      render(
+        <AIChatWidget
+          {...defaultProps}
+          settings={settings}
+          persistThreadSources={{ scope: "u1" }}
+        />
+      );
+      await vi.waitFor(() =>
+        expect(lastStoresConfig()?.threadSources?.scope).toBe("u1")
+      );
+      const storage = lastStoresConfig()!.threadSources!.storage;
+      storage.set("k", "v");
+      expect(storage.get("k")).toBe("v");
+      storage.remove("k");
+      expect(data.size).toBe(0);
+    });
+  });
+
+  describe("compaction", () => {
+    it("does not rebuild the stores for a literal object with the same fields", async () => {
+      const { rerender } = render(
+        <AIChatWidget {...defaultProps} compaction={{ threshold: 0.7 }} />
+      );
+      await vi.waitFor(() => expect(createStores).toHaveBeenCalled());
+      const built = vi.mocked(createStores).mock.calls.length;
+
+      rerender(
+        <AIChatWidget {...defaultProps} compaction={{ threshold: 0.7 }} />
+      );
+      expect(vi.mocked(createStores).mock.calls.length).toBe(built);
+
+      rerender(
+        <AIChatWidget {...defaultProps} compaction={{ threshold: 0.5 }} />
+      );
+      expect(vi.mocked(createStores).mock.calls.length).toBe(built + 1);
     });
   });
 });

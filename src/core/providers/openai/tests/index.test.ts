@@ -5,6 +5,7 @@ import {
   createMockStream,
   createTextDeltaChunk,
 } from "../../tests/test-utils";
+import { ExternalProvider } from "../../external";
 import { openaiInfo } from "../info";
 import { OpenAIProvider } from "../index";
 
@@ -211,6 +212,52 @@ describe("OpenAIProvider", () => {
       );
     });
 
+    it("releases parallel_tool_calls when the engine asks for parallel calls", async () => {
+      chatCreateMock.mockResolvedValueOnce(
+        createMockStream([createFinishChunk()])
+      );
+      const p = new OpenAIProvider({ baseUrl: "https://x", apiKey: "sk" });
+      await drain(
+        p.sendMessage({
+          messages: [],
+          model: "gpt-4o",
+          systemPrompt: "",
+          tools: [{ name: "t", description: "d", inputSchema: {} }],
+          parallelToolCalls: true,
+        })
+      );
+      expect(chatCreateMock.mock.calls[0]?.[0]?.parallel_tool_calls).toBe(true);
+    });
+
+    it("asks OpenAI's own host for the trailing usage chunk", async () => {
+      chatCreateMock.mockResolvedValueOnce(
+        createMockStream([createFinishChunk()])
+      );
+      const p = new OpenAIProvider({
+        baseUrl: "https://api.openai.com/v1",
+        apiKey: "sk",
+      });
+      await drain(
+        p.sendMessage({ messages: [], model: "gpt-4o", systemPrompt: "" })
+      );
+      expect(chatCreateMock.mock.calls[0]?.[0]?.stream_options).toEqual({
+        include_usage: true,
+      });
+    });
+
+    it("leaves stream_options out for another OpenAI-compatible host", async () => {
+      chatCreateMock.mockResolvedValueOnce(
+        createMockStream([createFinishChunk()])
+      );
+      const p = new OpenAIProvider({ baseUrl: "https://x", apiKey: "sk" });
+      await drain(
+        p.sendMessage({ messages: [], model: "gpt-4o", systemPrompt: "" })
+      );
+      expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+        "stream_options"
+      );
+    });
+
     it("omits parallel_tool_calls when no tools are provided", async () => {
       chatCreateMock.mockResolvedValueOnce(
         createMockStream([createFinishChunk()])
@@ -255,6 +302,39 @@ describe("OpenAIProvider", () => {
       expect(payload.model).toBe("gpt-5.5");
       expect(payload.instructions).toBe("be nice");
       expect(payload.stream).toBe(true);
+    });
+
+    it("forwards parallel_tool_calls on the Responses payload", async () => {
+      responsesCreateMock
+        .mockResolvedValueOnce(responsesIter([minimalCompletion()]))
+        .mockResolvedValueOnce(responsesIter([minimalCompletion()]));
+      const p = new OpenAIProvider({ baseUrl: "https://x", apiKey: "sk" });
+      const tools = [{ name: "t", description: "d", inputSchema: {} }];
+      await drain(
+        p.sendMessage({
+          messages: [{ role: "user", content: "Q" }],
+          model: "gpt-5.5",
+          systemPrompt: "",
+          tools,
+          useResponsesApi: true,
+        })
+      );
+      await drain(
+        p.sendMessage({
+          messages: [{ role: "user", content: "Q" }],
+          model: "gpt-5.5",
+          systemPrompt: "",
+          tools,
+          useResponsesApi: true,
+          parallelToolCalls: true,
+        })
+      );
+      expect(responsesCreateMock.mock.calls[0]?.[0]?.parallel_tool_calls).toBe(
+        false
+      );
+      expect(responsesCreateMock.mock.calls[1]?.[0]?.parallel_tool_calls).toBe(
+        true
+      );
     });
 
     it("omits the reasoning summary on the one-shot Responses path", async () => {
@@ -826,5 +906,165 @@ describe("OpenAIProvider", () => {
         "high"
       );
     });
+  });
+});
+
+describe("OpenAIProvider prompt caching", () => {
+  beforeEach(() => {
+    chatCreateMock.mockReset();
+    responsesCreateMock.mockReset();
+  });
+
+  it("sends the thread id as prompt_cache_key on chat completions", async () => {
+    chatCreateMock.mockResolvedValueOnce({
+      choices: [{ message: { content: "t" } }],
+    });
+    await new OpenAIProvider({
+      baseUrl: openaiInfo.baseUrl,
+      apiKey: "sk",
+      sessionId: "thread-42",
+    }).sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "gpt-4o",
+      systemPrompt: "s",
+    });
+    expect(chatCreateMock.mock.calls[0]?.[0]?.prompt_cache_key).toBe(
+      "thread-42"
+    );
+  });
+
+  it("sends it on the Responses API too", async () => {
+    responsesCreateMock.mockResolvedValueOnce({ output_text: "t" });
+    await new OpenAIProvider({
+      baseUrl: openaiInfo.baseUrl,
+      apiKey: "sk",
+      sessionId: "thread-42",
+    }).sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "gpt-5",
+      systemPrompt: "s",
+      useResponsesApi: true,
+    });
+    expect(responsesCreateMock.mock.calls[0]?.[0]?.prompt_cache_key).toBe(
+      "thread-42"
+    );
+  });
+
+  it("omits the field without a thread id", async () => {
+    chatCreateMock.mockResolvedValueOnce({
+      choices: [{ message: { content: "t" } }],
+    });
+    await new OpenAIProvider({
+      baseUrl: openaiInfo.baseUrl,
+      apiKey: "sk",
+    }).sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "gpt-4o",
+      systemPrompt: "s",
+    });
+    expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      "prompt_cache_key"
+    );
+  });
+
+  it("sends it on the streaming paths", async () => {
+    chatCreateMock.mockResolvedValueOnce(
+      createMockStream([createTextDeltaChunk("hi"), createFinishChunk()])
+    );
+    const p = new OpenAIProvider({
+      baseUrl: openaiInfo.baseUrl,
+      apiKey: "sk",
+      sessionId: "thread-42",
+    });
+    await drain(
+      p.sendMessage({
+        messages: [{ role: "user", content: "q" }],
+        model: "gpt-4o",
+        systemPrompt: "s",
+      })
+    );
+    expect(chatCreateMock.mock.calls[0]?.[0]?.prompt_cache_key).toBe(
+      "thread-42"
+    );
+
+    responsesCreateMock.mockResolvedValueOnce(
+      createMockStream([{ type: "response.completed", response: {} }])
+    );
+    await drain(
+      p.sendMessage({
+        messages: [{ role: "user", content: "q" }],
+        model: "gpt-5",
+        systemPrompt: "s",
+        useResponsesApi: true,
+      })
+    );
+    expect(responsesCreateMock.mock.calls[0]?.[0]?.prompt_cache_key).toBe(
+      "thread-42"
+    );
+  });
+
+  it("is not sent by an OpenAI-compatible subclass", async () => {
+    class Compatible extends OpenAIProvider {}
+    chatCreateMock.mockResolvedValueOnce({
+      choices: [{ message: { content: "t" } }],
+    });
+    await new Compatible({
+      baseUrl: "http://localhost:1234/v1",
+      apiKey: "",
+      sessionId: "thread-42",
+    }).sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "local",
+      systemPrompt: "s",
+    });
+    expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      "prompt_cache_key"
+    );
+  });
+
+  it("is not sent to another host behind the OpenAI class", async () => {
+    // An edited base URL (Azure, a corporate proxy) or an External profile
+    // based on OpenAI: the class is the genuine one, the backend is not.
+    for (const baseUrl of [
+      "https://my-proxy.example.com/v1",
+      "https://onlyoffice-external.invalid",
+      "not a url",
+    ]) {
+      chatCreateMock.mockReset();
+      chatCreateMock.mockResolvedValueOnce({
+        choices: [{ message: { content: "t" } }],
+      });
+      await new OpenAIProvider({
+        baseUrl,
+        apiKey: "sk",
+        sessionId: "thread-42",
+      }).sendMessageSync({
+        messages: [{ role: "user", content: "q" }],
+        model: "gpt-4o",
+        systemPrompt: "s",
+      });
+      expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+        "prompt_cache_key"
+      );
+    }
+  });
+
+  it("is not sent through an External profile based on OpenAI", async () => {
+    chatCreateMock.mockResolvedValueOnce({
+      choices: [{ message: { content: "t" } }],
+    });
+    await new ExternalProvider({
+      baseUrl: "https://onlyoffice-external.invalid",
+      apiKey: "",
+      basedOn: "openai",
+      sessionId: "thread-42",
+    }).sendMessageSync({
+      messages: [{ role: "user", content: "q" }],
+      model: "gpt-4o",
+      systemPrompt: "s",
+    });
+    expect(chatCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      "prompt_cache_key"
+    );
   });
 });

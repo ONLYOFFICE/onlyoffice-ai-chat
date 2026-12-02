@@ -40,7 +40,10 @@ describe("toOpenAIChatCompletionStream", () => {
       {
         type: "message-start",
         messageId: "m1",
-        message: { role: "assistant", content: [{ type: "text", text: "Hel" }] },
+        message: {
+          role: "assistant",
+          content: [{ type: "text", text: "Hel" }],
+        },
       },
       {
         type: "message-delta",
@@ -60,7 +63,9 @@ describe("toOpenAIChatCompletionStream", () => {
       },
     ]);
 
-    expect(chunks.every((c) => c.object === "chat.completion.chunk")).toBe(true);
+    expect(chunks.every((c) => c.object === "chat.completion.chunk")).toBe(
+      true
+    );
     expect(chunks.every((c) => c.id === "chatcmpl-m1")).toBe(true);
     expect(chunks.every((c) => c.model === "gpt-test")).toBe(true);
 
@@ -75,6 +80,31 @@ describe("toOpenAIChatCompletionStream", () => {
       delta: {},
       finish_reason: "stop",
     });
+  });
+
+  it("skips thread bookkeeping events: user-message-stored, thread-title, context-compacted", async () => {
+    const events: ChatEvent[] = [
+      {
+        type: "user-message-stored",
+        message: { role: "user", content: "q" },
+        messageId: "u1",
+      },
+      {
+        type: "context-compacted",
+        threadId: "t",
+        message: { role: "user", content: "recap" },
+        messageId: "s1",
+      },
+      { type: "thread-title", threadId: "t", title: "T" },
+      {
+        type: "message-end",
+        message: { role: "assistant", content: [{ type: "text", text: "ok" }] },
+        messageId: "a1",
+      },
+    ];
+    const chunks = await collectChunks(events);
+    expect(chunks.length).toBeGreaterThan(0);
+    for (const c of chunks) expect(c.id).toBe("chatcmpl-a1");
   });
 
   it("encodes a pending tool call as delta.tool_calls + finish_reason tool_calls", async () => {

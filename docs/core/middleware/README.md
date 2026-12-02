@@ -83,6 +83,10 @@ Fires before each tool execution.
 Result: `{ action: "continue", args? }`, `{ action: "deny", reason? }`,
 or `{ action: "approve" }` (skip the user-approval dialog).
 
+Rewritten `args` apply to server-executed (system) tools too: the
+widget sends them with the approve, and the engine runs the tool and
+stores the call with them.
+
 ### `afterToolResult`
 
 Fires once per completed tool call before the result is sent back

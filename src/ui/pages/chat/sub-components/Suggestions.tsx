@@ -1,10 +1,10 @@
-import { useComposerRuntime } from "@assistant-ui/react";
+import { useAui } from "@assistant-ui/react";
 import { useWidgetConfig } from "../../../../widget-config";
 import { MAX_SUGGESTIONS } from "../suggestions";
 
 const Suggestions = () => {
   const { suggestions } = useWidgetConfig();
-  const composerRuntime = useComposerRuntime();
+  const aui = useAui();
 
   if (!suggestions?.length) return null;
 
@@ -21,7 +21,7 @@ const Suggestions = () => {
             key={`${suggestion.name}-${index}`}
             type="button"
             data-testid="suggestion-button"
-            onClick={() => composerRuntime.setText(suggestion.prompt)}
+            onClick={() => aui.composer.setText(suggestion.prompt)}
             className="inline-flex cursor-pointer h-[var(--chat-suggestion-height,25px)] max-w-full min-w-0 items-center gap-[6px] rounded-full border border-[var(--chat-suggestion-border-color)] px-[var(--chat-suggestion-padding-x,10px)] py-[var(--chat-suggestion-padding-y,3px)] text-[var(--text-normal)] hover:bg-[var(--highlight-button-hover)]"
           >
             <span className="truncate font-normal text-fs-12 leading-[var(--lh-18)] tracking-[0px]">

@@ -34,8 +34,7 @@ const LEVELS: Record<ReasoningDepth, ThinkingLevel> = {
  * omitting the config leaves it reasoning with the toggle off:
  * `thinkingBudget: 0` turns it off outright. Gemini 2.5 Pro and every
  * Gemini 3 model have no off switch; the composer offers them none, and a
- * stored off means the standard depth like on every other provider
- * (`MEDIUM`, or `HIGH` on 3 Pro preview).
+ * stored off means the lowest depth like on every other provider.
  */
 export function resolveThinkingConfig(
   model: string,

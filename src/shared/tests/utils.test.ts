@@ -8,6 +8,7 @@ import {
   removeSpecialCharacter,
   setVerboseExport,
 } from "../../utils";
+import { buildCompactionMessage } from "../../core/actions/compaction/history";
 import {
   cn,
   isDjVu,
@@ -45,6 +46,35 @@ describe("convertMessagesToMd", () => {
       { role: "user", content: "plain string" },
     ];
     expect(convertMessagesToMd(messages)).toBe("## plain string\n\n");
+  });
+
+  it("leaves a compaction summary out, as the user never said it", () => {
+    const messages: ThreadMessageLike[] = [
+      { role: "user", content: [{ type: "text", text: "Hello" }] },
+      { role: "assistant", content: [{ type: "text", text: "Hi there" }] },
+      buildCompactionMessage("the recap", {
+        coversUntil: "m-2",
+        coveredCount: 2,
+        estimatedTokens: 10,
+        contextWindow: 100,
+      }),
+      { role: "user", content: [{ type: "text", text: "Next" }] },
+    ];
+    expect(convertMessagesToMd(messages, { verbose: false })).toBe(
+      "## Hello\n\nHi there\n\n## Next\n\n"
+    );
+  });
+
+  it("writes a compaction summary as plain text in the debug export", () => {
+    const summary = buildCompactionMessage("the recap", {
+      coversUntil: "m-2",
+      coveredCount: 2,
+      estimatedTokens: 10,
+      contextWindow: 100,
+    });
+    const md = convertMessagesToMd([summary], { verbose: true });
+    expect(md).toContain("the recap");
+    expect(md).not.toContain("## ");
   });
 
   it("skips tool-call content parts", () => {

@@ -59,4 +59,18 @@ describe("normalizeMathDelimiters", () => {
   it("returns falsy/empty input as-is", () => {
     expect(normalizeMathDelimiters("")).toBe("");
   });
+
+  // A backtracking regex rescanned to the end from every unclosed opener,
+  // taking seconds on every re-render. Sized so the old pass took ~12 s: a
+  // regression fails on the 5 s test timeout instead of hanging the run.
+  it("stays linear on a long run of unclosed delimiters", () => {
+    const inline = "\\(".repeat(150_000);
+    expect(normalizeMathDelimiters(inline)).toBe(inline);
+    const display = "\\[".repeat(150_000);
+    expect(normalizeMathDelimiters(display)).toBe(display);
+  });
+
+  it("converts the first closed span after a run of openers", () => {
+    expect(normalizeMathDelimiters("\\(\\(a\\) b")).toBe("$$\\(a$$ b");
+  });
 });
