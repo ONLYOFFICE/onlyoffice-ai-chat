@@ -301,6 +301,47 @@ describe("processStream", () => {
     );
   });
 
+  it("keeps the saved result when a replay words its intent differently", async () => {
+    const { storage, update } = makeStorage();
+    const saved = {
+      type: "tool-call" as const,
+      toolCallId: "already-written",
+      toolName: "word_insert_paragraphs",
+      args: { paragraphs: ["Write once"], aiChatIntent: "Insert a paragraph" },
+      result: "Saved",
+    };
+    const replay = {
+      ...saved,
+      args: { paragraphs: ["Write once"], aiChatIntent: "Add the paragraph" },
+      result: undefined,
+    };
+    const text = { type: "text" as const, text: "Done." };
+    const events = [];
+    for await (const event of processStream(
+      feed([
+        {
+          isEnd: true,
+          responseMessage: { role: "assistant", content: [replay, text] },
+        },
+      ]),
+      {
+        storage,
+        threadId: "t",
+        isResume: true,
+        resumeMessageId: "m1",
+        resumeBaseMessage: { role: "assistant", content: [saved] },
+      }
+    )) {
+      events.push(event);
+    }
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: "message-end" });
+    expect(update).toHaveBeenCalledWith(
+      "m1",
+      expect.objectContaining({ content: [saved, text] })
+    );
+  });
+
   it.each([
     ["save_document", { path: "report.docx" }],
     ["get_document_info", { include_statistics: true }],

@@ -2,6 +2,7 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
+import { stripToolIntent } from "../../../shared/tool-intent";
 import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
 import logger from "../../../shared/logger";
@@ -188,7 +189,9 @@ function canonicalArgs(value: unknown): string {
 /**
  * Identity of a tool-call part: its id, tool and arguments together. The
  * id alone is not enough — some compatible providers start numbering call
- * ids again on each reply, so one id can name different operations.
+ * ids again on each reply, so one id can name different operations. The
+ * synthetic `aiChatIntent` argument is left out: it is the model's free-form
+ * label of the call, and a replay may word it differently.
  * `undefined` for a part that is not a tool call or carries no id.
  */
 function toolCallKey(part: unknown): string | undefined {
@@ -202,7 +205,9 @@ function toolCallKey(part: unknown): string | undefined {
   return JSON.stringify([
     call.toolCallId,
     call.toolName,
-    canonicalArgs(call.args ?? {}),
+    canonicalArgs(
+      stripToolIntent((call.args ?? {}) as Record<string, unknown>)
+    ),
   ]);
 }
 
