@@ -52,7 +52,10 @@ export const Models = ({ isAddModelCardHorizontal }: ModelsProps) => {
           isHorizontal={isAddModelCardHorizontal}
         />
       ) : (
-        <div className="flex items-center gap-[var(--ai-models-actions-gap,8px)]">
+        // Wraps rather than shrinks: the buttons' explicit min-width lets flex
+        // squeeze their labels onto two lines, so in a narrow panel the sort
+        // control drops to a line of its own, still pushed to the end.
+        <div className="flex flex-wrap items-center gap-[var(--ai-models-actions-gap,8px)]">
           <Button
             data-testid="ai-models-add-button"
             onClick={() => setActiveCard("add")}
