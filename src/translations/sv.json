@@ -155,6 +155,7 @@
   "PermissionsAllowWithoutAsking": "Tillåt utan att fråga",
   "DropFilesHere": "Släpp filer här för att bifoga",
   "Uploading": "Laddar upp…",
+  "Stop": "Stoppa",
   "PromptSaved": "Prompten har sparats",
   "PromptSavedToFolder": "Prompten har sparats i ”{{folder}}”",
   "WebSearchKeySaved": "API-nyckeln har sparats.",

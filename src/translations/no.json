@@ -155,6 +155,7 @@
   "PermissionsAllowWithoutAsking": "Tillat uten å spørre",
   "DropFilesHere": "Slipp filer her for å legge ved",
   "Uploading": "Laster opp…",
+  "Stop": "Stopp",
   "PromptSaved": "Prompten er lagret",
   "PromptSavedToFolder": "Prompten er lagret i «{{folder}}»",
   "WebSearchKeySaved": "API-nøkkelen er lagret.",

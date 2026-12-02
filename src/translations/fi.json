@@ -155,6 +155,7 @@
   "PermissionsAllowWithoutAsking": "Salli kysymättä",
   "DropFilesHere": "Lisää tiedostoja pudottamalla ne tähän",
   "Uploading": "Ladataan…",
+  "Stop": "Pysäytä",
   "PromptSaved": "Kehote tallennettu",
   "PromptSavedToFolder": "Kehote tallennettu kansioon ”{{folder}}”",
   "WebSearchKeySaved": "API-avain tallennettu.",

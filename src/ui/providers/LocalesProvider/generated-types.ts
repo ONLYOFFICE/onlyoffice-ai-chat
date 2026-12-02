@@ -182,6 +182,7 @@ export type TranslationKey =
   | "SkillSets"
   | "SkillSetsHint"
   | "SkillsSource"
+  | "Stop"
   | "Summarization"
   | "TextAnalysis"
   | "Thinking"

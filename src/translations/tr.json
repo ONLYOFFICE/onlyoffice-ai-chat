@@ -155,6 +155,7 @@
   "PermissionsAllowWithoutAsking": "Sormadan izin ver",
   "DropFilesHere": "Eklemek için dosyaları buraya bırakın",
   "Uploading": "Yükleniyor…",
+  "Stop": "Durdur",
   "PromptSaved": "İstem kaydedildi",
   "PromptSavedToFolder": "İstem “{{folder}}” klasörüne kaydedildi",
   "WebSearchKeySaved": "API anahtarı kaydedildi.",

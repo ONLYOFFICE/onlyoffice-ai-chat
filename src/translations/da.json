@@ -155,6 +155,7 @@
   "PermissionsAllowWithoutAsking": "Tillad uden at spørge",
   "DropFilesHere": "Slip filer her for at vedhæfte",
   "Uploading": "Uploader…",
+  "Stop": "Stop",
   "PromptSaved": "Prompten er gemt",
   "PromptSavedToFolder": "Prompten er gemt i “{{folder}}”",
   "WebSearchKeySaved": "API-nøglen er gemt.",

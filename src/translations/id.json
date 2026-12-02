@@ -155,6 +155,7 @@
   "PermissionsAllowWithoutAsking": "Izinkan tanpa bertanya",
   "DropFilesHere": "Seret file ke sini untuk melampirkan",
   "Uploading": "Mengunggah…",
+  "Stop": "Hentikan",
   "PromptSaved": "Prompt disimpan",
   "PromptSavedToFolder": "Prompt disimpan ke “{{folder}}”",
   "WebSearchKeySaved": "Kunci API disimpan.",

@@ -155,6 +155,7 @@
   "PermissionsAllowWithoutAsking": "Dovoli brez vprašanja",
   "DropFilesHere": "Povlecite datoteke sem za prilogo",
   "Uploading": "Nalaganje…",
+  "Stop": "Ustavi",
   "PromptSaved": "Poziv je shranjen",
   "PromptSavedToFolder": "Poziv je shranjen v »{{folder}}«",
   "WebSearchKeySaved": "API ključ je shranjen.",

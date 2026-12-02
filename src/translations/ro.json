@@ -155,6 +155,7 @@
   "PermissionsAllowWithoutAsking": "Permite fără a întreba",
   "DropFilesHere": "Trageți fișierele aici pentru a le atașa",
   "Uploading": "Se încarcă…",
+  "Stop": "Oprește",
   "PromptSaved": "Prompt salvat",
   "PromptSavedToFolder": "Prompt salvat în „{{folder}}”",
   "WebSearchKeySaved": "Cheia API a fost salvată.",
