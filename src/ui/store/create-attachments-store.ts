@@ -499,10 +499,12 @@ export function createAttachmentsStore(
           const still = new Set(get().pendingAttachments.map((p) => p.id));
           const keep: TAttachmentRef[] = [];
           const orphans: string[] = [];
+          const orphanRecords: Attachment[] = [];
           const cacheAdditions: Record<string, string> = {};
           records.forEach((record, i) => {
             if (!still.has(liveLeases[i])) {
               orphans.push(record.id);
+              orphanRecords.push(record);
               return;
             }
             keep.push({
@@ -524,6 +526,15 @@ export function createAttachmentsStore(
 
           if (orphans.length > 0) {
             await attachments.deleteMany(orphans).catch(() => undefined);
+            // Same as addAttachmentFile: a dismissed loading chip's image
+            // is dropped as it lands, and the host hears about it.
+            notifyRemoved(
+              orphanRecords.map((record) => ({
+                id: record.id,
+                kind: "image" as const,
+                path: record.path,
+              }))
+            );
           }
         }).catch((err) => {
           get().failPendingAttachments(leases);
