@@ -70,7 +70,10 @@ vi.mock("../../../store/context", () => ({
   }),
 }));
 
-import { useSourceMenus } from "../sub-components/ComposerSourceMenus";
+import {
+  offeredSkillSets,
+  useSourceMenus,
+} from "../sub-components/ComposerSourceMenus";
 import {
   WidgetConfigProvider,
   type WidgetConfig,
@@ -807,5 +810,23 @@ describe("useSourceMenus", () => {
       click(dataSources?.subMenu?.[3]);
       expect(mockClearFolderContext).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("offeredSkillSets", () => {
+  const room = (id: string) => ({ id, name: id });
+
+  it("names the cloud only when the sets offered come from several", () => {
+    const folders = [
+      { cloud: "A", rooms: [room("a1")] },
+      { cloud: "B", rooms: [room("b1")] },
+    ];
+    // A's only set is connected: B's lone set needs no cloud name.
+    expect(
+      offeredSkillSets(folders, [{ cloud: "A", room: room("a1") }], false)
+    ).toEqual([{ cloud: "B", room: room("b1") }]);
+    expect(
+      offeredSkillSets(folders, [], false).map((set) => set.label)
+    ).toEqual(["A", "B"]);
   });
 });
