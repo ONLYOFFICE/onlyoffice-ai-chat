@@ -8,6 +8,7 @@ import {
   screen,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: "en" } }),
@@ -80,6 +81,14 @@ const closeMenu = vi.fn();
 
 // The built-in lists start their engine read on mount; the rows are read
 // once it has landed.
+// A source list's rows are menu items: they are drawn inside an open menu.
+const inMenu = (node: ReactNode) => (
+  <Menu.Root open modal={false}>
+    <Menu.Trigger />
+    <Menu.Content>{node}</Menu.Content>
+  </Menu.Root>
+);
+
 const renderMenus = async (config: WidgetConfig = {}) => {
   const { result } = renderHook(() => useSourceMenus(closeMenu), {
     wrapper: ({ children }: { children: ReactNode }) => (
@@ -143,10 +152,12 @@ describe("useSourceMenus", () => {
       // The Skill sets level is headed only as the slash menu's list.
       expect(skills?.subMenuHeader).toBeUndefined();
       render(
-        <>
-          {knowledge?.subMenuContent}
-          {dataSources?.subMenuContent}
-        </>
+        inMenu(
+          <>
+            {knowledge?.subMenuContent}
+            {dataSources?.subMenuContent}
+          </>
+        )
       );
       expect(
         screen.getByTestId("attachment-menu-knowledge-title")
@@ -180,7 +191,7 @@ describe("useSourceMenus", () => {
       });
       // No dropdown rows: the level is the list itself.
       expect(knowledge?.subMenu).toBeUndefined();
-      render(<>{knowledge?.subMenuContent}</>);
+      render(inMenu(knowledge?.subMenuContent));
       const [row, manage] = screen.getAllByTestId(
         "attachment-menu-knowledge-item"
       );
@@ -200,7 +211,7 @@ describe("useSourceMenus", () => {
         composerKnowledge: [{ id: "a", text: "Wiki", onClick }],
       });
       expect(knowledge?.text).toBe("KnowledgeBases");
-      render(<>{knowledge?.subMenuContent}</>);
+      render(inMenu(knowledge?.subMenuContent));
       fireEvent.click(screen.getByTestId("attachment-menu-knowledge-item"));
       await flush();
       expect(closeMenu).toHaveBeenCalledTimes(1);
@@ -218,7 +229,7 @@ describe("useSourceMenus", () => {
         ],
       });
       expect(dataSources?.text).toBe("DataSources");
-      render(<>{dataSources?.subMenuContent}</>);
+      render(inMenu(dataSources?.subMenuContent));
       fireEvent.click(screen.getByTestId("attachment-menu-data-sources-item"));
       await flush();
       expect(mockLoggerError).toHaveBeenCalled();
@@ -241,7 +252,7 @@ describe("useSourceMenus", () => {
           },
         ],
       });
-      render(<>{dataSources?.subMenuContent}</>);
+      render(inMenu(dataSources?.subMenuContent));
       const bin = screen.getByTestId(
         "attachment-menu-data-sources-item-action"
       );
@@ -251,6 +262,37 @@ describe("useSourceMenus", () => {
       expect(onRemove).toHaveBeenCalledTimes(1);
       expect(onOpen).not.toHaveBeenCalled();
       expect(closeMenu).not.toHaveBeenCalled();
+    });
+
+    it("reaches the rows from the keyboard: Enter opens one, Delete runs its bin", async () => {
+      const onOpen = vi.fn();
+      const onRemove = vi.fn();
+      const { knowledge } = await renderMenus({
+        composerKnowledge: [
+          {
+            id: "a",
+            text: "Wiki",
+            onClick: onOpen,
+            trailingAction: {
+              icon: "btn-remove",
+              label: "Remove Wiki",
+              onClick: onRemove,
+            },
+          },
+        ],
+      });
+      render(inMenu(knowledge?.subMenuContent));
+      const row = screen.getByTestId("attachment-menu-knowledge-item");
+      expect(row).toHaveAttribute("role", "menuitem");
+      expect(row).toHaveAttribute("tabindex");
+      fireEvent.keyDown(row, { key: "Delete" });
+      await flush();
+      expect(onRemove).toHaveBeenCalledTimes(1);
+      expect(onOpen).not.toHaveBeenCalled();
+      fireEvent.keyDown(row, { key: "Enter" });
+      await flush();
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(closeMenu).toHaveBeenCalledTimes(1);
     });
 
     it("logs a bin that fails", async () => {
@@ -267,7 +309,7 @@ describe("useSourceMenus", () => {
           },
         ],
       });
-      render(<>{knowledge?.subMenuContent}</>);
+      render(inMenu(knowledge?.subMenuContent));
       fireEvent.click(
         screen.getByTestId("attachment-menu-knowledge-item-action")
       );

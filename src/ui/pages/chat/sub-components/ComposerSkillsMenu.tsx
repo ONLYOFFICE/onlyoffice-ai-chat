@@ -16,6 +16,7 @@ import type {
   SetStateAction,
 } from "react";
 import type { ConnectedRoomSkill, ContextRoom } from "../../../../core/storage";
+import { Item } from "@radix-ui/react-dropdown-menu";
 import { Icon } from "../../../components/icon";
 import type { IconName } from "../../../providers/ImagesProvider";
 import { skillLabel } from "../../../components/markdown/skill-refs";
@@ -730,58 +731,82 @@ export const ComposerSourceList = ({
       testId={`attachment-menu-${section}`}
     />
     <div className="flex min-h-0 flex-col overflow-y-auto">
-      {rows.map((row) =>
-        row.isManage ? (
-          <button
-            key={row.id}
-            type="button"
-            data-testid={`attachment-menu-${section}-item`}
-            className={MANAGE_ROW}
-            onClick={row.onClick}
-          >
-            {sourceIcon(
-              row.icon ?? "btn-gear",
-              "var(--chat-skill-ref-color,var(--text-link))"
-            )}
-            <span className="min-w-0 flex-1 truncate">{row.text}</span>
-          </button>
+      {rows.map((row) => {
+        // Menu items, so the arrows, Enter / Space and typeahead reach the
+        // rows as they reach the dropdown's own. The row decides itself
+        // whether the menu closes (`onClick` closes it), so the item's own
+        // close on select is held back.
+        const onSelect = (e: Event) => {
+          e.preventDefault();
+          row.onClick?.();
+        };
+        return row.isManage ? (
+          <Item key={row.id} asChild textValue={row.text} onSelect={onSelect}>
+            <button
+              type="button"
+              data-testid={`attachment-menu-${section}-item`}
+              className={`${MANAGE_ROW} outline-none data-[highlighted]:bg-[var(--drop-down-menu-item-hover-color)]`}
+            >
+              {sourceIcon(
+                row.icon ?? "btn-gear",
+                "var(--chat-skill-ref-color,var(--text-link))"
+              )}
+              <span className="min-w-0 flex-1 truncate">{row.text}</span>
+            </button>
+          </Item>
         ) : (
-          <div
+          <Item
             key={row.id}
-            data-testid={`attachment-menu-${section}-item`}
-            className={`group/set ${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] hover:bg-[var(--drop-down-menu-item-hover-color)] ${
-              row.onClick ? "" : "cursor-default"
-            }`}
-            onClick={row.onClick}
+            asChild
+            textValue={row.text}
+            onSelect={onSelect}
+            onKeyDown={(e) => {
+              // The bin is out of reach of Tab inside a menu: Delete runs it.
+              if (
+                row.remove &&
+                (e.key === "Delete" || e.key === "Backspace")
+              ) {
+                e.preventDefault();
+                row.remove.onClick();
+              }
+            }}
           >
-            {sourceIcon(
-              row.icon,
-              "var(--drop-down-menu-item-color)",
-              SOURCE_ICON_SIZE,
-              SOURCE_ICON_CLASS
-            )}
-            <span className="min-w-0 flex-1 truncate" title={row.text}>
-              {row.text}
-            </span>
-            {row.remove ? (
-              <button
-                type="button"
-                data-testid={`attachment-menu-${section}-item-action`}
-                aria-label={row.remove.label}
-                title={row.remove.label}
-                className={REMOVE_BUTTON}
-                onClick={(e) => {
-                  // Not a click on the row: its source must not open.
-                  e.stopPropagation();
-                  row.remove?.onClick();
-                }}
-              >
-                <Icon name="btn-remove" size={16} />
-              </button>
-            ) : null}
-          </div>
-        )
-      )}
+            <div
+              data-testid={`attachment-menu-${section}-item`}
+              className={`group/set ${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] outline-none hover:bg-[var(--drop-down-menu-item-hover-color)] data-[highlighted]:bg-[var(--drop-down-menu-item-hover-color)] ${
+                row.onClick ? "" : "cursor-default"
+              }`}
+            >
+              {sourceIcon(
+                row.icon,
+                "var(--drop-down-menu-item-color)",
+                SOURCE_ICON_SIZE,
+                SOURCE_ICON_CLASS
+              )}
+              <span className="min-w-0 flex-1 truncate" title={row.text}>
+                {row.text}
+              </span>
+              {row.remove ? (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid={`attachment-menu-${section}-item-action`}
+                  aria-label={row.remove.label}
+                  title={row.remove.label}
+                  className={`${REMOVE_BUTTON} group-data-[highlighted]/set:opacity-100`}
+                  onClick={(e) => {
+                    // Not a click on the row: its source must not open.
+                    e.stopPropagation();
+                    row.remove?.onClick();
+                  }}
+                >
+                  <Icon name="btn-remove" size={16} />
+                </button>
+              ) : null}
+            </div>
+          </Item>
+        );
+      })}
     </div>
   </div>
 );
