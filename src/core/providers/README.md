@@ -43,6 +43,16 @@ as `getContextWindow(type, model)`; OpenRouter and the ONLYOFFICE route
 carry the catalogue's `context_length` as `Model.contextWindow` instead.
 The engine's history compaction measures a thread against it.
 
+## Deferred tools
+
+[`tool-search.ts`](./tool-search.ts) answers whether a profile's provider
+can load a tool on demand (`supportsToolSearch`), from the SDK-free
+per-model tables in `anthropic/tool-search.ts` and `openai/tool-search.ts`.
+The engine defers tools only where it says yes; the search itself lives
+in `shared/tool-search.ts`, and each provider's converters turn a stored
+`search_tools` result into its own loading mechanism. Details in
+[`docs/core/providers/built-in.md`](../../../docs/core/providers/built-in.md#deferred-tools-and-tool-examples).
+
 ## Full documentation
 
 See [`docs/core/providers/`](../../../docs/core/providers/README.md):

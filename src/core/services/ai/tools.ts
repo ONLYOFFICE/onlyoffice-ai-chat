@@ -12,6 +12,13 @@ import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
 import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
 import type { ToolsAdapter } from "../../tools-adapter";
+import {
+  callToolSearchTool,
+  deferTools,
+  getToolSearchTool,
+  SEARCH_TOOLS_TOOL,
+} from "../../../shared/tool-search";
+import { supportsToolSearch } from "../../providers/tool-search";
 import type { Profile } from "../../types";
 import {
   callWebSearchTool,
@@ -159,6 +166,59 @@ export async function buildToolContext(
     adapterToolNames: new Set(adapterTools.map((t) => t.name)),
     systemToolNames,
   };
+}
+
+/** The built-in groups: their tools are few and stay loaded. */
+const ALWAYS_LOADED_TYPES: ReadonlySet<string> = new Set([
+  WEB_SEARCH_TYPE,
+  IMAGE_GENERATION_TYPE,
+  SKILLS_TYPE,
+]);
+
+/**
+ * Settle which tools of a round are held back until `search_tools` finds
+ * them, now that the profile is known. On a profile whose provider loads
+ * a tool on demand, the tools of MCP servers are deferred once the round
+ * carries enough tools, and `search_tools` joins the list as an
+ * engine-run tool. On any other profile, and when a source already has a
+ * tool named `search_tools`, every `deferLoading` mark is cleared, so a
+ * source that set one cannot hide a tool from a model that has no way to
+ * find it.
+ *
+ * @param ctx - The context {@link buildToolContext} built.
+ * @param profile - The profile of the round.
+ * @returns A context whose `mergedTools` carry the final marks.
+ */
+export function withToolSearch(
+  ctx: ToolContext,
+  profile: Parameters<typeof supportsToolSearch>[0]
+): ToolContext {
+  // A source's own tool of that name wins: the engine's would shadow it,
+  // and without the engine's search a deferred tool could never be found,
+  // so nothing is deferred at all.
+  const taken = ctx.mergedTools.some((tool) => tool.name === SEARCH_TOOLS_TOOL);
+  if (taken || !supportsToolSearch(profile)) {
+    const cleared = ctx.mergedTools.map((tool) =>
+      tool.deferLoading === undefined ? tool : withoutDefer(tool)
+    );
+    return { ...ctx, mergedTools: cleared };
+  }
+  const marked = deferTools(ctx.mergedTools, ALWAYS_LOADED_TYPES);
+  const searchTool = getToolSearchTool(marked);
+  if (!searchTool) return { ...ctx, mergedTools: marked };
+  return {
+    ...ctx,
+    adapterTools: [...ctx.adapterTools, searchTool],
+    // Last: every other tool keeps the place the cached prefix has it in.
+    mergedTools: [...marked, searchTool],
+    adapterToolNames: new Set([...ctx.adapterToolNames, searchTool.name]),
+  };
+}
+
+function withoutDefer(tool: TMCPItem): TMCPItem {
+  const { deferLoading, ...rest } = tool;
+  void deferLoading;
+  return rest;
 }
 
 /**
@@ -322,7 +382,8 @@ export async function* executeAdapterTool(
       ctx.signal,
       ctx.entityMeta?.source,
       ctx.skills,
-      onprogress
+      onprogress,
+      ctx.tools
     );
 
   let result: unknown;
@@ -432,7 +493,8 @@ export async function* executeAdapterTools(
           ctx.signal,
           ctx.entityMeta?.source,
           ctx.skills,
-          onprogress
+          onprogress,
+          ctx.tools
         );
 
   let results: unknown[];
@@ -540,7 +602,8 @@ async function dispatchAdapterTool(
   signal?: AbortSignal,
   source?: SourceMeta,
   skills?: ResolvedRoomSkills,
-  onprogress?: ProgressCallback
+  onprogress?: ProgressCallback,
+  tools: TMCPItem[] = []
 ): Promise<unknown> {
   // Drop the synthetic `aiChatIntent` arg (injected into every tool schema
   // for the UI label) before the real tool ever sees it. Idempotent — the
@@ -559,6 +622,14 @@ async function dispatchAdapterTool(
   }
   if (toolName === READ_SKILL_TOOL) {
     return callSkillsTool(storage, skills, cleanArgs);
+  }
+  // Only while the round defers tools: a source's own `search_tools`
+  // otherwise falls through to the adapter like any other tool.
+  if (
+    toolName === SEARCH_TOOLS_TOOL &&
+    tools.some((tool) => tool.deferLoading === true)
+  ) {
+    return callToolSearchTool(tools, cleanArgs);
   }
   if (toolName === "generate_image") {
     return callImageGenerationTool(

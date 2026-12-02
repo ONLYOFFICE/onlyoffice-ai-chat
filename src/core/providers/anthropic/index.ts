@@ -40,6 +40,7 @@ import {
   THINKING_MAX_TOKENS,
 } from "./thinking";
 import { convertTools } from "./tools";
+import { isDeferredTool } from "../../../shared/tool-search";
 
 /**
  * Run one `messages.create` built from the thinking fields of `model`.
@@ -100,6 +101,9 @@ class AnthropicProvider extends AbstractBaseProvider {
 
     try {
       const convertedTools = withToolsCacheControl(convertTools(tools ?? []));
+      const deferredTools = new Set(
+        (tools ?? []).filter(isDeferredTool).map((tool) => tool.name)
+      );
 
       const stream = await createWithThinking(
         model,
@@ -109,7 +113,7 @@ class AnthropicProvider extends AbstractBaseProvider {
           this.client.messages.create(
             {
               messages: withMessagesCacheControl(
-                convertMessages(messages, { parallelToolCalls })
+                convertMessages(messages, { parallelToolCalls, deferredTools })
               ),
               model,
               system: withSystemCacheControl(systemPrompt),

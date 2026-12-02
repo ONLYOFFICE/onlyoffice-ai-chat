@@ -5,6 +5,7 @@ import type {
 } from "@assistant-ui/react";
 import type { ResponseStreamEvent } from "openai/resources/responses/responses";
 import type { SendMessageResult } from "../../../shared/send-message-args";
+import { SEARCH_TOOLS_TOOL } from "../../../shared/tool-search";
 import { toStepUsage, withStepUsage } from "../usage";
 import {
   createEmptyResponse,
@@ -107,6 +108,40 @@ type FunctionCallItem = {
 };
 
 /**
+ * Read an output item as a call the engine has to answer: a
+ * `function_call`, or a `tool_search_call` the client is to run — the
+ * model's request for deferred tools, which the engine serves as a call
+ * of its own `search_tools`. A search the API ran itself has no call id
+ * and nothing to answer.
+ */
+const asFunctionCall = (item: unknown): FunctionCallItem | undefined => {
+  const it = item as {
+    type?: unknown;
+    id?: string;
+    call_id?: string | null;
+    execution?: unknown;
+    arguments?: unknown;
+  };
+  if (it.type === "function_call") return item as FunctionCallItem;
+  if (it.type !== "tool_search_call" || it.execution !== "client") {
+    return undefined;
+  }
+  if (!it.call_id) return undefined;
+  return {
+    id: it.id,
+    call_id: it.call_id,
+    name: SEARCH_TOOLS_TOOL,
+    // an object here, where a function call carries a JSON string
+    arguments:
+      it.arguments === undefined || it.arguments === null
+        ? undefined
+        : typeof it.arguments === "string"
+          ? it.arguments
+          : JSON.stringify(it.arguments),
+  };
+};
+
+/**
  * Collect the plain text of a finished `message` output item. Used only
  * when the stream never sent `output_text.delta` events for it.
  */
@@ -179,8 +214,9 @@ export async function* processResponsesStream(
 
     switch (event.type) {
       case "response.output_item.added": {
-        if (event.item.type === "function_call") {
-          addFunctionCall(event.item);
+        const call = asFunctionCall(event.item);
+        if (call) {
+          addFunctionCall(call);
         } else {
           mutated = false;
         }
@@ -191,8 +227,8 @@ export async function* processResponsesStream(
       // tracked and complete; when `.added` / the argument events never
       // came, this is the only place the call shows up.
       case "response.output_item.done": {
-        const item = event.item;
-        if (item.type !== "function_call") {
+        const item = asFunctionCall(event.item);
+        if (!item) {
           mutated = false;
           break;
         }
@@ -295,8 +331,9 @@ export async function* processResponsesStream(
         // arrived as its own events — a function call, or the answer
         // text of a gateway that sends no `output_text.delta`.
         for (const item of event.response.output ?? []) {
-          if (item.type === "function_call") {
-            addFunctionCall(item);
+          const call = asFunctionCall(item);
+          if (call) {
+            addFunctionCall(call);
           } else if (item.type === "message" && !sawTextDelta) {
             const text = readMessageText(item);
             if (text) {

@@ -342,6 +342,45 @@ the caller's tools as given.
 
 ---
 
+## Deferred tools and tool examples
+
+Two optional fields of a tool descriptor (`TMCPItem`) reach the providers
+that have an API for them; every other provider ignores both.
+
+**`inputExamples`** — sample arguments of a correct call. Anthropic gets
+them as `input_examples`. Each example must be valid against the tool's
+`inputSchema`: Anthropic refuses the whole request otherwise.
+
+**`deferLoading`** — the tool is held back from the model until the
+built-in `search_tools` tool finds it, so a long tool list stops costing
+context on every round. The engine decides per round:
+
+- Only on a profile whose provider loads a tool on demand: Anthropic from
+  the 4.5 models on, and OpenAI over the Responses API from gpt-5.4 on
+  (`supportsToolSearch`). On any other profile, the OpenAI-compatible
+  providers included, every mark is cleared.
+- Only once the round carries 10 tools or more (`TOOL_SEARCH_THRESHOLD`).
+- The tools of MCP servers are deferred. Host tools (the ones that state
+  `requireApproval`) and the built-in groups — web search, image
+  generation, skills — stay loaded. A source that sets `deferLoading`
+  itself, either way, overrules that for its tool.
+
+`search_tools` is run by the engine, with no approval dialog: it ranks the
+deferred tools by the model's keywords over their names, groups,
+descriptions and arguments, and stores the found names as its result. The
+provider turns that result into what loads a tool on its API:
+
+| Provider | Request | A stored `search_tools` call |
+| --- | --- | --- |
+| Anthropic | every tool is sent, deferred ones with `defer_loading: true` | `tool_result` holding one `tool_reference` per found tool |
+| OpenAI Responses | deferred tools are left out; `search_tools` goes as `{ type: "tool_search", execution: "client" }` | `tool_search_call` + `tool_search_output` carrying the found definitions |
+
+A found tool that the request no longer defers (disabled or disconnected
+since) is dropped from the replay, so an old search cannot break later
+rounds. The history itself stays provider-neutral — an ordinary tool call
+with a JSON result — so a thread moved to another model replays it as
+plain text.
+
 ## Context windows
 
 The engine's [automatic compaction](../services/ai-engine.md#automatic-compaction)

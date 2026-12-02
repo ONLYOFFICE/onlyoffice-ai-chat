@@ -6,6 +6,10 @@ import type {
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import { parseGuardedImageDataUrl } from "../../../shared/image-data-url";
 import { splitToolResultImages } from "../../../shared/mcp-result";
+import {
+  readFoundToolNames,
+  SEARCH_TOOLS_TOOL,
+} from "../../../shared/tool-search";
 import { isThinkingSignature } from "./signature";
 
 type ImageMimeType = "image/jpeg" | "image/png" | "image/gif" | "image/webp";
@@ -132,8 +136,32 @@ const convertToolResultContent = (
   ] as ToolResultBlockParam["content"];
 };
 
+/**
+ * The `tool_result` content of a `search_tools` call: one
+ * `tool_reference` per found tool, which is what makes the API load a
+ * deferred definition into the model's context. Only a tool the request
+ * still defers is referenced — the API refuses a reference to a tool
+ * missing from `tools`, and one disabled or disconnected since the search
+ * would otherwise break every later round of the thread. With nothing to
+ * reference the stored text goes back as it is.
+ */
+const convertToolSearchResult = (
+  result: unknown,
+  deferred: ReadonlySet<string>
+): ToolResultBlockParam["content"] => {
+  const found = readFoundToolNames(result).filter((name) => deferred.has(name));
+  if (found.length === 0) return convertToolResultContent(result);
+  return found.map((name) => ({ type: "tool_reference", tool_name: name }));
+};
+
 /** Options of {@link convertMessages}. */
 export type ConvertMessagesOptions = {
+  /**
+   * Names of the tools the request defers (`defer_loading`). With any,
+   * the result of a `search_tools` call is replayed as `tool_reference`
+   * blocks; without, as the plain text it was stored as.
+   */
+  deferredTools?: ReadonlySet<string>;
   /**
    * Whether the request lets the model call tools in parallel
    * (`SendMessageArgs.parallelToolCalls`). Only then may consecutive tool
@@ -218,7 +246,10 @@ const convertAssistantMessage = (
       if (part.result) {
         toolResults.push({
           type: "tool_result",
-          content: convertToolResultContent(part.result),
+          content:
+            part.toolName === SEARCH_TOOLS_TOOL && options.deferredTools?.size
+              ? convertToolSearchResult(part.result, options.deferredTools)
+              : convertToolResultContent(part.result),
           tool_use_id: part.toolCallId ?? "",
         });
       }

@@ -56,6 +56,7 @@ import {
   type AdapterBatchItem,
   type AdapterRunContext,
   buildToolContext,
+  withToolSearch,
   executeAdapterTool,
   executeAdapterTools,
   resolveToolSource,
@@ -552,17 +553,20 @@ export class AIEngine {
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
-    const toolCtx = await buildToolContext(
-      this.deps.storage,
-      this.deps.toolsAdapter,
-      this.callerTools(input.actionArgs?.tools),
-      contextScope,
-      {
-        attachmentId: collectRefIds([...priorMessages, userMessage]),
-      },
-      this.getSystemServerTypes(),
-      this.isBuiltinImageToolDisabled(),
-      skills
+    const toolCtx = withToolSearch(
+      await buildToolContext(
+        this.deps.storage,
+        this.deps.toolsAdapter,
+        this.callerTools(input.actionArgs?.tools),
+        contextScope,
+        {
+          attachmentId: collectRefIds([...priorMessages, userMessage]),
+        },
+        this.getSystemServerTypes(),
+        this.isBuiltinImageToolDisabled(),
+        skills
+      ),
+      profile
     );
 
     const proxiedFetch = this.pickFetch(profile);
@@ -972,15 +976,18 @@ export class AIEngine {
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
-    const toolCtx = await buildToolContext(
-      this.deps.storage,
-      this.deps.toolsAdapter,
-      this.callerTools(input.actionArgs?.tools),
-      contextScope,
-      { attachmentId: collectRefIds(priorMessages) },
-      this.getSystemServerTypes(),
-      this.isBuiltinImageToolDisabled(),
-      skills
+    const toolCtx = withToolSearch(
+      await buildToolContext(
+        this.deps.storage,
+        this.deps.toolsAdapter,
+        this.callerTools(input.actionArgs?.tools),
+        contextScope,
+        { attachmentId: collectRefIds(priorMessages) },
+        this.getSystemServerTypes(),
+        this.isBuiltinImageToolDisabled(),
+        skills
+      ),
+      profile
     );
 
     const proxiedFetch = this.pickFetch(profile);
@@ -1133,10 +1140,12 @@ export class AIEngine {
       );
       if (toolCtx.systemToolNames.has(toolCall.toolName)) {
         const proxiedFetch = this.pickFetch(profile);
+        // The context above was built before the profile was known.
+        const searchCtx = withToolSearch(toolCtx, profile);
         const runCtx: AdapterRunContext = {
           profile,
           profileId,
-          tools: toolCtx.mergedTools,
+          tools: searchCtx.mergedTools,
           prompt: withSkillsIndex(input.actionArgs?.prompt, skills),
           toolInstructions: input.actionArgs?.toolInstructions,
           skills,
@@ -1167,7 +1176,7 @@ export class AIEngine {
           },
           runCtx
         );
-        yield* this.runChatStream(resumed, toolCtx, runCtx);
+        yield* this.runChatStream(resumed, searchCtx, runCtx);
         return;
       }
     }
@@ -1230,15 +1239,18 @@ export class AIEngine {
 
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
-    const toolCtx = await buildToolContext(
-      this.deps.storage,
-      this.deps.toolsAdapter,
-      this.callerTools(input.actionArgs?.tools),
-      contextScope,
-      undefined,
-      this.getSystemServerTypes(),
-      this.isBuiltinImageToolDisabled(),
-      skills
+    const toolCtx = withToolSearch(
+      await buildToolContext(
+        this.deps.storage,
+        this.deps.toolsAdapter,
+        this.callerTools(input.actionArgs?.tools),
+        contextScope,
+        undefined,
+        this.getSystemServerTypes(),
+        this.isBuiltinImageToolDisabled(),
+        skills
+      ),
+      profile
     );
     const proxiedFetch = this.pickFetch(profile);
     const runCtx: AdapterRunContext = {
