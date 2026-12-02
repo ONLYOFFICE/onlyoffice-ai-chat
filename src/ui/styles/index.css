@@ -448,12 +448,15 @@
   /* The clarifying-question panel shown in place of the composer:
      `--ask-user-question-padding` is its inner padding, `-gap` the space
      between the question header, the answer rows and the buttons (and
-     between a row's indicator and label), `-input-height` the height of
-     the "Other" answer field. Its text colour lives in the theme files
+     between a row's indicator and label), `-input-height` and
+     `-input-font-size` the height and text size of the "Other" answer field
+     (its typed text and placeholder; the widget's base size by default, the
+     size of the answer rows). Its text colour lives in the theme files
      (`--ask-user-question-color`). */
   --ask-user-question-padding: 16px;
   --ask-user-question-gap: 12px;
   --ask-user-question-input-height: 40px;
+  --ask-user-question-input-font-size: var(--fs-12);
 
   /* Font size of the composer model-selector combo-box (its trigger label and
      the dropdown rows, which inherit it). Defaults to the --fs-12 step of the

@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "Permitir sen preguntar",
   "DropFilesHere": "Solte os ficheiros aquí para adxuntalos",
   "Uploading": "Subindo…",
+  "Stop": "Deter",
   "PromptSaved": "Indicación gardada",
   "PromptSavedToFolder": "Indicación gardada en «{{folder}}»",
   "WebSearchKeySaved": "Gardouse a clave API.",

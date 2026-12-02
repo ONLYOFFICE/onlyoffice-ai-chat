@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "Разрешать без запроса",
   "DropFilesHere": "Перетащите файлы сюда, чтобы прикрепить",
   "Uploading": "Загрузка…",
+  "Stop": "Остановить",
   "PromptSaved": "AI-запрос сохранён",
   "PromptSavedToFolder": "AI-запрос сохранён в папку «{{folder}}»",
   "WebSearchKeySaved": "Ключ API сохранён.",

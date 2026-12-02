@@ -187,6 +187,7 @@ export type TranslationKey =
   | "SortLabel"
   | "SortName"
   | "SortNameAZ"
+  | "Stop"
   | "Summarization"
   | "TextAnalysis"
   | "Thinking"

@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "Lejo pa pyetur",
   "DropFilesHere": "Hidh skedarët këtu për t'i bashkëngjitur",
   "Uploading": "Po ngarkohet…",
+  "Stop": "Ndalo",
   "PromptSaved": "Prompt-i u ruajt",
   "PromptSavedToFolder": "Prompt-i u ruajt në “{{folder}}”",
   "WebSearchKeySaved": "Çelësi API u ruajt.",

@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "بغیر پوچھے اجازت دیں",
   "DropFilesHere": "منسلک کرنے کے لیے فائلیں یہاں ڈراپ کریں",
   "Uploading": "اپ لوڈ ہو رہا ہے…",
+  "Stop": "روکیں",
   "PromptSaved": "Prompt محفوظ ہو گیا",
   "PromptSavedToFolder": "Prompt ”{{folder}}“ میں محفوظ ہو گیا",
   "WebSearchKeySaved": "API کلید محفوظ ہو گئی۔",

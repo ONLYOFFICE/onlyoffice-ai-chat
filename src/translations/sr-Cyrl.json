@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "Дозволи без питања",
   "DropFilesHere": "Превуците датотеке овде да бисте их приложили",
   "Uploading": "Отпремање…",
+  "Stop": "Заустави",
   "PromptSaved": "Упит је сачуван",
   "PromptSavedToFolder": "Упит је сачуван у „{{folder}}”",
   "WebSearchKeySaved": "API кључ је сачуван.",

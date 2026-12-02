@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "无需询问即允许",
   "DropFilesHere": "将文件拖放至此以附加",
   "Uploading": "正在上传…",
+  "Stop": "停止",
   "PromptSaved": "提示词已保存",
   "PromptSavedToFolder": "提示词已保存到“{{folder}}”",
   "WebSearchKeySaved": "API 密钥已保存。",

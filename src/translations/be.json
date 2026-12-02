@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "Дазваляць без запыту",
   "DropFilesHere": "Перацягніце файлы сюды, каб далучыць",
   "Uploading": "Запампоўка…",
+  "Stop": "Спыніць",
   "PromptSaved": "Запыт захаваны",
   "PromptSavedToFolder": "Запыт захаваны ў «{{folder}}»",
   "WebSearchKeySaved": "API-ключ захаваны.",

@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "Dopusti bez pitanja",
   "DropFilesHere": "Povucite datoteke ovdje za prilaganje",
   "Uploading": "Učitavanje…",
+  "Stop": "Zaustavi",
   "PromptSaved": "Upit je spremljen",
   "PromptSavedToFolder": "Upit je spremljen u „{{folder}}”",
   "WebSearchKeySaved": "API ključ je spremljen.",

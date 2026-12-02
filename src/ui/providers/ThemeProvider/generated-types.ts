@@ -209,6 +209,7 @@ export interface ThemeTokens {
   "--modal-dialog-overlay-background"?: string;
   "--modal-dialog-shadows"?: string;
   "--radio-button-active-color"?: string;
+  "--radio-button-bg-color"?: string;
   "--radio-button-color"?: string;
   "--servers-available-tools-border-color"?: string;
   "--servers-available-tools-current-tool-color"?: string;

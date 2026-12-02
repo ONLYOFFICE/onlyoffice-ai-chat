@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "Ohne Nachfrage erlauben",
   "DropFilesHere": "Dateien hier ablegen zum Anhängen",
   "Uploading": "Wird hochgeladen…",
+  "Stop": "Stopp",
   "PromptSaved": "Prompt gespeichert",
   "PromptSavedToFolder": "Prompt in „{{folder}}“ gespeichert",
   "WebSearchKeySaved": "API-Schlüssel gespeichert.",

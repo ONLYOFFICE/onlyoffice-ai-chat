@@ -172,6 +172,7 @@ export function createStores(config: CreateStoresConfig): Stores {
   const useAttachmentsStore = createAttachmentsStore({
     attachments: api.attachments,
     getEntityId,
+    callbacksManager: ctx.callbacksManager,
   });
   // Bound once the sources memory exists, below.
   let forgetThreadSources: (threadId: string) => void = () => undefined;

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Attachment } from "../../../core/storage";
 import { createAttachmentsStore } from "../create-attachments-store";
+import { CallbacksManager } from "../../providers/EventsProvider/callbacks";
 
 // ---------------------------------------------------------------------------
 // Stub AttachmentsEngine — counters + in-memory map
@@ -385,6 +386,99 @@ describe("createAttachmentsStore", () => {
         .getState()
         .beginPendingAttachments([{ title: "extra", kind: "file" }]);
       expect(second).toEqual([]);
+    });
+  });
+
+  describe("onDraftAttachmentRemoved", () => {
+    const withCallback = () => {
+      const onDraftAttachmentRemoved = vi.fn();
+      const callbacksManager = new CallbacksManager();
+      callbacksManager.setCallbacks({ onDraftAttachmentRemoved });
+      const attachments = makeStubEngine() as unknown as Parameters<
+        typeof createAttachmentsStore
+      >[0]["attachments"];
+      return {
+        store: createAttachmentsStore({ attachments, callbacksManager }),
+        onDraftAttachmentRemoved,
+      };
+    };
+
+    it("names the dropped file and the host file it was made from", async () => {
+      const { store, onDraftAttachmentRemoved } = withCallback();
+      await store
+        .getState()
+        .addAttachmentFile({ path: "123/Sales.xlsx", content: "", type: 1 });
+      const [ref] = store.getState().attachmentFiles;
+
+      await store.getState().deleteAttachmentFile(ref.id);
+
+      expect(onDraftAttachmentRemoved).toHaveBeenCalledWith({
+        id: ref.id,
+        kind: "file",
+        entryId: "123",
+      });
+    });
+
+    it("names a dropped image made from a host file", async () => {
+      const { store, onDraftAttachmentRemoved } = withCallback();
+      await store
+        .getState()
+        .addAttachmentFile({ path: "77/pic.png", content: "", type: 1 });
+      // A device image settles as a file and is re-keyed to an image.
+      store.setState((s) => ({
+        attachmentFiles: [],
+        attachmentImages: s.attachmentFiles.map((f) => ({
+          ...f,
+          kind: "image" as const,
+        })),
+      }));
+      const [image] = store.getState().attachmentImages;
+
+      await store.getState().deleteAttachmentImage(image.id);
+
+      expect(onDraftAttachmentRemoved).toHaveBeenCalledWith({
+        id: image.id,
+        kind: "image",
+        entryId: "77",
+      });
+    });
+
+    it("names the attachment made for a loading chip dismissed while it was saved", async () => {
+      const onDraftAttachmentRemoved = vi.fn();
+      const callbacksManager = new CallbacksManager();
+      callbacksManager.setCallbacks({ onDraftAttachmentRemoved });
+      const engine = makeStubEngine();
+      const attachments = engine as unknown as Parameters<
+        typeof createAttachmentsStore
+      >[0]["attachments"];
+      const store = createAttachmentsStore({ attachments, callbacksManager });
+      const [lease] = store
+        .getState()
+        .beginPendingAttachments([{ title: "Sales.xlsx", kind: "file" }]);
+      // The chip is dismissed while the record is being made.
+      const save = engine.saveFilesMany.getMockImplementation();
+      engine.saveFilesMany.mockImplementationOnce(async (inputs) => {
+        store.getState().cancelPendingAttachment(lease);
+        return save!(inputs);
+      });
+
+      await store
+        .getState()
+        .addAttachmentFile(
+          { path: "123/Sales.xlsx", content: "", type: 1 },
+          { pendingIds: [lease] }
+        );
+
+      expect(store.getState().attachmentFiles).toEqual([]);
+      expect(onDraftAttachmentRemoved).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "file", entryId: "123" })
+      );
+    });
+
+    it("stays silent for an id the draft does not hold", async () => {
+      const { store, onDraftAttachmentRemoved } = withCallback();
+      await store.getState().deleteAttachmentFile("nope");
+      expect(onDraftAttachmentRemoved).not.toHaveBeenCalled();
     });
   });
 

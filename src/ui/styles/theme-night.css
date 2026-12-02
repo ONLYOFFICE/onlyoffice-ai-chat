@@ -169,6 +169,7 @@
   /* radio button */
   --radio-button-color: var(--checkbox-border-normal);
   --radio-button-active-color: var(--background-accent-button);
+  --radio-button-bg-color: var(--checkbox-bg-color);
 
   /* toggle button */
   --toggle-button-background-color: var(--background-accent-button);

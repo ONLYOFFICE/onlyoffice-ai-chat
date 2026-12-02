@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "Consenti senza chiedere",
   "DropFilesHere": "Trascina qui i file da allegare",
   "Uploading": "Caricamento…",
+  "Stop": "Interrompi",
   "PromptSaved": "Prompt salvato",
   "PromptSavedToFolder": "Prompt salvato in «{{folder}}»",
   "WebSearchKeySaved": "Chiave API salvata.",

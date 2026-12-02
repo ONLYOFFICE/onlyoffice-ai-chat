@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "Engedélyezés kérdés nélkül",
   "DropFilesHere": "Húzza ide a fájlokat a csatoláshoz",
   "Uploading": "Feltöltés…",
+  "Stop": "Leállítás",
   "PromptSaved": "A prompt mentve",
   "PromptSavedToFolder": "A prompt mentve a(z) „{{folder}}” mappába",
   "WebSearchKeySaved": "API kulcs mentve.",

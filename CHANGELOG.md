@@ -105,6 +105,8 @@
 - Link file paths that contain a space. CommonMark rejects a space in an unbracketed link destination, so `[book](/Users/me/My Docs/book.epub)` rendered as raw text; a local-path destination with a space is now wrapped in `<…>` before parsing, and the anchor gets a `%20`-encoded `href`. Drive paths and `sandbox:` targets become `file:///` URLs, which `markdownUrlTransform` would otherwise blank. Code blocks (``` and ~~~ fences, indented code, inline code) and `$$` math are left as written, and web links are untouched (Bugs 84347, 84348).
 - Draw dropdown menus with a `--border-divider` border. The menu background matches the chat background in every theme, and the old 10% black border was invisible on the dark ones, so menus blended into the messages behind them (Bug 84030).
 - Give the context cloud button the "Add room context" tooltip instead of "Settings", left over from when it was a settings cog (Bug 84328).
+- Size the clarifying-question panel's "Other" field to the answer rows: its text and placeholder came out smaller than the options around them. New token `--ask-user-question-input-font-size`, the widget's base size (`--fs-12`) by default.
+- Fill the radio button's circle with `--radio-button-bg-color` (new, `--checkbox-bg-color` in every theme), as the checkbox fills its box. The circle was a bare outline, which on a dark surface nearly vanished.
 
 
 ## 1.0.1

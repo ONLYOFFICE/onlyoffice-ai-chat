@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "確認せずに許可",
   "DropFilesHere": "ここにファイルをドロップして添付",
   "Uploading": "アップロード中…",
+  "Stop": "停止",
   "PromptSaved": "プロンプトを保存しました",
   "PromptSavedToFolder": "プロンプトを「{{folder}}」に保存しました",
   "WebSearchKeySaved": "APIキーを保存しました。",

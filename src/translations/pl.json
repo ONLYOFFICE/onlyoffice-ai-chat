@@ -160,6 +160,7 @@
   "PermissionsAllowWithoutAsking": "Zezwalaj bez pytania",
   "DropFilesHere": "Upuść pliki tutaj, aby je załączyć",
   "Uploading": "Przesyłanie…",
+  "Stop": "Zatrzymaj",
   "PromptSaved": "Monit zapisany",
   "PromptSavedToFolder": "Monit zapisany w folderze „{{folder}}”",
   "WebSearchKeySaved": "Klucz API został zapisany.",

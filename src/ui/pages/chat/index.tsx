@@ -20,7 +20,6 @@ import useRoundContextEntityId from "../../hooks/useRoundContextEntityId";
 import useHostOwnedSources from "../../hooks/useHostOwnedSources";
 import { ManageToolDialog } from "../../components/manage-tool-dialog";
 import { AskUserAnswerContext } from "../../components/ask-user-question/context";
-import { Icon } from "../../components/icon";
 import { AssistantMessage } from "./sub-components/AssistantMessage";
 import { ThreadWelcome } from "./sub-components/Welcome";
 import { Composer } from "./sub-components/Composer";
@@ -31,6 +30,7 @@ import { SuggestionsHeader } from "./sub-components/SuggestionsHeader";
 import { OlderMessages } from "./sub-components/OlderMessages";
 import { PreserveScrollOnHide } from "./sub-components/PreserveScrollOnHide";
 import { FollowImageLoads } from "./sub-components/FollowImageLoads";
+import { ScrollToBottomButton } from "./sub-components/ScrollToBottomButton";
 import { UserMessage } from "./sub-components/UserMessage";
 import { useChatDropAttachments } from "./useChatDropAttachments";
 
@@ -211,29 +211,10 @@ const ThreadInner = memo(() => {
             </ThreadPrimitive.Viewport>
 
             {/* Floating "scroll to bottom" button (shown by default; hide
-                  via `hideScrollToBottomButton`). Sticks to the bottom of the
-                  scroll viewport and is auto-disabled by the primitive when
-                  the thread is already scrolled to the end — we fade it out
-                  via `disabled:` so it only appears while scrolled up. */}
+                  via `hideScrollToBottomButton`), only while there is
+                  something below to scroll to — see `ScrollToBottomButton`. */}
             {!hideScrollToBottomButton ? (
-              <div className="scroll-to-bottom pointer-events-none absolute inset-x-0 z-10 mx-auto flex w-full max-w-[var(--thread-max-width)] justify-end">
-                <ThreadPrimitive.ScrollToBottom asChild>
-                  <button
-                    type="button"
-                    aria-label={t("ScrollToBottom")}
-                    data-testid="scroll-to-bottom-button"
-                    className="scroll-to-bottom-btn pointer-events-auto m-0 box-border flex items-center justify-center border p-0 leading-none transition-opacity duration-150 disabled:pointer-events-none disabled:opacity-0"
-                  >
-                    <Icon
-                      name="dropdown-toggle"
-                      color="var(--icon-normal)"
-                      width={16}
-                      height={24}
-                      isStroke
-                    />
-                  </button>
-                </ThreadPrimitive.ScrollToBottom>
-              </div>
+              <ScrollToBottomButton viewportRef={viewportRef} />
             ) : null}
 
             {/* Top/bottom fade of the thread content into the panel

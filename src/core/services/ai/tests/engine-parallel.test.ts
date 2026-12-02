@@ -332,10 +332,17 @@ describe("AIEngine parallelToolCalls", () => {
     ]);
   });
 
-  it("runs every call of the answer while the switch is off too", async () => {
+  it("runs each distinct call in order, even when its arguments repeat", async () => {
     const turn: ThreadMessageLike = {
       role: "assistant",
-      content: [call("a", "lookup_a"), call("b", "lookup_b")],
+      content: [
+        { ...call("read-before", "read_document"), args: {} },
+        { ...call("switch", "switch_document"), args: {} },
+        { ...call("read-after", "read_document"), args: {} },
+        { ...call("append-a", "append_line"), args: {} },
+        { ...call("append-b", "append_line"), args: {} },
+        { ...call("append-b", "append_line"), args: {} },
+      ],
     } as ThreadMessageLike;
     const reply: ThreadMessageLike = {
       role: "assistant",
@@ -348,7 +355,26 @@ describe("AIEngine parallelToolCalls", () => {
       .mockReturnValue(
         arrayToStream([{ isEnd: true, responseMessage: reply }])
       );
-    const { adapter } = makeAdapter();
+    let activeDocument = "before";
+    const inserted: string[] = [];
+    const adapter: ToolsAdapter = {
+      getTools: vi.fn(async () => ({
+        office: ["read_document", "switch_document", "append_line"].map(
+          (name) => ({ name, description: "", inputSchema: {} })
+        ),
+      })),
+      callTool: vi.fn(async (name: string) => {
+        if (name === "switch_document") {
+          activeDocument = "after";
+          return "switched";
+        }
+        if (name === "append_line") {
+          inserted.push(activeDocument);
+          return "inserted";
+        }
+        return activeDocument;
+      }),
+    };
     const store = makeStorage();
     const engine = new AIEngine({
       storage: store.storage,
@@ -362,10 +388,17 @@ describe("AIEngine parallelToolCalls", () => {
     expect(sendMessageMock.mock.calls[0][0]).toMatchObject({
       parallelToolCalls: false,
     });
-    // a route may ignore parallel_tool_calls: false, so both run before the next round
     const history = sendMessageMock.mock.calls[1][0]
       .messages as ThreadMessageLike[];
     const assistant = history.find((m) => m.role === "assistant");
-    expect(results(assistant)).toEqual(["lookup_a-result", "lookup_b-result"]);
+    expect(sendMessageMock).toHaveBeenCalledTimes(2);
+    expect(results(assistant)).toEqual([
+      "before",
+      "switched",
+      "after",
+      "inserted",
+      "inserted",
+    ]);
+    expect(inserted).toEqual(["after", "after"]);
   });
 });

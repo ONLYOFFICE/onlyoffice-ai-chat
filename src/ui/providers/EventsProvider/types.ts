@@ -279,6 +279,22 @@ export interface ExtendedThinkingUpdatedEvent {
  * Does not wait for threads / prompts / tools to load — those run in
  * parallel and don't block the first message send.
  */
+/**
+ * An attachment the user dropped from the draft before sending it: its chip
+ * was closed, or its loading chip was dismissed and the attachment made for
+ * it is dropped as it lands. `entryId` is the host file the attachment was
+ * made from, when the record names one (`path` is `"<entryId>/<title>"`). A
+ * host that brought the file into its storage for this draft - an upload
+ * from the device - may remove it again; a file the user picked from their
+ * storage is theirs and stays.
+ */
+export interface DraftAttachmentRemovedEvent {
+  /** The attachment's storage id. */
+  id: string;
+  kind: "file" | "image";
+  entryId?: string;
+}
+
 export interface ReadyEvent {
   hasProfiles: boolean;
   currentProfileId: string | null;
@@ -349,6 +365,8 @@ export interface ChatCallbacks {
   /** Fired when the Web Search config is persisted (explicit save / blur save). */
   onWebSearchSaved?: (data: WebSearchUpdatedEvent) => void;
   onExtendedThinkingUpdated?: (data: ExtendedThinkingUpdatedEvent) => void;
+  // Attachments
+  onDraftAttachmentRemoved?: (data: DraftAttachmentRemovedEvent) => void;
   // Lifecycle
   onReady?: (data: ReadyEvent) => void;
   // Errors
