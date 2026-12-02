@@ -53,7 +53,7 @@ export abstract class AbstractBaseProvider {
    * ({@link ProviderCredentials.reasoningSupport}), else the provider's own
    * id-based `table`. The composer resolves the Effort row from exactly the
    * same pair, so a stored `off` on a route the catalogue marks mandatory
-   * becomes the same standard depth on the wire that the row displays —
+   * becomes the same lowest depth on the wire that the row displays —
    * instead of an `effort: "none"` the id table thought was allowed.
    */
   protected reasoningSupportFor(
@@ -85,4 +85,12 @@ export interface ProviderConstructor {
    * question synchronously — see `getReasoningSupport` in the registry.
    */
   getReasoningSupport?(model: string): ReasoningSupport;
+  /**
+   * The context window of one of this provider's models, in tokens, when
+   * the provider knows it without a request. Optional: a provider that
+   * omits it is looked up in the shared id-based table
+   * (`core/providers/context-window`), and an id missing there falls back
+   * to the engine's `CompactionOptions.defaultContextWindow`.
+   */
+  getContextWindow?(model: string): number | undefined;
 }

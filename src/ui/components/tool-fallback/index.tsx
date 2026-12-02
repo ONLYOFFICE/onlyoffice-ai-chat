@@ -8,17 +8,23 @@ import {
   readToolIntent,
   stripToolIntent,
 } from "../../../shared/tool-intent";
+import { cn } from "../../../shared/utils";
 import { Icon } from "../icon";
 import { LoadingDots } from "../loading-dots";
 import { IconButton } from "../icon-button";
 import useCopyToClipboard from "../markdown/hooks/useCopyToClipboard";
 import { ImageGeneratingPlaceholder } from "./image-generating";
-import { BoundedImage } from "../bounded-image";
+import { ProgressThread } from "./progress-thread";
+import { readToolProgress } from "../../../shared/tool-progress";
+import { GeneratedImage } from "../generated-image";
 import {
   collectResultImages,
   redactResultImages,
   toImageSrc,
 } from "./result-images";
+import { openExternalUrl, toExternalUrl } from "./external-url";
+import { ToolRendererBoundary } from "./renderer-boundary";
+import { useWidgetConfig } from "../../../widget-config";
 
 const TOOL_CALL_COLOR = "var(--chat-message-tool-call-name-color)";
 // The header row (tool glyph + intent + chevron) reads as a muted aside, not
@@ -29,8 +35,10 @@ const MAX_SHOWN_IMAGES = 5;
 
 export const ToolFallback: ToolCallMessagePartComponent = ({
   toolName,
+  toolCallId,
   argsText,
   result,
+  artifact,
 }) => {
   const { t, isRTL } = useI18n();
   const api = useApi();
@@ -43,9 +51,22 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
 
   // "Source" shown in the expanded card — resolved the way the MCP Servers
   // page names its cards (see `useToolCallSource`).
-  const { name, displayName, sourceLabel } = useToolCallSource(toolName);
+  const {
+    type: serverType,
+    name,
+    displayName,
+    sourceLabel,
+  } = useToolCallSource(toolName);
+  const { toolResultRenderers } = useWidgetConfig();
+  // The host's renderer of this tool, by the name the model called or by
+  // the bare one; the full name wins.
+  const HostRenderer =
+    toolResultRenderers?.[toolName] ?? toolResultRenderers?.[name];
 
   const isLoading = result === undefined;
+  // MCP-shaped progress the tool reports while it runs, when progress is
+  // switched on (see `shared/tool-progress`).
+  const progress = isLoading ? readToolProgress(artifact) : [];
 
   const isWebSearch = name === "web_search";
   const isWebCrawling = name === "web_crawling";
@@ -55,6 +76,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
 
   let argsTextFinal = argsText;
   let toolIntent: string | undefined;
+  let argsObject: Record<string, unknown> = {};
   try {
     const parsedArgs = JSON.parse(argsTextFinal);
     // Some providers wrap the real arguments in an `args` envelope.
@@ -64,7 +86,11 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     // carries the model's one-line description of the call. Use it as the
     // label, then strip it so it never leaks into the raw arguments view.
     toolIntent = readToolIntent(inner);
-    argsTextFinal = JSON.stringify(stripToolIntent(inner));
+    const stripped = stripToolIntent(inner);
+    argsTextFinal = JSON.stringify(stripped);
+    if (stripped && typeof stripped === "object" && !Array.isArray(stripped)) {
+      argsObject = stripped;
+    }
 
     webSearchName = argsTextFinal
       ? isWebSearch
@@ -78,6 +104,11 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     // first in the schema) is usually complete long before the rest.
     toolIntent = readPartialToolIntent(argsText);
   }
+
+  // The crawled page the header links to. The URL is model-chosen, so a
+  // non-http(s) one (or one still streaming) leaves the card a plain,
+  // expandable tool call instead of a link.
+  const crawlUrl = isWebCrawling ? toExternalUrl(webSearchName) : null;
 
   let parsedResult = result;
   try {
@@ -170,33 +201,53 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   const imageSlot =
     imageSources.length > 0 ? (
       <div className="flex flex-col gap-[8px]">
-        {imageSources.map((src, i) =>
+        {imageSources.map((src, i) => (
           // A generated image is the answer itself and keeps its size; a
           // picture another tool returns (a screenshot, a chart) is a
           // preview, capped so a tall one doesn't push the reply away.
-          isImageGeneration ? (
-            <img
-              key={i}
-              src={src}
-              alt={t("ToolCallResult")}
-              data-testid="tool-call-generated-image"
-              className="block max-w-full rounded-[8px]"
-            />
-          ) : (
-            <BoundedImage
-              key={i}
-              src={src}
-              alt={t("ToolCallResult")}
-              data-testid="tool-call-generated-image"
-              maxHeightVar="--chat-message-tool-call-image-max-height"
-              className="rounded-[8px]"
-            />
-          )
-        )}
+          // Either opens full size in the image viewer on a click.
+          <GeneratedImage
+            key={i}
+            src={src}
+            alt={t("ToolCallResult")}
+            maxHeightVar={
+              isImageGeneration
+                ? undefined
+                : "--chat-message-tool-call-image-max-height"
+            }
+          />
+        ))}
       </div>
     ) : isImagePending ? (
       <ImageGeneratingPlaceholder />
     ) : null;
+
+  // A host that draws this tool's result draws it in place of the pictures
+  // above; a renderer that throws falls back to them. The boundary starts
+  // over once the result lands.
+  const resultSlot = HostRenderer ? (
+    <ToolRendererBoundary
+      key={isLoading ? "running" : "done"}
+      toolName={toolName}
+      fallback={imageSlot}
+    >
+      <HostRenderer
+        toolName={toolName}
+        name={name}
+        serverType={serverType}
+        toolCallId={toolCallId}
+        args={argsObject}
+        result={result}
+        parsedResult={parsedResult}
+        isRunning={isLoading}
+        isError={
+          Boolean(parsedResult?.data?.error) || parsedResult?.isError === true
+        }
+      />
+    </ToolRendererBoundary>
+  ) : (
+    imageSlot
+  );
 
   return (
     <div
@@ -206,10 +257,13 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     >
       <div
         data-testid="tool-call-header"
-        className={`flex items-center gap-[10px] ${isLoading && !isWebCrawling ? "" : "cursor-pointer"}`}
+        className={cn(
+          "flex items-center gap-[10px]",
+          (!isLoading || crawlUrl) && "cursor-pointer"
+        )}
         onClick={() => {
-          if (isWebCrawling) {
-            window.open(webSearchName, "_blank");
+          if (crawlUrl) {
+            openExternalUrl(crawlUrl);
             return;
           }
 
@@ -244,7 +298,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
               to the chevron below. */}
           {isLoading ? <LoadingDots /> : null}
         </span>
-        {isWebCrawling ? (
+        {crawlUrl ? (
           <Icon name="btn-external" size={16} color={INTENT_COLOR} isStroke />
         ) : isLoading ? null : (
           <span className={isRTL && isCollapsed ? "rotate-180" : ""}>
@@ -259,6 +313,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           </span>
         )}
       </div>
+      {progress.length > 0 ? <ProgressThread entries={progress} /> : null}
       {!isCollapsed ? (
         <div
           data-testid="tool-call-body"
@@ -337,7 +392,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
                                 key={item.id}
                                 data-testid="tool-call-web-search-result"
                                 className="group h-[36px] px-[8px] rounded-[4px] flex flex-row items-center justify-between cursor-pointer hover:bg-[var(--drop-down-menu-item-hover-color)] transition-colors"
-                                onClick={() => window.open(item.url, "_blank")}
+                                onClick={() => openExternalUrl(item.url)}
                               >
                                 <div className="flex flex-row items-center gap-[8px] min-w-0 flex-1">
                                   <IconButton
@@ -413,7 +468,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           )}
         </div>
       ) : null}
-      {imageSlot}
+      {resultSlot}
     </div>
   );
 };

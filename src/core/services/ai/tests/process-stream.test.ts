@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { findPendingToolCalls, resolvePendingToolCalls } from "../stream";
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { SendMessageResult } from "../../../../shared/send-message-args";
 import {
   DEFAULT_PERSIST_INTERVAL_MS,
+  MAX_TOOL_CALLS_PER_ANSWER,
   MIN_PERSIST_INTERVAL_MS,
   processStream,
 } from "../stream";
@@ -37,6 +39,73 @@ function makeStorage(opts?: { allowList?: string[]; mode?: string | null }) {
 async function* feed(items: SendMessageResult[]) {
   for (const item of items) yield item;
 }
+
+describe("findPendingToolCalls", () => {
+  it("lists every unresolved tool call in emission order", () => {
+    const message = {
+      role: "assistant",
+      content: [
+        { type: "text", text: "t" },
+        { type: "tool-call", toolCallId: "a", toolName: "x", args: {} },
+        {
+          type: "tool-call",
+          toolCallId: "b",
+          toolName: "y",
+          args: {},
+          result: "r",
+        },
+        { type: "tool-call", toolCallId: "c", toolName: "z", args: {} },
+      ],
+    } as ThreadMessageLike;
+    expect(findPendingToolCalls(message)).toEqual([1, 3]);
+  });
+
+  it("is empty for string content and for settled calls", () => {
+    expect(
+      findPendingToolCalls({
+        role: "assistant",
+        content: "hi",
+      } as ThreadMessageLike)
+    ).toEqual([]);
+    expect(
+      findPendingToolCalls({
+        role: "assistant",
+        content: [{ type: "tool-call", toolName: "x", args: {}, result: "r" }],
+      } as ThreadMessageLike)
+    ).toEqual([]);
+  });
+});
+
+describe("resolvePendingToolCalls", () => {
+  it("gives each call its own verdict, reading the permission state once", async () => {
+    const { storage, readAllowAlways } = makeStorage({ allowList: ["b"] });
+    const message = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "1", toolName: "a", args: {} },
+        { type: "tool-call", toolCallId: "2", toolName: "b", args: {} },
+        { type: "tool-call", toolCallId: "3", args: {} },
+      ],
+    } as ThreadMessageLike;
+    const out = await resolvePendingToolCalls(storage, {}, message);
+    expect(out).toEqual([
+      { idx: 0, toolName: "a", autoAllow: false },
+      { idx: 1, toolName: "b", autoAllow: true },
+      { idx: 2, toolName: null, autoAllow: false },
+    ]);
+    expect(readAllowAlways).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips the storage reads when nothing is pending", async () => {
+    const { storage, readAllowAlways } = makeStorage();
+    const out = await resolvePendingToolCalls(storage, {}, {
+      role: "assistant",
+      content: [{ type: "text", text: "t" }],
+    } as ThreadMessageLike);
+    expect(out).toEqual([]);
+    expect(readAllowAlways).not.toHaveBeenCalled();
+  });
+});
 
 describe("processStream", () => {
   beforeEach(() => {
@@ -154,6 +223,235 @@ describe("processStream", () => {
       messageId: "m1",
     });
     expect(create).toHaveBeenCalled();
+  });
+
+  it("keeps distinct calls with equal arguments around a document change", async () => {
+    const { storage, create } = makeStorage();
+    const call = (
+      id: string,
+      toolName: string,
+      args: Record<string, unknown>
+    ) => ({
+      type: "tool-call",
+      toolCallId: id,
+      toolName,
+      args,
+    });
+    const message = {
+      role: "assistant",
+      content: [
+        call("read-before", "get_document_info", {}),
+        call("switch", "create_document", { format: "docx" }),
+        call("read-after", "get_document_info", {}),
+        call("insert-a", "word_insert_paragraphs", {
+          paragraphs: ["Same line"],
+        }),
+        call("insert-b", "word_insert_paragraphs", {
+          paragraphs: ["Same line"],
+        }),
+      ],
+    } as unknown as ThreadMessageLike;
+    const events = [];
+    for await (const e of processStream(
+      feed([{ isEnd: true, responseMessage: message }]),
+      { storage, threadId: "t" }
+    )) {
+      events.push(e);
+    }
+    expect(events[0]).toMatchObject({ type: "tool-call-pending", idx: 0 });
+    const stored = create.mock.calls[0][1].content as unknown as Array<{
+      result?: unknown;
+    }>;
+    expect(stored.map((p) => p.result)).toEqual(Array(5).fill(undefined));
+  });
+
+  it("keeps the saved result when a provider replays its call id on resume", async () => {
+    const { storage, update } = makeStorage();
+    const call = {
+      type: "tool-call" as const,
+      toolCallId: "already-written",
+      toolName: "word_insert_paragraphs",
+      args: { paragraphs: ["Write once"] },
+    };
+    const saved = { ...call, result: "Saved" };
+    const text = { type: "text" as const, text: "Done." };
+    const events = [];
+    for await (const event of processStream(
+      feed([
+        {
+          isEnd: true,
+          responseMessage: { role: "assistant", content: [call, text] },
+        },
+      ]),
+      {
+        storage,
+        threadId: "t",
+        isResume: true,
+        resumeMessageId: "m1",
+        resumeBaseMessage: { role: "assistant", content: [saved] },
+      }
+    )) {
+      events.push(event);
+    }
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: "message-end" });
+    expect(update).toHaveBeenCalledWith(
+      "m1",
+      expect.objectContaining({ content: [saved, text] })
+    );
+  });
+
+  it.each([
+    ["save_document", { path: "report.docx" }],
+    ["get_document_info", { include_statistics: true }],
+  ])(
+    "runs a different operation under a reused call id: %s",
+    async (toolName, args) => {
+      const { storage, update } = makeStorage();
+      const first = {
+        type: "tool-call" as const,
+        toolCallId: "call_0",
+        toolName: "get_document_info",
+        args: {},
+        result: "Word document",
+      };
+      const next = { ...first, toolName, args, result: undefined };
+      const events = [];
+      for await (const event of processStream(
+        feed([
+          {
+            isEnd: true,
+            responseMessage: { role: "assistant", content: [next] },
+          },
+        ]),
+        {
+          storage,
+          threadId: "t",
+          isResume: true,
+          resumeMessageId: "m1",
+          resumeBaseMessage: { role: "assistant", content: [first] },
+        }
+      )) {
+        events.push(event);
+      }
+      expect(events[0]).toMatchObject({ type: "tool-call-pending", idx: 1 });
+      expect(update).toHaveBeenCalledWith(
+        "m1",
+        expect.objectContaining({ content: [first, next] })
+      );
+    }
+  );
+
+  it("runs an equal call again once another call ran in between, under a restarted call id", async () => {
+    const { storage, update } = makeStorage();
+    const read = {
+      type: "tool-call" as const,
+      toolCallId: "functions.get_document_info:0",
+      toolName: "get_document_info",
+      args: {},
+      result: "Document A",
+    };
+    const switched = {
+      type: "tool-call" as const,
+      toolCallId: "functions.switch_document:0",
+      toolName: "switch_document",
+      args: { id: 2 },
+      result: "Switched",
+    };
+    const readAgain = { ...read, result: undefined };
+    const events = [];
+    for await (const event of processStream(
+      feed([
+        {
+          isEnd: true,
+          responseMessage: { role: "assistant", content: [readAgain] },
+        },
+      ]),
+      {
+        storage,
+        threadId: "t",
+        isResume: true,
+        resumeMessageId: "m1",
+        resumeBaseMessage: { role: "assistant", content: [read, switched] },
+      }
+    )) {
+      events.push(event);
+    }
+    expect(events[0]).toMatchObject({ type: "tool-call-pending", idx: 2 });
+    expect(update).toHaveBeenCalledWith(
+      "m1",
+      expect.objectContaining({ content: [read, switched, readAgain] })
+    );
+  });
+
+  it("keeps the saved results of every call a resumed reply replays", async () => {
+    const { storage, update } = makeStorage();
+    const call = (toolCallId: string, text: string) => ({
+      type: "tool-call" as const,
+      toolCallId,
+      toolName: "word_insert_paragraphs",
+      args: { paragraphs: [text] },
+    });
+    const savedA = { ...call("a", "One"), result: "Saved" };
+    const savedB = { ...call("b", "Two"), result: "Saved" };
+    const next = call("c", "Three");
+    const events = [];
+    for await (const event of processStream(
+      feed([
+        {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [call("a", "One"), call("b", "Two"), next],
+          },
+        },
+      ]),
+      {
+        storage,
+        threadId: "t",
+        isResume: true,
+        resumeMessageId: "m1",
+        resumeBaseMessage: { role: "assistant", content: [savedA, savedB] },
+      }
+    )) {
+      events.push(event);
+    }
+    expect(events[0]).toMatchObject({ type: "tool-call-pending", idx: 2 });
+    expect(update).toHaveBeenCalledWith(
+      "m1",
+      expect.objectContaining({ content: [savedA, savedB, next] })
+    );
+  });
+
+  it("answers the calls past the limit of one answer without running them", async () => {
+    const { storage, create } = makeStorage();
+    const message = {
+      role: "assistant",
+      content: Array.from(
+        { length: MAX_TOOL_CALLS_PER_ANSWER + 2 },
+        (_, i) => ({
+          type: "tool-call",
+          toolCallId: `c${i}`,
+          toolName: "read",
+          args: { page: i },
+        })
+      ),
+    } as unknown as ThreadMessageLike;
+    for await (const _ of processStream(
+      feed([{ isEnd: true, responseMessage: message }]),
+      { storage, threadId: "t" }
+    ))
+      void _;
+    const results = (
+      create.mock.calls[0][1].content as unknown as Array<{ result?: unknown }>
+    ).map((p) => p.result);
+    expect(results.filter((r) => r === undefined)).toHaveLength(
+      MAX_TOOL_CALLS_PER_ANSWER
+    );
+    expect(results.slice(MAX_TOOL_CALLS_PER_ANSWER)).toEqual([
+      `Not run: at most ${MAX_TOOL_CALLS_PER_ANSWER} tool calls are run from one answer. Call it again if it is still needed.`,
+      `Not run: at most ${MAX_TOOL_CALLS_PER_ANSWER} tool calls are run from one answer. Call it again if it is still needed.`,
+    ]);
   });
 
   it("auto-allows tool-call when toolName is in allow list", async () => {
@@ -524,6 +822,181 @@ describe("processStream", () => {
     const content = last.message.content as unknown as { type: string }[];
     expect(content[0].type).toBe("tool-call");
     expect(content[content.length - 1]).toMatchObject({ type: "text" });
+  });
+
+  it("persists the round's steps and carries them on message-end", async () => {
+    const { storage, update } = makeStorage();
+    const final = {
+      role: "assistant",
+      content: [{ type: "text", text: "final" }],
+      metadata: {
+        steps: [{ usage: { inputTokens: 7, outputTokens: 2 } }],
+      },
+    } as ThreadMessageLike;
+    const stream = feed([
+      { role: "assistant", content: [{ type: "text", text: "fi" }] },
+      { isEnd: true, responseMessage: final },
+    ]);
+    const events = [];
+    for await (const e of processStream(stream, { storage, threadId: "t" })) {
+      events.push(e);
+    }
+    const last = events[events.length - 1] as {
+      type: string;
+      message: ThreadMessageLike;
+    };
+    expect(last.type).toBe("message-end");
+    expect(last.message.metadata?.steps).toEqual([
+      { usage: { inputTokens: 7, outputTokens: 2 } },
+    ]);
+    expect(update).toHaveBeenLastCalledWith(
+      "m1",
+      expect.objectContaining({ metadata: final.metadata })
+    );
+  });
+
+  it("keeps the fresh metadata as is on resume when neither side has steps", async () => {
+    const { storage } = makeStorage();
+    const base = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "c", toolName: "x", args: {} },
+      ],
+    } as ThreadMessageLike;
+    const stream = feed([
+      {
+        isEnd: true,
+        responseMessage: {
+          role: "assistant",
+          content: [{ type: "text", text: "after" }],
+          metadata: { custom: { fresh: true } },
+        } as ThreadMessageLike,
+      },
+    ]);
+    const events = [];
+    for await (const e of processStream(stream, {
+      storage,
+      threadId: "t",
+      isResume: true,
+      resumeMessageId: "existing",
+      resumeBaseMessage: base,
+    })) {
+      events.push(e);
+    }
+    const last = events[events.length - 1] as { message: ThreadMessageLike };
+    expect(last.message.metadata).toEqual({ custom: { fresh: true } });
+  });
+
+  it("keeps the base message's custom metadata when the resumed round has none", async () => {
+    // A regenerated reply's versions live in `custom`; a tool hop's provider
+    // snapshot carries no metadata and must not wipe them.
+    const { storage, update } = makeStorage();
+    const base = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "c", toolName: "x", args: {} },
+      ],
+      metadata: { custom: { replyVersions: { index: 1, others: [] } } },
+    } as ThreadMessageLike;
+    const stream = feed([
+      {
+        isEnd: true,
+        responseMessage: {
+          role: "assistant",
+          content: [{ type: "text", text: "after" }],
+        },
+      },
+    ]);
+    for await (const _ of processStream(stream, {
+      storage,
+      threadId: "t",
+      isResume: true,
+      resumeMessageId: "existing",
+      resumeBaseMessage: base,
+    })) {
+      // drain
+    }
+    const written = update.mock.calls.at(-1)?.[1] as ThreadMessageLike;
+    expect(written.metadata?.custom).toEqual({
+      replyVersions: { index: 1, others: [] },
+    });
+  });
+
+  it("sends deltas without a reply's versions but stores and ends with them", async () => {
+    const { storage, update } = makeStorage();
+    const versions = {
+      replyVersions: { index: 1, others: [{ content: "old" }] },
+    };
+    const snapshot = (text: string) =>
+      ({
+        role: "assistant",
+        content: [{ type: "text", text }],
+        metadata: { custom: versions },
+      }) as ThreadMessageLike;
+    const stream = feed([
+      snapshot("a"),
+      snapshot("ab"),
+      { isEnd: true, responseMessage: snapshot("abc") },
+    ]);
+    const events = [];
+    for await (const ev of processStream(stream, { storage, threadId: "t" })) {
+      events.push(ev);
+    }
+    const delta = events.find((e) => e.type === "message-delta");
+    expect(delta?.message.metadata?.custom).toEqual({});
+    const end = events.find((e) => e.type === "message-end");
+    expect(end?.message.metadata?.custom).toEqual(versions);
+    const written = update.mock.calls.at(-1)?.[1] as ThreadMessageLike;
+    expect(written.metadata?.custom).toEqual(versions);
+  });
+
+  it("appends the resumed round's usage step after the base message's steps", async () => {
+    const { storage } = makeStorage();
+    const base: ThreadMessageLike = {
+      role: "assistant",
+      content: [
+        { type: "tool-call", toolCallId: "c", toolName: "x", args: {} },
+      ],
+      metadata: {
+        custom: { keep: true },
+        steps: [{ usage: { inputTokens: 1, outputTokens: 2 } }],
+      },
+    } as ThreadMessageLike;
+    const stream = feed([
+      { role: "assistant", content: [{ type: "text", text: "after" }] },
+      {
+        isEnd: true,
+        responseMessage: {
+          role: "assistant",
+          content: [{ type: "text", text: "after-final" }],
+          metadata: {
+            steps: [{ usage: { inputTokens: 3, outputTokens: 4 } }],
+          },
+        } as ThreadMessageLike,
+      },
+    ]);
+    const events = [];
+    for await (const e of processStream(stream, {
+      storage,
+      threadId: "t",
+      isResume: true,
+      resumeMessageId: "existing",
+      resumeBaseMessage: base,
+    })) {
+      events.push(e);
+    }
+    const [delta, last] = events as { message: ThreadMessageLike }[];
+    // A delta of the new round has no step of its own yet: only the base's.
+    expect(delta.message.metadata?.steps).toEqual([
+      { usage: { inputTokens: 1, outputTokens: 2 } },
+    ]);
+    expect(last.message.metadata).toEqual({
+      custom: { keep: true },
+      steps: [
+        { usage: { inputTokens: 1, outputTokens: 2 } },
+        { usage: { inputTokens: 3, outputTokens: 4 } },
+      ],
+    });
   });
 
   describe("periodic persistence", () => {

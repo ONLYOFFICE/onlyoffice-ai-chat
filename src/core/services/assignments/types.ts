@@ -44,7 +44,10 @@ export const DEFAULT_ASSIGNMENTS_ROUTES: Record<
   getAllAssignments: {
     method: "GET",
     path: "assignments/get-all-assignments",
-    params: ["entityId"],
+    // `expand=profile` answers the assigned profiles themselves (see
+    // `AssignmentsApi.getAssignedProfiles`); the engine method takes no
+    // such argument, so the id map stays the default.
+    params: ["entityId", "expand"],
   },
   cascadeProfileDelete: {
     method: "DELETE",

@@ -1,5 +1,6 @@
 import logger from "../../../shared/logger";
 import type { TMCPItem } from "../../../shared/mcp-item";
+import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import type { ProviderCredentials } from "../../../shared/provider-credentials";
 import type { Profile } from "../../types";
@@ -21,6 +22,17 @@ const probeTool: TMCPItem = {
   },
 };
 
+// shaped like a real strict tool, title included
+const strictProbeTool: TMCPItem = {
+  ...probeTool,
+  strict: true,
+  inputSchema: {
+    ...probeTool.inputSchema,
+    title: "probe_echoArguments",
+    additionalProperties: false,
+  },
+};
+
 const probeMessages = [
   {
     role: "user" as const,
@@ -29,39 +41,59 @@ const probeMessages = [
   },
 ];
 
-const hasProbeToolCall = (result: SendMessageResult): boolean => {
+/**
+ * How the provider answered the probe: the model `called` the tool,
+ * `answered` without calling it (or the request failed in transit), or the
+ * provider `rejected` the request itself (HTTP 400: a parameter it does
+ * not take, such as reasoning off on a model that always thinks).
+ */
+export type ToolProbeOutcome = "called" | "answered" | "rejected";
+
+const outcomeOf = (result: SendMessageResult): ToolProbeOutcome | null => {
   const message = "isEnd" in result ? result.responseMessage : result;
-  if (!Array.isArray(message.content)) return false;
-  for (const part of message.content) {
-    if (
-      typeof part === "object" &&
-      part !== null &&
-      (part as { type?: unknown }).type === "tool-call" &&
-      (part as { toolName?: unknown }).toolName === probeTool.name
-    ) {
-      return true;
+  if (Array.isArray(message.content)) {
+    for (const part of message.content) {
+      if (
+        typeof part === "object" &&
+        part !== null &&
+        (part as { type?: unknown }).type === "tool-call" &&
+        (part as { toolName?: unknown }).toolName === probeTool.name
+      ) {
+        return "called";
+      }
     }
   }
-  return false;
+  const status = (
+    message as { status?: { reason?: string; error?: { code?: string } } }
+  ).status;
+  if (status?.reason === "error" && status.error?.code === "bad_request") {
+    return "rejected";
+  }
+  return null;
 };
 
 /**
- * Live probe: ask the configured model to call a fake tool. Returns `true`
- * when the model emits a `tool-call` content part for `probe_echo`,
- * otherwise `false`. Never throws — network/timeout/provider errors all
- * collapse to `false`.
+ * Live probe: ask the configured model to call a fake tool, at
+ * `reasoningLevel` (off by default, as a new chat starts). Never throws —
+ * network, timeout and other provider errors all collapse to `answered`.
  *
  * `useResponsesApi` selects the transport: reasoning models (gpt-5+) reject
  * `tools` + `reasoning_effort` on `/v1/chat/completions` and only accept
  * tool calls through the Responses API, so the probe must mirror the same
- * transport the real chat would use to avoid a false negative.
+ * transport the real chat would use to avoid a false negative. The level
+ * is sent strictly, with no provider-side fallback, so a refused level
+ * shows up as `rejected`. `strict` sends the tool with `strict: true`.
  */
 export async function probeToolCapability(
   profile: Pick<Profile, "providerType" | "modelId">,
   creds: ProviderCredentials,
-  useResponsesApi = false,
+  opts: {
+    useResponsesApi?: boolean;
+    reasoningLevel?: ReasoningLevel;
+    strict?: boolean;
+  } = {},
   externalSignal?: AbortSignal
-): Promise<boolean> {
+): Promise<ToolProbeOutcome> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   const onExternalAbort = () => controller.abort();
@@ -75,18 +107,21 @@ export async function probeToolCapability(
       messages: probeMessages,
       model: profile.modelId,
       systemPrompt: "",
-      tools: [probeTool],
-      useResponsesApi,
+      tools: [opts.strict ? strictProbeTool : probeTool],
+      reasoningLevel: opts.reasoningLevel ?? "off",
+      strictReasoning: true,
+      useResponsesApi: opts.useResponsesApi ?? false,
       signal: controller.signal,
     });
 
     for await (const result of stream) {
-      if (hasProbeToolCall(result)) return true;
+      const outcome = outcomeOf(result);
+      if (outcome) return outcome;
     }
-    return false;
+    return "answered";
   } catch (error) {
     logger.warn("probeToolCapability failed:", error);
-    return false;
+    return "answered";
   } finally {
     clearTimeout(timeout);
     externalSignal?.removeEventListener("abort", onExternalAbort);

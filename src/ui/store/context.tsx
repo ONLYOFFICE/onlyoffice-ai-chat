@@ -22,3 +22,12 @@ export function useStores(): Stores {
   }
   return stores;
 }
+
+/**
+ * Like {@link useStores}, but returns `null` outside a `StoresProvider`
+ * instead of throwing — for providers a host may render without the whole
+ * widget, such as `ThemeProvider` in a window of the host's own.
+ */
+export function useOptionalStores(): Stores | null {
+  return useContext(StoresContext);
+}

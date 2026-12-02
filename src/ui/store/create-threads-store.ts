@@ -40,12 +40,45 @@ export interface ThreadsStoreState {
    */
   _draftEpoch: number;
   /**
+   * Text waiting to become the composer's draft — see {@link setDraft}.
+   * `null` when nothing waits. The composer takes it with
+   * {@link takePendingDraft}; a host does not read it.
+   */
+  pendingDraft: string | null;
+  /**
+   * Replace the unsent draft of the open chat with `text` (a host's "use
+   * this in the chat": a skill's `/name ` call, a prepared request). The
+   * composer applies it once: at once when it is mounted, else as soon as
+   * it mounts — after a fresh thread's composer appears, say, or once the
+   * chat page has loaded its profiles. A later call before that replaces
+   * the text that waits. A switch to another thread before the composer
+   * took it drops it, as it drops a typed draft; "New chat" from an already
+   * empty new chat keeps it.
+   *
+   * To open a fresh conversation holding the text, call it right after
+   * {@link onSwitchToNewThread}. Attachments are left alone.
+   */
+  setDraft: (text: string) => void;
+  /**
+   * Hand over {@link pendingDraft} and clear it, so the draft is applied
+   * once however often the composer renders or mounts. Returns `null` when
+   * nothing waits. Called by the composer.
+   */
+  takePendingDraft: () => string | null;
+  /**
    * Load threads from persistent storage scoped to `entityId`. Pass
    * `undefined` (the unscoped/passthrough mode) to load only threads
    * not bound to any entity. With pagination enabled only the first
    * {@link PAGE_SIZE} threads are loaded — see {@link loadMoreThreads}.
    */
   initThreads: (entityId?: string) => Promise<void>;
+  /**
+   * Loads the list once for `entityId` (see {@link initThreads}); later
+   * calls for the same scope resolve at once. The history opens on it.
+   */
+  ensureThreads: (entityId?: string) => Promise<void>;
+  /** The list of the current scope has been read. */
+  threadsLoaded: boolean;
   /**
    * True when the last loaded page was full, i.e. storage may hold more
    * threads than are currently in {@link threads}. Always `false` with
@@ -142,6 +175,8 @@ export function createThreadsStore(deps: {
   callbacksManager: CallbacksManager;
   /** Lazy global pagination switch — mirrors `WidgetConfig.enablePagination`. */
   getPagination?: () => boolean;
+  /** Told of a deleted thread, once storage has dropped it. */
+  onThreadDeleted?: (threadId: string) => void;
 }): UseBoundStore<StoreApi<ThreadsStoreState>> {
   const {
     api,
@@ -151,6 +186,7 @@ export function createThreadsStore(deps: {
     useAttachmentsStore,
     callbacksManager,
     getPagination,
+    onThreadDeleted,
   } = deps;
   const paginated = () => getPagination?.() ?? false;
 
@@ -166,10 +202,24 @@ export function createThreadsStore(deps: {
   };
 
   const applyThreadContextFromThread = (thread?: Thread) => {
-    const { getProfileById, setSessionChatProfile } =
+    const { getProfileById, loadProfileById, setSessionChatProfile } =
       useProfilesStore.getState();
-    const profile = thread?.profileId ? getProfileById(thread.profileId) : null;
+    const profileId = thread?.profileId;
+    const profile = profileId ? getProfileById(profileId) : null;
     setSessionChatProfile(profile);
+    if (!thread || !profileId || profile) return;
+    // The chat starts on the assigned profiles alone: a thread run on
+    // another one finds its profile in the catalogue. It is applied only if
+    // the thread is still open and no model was picked in the meantime.
+    void loadProfileById(profileId).then((loaded) => {
+      if (
+        loaded &&
+        store.getState().threadId === thread.threadId &&
+        useProfilesStore.getState().sessionChatProfile === null
+      ) {
+        setSessionChatProfile(loaded);
+      }
+    });
   };
 
   /**
@@ -189,6 +239,7 @@ export function createThreadsStore(deps: {
   // Scope of the currently loaded list — `loadMoreThreads` must page
   // within the same entity `initThreads` was called with.
   let loadedEntityId: string | undefined;
+  let ensureThreadsInFlight: Promise<void> | null = null;
   // Coalesces concurrent `loadMoreThreads` callers onto ONE in-flight
   // page fetch. Returning the shared promise (instead of bailing out
   // early) is load-bearing: `ensureAllThreads` loops `while (hasMore)
@@ -215,15 +266,32 @@ export function createThreadsStore(deps: {
   const matchesQuery = (thread: Thread, query: string): boolean =>
     (thread.title ?? "").toLowerCase().includes(query.toLowerCase());
 
-  return create<ThreadsStoreState>((set, get) => ({
+  const store = create<ThreadsStoreState>((set, get) => ({
     threadId: "",
     threads: [],
+    threadsLoaded: false,
     _draftEpoch: 0,
+    pendingDraft: null,
     hasMoreThreads: false,
     isLoadingMoreThreads: false,
     searchResults: null,
     hasMoreSearchResults: false,
     isSearchLoading: false,
+
+    ensureThreads: (entityId) => {
+      if (get().threadsLoaded && loadedEntityId === entityId) {
+        return Promise.resolve();
+      }
+      if (ensureThreadsInFlight && loadedEntityId === entityId) {
+        return ensureThreadsInFlight;
+      }
+      ensureThreadsInFlight = get()
+        .initThreads(entityId)
+        .finally(() => {
+          ensureThreadsInFlight = null;
+        });
+      return ensureThreadsInFlight;
+    },
 
     initThreads: async (entityId) => {
       loadedEntityId = entityId;
@@ -234,12 +302,13 @@ export function createThreadsStore(deps: {
       try {
         if (!paginated()) {
           const threads = await api.threads.list(entityId);
-          set({ threads, hasMoreThreads: false });
+          set({ threads, threadsLoaded: true, hasMoreThreads: false });
           return;
         }
         const page = await api.threads.list(entityId, PAGE_SIZE);
         set({
           threads: page,
+          threadsLoaded: true,
           // A full page means storage may hold more; a longer page means a
           // legacy backend ignored `count` and returned everything.
           hasMoreThreads: page.length === PAGE_SIZE,
@@ -377,6 +446,16 @@ export function createThreadsStore(deps: {
       return searchLoadMoreInFlight;
     },
 
+    setDraft: (text) => {
+      set({ pendingDraft: text });
+    },
+
+    takePendingDraft: () => {
+      const { pendingDraft } = get();
+      if (pendingDraft !== null) set({ pendingDraft: null });
+      return pendingDraft;
+    },
+
     insertThread: async (threadId, title, opts) => {
       const existing = await api.threads.getById(threadId);
       const thread = existing ?? {
@@ -425,9 +504,11 @@ export function createThreadsStore(deps: {
       // "New chat" from an already empty new chat keeps the draft.
       const switched = previousThreadId !== "";
       if (switched) clearDraftAttachments();
+      // A draft asked for the previous chat does not follow into this one.
       set((s) => ({
         threadId: "",
         _draftEpoch: s._draftEpoch + (switched ? 1 : 0),
+        ...(switched ? { pendingDraft: null } : {}),
       }));
       // Reset the message list synchronously: in headless setups
       // (custom router that mounts/unmounts ChatPage on page change)
@@ -451,10 +532,11 @@ export function createThreadsStore(deps: {
       const previousThreadId = get().threadId;
       const thread = get().threads.find((t) => t.threadId === id);
       applyThreadContextFromThread(thread);
-      // With a partially loaded list (pagination) the target thread may
-      // not be in memory yet — recover its profile binding from storage
-      // so the session model still switches to the thread's own model.
-      if (!thread && paginated()) {
+      // The list is read lazily (and in pages with pagination), so the
+      // target thread may not be in memory yet (e.g. a host's
+      // `switchThread`) — recover its profile binding from storage so the
+      // session model still switches to the thread's own model.
+      if (!thread) {
         void api.threads
           .getById(id)
           .then((stored) => {
@@ -470,6 +552,7 @@ export function createThreadsStore(deps: {
       set((s) => ({
         threadId: id,
         _draftEpoch: s._draftEpoch + (switched ? 1 : 0),
+        ...(switched ? { pendingDraft: null } : {}),
       }));
       // Load the thread's messages directly. The `useMessages` effect
       // also reacts to `threadId` changes, but it only runs when the
@@ -537,6 +620,7 @@ export function createThreadsStore(deps: {
           state.searchResults?.filter((t) => t.threadId !== id) ?? null,
       }));
       await api.threads.delete(id);
+      onThreadDeleted?.(id);
       callbacksManager.emit("onThreadsUpdated", {
         kind: "deleted",
         threadId: id,
@@ -554,4 +638,5 @@ export function createThreadsStore(deps: {
       });
     },
   }));
+  return store;
 }

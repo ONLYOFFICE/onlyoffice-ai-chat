@@ -12,6 +12,7 @@ import { CallbacksManager, ChatEventBus } from "./ui/providers/EventsProvider";
 import type { ChatCallbacks } from "./ui/providers/EventsProvider";
 import { MiddlewareRunner } from "./core/middleware";
 import type { ChatMiddleware } from "./core/middleware";
+import type { CompactionOptions } from "./core/services";
 import {
   AIEngine,
   AssignmentsEngine,
@@ -169,6 +170,16 @@ export interface AIChatWidgetProps {
   modelSelectorArrowIcon?: WidgetConfig["modelSelectorArrowIcon"];
   hideToolAllowAlways?: WidgetConfig["hideToolAllowAlways"];
   /**
+   * Stop offering the model the built-in clarifying-question tool. See
+   * {@link WidgetConfig.disableAskUserTool}.
+   */
+  disableAskUserTool?: WidgetConfig["disableAskUserTool"];
+  /**
+   * Show a chat picture full size in the host instead of the built-in
+   * viewer. See {@link WidgetConfig.onOpenImage}.
+   */
+  onOpenImage?: WidgetConfig["onOpenImage"];
+  /**
    * Render the "Add model" form in a two-row (horizontal) layout
    * instead of the default single-column stack. Affects both the
    * Settings → AI Models page and the InitialSetup screen that the
@@ -176,7 +187,7 @@ export interface AIChatWidgetProps {
    * this in wider hosts where the extra horizontal space is available.
    */
   isAddModelCardHorizontal?: boolean;
-  onSettingsClick?: () => void;
+  onSettingsClick?: WidgetConfig["onSettingsClick"];
   isSettingsActive?: boolean;
   isDialogFullscreen?: boolean;
   /**
@@ -219,6 +230,38 @@ export interface AIChatWidgetProps {
    * ever sent. See {@link WidgetConfig.enablePagination}.
    */
   enablePagination?: boolean;
+  /**
+   * Remember the sources connected to each conversation (skill sets,
+   * knowledge bases, data sources) in `settings`, and bring them back when
+   * it is opened again, after a page reload too (default false). An object
+   * keeps the records of one user (`scope`) apart from another's. See
+   * `CreateStoresConfig.threadSources`.
+   */
+  persistThreadSources?: boolean | { scope: string };
+  /**
+   * Live progress of running tools (default false): the MCP-shaped
+   * progress a tool reports while it works is drawn under its card until
+   * the result arrives. Switches it on for the in-process engine
+   * (`AIEngineDeps.toolProgress`) and for the tools the widget runs
+   * itself (host tools, custom MCP servers). A remote engine is switched
+   * on by its own host. See {@link WidgetConfig.toolProgress}.
+   */
+  toolProgress?: boolean;
+  /**
+   * Let the model call several tools in one turn (default false). Switches
+   * `AIEngineDeps.parallelToolCalls` on for the in-process engine; a
+   * remote engine is switched on by its own host. Calls the widget runs
+   * itself still surface one at a time, each with its own approval.
+   */
+  parallelToolCalls?: boolean;
+  /**
+   * Fold a thread that nears its model's context window into a summary
+   * before the round (default on). `false` switches
+   * `AIEngineDeps.compaction` off for the in-process engine; an object sets
+   * the threshold and the rest. A remote engine is configured by its own
+   * host.
+   */
+  compaction?: boolean | CompactionOptions;
   /** Optional remote API routing — defaults to in-process engines. */
   apiConfig?: Partial<Pick<ServerAPIConfig, "origin" | "baseUrl" | "headers">>;
   /**
@@ -323,6 +366,11 @@ export interface AIChatWidgetProps {
    */
   onOpenCustomProvider?: WidgetConfig["onOpenCustomProvider"];
   /**
+   * Host-owned flow behind the model picker's "Add model..." row.
+   * See {@link WidgetConfig.onAddModel}.
+   */
+  onAddModel?: WidgetConfig["onAddModel"];
+  /**
    * Confirmation gate fired when leaving the MCP servers tab with unsaved
    * config edits. See {@link WidgetConfig.onDiscardMcpChanges}.
    */
@@ -362,7 +410,7 @@ export const AIChatWidget = React.forwardRef<
   (
     {
       storage,
-      settings: _settings,
+      settings,
       platform,
       locale,
       translations,
@@ -392,6 +440,8 @@ export const AIChatWidget = React.forwardRef<
       comboBoxArrowIcon,
       modelSelectorArrowIcon,
       hideToolAllowAlways,
+      disableAskUserTool,
+      onOpenImage,
       isAddModelCardHorizontal,
       onSettingsClick,
       isSettingsActive,
@@ -401,6 +451,10 @@ export const AIChatWidget = React.forwardRef<
       forceProxy,
       disableBuiltinImageTool,
       enablePagination,
+      persistThreadSources,
+      toolProgress,
+      parallelToolCalls,
+      compaction,
       apiConfig,
       assistantActions,
       composerActions,
@@ -419,6 +473,7 @@ export const AIChatWidget = React.forwardRef<
       onCreatePrompt,
       onEditPrompt,
       onOpenCustomProvider,
+      onAddModel,
       onDiscardMcpChanges,
       onToolCallApproveResult,
       formatChatError,
@@ -440,12 +495,15 @@ export const AIChatWidget = React.forwardRef<
         comboBoxArrowIcon,
         modelSelectorArrowIcon,
         hideToolAllowAlways,
+        disableAskUserTool,
+        onOpenImage,
         isAddModelCardHorizontal,
         onSettingsClick,
         isSettingsActive,
         isDialogFullscreen,
         entityId,
         enablePagination,
+        toolProgress,
         systemPrompt,
         assistantActions,
         composerActions,
@@ -464,6 +522,7 @@ export const AIChatWidget = React.forwardRef<
         onCreatePrompt,
         onEditPrompt,
         onOpenCustomProvider,
+        onAddModel,
         onDiscardMcpChanges,
         onToolCallApproveResult,
         formatChatError,
@@ -482,12 +541,15 @@ export const AIChatWidget = React.forwardRef<
         comboBoxArrowIcon,
         modelSelectorArrowIcon,
         hideToolAllowAlways,
+        disableAskUserTool,
+        onOpenImage,
         isAddModelCardHorizontal,
         onSettingsClick,
         isSettingsActive,
         isDialogFullscreen,
         entityId,
         enablePagination,
+        toolProgress,
         systemPrompt,
         assistantActions,
         composerActions,
@@ -506,6 +568,7 @@ export const AIChatWidget = React.forwardRef<
         onCreatePrompt,
         onEditPrompt,
         onOpenCustomProvider,
+        onAddModel,
         onDiscardMcpChanges,
         onToolCallApproveResult,
         formatChatError,
@@ -513,6 +576,28 @@ export const AIChatWidget = React.forwardRef<
         debugExport,
       ]
     );
+
+    // The scope, not the prop: a literal object must not rebuild the stores.
+    // `null` keeps no memory, `""` keeps it without a scope.
+    const threadSourcesScope = !persistThreadSources
+      ? null
+      : typeof persistThreadSources === "object"
+        ? persistThreadSources.scope
+        : "";
+    // The fields, not the prop: `compaction={{ threshold: 0.7 }}` is a new
+    // object on every render and must not rebuild the stores either.
+    const compactionKey =
+      compaction === undefined
+        ? undefined
+        : JSON.stringify(
+            typeof compaction === "boolean"
+              ? { enabled: compaction }
+              : compaction
+          );
+    // The memory reads `settings` through a ref: a host that passes a new
+    // adapter object on every render must not rebuild the stores.
+    const settingsRef = useRef(settings);
+    settingsRef.current = settings;
 
     // Build AppContext + engines + ServerAPI for this widget instance
     const { ctx, stores, engines, serverApiConfig } = useMemo(() => {
@@ -583,6 +668,11 @@ export const AIChatWidget = React.forwardRef<
         ...(forceProxy ? { forceProxy: true } : {}),
         ...(disableBuiltinImageTool ? { disableBuiltinImageTool: true } : {}),
         ...(enablePagination ? { pagination: true } : {}),
+        ...(toolProgress ? { toolProgress: true } : {}),
+        ...(parallelToolCalls ? { parallelToolCalls: true } : {}),
+        ...(compactionKey !== undefined
+          ? { compaction: JSON.parse(compactionKey) as CompactionOptions }
+          : {}),
       });
 
       const ctx: AppContext = {
@@ -624,6 +714,19 @@ export const AIChatWidget = React.forwardRef<
         api,
         entityId,
         ...(enablePagination ? { enablePagination: true } : {}),
+        ...(threadSourcesScope !== null
+          ? {
+              threadSources: {
+                storage: {
+                  get: (key: string) => settingsRef.current.get(key),
+                  set: (key: string, value: string) =>
+                    settingsRef.current.set(key, value),
+                  remove: (key: string) => settingsRef.current.remove(key),
+                },
+                scope: threadSourcesScope || undefined,
+              },
+            }
+          : {}),
       });
 
       return { ctx, stores, engines, serverApiConfig };
@@ -641,6 +744,10 @@ export const AIChatWidget = React.forwardRef<
       forceProxy,
       disableBuiltinImageTool,
       enablePagination,
+      threadSourcesScope,
+      toolProgress,
+      parallelToolCalls,
+      compactionKey,
     ]);
 
     // Tear down MCP servers when this widget instance is replaced (ctx

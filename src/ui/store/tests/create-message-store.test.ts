@@ -235,6 +235,20 @@ describe("createMessageStore", () => {
       expect(store.getState().messages).toEqual(msgs);
     });
 
+    it("empties the list for a new chat without reading the storage", async () => {
+      const readMessages = vi.fn().mockResolvedValue([makeMsg("user", "old")]);
+      api = makeApi(readMessages);
+      const store = createMessageStore({ ctx, api });
+      await store.getState().fetchPrevMessages("thread-1");
+      expect(store.getState().messages).toHaveLength(1);
+
+      await store.getState().fetchPrevMessages("");
+
+      expect(readMessages).toHaveBeenCalledTimes(1);
+      expect(store.getState().messages).toEqual([]);
+      expect(store.getState()._currentThreadId).toBe("");
+    });
+
     it("reports a failed read on onError and keeps the current messages", async () => {
       const failure = new Error("offline");
       const loaded = [makeMsg("user", "already here")];
@@ -526,5 +540,185 @@ describe("createMessageStore", () => {
       expect(store.getState()._streamEpoch).toBe(epoch + 1);
       expect(store.getState().isStreamRunning).toBe(false);
     });
+  });
+});
+
+describe("open rounds", () => {
+  it("counts rounds and drops the ones an orphaning detached", () => {
+    const store = createMessageStore({ ctx: makeCtx(), api: makeApi() });
+    const { openRound, closeRound } = store.getState();
+    openRound();
+    openRound();
+    closeRound(0);
+    expect(store.getState()._openRounds).toBe(1);
+
+    // A thread switch detaches the round still open: it no longer counts,
+    // and its late close does not eat a round of the new list.
+    store.getState().orphanStreams();
+    expect(store.getState()._openRounds).toBe(0);
+    openRound();
+    closeRound(0);
+    expect(store.getState()._openRounds).toBe(1);
+    closeRound(store.getState()._streamEpoch);
+    closeRound(store.getState()._streamEpoch);
+    expect(store.getState()._openRounds).toBe(0);
+  });
+});
+
+describe("reloadMessages", () => {
+  const stored = [
+    { ...makeMsg("user", "q"), id: "u1" },
+    { ...makeMsg("assistant", "old"), id: "a1" },
+    { ...makeMsg("assistant", "new"), id: "n1" },
+  ];
+
+  const setup = (read: () => Promise<ThreadMessageLike[]>) => {
+    const store = createMessageStore({
+      ctx: makeCtx(),
+      api: makeApi(vi.fn(read)),
+    });
+    store.setState({ _currentThreadId: "t1", messages: [stored[0]] });
+    return store;
+  };
+
+  it("shows the stored thread passed through adjust", async () => {
+    const store = setup(async () => stored);
+    const applied = await store
+      .getState()
+      .reloadMessages("t1", (m) => m.filter((x) => x.id !== "a1"));
+    expect(applied).toBe(true);
+    expect(store.getState().messages.map((m) => m.id)).toEqual(["u1", "n1"]);
+  });
+
+  it("leaves a list that changed during the read alone", async () => {
+    let finish: (m: ThreadMessageLike[]) => void = () => undefined;
+    const store = setup(() => new Promise((resolve) => (finish = resolve)));
+    const reload = store.getState().reloadMessages("t1");
+    // The user sent the next message while storage was read.
+    store.getState().addMessage({ ...makeMsg("user", "next"), id: "u2" });
+    finish(stored);
+    expect(await reload).toBe(false);
+    expect(store.getState().messages.map((m) => m.id)).toEqual(["u1", "u2"]);
+  });
+
+  it("reads nothing for a thread that is not shown", async () => {
+    const read = vi.fn(async () => stored);
+    const store = createMessageStore({ ctx: makeCtx(), api: makeApi(read) });
+    store.setState({ _currentThreadId: "t2" });
+    expect(await store.getState().reloadMessages("t1")).toBe(false);
+    expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe("selectReplyVersion", () => {
+  /** A reply showing "new" with an earlier "old" version. */
+  const versioned = (): ThreadMessageLike => ({
+    id: "a1",
+    role: "assistant",
+    content: [{ type: "text", text: "new" }],
+    createdAt: new Date(5),
+    metadata: {
+      custom: {
+        replyVersions: {
+          index: 1,
+          others: [{ content: [{ type: "text", text: "old" }] }],
+        },
+      },
+    },
+  });
+
+  const setup = (updateMessage = vi.fn().mockResolvedValue(undefined)) => {
+    const ctx = makeCtx();
+    const api = {
+      threads: { readMessages: vi.fn(), updateMessage },
+    } as unknown as ServerAPI;
+    const store = createMessageStore({ ctx, api });
+    store.setState({ messages: [makeMsg("user", "q"), versioned()] });
+    return { store, ctx, updateMessage };
+  };
+
+  it("shows the chosen version at once and persists it without id/createdAt", async () => {
+    const { store, updateMessage } = setup();
+    await store.getState().selectReplyVersion("a1", 0);
+
+    const shown = store.getState().messages[1];
+    expect(shown.id).toBe("a1");
+    expect(shown.content).toEqual([{ type: "text", text: "old" }]);
+    expect(updateMessage).toHaveBeenCalledTimes(1);
+    const [id, body] = updateMessage.mock.calls[0];
+    expect(id).toBe("a1");
+    expect(body).not.toHaveProperty("id");
+    expect(body).not.toHaveProperty("createdAt");
+    expect(body.content).toEqual([{ type: "text", text: "old" }]);
+  });
+
+  it("does nothing while a round streams", async () => {
+    const { store, updateMessage } = setup();
+    store.setState({ isStreamRunning: true });
+    await store.getState().selectReplyVersion("a1", 0);
+    expect(updateMessage).not.toHaveBeenCalled();
+    expect(store.getState().messages[1].content).toEqual([
+      { type: "text", text: "new" },
+    ]);
+  });
+
+  it("does nothing after Stop until the round has finished", async () => {
+    const { store, updateMessage } = setup();
+    // Stop cleared the busy flag; the round still drains and stamps the
+    // stopped message, which would overwrite a switch made now.
+    store.getState().openRound();
+    store.getState().stopMessage();
+    expect(store.getState().isStreamRunning).toBe(false);
+    await store.getState().selectReplyVersion("a1", 0);
+    expect(updateMessage).not.toHaveBeenCalled();
+
+    store.getState().closeRound(store.getState()._streamEpoch);
+    await store.getState().selectReplyVersion("a1", 0);
+    expect(updateMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing for a reply later turns follow", async () => {
+    const { store, updateMessage } = setup();
+    store.setState((s) => ({
+      messages: [...s.messages, makeMsg("user", "next")],
+    }));
+    await store.getState().selectReplyVersion("a1", 0);
+    expect(updateMessage).not.toHaveBeenCalled();
+    expect(store.getState().messages[1].content).toEqual([
+      { type: "text", text: "new" },
+    ]);
+  });
+
+  it("settles once the pending switch is stored", async () => {
+    let finish: () => void = () => undefined;
+    const updateMessage = vi.fn(
+      () => new Promise<void>((resolve) => (finish = resolve))
+    );
+    const { store } = setup(updateMessage);
+    void store.getState().selectReplyVersion("a1", 0);
+    let settled = false;
+    const settling = store
+      .getState()
+      .settleReplyVersionWrites()
+      .then(() => (settled = true));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    finish();
+    await settling;
+    expect(settled).toBe(true);
+  });
+
+  it("puts the previous version back and reports when the write fails", async () => {
+    const { store, ctx } = setup(vi.fn().mockRejectedValue(new Error("down")));
+    await store.getState().selectReplyVersion("a1", 0);
+
+    expect(store.getState().messages[1].content).toEqual([
+      { type: "text", text: "new" },
+    ]);
+    expect(ctx.callbacksManager.emit).toHaveBeenCalledWith(
+      "onError",
+      expect.objectContaining({ context: "messages:select-version" })
+    );
   });
 });

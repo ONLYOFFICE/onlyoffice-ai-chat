@@ -56,14 +56,17 @@ function isKnownNonReasoning(model: string): boolean {
 /**
  * Whether the model accepts `reasoning_effort: "none"`. Introduced with
  * gpt-5.1, so any `gpt-5.<minor>` with `minor >= 1` (5.1, 5.2, 5.5, …)
- * qualifies; plain `gpt-5`, the gpt-6 family (which bottoms out at
- * `"minimal"`) and earlier reasoning families do not.
+ * qualifies, and so does the gpt-6 family. Plain `gpt-5` and earlier
+ * reasoning families do not.
  *
  * "pro" variants (e.g. `gpt-5.5-pro`) are excluded: they don't allow any
  * reasoning effort below `"medium"`, so `"none"` would be rejected.
+ *
+ * The profile probe catches a model that refuses `none` after all.
  */
 export function supportsNoneReasoning(model: string): boolean {
   if (isProVariant(model)) return false;
+  if (isGpt6(model)) return true;
   const minor = gpt5Minor(model);
   return minor !== undefined && minor >= 1;
 }
@@ -99,7 +102,7 @@ export function supportsMaxReasoning(model: string): boolean {
  *   cannot be switched off.
  * - gpt-5.1: adds `none`, so off is real. gpt-5.2+ adds `xhigh` (our
  *   `max`), gpt-5.5+ adds `max` itself.
- * - gpt-6: `minimal` … `max` but no `none`, so it cannot be switched off.
+ * - gpt-6: `none` … `max`, so off is real.
  * - "pro" variants never go below `medium` and never disable.
  * - Anything else — the ids an OpenAI-compatible backend serves (Ollama,
  *   LM Studio, Together, …) — is assumed to think at `low` / `medium` /
@@ -114,10 +117,10 @@ export function getOpenAIReasoningSupport(model: string): ReasoningSupport {
     : (["low", "medium", "high"] as const);
   const withMax = supportsXhighReasoning(model) || supportsMaxReasoning(model);
   const depths = withMax ? [...base, "max" as const] : [...base];
-  if (isGpt6(model) || isOSeries(model) || isGpt5Zero(model)) {
+  if (isOSeries(model) || isGpt5Zero(model)) {
     return reasoningSupport(depths, { canDisable: false });
   }
-  if (gpt5Minor(model) !== undefined) {
+  if (isGpt6(model) || gpt5Minor(model) !== undefined) {
     return reasoningSupport(depths, { canDisable: !pro });
   }
   return reasoningSupport(["low", "medium", "high"], { canDisable: true });
@@ -131,11 +134,11 @@ export function getOpenAIReasoningSupport(model: string): ReasoningSupport {
  * - `low` / `medium` / `high` go through as-is.
  * - `max` → `"max"` where documented (gpt-5.5+, gpt-6), `"xhigh"` on
  *   gpt-5.2 – 5.4 and the codex-max variants, `"high"` everywhere else.
- * - `off` → `"none"` where the model accepts it (gpt-5.1+, non-pro), so
- *   the model's own default reasoning (medium for the 5.5 family) is
+ * - `off` → `"none"` where the model accepts it (gpt-5.1+, gpt-6, non-pro),
+ *   so the model's own default reasoning (medium for the 5.5 family) is
  *   actually disabled instead of silently kept. Models that cannot stop
- *   (gpt-5.0, gpt-6, the o-series, the pro variants) have no switch in the
- *   composer, and a stored off means the standard depth, `"medium"`.
+ *   (gpt-5.0, the o-series, the pro variants) have no switch in the
+ *   composer, and a stored off means the lowest depth, `"low"`.
  *   Unknown ids on OpenAI-compatible backends omit the field, as before.
  * - Models that don't think get no field at all.
  */

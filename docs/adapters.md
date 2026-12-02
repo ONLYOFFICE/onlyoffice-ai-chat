@@ -168,6 +168,7 @@ interface PlatformFileOperations {
   onRecentFilesChange?(callback: () => void): () => void;
   saveAsFile(content: string, defaultName: string, format?: string): Promise<void>;
   getExportFormats?(): ExportFormat[];
+  saveImage?(src: string, defaultName: string):     Promise<void>;
   openFile(path: string, name: string):             void;
 }
 ```
@@ -267,6 +268,19 @@ entry to replace the chat-list "Save" item with an "Export" submenu — the chos
 `ExportFormat.id` is forwarded as `saveAsFile`'s third `format` argument. Omit
 `getExportFormats` (or return one/zero entries) to keep the single default "Save"
 action, where `saveAsFile` is called with two arguments as before.
+
+`saveImage` saves a picture from the chat: one the AI generated, one a tool
+returned, or an attached image. The user reaches it from the download button
+over a generated picture or from the full-size viewer's toolbar. `src` is the
+picture's `img` source, usually a `data:` URL. `defaultName` is an
+attachment's own file name, else a stamped name with the matching extension
+(`image-2026-11-17-144832.png`).
+Omit the method and the widget downloads the file through the browser itself
+(an `<a download>` click; a `data:` URL goes through a blob URL). A remote
+picture from another origin then opens in a new tab instead, since browsers
+ignore `download` across origins. Provide it when the host's WebView ignores browser
+downloads or when the picture should go to the host's own storage or "Save As"
+dialog.
 
 `onRecentFilesChange` lets the host invalidate the "Recent files" submenu.
 The callback takes no payload — `getRecentFiles()` stays the only source of

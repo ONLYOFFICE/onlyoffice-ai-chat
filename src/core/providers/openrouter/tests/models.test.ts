@@ -3,8 +3,13 @@ import { CapabilitiesUI } from "../../../../shared/capabilities-ui";
 import { checkCredentials, inferCapabilities, listModels } from "../models";
 
 describe("openrouter/models/inferCapabilities", () => {
-  it("defaults to Chat when no modality", () => {
-    expect(inferCapabilities({ id: "x" })).toBe(CapabilitiesUI.Chat);
+  it("defaults to Chat and keeps Vision when no modality is stated", () => {
+    expect(inferCapabilities({ id: "x" })).toBe(
+      CapabilitiesUI.Chat | CapabilitiesUI.Vision
+    );
+    expect(inferCapabilities({ id: "x", architecture: {} })).toBe(
+      CapabilitiesUI.Chat | CapabilitiesUI.Vision
+    );
   });
   it("maps embedding modalities to Embeddings", () => {
     expect(
@@ -35,7 +40,7 @@ describe("openrouter/models/inferCapabilities", () => {
   it("applies Tools even without any modality metadata", () => {
     expect(
       inferCapabilities({ id: "x", supported_parameters: ["tools"] })
-    ).toBe(CapabilitiesUI.Chat | CapabilitiesUI.Tools);
+    ).toBe(CapabilitiesUI.Chat | CapabilitiesUI.Vision | CapabilitiesUI.Tools);
   });
   it("keeps Embeddings exclusive of Tools", () => {
     expect(
@@ -210,6 +215,25 @@ describe("openrouter/models/listModels", () => {
     // No field at all: the static info list decides, no support record.
     expect(out[2].reasoning).toBe(true);
     expect(out[2].reasoningSupport).toBeUndefined();
+  });
+
+  it("carries the catalogue's context_length as contextWindow", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [
+          { id: "a", context_length: 200000 },
+          { id: "b", context_length: 0 },
+          { id: "c" },
+        ],
+      }),
+    } as unknown as Response);
+    const out = await listModels({ baseUrl: "https://x", apiKey: "sk" });
+    expect(out.map((m) => m.contextWindow)).toEqual([
+      200000,
+      undefined,
+      undefined,
+    ]);
   });
 
   it("requests the usage-ranked catalogue without truncating it", async () => {

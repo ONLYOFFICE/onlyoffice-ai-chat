@@ -13,8 +13,14 @@ let mockAssistantActions: unknown[] | undefined = undefined;
 let mockFormatChatError: unknown = undefined;
 const mockReload = vi.fn();
 let mockThreadId = "thread-1";
+let mockProviderType: string | undefined = "openai";
+let mockIsLast: boolean | undefined = true;
+let mockComposerNotice: unknown = undefined;
 let mockIsCopied = false;
 let mockCopyToClipboard: unknown = undefined;
+let mockMessageMetadata: unknown = undefined;
+const mockSelectReplyVersion = vi.fn();
+let mockAssistantLogo: unknown = undefined;
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -32,6 +38,7 @@ vi.mock("../../../store/context", () => ({
         const state = {
           isStreamRunning: mockIsStreamRunning,
           messages: mockMessages,
+          selectReplyVersion: mockSelectReplyVersion,
         };
         return typeof selector === "function" ? selector(state) : state;
       }) as never,
@@ -49,6 +56,9 @@ vi.mock("../../../store/context", () => ({
       }) as never,
       { getState: () => ({ threadId: mockThreadId }) }
     ),
+    useProfilesStore: (selector: (s: unknown) => unknown) =>
+      selector({ providerType: mockProviderType }),
+    selectCurrentChatProfile: (s: { providerType?: string }) => s,
   }),
 }));
 
@@ -186,13 +196,18 @@ vi.mock("@assistant-ui/react", () => ({
       <span data-testid="error-message" />
     ),
   },
-  useMessage: () => ({
-    status: mockMessageStatus,
-    parentId: mockMessageParentId,
-    content: mockMessageContent,
-  }),
-  useAssistantState: (selector: (s: unknown) => unknown) =>
-    selector({ message: { isCopied: mockIsCopied } }),
+  useAuiState: (selector: (s: unknown) => unknown) =>
+    selector({
+      message: {
+        id: "msg-1",
+        metadata: mockMessageMetadata,
+        isLast: mockIsLast,
+        status: mockMessageStatus,
+        parentId: mockMessageParentId,
+        content: mockMessageContent,
+        isCopied: mockIsCopied,
+      },
+    }),
 }));
 
 vi.mock("framer-motion", () => ({
@@ -308,6 +323,8 @@ vi.mock("../../../../widget-config", () => ({
   useWidgetConfig: () => ({
     assistantActions: mockAssistantActions,
     formatChatError: mockFormatChatError,
+    composerNotice: mockComposerNotice,
+    assistantLogo: mockAssistantLogo,
   }),
 }));
 
@@ -328,8 +345,13 @@ describe("AssistantMessage", () => {
     mockAssistantActions = undefined;
     mockFormatChatError = undefined;
     mockThreadId = "thread-1";
+    mockProviderType = "openai";
+    mockIsLast = true;
+    mockComposerNotice = undefined;
     mockIsCopied = false;
     mockCopyToClipboard = undefined;
+    mockMessageMetadata = undefined;
+    mockAssistantLogo = undefined;
   });
 
   it("renders without crash", () => {
@@ -380,31 +402,47 @@ describe("AssistantMessage", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
-  it("renders typed error banner with localized text for known code", () => {
+  it("notes the interruption in the past tense, without the code", () => {
     mockMessageStatus = {
       type: "incomplete",
       reason: "error",
-      error: { code: "auth", message: "401 Unauthorized" },
+      error: { code: "network", message: "fetch failed" },
     };
     render(<AssistantMessage />);
     const alert = screen.getByRole("alert");
-    expect(alert).toBeInTheDocument();
-    // Localized text for known code, code chip below.
-    expect(alert.textContent).toContain("ChatError.auth");
-    expect(alert.textContent).toContain("auth");
+    expect(screen.getByTestId("chat-error-title")).toHaveTextContent(
+      "ChatInterrupted.network"
+    );
+    // The code no longer shows as a second line.
+    expect(alert.textContent).not.toContain("fetch failed");
     expect(alert.textContent).not.toContain("[object Object]");
   });
 
-  it("falls back to payload message for unknown error code", () => {
+  it("shares one note between the connection-like codes", () => {
+    for (const code of ["timeout", "server"]) {
+      mockMessageStatus = {
+        type: "incomplete",
+        reason: "error",
+        error: { code, message: "x" },
+      };
+      const { unmount } = render(<AssistantMessage />);
+      expect(screen.getByTestId("chat-error-title")).toHaveTextContent(
+        "ChatInterrupted.network"
+      );
+      unmount();
+    }
+  });
+
+  it("gives an unknown code the generic note and the provider's words as a tooltip", () => {
     mockMessageStatus = {
       type: "incomplete",
       reason: "error",
       error: { code: "weirdo", message: "Something went sideways" },
     };
     render(<AssistantMessage />);
-    const alert = screen.getByRole("alert");
-    expect(alert.textContent).toContain("Something went sideways");
-    expect(alert.textContent).not.toContain("[object Object]");
+    const title = screen.getByTestId("chat-error-title");
+    expect(title).toHaveTextContent("ChatInterrupted.unknown");
+    expect(title).toHaveAttribute("title", "Something went sideways");
   });
 
   it("survives legacy plain-object errors without rendering [object Object]", () => {
@@ -415,11 +453,11 @@ describe("AssistantMessage", () => {
     };
     render(<AssistantMessage />);
     const alert = screen.getByRole("alert");
-    expect(alert.textContent).toContain("legacy message, no code");
+    expect(alert.textContent).toContain("ChatInterrupted.unknown");
     expect(alert.textContent).not.toContain("[object Object]");
   });
 
-  it("renders the localized text for the insufficient_funds code", () => {
+  it("keeps the raw provider text out of the insufficient_funds note", () => {
     mockMessageStatus = {
       type: "incomplete",
       reason: "error",
@@ -430,19 +468,18 @@ describe("AssistantMessage", () => {
     };
     render(<AssistantMessage />);
     const alert = screen.getByRole("alert");
-    expect(alert.textContent).toContain("ChatError.insufficient_funds");
-    // The raw provider text must not leak into the box.
+    expect(alert.textContent).toContain("ChatInterrupted.insufficient_funds");
     expect(alert.textContent).not.toContain("402 — insufficient funds");
   });
 
-  describe("error box Retry button", () => {
+  describe("Retry link", () => {
     const errStatus = {
       type: "incomplete",
       reason: "error",
       error: { code: "network", message: "fetch failed" },
     };
 
-    it("renders a Retry button inside the error box", () => {
+    it("sits in the note of the last answer", () => {
       mockMessageStatus = errStatus;
       render(<AssistantMessage />);
       const retry = screen.getByRole("button", { name: "Retry" });
@@ -466,6 +503,47 @@ describe("AssistantMessage", () => {
       expect(mockReload).toHaveBeenCalledTimes(1);
     });
 
+    it("is gone from an older answer: a later message moved on", () => {
+      mockMessageStatus = errStatus;
+      mockIsLast = false;
+      render(<AssistantMessage />);
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    });
+
+    it("is held back while the composer notice blocks sending", () => {
+      mockMessageStatus = errStatus;
+      mockComposerNotice = { title: "AI paused", blocksSending: true };
+      const { unmount } = render(<AssistantMessage />);
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+      unmount();
+      // The state ends (a top-up): the note stays and Retry comes back.
+      mockComposerNotice = null;
+      render(<AssistantMessage />);
+      expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    });
+
+    it("stays under a notice that does not block sending", () => {
+      mockMessageStatus = errStatus;
+      mockComposerNotice = { title: "Provider out of credits" };
+      render(<AssistantMessage />);
+      expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    });
+
+    it("is not offered for errors a repeat cannot fix", () => {
+      for (const code of ["auth", "model_not_found", "bad_request"]) {
+        mockMessageStatus = {
+          type: "incomplete",
+          reason: "error",
+          error: { code, message: "x" },
+        };
+        const { unmount } = render(<AssistantMessage />);
+        expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+        unmount();
+      }
+    });
+
     it("is not rendered for a healthy message", () => {
       render(<AssistantMessage />);
       expect(
@@ -484,7 +562,7 @@ describe("AssistantMessage", () => {
 
     it("is kept when the host overrides only the text", () => {
       mockMessageStatus = errStatus;
-      mockFormatChatError = () => ({ title: "Custom", description: "Detail" });
+      mockFormatChatError = () => ({ title: "Custom" });
       render(<AssistantMessage />);
       expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     });
@@ -513,29 +591,66 @@ describe("AssistantMessage", () => {
       error: { code: "insufficient_funds", message: "402 — no funds" },
     };
 
-    it("replaces the title and the description as text", () => {
+    it("replaces the box's text, with the host's description under it", () => {
       mockMessageStatus = fundsStatus;
       mockFormatChatError = () => ({
-        title: "Wallet is empty",
+        title: "Response interrupted: the wallet ran out of funds",
         description: "Top up to keep chatting",
       });
       render(<AssistantMessage />);
       const alert = screen.getByRole("alert");
-      expect(alert.textContent).toContain("Wallet is empty");
-      expect(alert.textContent).toContain("Top up to keep chatting");
-      // Both defaults are gone: the localized title and the code line.
-      expect(alert.textContent).not.toContain("ChatError.insufficient_funds");
-      expect(alert.textContent).not.toContain("insufficient_funds");
+      expect(alert.textContent).toContain(
+        "Response interrupted: the wallet ran out of funds"
+      );
+      expect(screen.getByTestId("chat-error-description").textContent).toBe(
+        "Top up to keep chatting"
+      );
+      expect(alert.textContent).not.toContain(
+        "ChatInterrupted.insufficient_funds"
+      );
     });
 
-    it("keeps the default for whichever slot is omitted", () => {
+    it("draws the red box by default", () => {
       mockMessageStatus = fundsStatus;
-      mockFormatChatError = () => ({ description: "Only the detail" });
       render(<AssistantMessage />);
-      // Pin the whole composition: the default title survives, the code line
-      // is gone (replaced by the host's description), Retry is untouched.
+      expect(screen.getByRole("alert")).not.toHaveAttribute("data-appearance");
+    });
+
+    it("draws a muted note with Retry as a link when the host asks for it", () => {
+      mockMessageStatus = fundsStatus;
+      mockFormatChatError = () => ({
+        title: "Response interrupted: the wallet ran out of funds",
+        appearance: "note",
+      });
+      render(<AssistantMessage />);
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveAttribute("data-appearance", "note");
+      expect(screen.getByTestId("chat-error-title").textContent).toBe(
+        "Response interrupted: the wallet ran out of funds"
+      );
+      expect(screen.getByTestId("chat-error-retry-button").tagName).toBe(
+        "BUTTON"
+      );
+    });
+
+    it("keeps Retry off the note while the composer notice blocks sending", () => {
+      mockMessageStatus = fundsStatus;
+      mockComposerNotice = { title: "AI paused", blocksSending: true };
+      mockFormatChatError = () => ({ appearance: "note" });
+      render(<AssistantMessage />);
+      expect(screen.getByRole("alert")).toHaveAttribute(
+        "data-appearance",
+        "note"
+      );
+      expect(screen.queryByTestId("chat-error-retry-button")).toBeNull();
+    });
+
+    it("keeps the default text when only the action is overridden", () => {
+      mockMessageStatus = fundsStatus;
+      mockFormatChatError = () => ({ action: { text: "Try again" } });
+      render(<AssistantMessage />);
       expect(screen.getByRole("alert").textContent).toBe(
-        "ChatError.insufficient_fundsOnly the detailRetry"
+        "ChatInterrupted.insufficient_fundsTry again"
       );
     });
 
@@ -585,8 +700,9 @@ describe("AssistantMessage", () => {
       ).not.toThrow();
     });
 
-    it("passes the normalized payload and both resolved defaults", () => {
+    it("passes the normalized payload, the provider type and the defaults", () => {
       mockMessageStatus = fundsStatus;
+      mockProviderType = "onlyoffice";
       const spy = vi.fn().mockReturnValue(null);
       mockFormatChatError = spy;
       render(<AssistantMessage />);
@@ -594,24 +710,10 @@ describe("AssistantMessage", () => {
         { code: "insufficient_funds", message: "402 — no funds" },
         {
           threadId: "thread-1",
-          defaultTitle: "ChatError.insufficient_funds",
+          providerType: "onlyoffice",
+          defaultTitle: "ChatInterrupted.insufficient_funds",
           defaultDescription: "insufficient_funds",
         }
-      );
-    });
-
-    it("passes the provider message as defaultTitle for an unknown code", () => {
-      mockMessageStatus = {
-        type: "incomplete",
-        reason: "error",
-        error: { code: "weirdo", message: "Something went sideways" },
-      };
-      const spy = vi.fn().mockReturnValue(null);
-      mockFormatChatError = spy;
-      render(<AssistantMessage />);
-      expect(spy).toHaveBeenCalledWith(
-        { code: "weirdo", message: "Something went sideways" },
-        expect.objectContaining({ defaultTitle: "Something went sideways" })
       );
     });
 
@@ -626,7 +728,7 @@ describe("AssistantMessage", () => {
       render(<AssistantMessage />);
       expect(spy).toHaveBeenCalledWith(
         { code: "unknown", message: "raw provider text" },
-        expect.objectContaining({ defaultTitle: "raw provider text" })
+        expect.objectContaining({ defaultTitle: "ChatInterrupted.unknown" })
       );
     });
 
@@ -654,7 +756,7 @@ describe("AssistantMessage", () => {
         mockFormatChatError = hook;
         const { unmount } = render(<AssistantMessage />);
         expect(screen.getByRole("alert").textContent).toContain(
-          "ChatError.insufficient_funds"
+          "ChatInterrupted.insufficient_funds"
         );
         unmount();
       }
@@ -1219,6 +1321,123 @@ describe("AssistantMessage", () => {
       expect(isVisible).toHaveBeenCalled();
       const callArg = isVisible.mock.calls[0][0];
       expect(callArg.text).toBe("please show me");
+    });
+  });
+
+  describe("reply versions", () => {
+    const withVersions = (index: number, total: number) => ({
+      custom: {
+        replyVersions: {
+          index,
+          others: Array.from({ length: total - 1 }, (_, i) => ({
+            content: [{ type: "text", text: `v${i}` }],
+          })),
+        },
+      },
+    });
+
+    it("shows no picker for a reply with a single version", () => {
+      render(<AssistantMessage />);
+      expect(
+        screen.queryByTestId("assistant-message-versions")
+      ).not.toBeInTheDocument();
+    });
+
+    it("shows the position and steps to a neighbour version", () => {
+      mockMessageMetadata = withVersions(1, 3);
+      render(<AssistantMessage />);
+      expect(
+        screen.getByTestId("assistant-message-version-label").textContent
+      ).toBe("2/3");
+      const [prev, next] = screen.getAllByTestId("icon-btn-arrow.right");
+      fireEvent.click(prev);
+      fireEvent.click(next);
+      expect(mockSelectReplyVersion).toHaveBeenNthCalledWith(1, "msg-1", 0);
+      expect(mockSelectReplyVersion).toHaveBeenNthCalledWith(2, "msg-1", 2);
+    });
+
+    it("disables the arrow past either end", () => {
+      mockMessageMetadata = withVersions(1, 2);
+      render(<AssistantMessage />);
+      const [prev, next] = screen.getAllByTestId("icon-btn-arrow.right");
+      expect(prev).not.toBeDisabled();
+      expect(next).toBeDisabled();
+    });
+
+    it("keeps the picker on an errored regeneration", () => {
+      mockMessageMetadata = withVersions(1, 2);
+      mockMessageStatus = {
+        type: "incomplete",
+        reason: "error",
+        error: { code: "network", message: "x" },
+      };
+      render(<AssistantMessage />);
+      expect(
+        screen.getByTestId("assistant-message-versions")
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId("action-reload")).toBeInTheDocument();
+    });
+
+    it("shows no picker on a reply later turns follow", () => {
+      mockMessageMetadata = withVersions(1, 2);
+      mockIsLast = false;
+      render(<AssistantMessage />);
+      expect(
+        screen.queryByTestId("assistant-message-versions")
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe("logo beside the reply", () => {
+    it("draws no logo without the option, as for the default agent", () => {
+      render(<AssistantMessage />);
+      expect(
+        screen.queryByTestId("assistant-message-logo")
+      ).not.toBeInTheDocument();
+    });
+
+    it("starts the reply with the logo of an image URL", () => {
+      mockAssistantLogo = "https://portal.example/logo.png";
+      const { container } = render(<AssistantMessage />);
+      const logo = screen.getByTestId("assistant-message-logo");
+      expect(logo.getAttribute("aria-hidden")).toBe("true");
+      expect(logo.className).toContain("col-start-1");
+      expect(logo.querySelector("img")?.getAttribute("src")).toBe(
+        "https://portal.example/logo.png"
+      );
+      // The logo comes first in the reply, before its content.
+      const root = container.querySelector('[data-testid="assistant-message"]');
+      expect(root?.firstElementChild).toBe(logo);
+    });
+
+    it("draws the host's own element as is", () => {
+      mockAssistantLogo = <span data-testid="host-logo">LR</span>;
+      render(<AssistantMessage />);
+      const logo = screen.getByTestId("assistant-message-logo");
+      expect(logo.querySelector('[data-testid="host-logo"]')).not.toBeNull();
+      expect(logo.querySelector("img")).toBeNull();
+    });
+
+    it("keeps the logo on an errored reply with no content", () => {
+      mockAssistantLogo = "logo.png";
+      mockMessageContent = [];
+      mockMessageStatus = {
+        type: "incomplete",
+        reason: "error",
+        error: { code: "network", message: "down" },
+      };
+      render(<AssistantMessage />);
+      expect(screen.getByTestId("assistant-message-logo")).toBeInTheDocument();
+    });
+
+    it("draws nothing at all for an empty running placeholder", () => {
+      mockAssistantLogo = "logo.png";
+      mockMessageContent = [];
+      mockMessageStatus = { type: "running" };
+      render(<AssistantMessage />);
+      expect(
+        screen.queryByTestId("assistant-message-logo")
+      ).not.toBeInTheDocument();
     });
   });
 });

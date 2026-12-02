@@ -26,6 +26,15 @@ describe("anthropic/tools/convertTools", () => {
     ]);
   });
 
+  it("sends strict only for a tool marked strict", () => {
+    const [plain, strict] = convertTools([
+      { name: "a", description: "", inputSchema: {} },
+      { name: "b", description: "", inputSchema: {}, strict: true },
+    ]);
+    expect(plain).not.toHaveProperty("strict");
+    expect((strict as { strict?: boolean }).strict).toBe(true);
+  });
+
   it("preserves an explicit top-level type in inputSchema via spread", () => {
     const [out] = convertTools([
       {

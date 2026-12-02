@@ -186,6 +186,53 @@ describe("genai/stream/processChunk", () => {
 });
 
 describe("genai/stream/processStream", () => {
+  it("records nothing when the chunks carry no usageMetadata", async () => {
+    const out = await drain(
+      processStream(iter([chunk({ text: "hi" } as never)]))
+    );
+    const last = out[out.length - 1] as { responseMessage: ThreadMessageLike };
+    expect(last.responseMessage.metadata).toBeUndefined();
+  });
+
+  it("ignores a usageMetadata that has no candidate count yet", async () => {
+    const first = {
+      ...chunk({ text: "hi" } as never),
+      usageMetadata: { promptTokenCount: 10 },
+    } as unknown as GenerateContentResponse;
+    const out = await drain(processStream(iter([first])));
+    const last = out[out.length - 1] as { responseMessage: ThreadMessageLike };
+    expect(last.responseMessage.metadata).toBeUndefined();
+  });
+
+  it("records the last usageMetadata, folding thinking into completion", async () => {
+    const withUsage = (
+      c: GenerateContentResponse,
+      usageMetadata: Record<string, number>
+    ) => ({ ...c, usageMetadata }) as unknown as GenerateContentResponse;
+    const out = await drain(
+      processStream(
+        iter([
+          withUsage(chunk({ text: "hi" } as never), {
+            promptTokenCount: 10,
+            candidatesTokenCount: 1,
+          }),
+          withUsage(chunk({ text: "!" } as never), {
+            promptTokenCount: 10,
+            candidatesTokenCount: 4,
+            thoughtsTokenCount: 6,
+          }),
+        ])
+      )
+    );
+    const last = out[out.length - 1] as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.responseMessage.metadata?.steps).toEqual([
+      { usage: { inputTokens: 10, outputTokens: 10 } },
+    ]);
+  });
+
   it("yields snapshots and a terminal isEnd on stream end", async () => {
     const out = await drain(
       processStream(

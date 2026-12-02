@@ -8,6 +8,19 @@
   font-size: 14px;
 }
 
+/* The font the widget's preflight sets on `.aui-root` comes from
+   `--default-font-family`, which Tailwind fills from its default
+   `--font-sans`. Tailwind 4.3 changed that default from the system UI font
+   to a list that puts Roboto and Noto Sans first, which changed the widget's
+   font on Linux without a word. The stack it used before is pinned here, on
+   the widget's root only (Tailwind's own variable sits on `:root`, where it
+   is shared with the host's page). `:where()` keeps a host override easy. */
+:where(.aui-root) {
+  --default-font-family:
+    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+
 /* Base typography for every widget surface. Applies to all page containers
    and to the Radix portal container (dialogs / dropdowns / tooltips), so
    components rendered separately in headless mode inherit it too. Components
@@ -50,6 +63,7 @@
      viewport edge still applies on top. */
   --dropdown-menu-max-width: 300px;
   --dropdown-item-height: 26px; /* row height */
+  --dropdown-item-font-weight: 400; /* weight of a row's label */
   /* Ten rows show before a list scrolls; derived from the row height so a
      host that changes it keeps ten. The extra half row is slack: at exactly
      ten rows the list came out a few pixels taller than ten row heights and
@@ -67,6 +81,13 @@
   --dropdown-item-label-space: 28px; /* label indent when the icon column is reserved but empty */
   --dropdown-separator-margin-y: 4px; /* vertical margin of a separator row */
 
+  /* The composer's own menus, as the boards draw them: the "+" menu's rows
+     are taller, the lists it opens (Prompts, Skill sets, Knowledge bases,
+     Data sources, Recent files) a little lower. They set the row tokens
+     above on their own panels, so other menus keep the defaults. */
+  --composer-menu-item-height: 36px;
+  --composer-submenu-item-height: 32px;
+
   /* Drill-down "back" row (only shown in `dropdownNavigation: "drilldown"`
      menus when not at the root level). */
   --dropdown-back-row-height: 20px;
@@ -82,6 +103,9 @@
      instead of stretching the panel to fit. */
   --dropdown-context-menu-min-width: 240px;
   --dropdown-context-menu-max-width: var(--dropdown-menu-max-width);
+  /* Fixed width of the prompt-library submenus: the composer `+` menu's
+     Prompts flyout and a user message's "Save to folder" list. */
+  --dropdown-prompts-submenu-width: 225px;
 
   /* Toggle (switch) geometry. Colors live in the theme files
      (`--toggle-button-*-color`); these tokens are the structural sizes.
@@ -339,6 +363,9 @@
   --add-model-card-tooltip-padding: 12px;
   --add-model-card-tooltip-gap: 6px;
   --add-model-card-tooltip-max-width: 221px;
+  /* Bottom padding of the add-model form in the "Connect AI Model" dialog
+     opened from the composer model picker. */
+  --add-model-dialog-padding-bottom: 24px;
 
   /* Model config form (provider / key / url / model / name fields).
      `--model-config-form-gap` is the vertical gap between fields;
@@ -418,16 +445,41 @@
      Defaults to the --fs-10 step of the type scale. */
   --chat-composer-disclaimer-font-size: var(--fs-10);
 
+  /* The clarifying-question panel shown in place of the composer:
+     `--ask-user-question-padding` is its inner padding, `-gap` the space
+     between the question header, the answer rows and the buttons (and
+     between a row's indicator and label), `-input-height` and
+     `-input-font-size` the height and text size of the "Other" answer field
+     (its typed text and placeholder; the widget's base size by default, the
+     size of the answer rows). Its text colour lives in the theme files
+     (`--ask-user-question-color`). */
+  --ask-user-question-padding: 16px;
+  --ask-user-question-gap: 12px;
+  --ask-user-question-input-height: 40px;
+  --ask-user-question-input-font-size: var(--fs-12);
+
   /* Font size of the composer model-selector combo-box (its trigger label and
      the dropdown rows, which inherit it). Defaults to the --fs-12 step of the
      type scale, i.e. the widget's base size. */
   --chat-model-selector-font-size: var(--fs-12);
+
+  /* Gap between a combo-box value and its secondary suffix — in the composer
+     model selector, the reasoning depth shown after the model name. */
+  --combo-box-value-suffix-gap: 6px;
 
   /* Gap between the action buttons (copy, save, …) below a message. Each side
      owns its own token: the assistant's row sits inline under the reply, the
      user's is right-aligned under the bubble, so hosts tune them separately. */
   --chat-assistant-message-actions-gap: 2px;
   --chat-user-message-actions-gap: 2px;
+
+  /* The logo at the start of each reply (`WidgetConfig.assistantLogo`): its
+     box, its corner radius, the gap to the reply and its offset from the top,
+     which centres the default box on the reply's first 28px line. */
+  --chat-assistant-logo-size: 24px;
+  --chat-assistant-logo-radius: 6px;
+  --chat-assistant-logo-gap: 10px;
+  --chat-assistant-logo-offset-top: 2px;
 
   /* Max height of a picture a tool returns (screenshot, chart) under its
      card. Generated images (`generate_image`) keep their own size. */

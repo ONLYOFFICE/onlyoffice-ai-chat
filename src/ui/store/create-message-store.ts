@@ -1,6 +1,8 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type { AppContext } from "../../app-context";
+import { isCompactionMessage } from "../../core/actions/compaction/history";
+import { selectReplyVersion } from "../../core/services/ai/reply-versions";
 import {
   PAGE_SIZE,
   drainPages,
@@ -65,6 +67,40 @@ export interface MessageStoreState {
    * the engine and shows up when its thread is opened again.
    */
   orphanStreams: () => void;
+  /**
+   * Rounds of the shown list that have not finished yet. Unlike
+   * `isStreamRunning`, which Stop clears at once, a round stays open until
+   * it has drained its stream and made its last write to the list (the
+   * "stopped" stamp, a regenerate's reconcile with storage). The version
+   * picker waits for it: a switch made meanwhile would be overwritten by
+   * those writes, on screen and in storage. {@link orphanStreams} resets it,
+   * since an orphaned round writes into the list no more.
+   */
+  _openRounds: number;
+  /** Count a round of the shown list as open (see {@link _openRounds}). */
+  openRound: () => void;
+  /**
+   * Close a round opened with {@link openRound}. Ignored for a round of an
+   * earlier epoch: {@link orphanStreams} already dropped it from the count.
+   *
+   * @param epoch - The {@link _streamEpoch} the round started in.
+   */
+  closeRound: (epoch: number) => void;
+  /**
+   * Read the shown thread from storage again and show what storage holds,
+   * passed through `adjust` first. Used after a round whose outcome the
+   * list cannot know (a regenerate stopped before its reply reached the
+   * screen). Applied only while the list is still the one this call
+   * started from: a round started or a thread opened meanwhile wins.
+   *
+   * @param threadId - The thread to read; must be the shown one.
+   * @param adjust - Maps the stored messages to the list shown.
+   * @returns Whether the read was applied.
+   */
+  reloadMessages: (
+    threadId: string,
+    adjust?: (messages: ThreadMessageLike[]) => ThreadMessageLike[]
+  ) => Promise<boolean>;
   /** Abort controller for the in-flight streaming request, if any. */
   _abortController?: AbortController;
   /** Set the streaming flag. */
@@ -94,6 +130,28 @@ export interface MessageStoreState {
    * (and any trailing tool-call hops) before re-streaming.
    */
   truncateMessagesAfter: (index: number) => void;
+  /**
+   * Show another version of a regenerated reply (the `‹ 1/2 ›` picker).
+   * The chosen version becomes the message's content — on screen at once,
+   * and in storage right after, so the next round sends it as history.
+   * No-op while a round streams or is still winding down after Stop (see
+   * {@link _openRounds}), for an unknown id, for a reply that is
+   * not the thread's last message (the turns after it answered the version
+   * shown — the thread is linear and has no branch to move them to), or
+   * for the version already shown. A failed write puts the previous
+   * version back and is reported on `onError`.
+   *
+   * @param messageId - Storage id of the assistant message.
+   * @param index - Zero-based position of the version to show.
+   */
+  selectReplyVersion: (messageId: string, index: number) => Promise<void>;
+  /**
+   * Resolves once every version switch made so far is stored. A new round
+   * awaits it before the engine reads the thread, so the round answers the
+   * version on screen rather than the one a still-pending write replaces.
+   * Never rejects — a failed switch is rolled back and reported on its own.
+   */
+  settleReplyVersionWrites: () => Promise<void>;
   /**
    * Whether the loaded window may be preceded by older messages. Always
    * `false` without pagination — then the list is the whole thread.
@@ -128,10 +186,13 @@ export interface MessageStoreState {
 // The LAST user message decides the thread's context: a stamped message
 // marks an agent round, a later unstamped one marks the return to a plain
 // conversation — so absence on the newest user message means "no context".
+// A compaction summary is stored with user role but carries no stamp and is
+// not something the user sent, so it is skipped: otherwise every thread
+// reopened after a compaction round would read as a plain conversation.
 function deriveThreadContext(messages: ThreadMessageLike[]): string | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i];
-    if (message.role !== "user") continue;
+    if (message.role !== "user" || isCompactionMessage(message)) continue;
     const value = message.metadata?.custom?.["contextEntityId"];
     return typeof value === "string" ? value : null;
   }
@@ -205,6 +266,11 @@ export function createMessageStore(deps: {
   // would fetch the same window twice.
   let loadOlderInFlight: Promise<void> | null = null;
 
+  // Version switches write the whole message, so two quick clicks must
+  // land in click order — against a remote adapter two concurrent writes
+  // may not, and the stored version would then disagree with the screen.
+  let versionWrites: Promise<void> = Promise.resolve();
+
   return create<MessageStoreState>((set, get) => ({
     messages: [],
     hasMoreOlderMessages: false,
@@ -215,15 +281,56 @@ export function createMessageStore(deps: {
     _currentThreadId: null,
     threadContextEntityId: undefined,
     _streamEpoch: 0,
+    _openRounds: 0,
     _abortController: undefined,
 
     orphanStreams: () => {
       set((s) => ({
         _streamEpoch: s._streamEpoch + 1,
+        _openRounds: 0,
         isStreamRunning: false,
         isRequestRunning: false,
         isToolPending: false,
       }));
+    },
+
+    openRound: () => set((s) => ({ _openRounds: s._openRounds + 1 })),
+
+    closeRound: (epoch) =>
+      set((s) =>
+        s._streamEpoch !== epoch || s._openRounds === 0
+          ? s
+          : { _openRounds: s._openRounds - 1 }
+      ),
+
+    reloadMessages: async (threadId, adjust) => {
+      const before = get();
+      if (!threadId || before._currentThreadId !== threadId) return false;
+      let loaded: { messages: ThreadMessageLike[]; hasMoreOlder: boolean };
+      try {
+        loaded = await readWindow(threadId);
+      } catch (error) {
+        reportStoreError(ctx.callbacksManager, "messages:load", error);
+        return false;
+      }
+      const after = get();
+      // Any write to the list replaces the array, so an unchanged
+      // reference means nothing happened to it while storage was read.
+      if (
+        after.messages !== before.messages ||
+        after._streamEpoch !== before._streamEpoch ||
+        after._currentThreadId !== threadId ||
+        after.isStreamRunning
+      ) {
+        return false;
+      }
+      const messages = adjust ? adjust(loaded.messages) : loaded.messages;
+      set({
+        messages,
+        hasMoreOlderMessages: loaded.hasMoreOlder,
+        threadContextEntityId: deriveThreadContext(messages),
+      });
+      return true;
     },
 
     fetchPrevMessages: async (threadId: string) => {
@@ -239,6 +346,14 @@ export function createMessageStore(deps: {
         hasMoreOlderMessages: false,
         isLoadingOlderMessages: false,
       });
+      // A new chat has no thread yet: nothing to read, and a server asked
+      // for the messages of no thread answers 400. The store is claimed
+      // for the empty id all the same, so the `useMessages` effect does
+      // not fetch again on a remount.
+      if (!threadId) {
+        set({ messages: [] });
+        return;
+      }
       let loaded: { messages: ThreadMessageLike[]; hasMoreOlder: boolean };
       try {
         loaded = await readWindow(threadId);
@@ -344,6 +459,40 @@ export function createMessageStore(deps: {
       if (index < 0 || index >= messages.length - 1) return;
       set({ messages: messages.slice(0, index + 1) });
     },
+
+    selectReplyVersion: (messageId, index) => {
+      const { messages, isStreamRunning, _openRounds } = get();
+      // Not while a round is still writing the list, Stop pressed or not.
+      if (isStreamRunning || _openRounds > 0) return Promise.resolve();
+      const current = messages[messages.length - 1];
+      if (current?.id !== messageId) return Promise.resolve();
+      const next = selectReplyVersion(current, index);
+      if (next === current) return Promise.resolve();
+
+      get().reconcileMessage(messageId, next);
+      const { id, createdAt, ...body } = next;
+      void id;
+      void createdAt;
+      versionWrites = versionWrites.then(async () => {
+        try {
+          await api.threads.updateMessage(messageId, body);
+        } catch (error) {
+          // Put the previous version back only while the list still shows
+          // this switch — a later click or a reload owns it otherwise.
+          set((s) => ({
+            messages: s.messages.map((m) => (m === next ? current : m)),
+          }));
+          reportStoreError(
+            ctx.callbacksManager,
+            "messages:select-version",
+            error
+          );
+        }
+      });
+      return versionWrites;
+    },
+
+    settleReplyVersionWrites: () => versionWrites,
 
     stopMessage: () => {
       const { _abortController } = get();

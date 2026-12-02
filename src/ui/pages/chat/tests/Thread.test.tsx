@@ -15,6 +15,9 @@ const messageState = {
 };
 const profilesState = {
   profiles: [{ id: "p1", name: "Test" }],
+  // The page reads the flag, not `profiles.length` — `init` sets it from
+  // the assignments read before the catalogue is loaded.
+  hasProfiles: true,
   initialized: true,
 };
 const routerState = {
@@ -95,6 +98,9 @@ vi.mock("../../../hooks/useEnsureTools", () => ({
 vi.mock("../../../hooks/useRoundContextEntityId", () => ({
   default: () => undefined,
 }));
+vi.mock("../../../hooks/useHostOwnedSources", () => ({
+  default: () => {},
+}));
 
 vi.mock("../../initial-setup", () => ({
   default: () => <div data-testid="initial-setup" />,
@@ -105,7 +111,14 @@ vi.mock("@assistant-ui/react", () => ({
     <div data-testid="runtime-provider">{children}</div>
   ),
   useExternalStoreRuntime: () => ({}),
-  useComposerRuntime: () => ({ setText: vi.fn() }),
+  useAui: (
+    (aui) => () =>
+      aui
+  )({
+    get composer() {
+      return { setText: vi.fn() };
+    },
+  }),
   CompositeAttachmentAdapter: class {},
   SimpleImageAttachmentAdapter: class {},
   SimpleTextAttachmentAdapter: class {},
@@ -239,6 +252,32 @@ describe("ChatPage (Thread)", () => {
         { role: "assistant", content: [{ type: "text", text: "Hi" }] },
       ]);
       render(<Thread />);
+      act(() => vi.advanceTimersByTime(400));
+      expect(
+        screen.getByTestId("chat-analyzing-indicator")
+      ).toBeInTheDocument();
+    });
+
+    it("shows at once while the round has no reply on screen yet", () => {
+      // Right after Regenerate the old reply is gone and the list ends on
+      // the question — the indicator fills that space with no delay.
+      vi.useFakeTimers();
+      streamIdle([{ role: "user", content: [{ type: "text", text: "q" }] }]);
+      render(<Thread />);
+      expect(
+        screen.getByTestId("chat-analyzing-indicator")
+      ).toBeInTheDocument();
+    });
+
+    it("waits 400ms before showing between chunks of a reply", () => {
+      vi.useFakeTimers();
+      streamIdle([
+        { role: "assistant", content: [{ type: "text", text: "Hi" }] },
+      ]);
+      render(<Thread />);
+      expect(
+        screen.queryByTestId("chat-analyzing-indicator")
+      ).not.toBeInTheDocument();
       act(() => vi.advanceTimersByTime(400));
       expect(
         screen.getByTestId("chat-analyzing-indicator")

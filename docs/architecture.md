@@ -235,7 +235,7 @@ Two complementary mechanisms:
            ├── if autoAllow or middleware approve → servers.callTools(...)
            │   else → approval dialog → user decides
            ├── middlewareRunner.runAfterToolResult(ctx)
-           └── api.ai.approveToolCall({ result, allowAlways? }) — engine persists, resumes
+           └── api.ai.approveToolCall({ result, allowAlways?, args? }) — engine persists, resumes
      │
 8. Stream ends:
      ├── middlewareRunner.runBeforeDisplay(ctx)

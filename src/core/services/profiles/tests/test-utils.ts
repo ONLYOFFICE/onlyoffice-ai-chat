@@ -1,3 +1,4 @@
+import type { ThreadMessageLike } from "@assistant-ui/react";
 import { vi } from "vitest";
 import type { Model } from "../../../../shared/model";
 import type { ProviderCredentials } from "../../../../shared/provider-credentials";
@@ -20,9 +21,10 @@ export const getProviderModelsMock = vi.fn();
  * `useResponsesApi: true` first and falls back to `false`, so a test can
  * simulate a model that only calls tools through one transport by keying
  * off the flag. Defaults to `false` (no tool support on either transport).
+ * `"rejected"` answers as a provider refusing the request (HTTP 400).
  */
 export const sendMessageProbeMock = vi.fn(
-  (_args: SendMessageArgs): boolean => false
+  (_args: SendMessageArgs): boolean | "rejected" => false
 );
 
 /** Credentials the probe constructed the stub with, newest first. */
@@ -34,7 +36,21 @@ export class StubProfileProvider extends AbstractBaseProvider {
     probeCredsLog.unshift(creds);
   }
   async *sendMessage(args: SendMessageArgs): AsyncGenerator<SendMessageResult> {
-    if (sendMessageProbeMock(args)) {
+    const answer = sendMessageProbeMock(args);
+    if (answer === "rejected") {
+      yield {
+        isEnd: true,
+        responseMessage: {
+          role: "assistant",
+          content: "",
+          status: {
+            type: "incomplete",
+            reason: "error",
+            error: { code: "bad_request", message: "400 not supported" },
+          },
+        } as ThreadMessageLike,
+      };
+    } else if (answer) {
       yield {
         isEnd: true,
         responseMessage: {

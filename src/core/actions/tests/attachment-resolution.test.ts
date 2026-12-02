@@ -5,6 +5,7 @@ import {
   buildImageRefBlock,
   collectRefIds,
   resolveAttachmentRefs,
+  toTitleMessage,
 } from "../attachment-resolution";
 import type { AttachmentsStorage } from "../../storage";
 
@@ -303,5 +304,56 @@ describe("attachment-resolution — file refs", () => {
     expect(part.type).toBe("text");
     expect(part.text).toContain("[attached file: report.docx]");
     expect(part.text).toContain("Path: /docs/report.docx");
+  });
+});
+
+describe("toTitleMessage", () => {
+  const user = (parts: unknown[]): ThreadMessageLike =>
+    ({ role: "user", content: parts }) as ThreadMessageLike;
+
+  it("names a message led by a file instead of carrying its content", () => {
+    const msg = user([
+      buildFileRefBlock({
+        id: "f1",
+        title: "Report.pdf",
+        path: "/My/Report.pdf",
+      }),
+    ]);
+    expect(toTitleMessage(msg).content).toEqual([
+      { type: "text", text: "[attached file: Report.pdf]" },
+    ]);
+  });
+
+  it("names legacy inline blocks by the image name and the file's path", () => {
+    const msg = user([
+      { type: "text", text: "  " },
+      { type: "image", image: "data:image/png;base64,AAAA", name: "chart.png" },
+      {
+        type: "file",
+        mimeType: JSON.stringify({ path: "/Docs/Plan.docx", type: 7 }),
+        data: "a very long document",
+      },
+      { type: "file", mimeType: "text/plain", data: "x" },
+      { type: "tool-call", toolCallId: "c", toolName: "t", args: {} },
+    ]);
+    expect(toTitleMessage(msg).content).toEqual([
+      {
+        type: "text",
+        text:
+          "[attached image: chart.png]\n" +
+          "[attached file: Plan.docx]\n" +
+          "[attached file: file]",
+      },
+    ]);
+  });
+
+  it("keeps the message's role and metadata", () => {
+    const msg = {
+      ...user([buildImageRefBlock({ id: "i1", title: "shot.jpg" })]),
+      metadata: { custom: { contextEntityId: "42" } },
+    } as ThreadMessageLike;
+    const out = toTitleMessage(msg);
+    expect(out.role).toBe("user");
+    expect(out.metadata).toEqual({ custom: { contextEntityId: "42" } });
   });
 });

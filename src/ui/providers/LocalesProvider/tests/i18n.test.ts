@@ -15,12 +15,12 @@ describe("initAIChatI18n resources merge", () => {
     const i18n = await initAIChatI18n({
       locale: "en",
       resources: {
-        en: { translation: { EnableWebSearch: "Enable it in billing" } },
+        en: { translation: { WebSearch: "Search the web" } },
       },
     });
 
     // The override applies...
-    expect(i18n.t("EnableWebSearch")).toBe("Enable it in billing");
+    expect(i18n.t("WebSearch")).toBe("Search the web");
     // ...and the rest of the shipped bundle survives.
     expect(i18n.t("EditConfiguration")).toBe("Edit configuration");
   });
@@ -29,12 +29,12 @@ describe("initAIChatI18n resources merge", () => {
     const i18n = await initAIChatI18n({
       locale: "en",
       resources: {
-        "x-custom": { translation: { EnableWebSearch: "custom" } },
+        "x-custom": { translation: { WebSearch: "custom" } },
       },
     });
 
     expect(
-      i18n.getResource("x-custom", "translation", "EnableWebSearch"),
+      i18n.getResource("x-custom", "translation", "WebSearch"),
     ).toBe("custom");
   });
 });

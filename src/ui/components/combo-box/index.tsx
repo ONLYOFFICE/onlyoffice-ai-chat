@@ -4,14 +4,26 @@ import { useWidgetConfig } from "../../../widget-config";
 import { DropdownMenu } from "../dropdown";
 import type { DropDownItemProps } from "../dropdown-item/DropDownItem.types";
 import { Icon } from "../icon";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
+import { useIsTruncated } from "../../hooks/useIsTruncated";
 
 export type ComboBoxProps = {
   placeholder?: string;
   value?: string;
+  /**
+   * Short text shown right after the value (e.g. the model's reasoning
+   * depth). The value truncates to make room; the suffix truncates only
+   * once the value has no width left to give.
+   */
+  valueSuffix?: string;
   className?: string;
   isError?: boolean;
   withoutBg?: boolean;
   disabled?: boolean;
+  /**
+   * The list's rows. A row whose label is clipped by its ellipsis shows the
+   * full text in a tooltip unless it sets `withTruncateTooltip: false`.
+   */
   items: DropDownItemProps[];
   /**
    * Rows pinned below the scrolling list; never filtered by the search.
@@ -34,16 +46,23 @@ export type ComboBoxProps = {
    * `comboBoxArrowIcon` widget config and then to the bundled `"arrow"`.
    */
   arrowIcon?: string;
+  /** See `DropdownMenuProps.navigation`. */
+  navigation?: "flyout" | "drilldown";
   /**
    * Test hook for the trigger; the panel gets `<id>-menu` and the search field
    * `<id>-search-input`. Defaults to `"combo-box"`.
    */
   "data-testid"?: string;
+  /** Controlled open state; the combo box keeps its own when left out. */
+  open?: boolean;
+  /** Fired when the trigger asks to open or the panel to close. */
+  onOpenChange?: (open: boolean) => void;
 };
 
 const ComboBox = ({
   placeholder,
   value,
+  valueSuffix,
   className,
   isError,
   withoutBg,
@@ -56,26 +75,44 @@ const ComboBox = ({
   contentClassName,
   maxWidth,
   arrowIcon,
+  navigation,
   "data-testid": dataTestId = "combo-box",
+  open,
+  onOpenChange,
 }: ComboBoxProps) => {
-  const [isOpen, setIsOpen] = React.useState(false);
+  const [ownOpen, setOwnOpen] = React.useState(false);
+  const isOpen = open ?? ownOpen;
   const [searchQuery, setSearchQuery] = React.useState("");
   const { comboBoxArrowIcon } = useWidgetConfig();
   // Explicit prop wins (e.g. the model selector passes its own icon), then
   // the host's combobox-wide config, then the bundled default.
   const resolvedArrowIcon = arrowIcon ?? comboBoxArrowIcon ?? "arrow";
+  const hasSuffix = !!value && !!valueSuffix;
+
+  // Only offer the value tooltip when `truncate` actually clips the text.
+  const { ref: valueRef, isTruncated: isValueTruncated } =
+    useIsTruncated<HTMLSpanElement>();
 
   const handleOpenChange = (next: boolean) => {
     if (!next) setSearchQuery("");
-    setIsOpen(next);
+    if (open === undefined) setOwnOpen(next);
+    onOpenChange?.(next);
   };
 
-  const visibleItems =
+  // Option names (model ids above all) often share a long prefix and differ
+  // only past the ellipsis, so every row offers its full text once clipped.
+  const withFullTextTooltip = (item: DropDownItemProps): DropDownItemProps => ({
+    ...item,
+    withTruncateTooltip: item.withTruncateTooltip ?? true,
+  });
+
+  const visibleItems = (
     searchable && searchQuery
       ? items.filter((item) =>
           item.text.toLowerCase().includes(searchQuery.toLowerCase())
         )
-      : items;
+      : items
+  ).map(withFullTextTooltip);
 
   const searchHeader = searchable ? (
     <div className="px-[var(--combo-box-search-padding-x,8px)] pb-[var(--combo-box-search-padding-bottom,4px)]">
@@ -97,8 +134,48 @@ const ComboBox = ({
     </div>
   ) : undefined;
 
+  const valueText = (
+    <span
+      ref={value ? valueRef : undefined}
+      dir="auto"
+      className={cn(
+        "min-w-0 truncate",
+        // Flex shrink is weighted, so this lopsided factor makes the
+        // value give up its width before the suffix loses any.
+        hasSuffix && "shrink-[9999]",
+        disabled
+          ? "text-[var(--input-placeholder-color)]"
+          : "text-[var(--input-color)]"
+      )}
+    >
+      {value || placeholder}
+    </span>
+  );
+
+  // The value only gains a tooltip once `truncate` actually clips it. It is
+  // held shut while the panel is open: the rows carry their own tooltips,
+  // and this one would cover the panel when it opens below the trigger.
+  const valueContent =
+    value && isValueTruncated ? (
+      <Tooltip open={isOpen ? false : undefined}>
+        <TooltipTrigger asChild>{valueText}</TooltipTrigger>
+        <TooltipContent
+          side="bottom"
+          align="start"
+          sideOffset={4}
+          className="max-w-[272px] whitespace-normal break-words"
+          data-testid={`${dataTestId}-value-tooltip`}
+        >
+          {value}
+        </TooltipContent>
+      </Tooltip>
+    ) : (
+      valueText
+    );
+
   return (
     <DropdownMenu
+      open={isOpen}
       onOpenChange={handleOpenChange}
       trigger={
         <div
@@ -129,17 +206,23 @@ const ComboBox = ({
             borderColor: isError ? "var(--border-error)" : undefined,
           }}
         >
-          <span
-            dir="auto"
-            className={cn(
-              "min-w-0 truncate",
-              disabled
-                ? "text-[var(--input-placeholder-color)]"
-                : "text-[var(--input-color)]"
-            )}
-          >
-            {value || placeholder}
-          </span>
+          {valueContent}
+          {hasSuffix ? (
+            <span
+              dir="auto"
+              data-testid={`${dataTestId}-value-suffix`}
+              className={cn(
+                // Truncates too, as a last resort: a suffix that refused to
+                // shrink would push the trigger past a narrow container.
+                "min-w-0 truncate ms-[var(--combo-box-value-suffix-gap,6px)] me-auto",
+                disabled
+                  ? "text-[var(--input-placeholder-color)]"
+                  : "text-[var(--text-secondary)]"
+              )}
+            >
+              {valueSuffix}
+            </span>
+          ) : null}
           <div className="flex items-center justify-center h-[var(--combo-box-height,24px)] w-[var(--combo-box-arrow-container-width,16px)] shrink-0">
             <Icon
               name={resolvedArrowIcon}
@@ -162,6 +245,7 @@ const ComboBox = ({
       items={visibleItems}
       footerItems={footerItems}
       variant="combobox"
+      navigation={navigation}
       // Radix menus are modal by default, which parks `pointer-events: none`
       // on the body while the panel is open. Comboboxes sit side by side (the
       // model assignment rows, the model config form), and there a click on

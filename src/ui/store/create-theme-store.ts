@@ -34,7 +34,7 @@ export interface ThemeStoreState {
 }
 
 export function createThemeStore(
-  ctx: AppContext
+  ctx: Pick<AppContext, "platform">
 ): UseBoundStore<StoreApi<ThemeStoreState>> {
   const initialThemeId = ctx.platform.env.theme || "theme-white";
 

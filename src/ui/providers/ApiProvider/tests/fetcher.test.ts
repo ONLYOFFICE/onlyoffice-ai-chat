@@ -467,6 +467,36 @@ describe("callRoute", () => {
       expect(res).toEqual(refusal);
     });
 
+    it("never hands a refusal body back as the value of a GET read", async () => {
+      fetchMock.mockResolvedValue({
+        ok: false,
+        status: 500,
+        statusText: "Internal Server Error",
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({ success: false, error: { message: "boom" } })
+          ),
+      } as unknown as Response);
+      await expect(
+        callRoute(config, "threads", "list", [] as never)
+      ).rejects.toThrow(/500/);
+    });
+
+    it("throws for a host error envelope that is not an engine refusal", async () => {
+      fetchMock.mockResolvedValue({
+        ok: false,
+        status: 404,
+        statusText: "Not Found",
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({ success: false, error: "Route not found" })
+          ),
+      } as unknown as Response);
+      await expect(
+        callRoute(config, "ai", "send", [{ q: 1 }] as never)
+      ).rejects.toThrow(/404/);
+    });
+
     it("still throws for a non-2xx answer whose body is not a refused result", async () => {
       fetchMock.mockResolvedValue({
         ok: false,

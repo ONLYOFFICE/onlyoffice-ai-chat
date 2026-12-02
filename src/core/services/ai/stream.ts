@@ -8,6 +8,7 @@ import logger from "../../../shared/logger";
 import type { Profile } from "../../types";
 import { isAllowAlwaysListed } from "../tools/allow-always";
 import { readToolPermissionMode, resolveAutoAllow } from "../tools/auto-allow";
+import { withoutReplyVersions } from "./reply-versions";
 import { readToolCall } from "./tool-call";
 import type { ChatEvent } from "./types";
 
@@ -25,6 +26,18 @@ export function hasSendableContent(message: ThreadMessageLike): boolean {
   const content = message.content;
   if (typeof content === "string") return content.trim().length > 0;
   return Array.isArray(content) && content.length > 0;
+}
+
+/**
+ * Whether a tool-call part has been answered. A provider opens a call with
+ * no `result` or with `result: ""` (Mistral), so both mean "pending"; the
+ * engine never persists an empty result (see `normalizeToolResult`), so an
+ * answered call can never read as pending again. Every pending/resolved
+ * check goes through here so the helpers cannot disagree.
+ */
+export function isToolCallSettled(part: unknown): boolean {
+  const result = (part as { result?: unknown } | null)?.result;
+  return result !== undefined && result !== null && result !== "";
 }
 
 /**
@@ -51,7 +64,7 @@ export function stripUnresolvedToolCalls(
           c &&
           typeof c === "object" &&
           (c as { type?: string }).type === "tool-call" &&
-          (c as { result?: unknown }).result === undefined
+          !isToolCallSettled(c)
         )
     );
     return content.length === m.content.length ? m : { ...m, content };
@@ -59,20 +72,223 @@ export function stripUnresolvedToolCalls(
 }
 
 /**
- * Find the first incomplete tool-call (no `result`) in an assistant
- * message's content, or `-1` if none exists. Mirrors the legacy
- * `ChatEngine` behaviour — the model can request several tool calls
- * but the engine resolves them one at a time.
+ * Indices of every incomplete tool-call (no `result`) in an assistant
+ * message's content, in the order the model emitted them. One entry is
+ * the usual case; several means the model called tools in parallel
+ * (`AIEngineDeps.parallelToolCalls`), and the engine settles them all
+ * before the next provider round.
+ *
+ * @param message - The assistant message to scan.
+ * @returns The content indices, empty when nothing is pending.
  */
-function findPendingToolCall(message: ThreadMessageLike): number {
-  if (!Array.isArray(message.content)) return -1;
-  return message.content.findIndex(
-    (c) =>
+export function findPendingToolCalls(message: ThreadMessageLike): number[] {
+  if (!Array.isArray(message.content)) return [];
+  const pending: number[] = [];
+  message.content.forEach((c, idx) => {
+    if (
       c &&
       typeof c === "object" &&
       (c as { type?: string }).type === "tool-call" &&
-      !(c as { result?: unknown }).result
+      !isToolCallSettled(c)
+    ) {
+      pending.push(idx);
+    }
+  });
+  return pending;
+}
+
+/** One unresolved tool call of a message, with its approval verdict. */
+export type PendingToolCall = {
+  /** Index of the part inside `message.content`. */
+  idx: number;
+  /** `null` when the part carries no name. */
+  toolName: string | null;
+  /** Whether the call may run without asking — see {@link resolveAutoAllow}. */
+  autoAllow: boolean;
+};
+
+/** The scope {@link resolvePendingToolCalls} reads the permission state in. */
+export type PendingToolCallScope = {
+  /** Mirrors {@link ProcessStreamContext.entityId}. */
+  entityId?: string;
+  /** Mirrors {@link ProcessStreamContext.defaultToolPermissionMode}. */
+  defaultToolPermissionMode?: ToolPermissionMode;
+  /** The tools offered this turn; their metadata feeds the verdict. */
+  tools?: ActionArgs["tools"];
+};
+
+/**
+ * List the unresolved tool calls of an assistant message, each with the
+ * verdict of the permission mode. Whether a call skips the dialog is the
+ * mode's call (see {@link resolveAutoAllow}): under "ask" nothing does,
+ * not even a tool pinned to the persisted "always-allow" list; "auto"
+ * lets the list, `requireApproval === false` and read-only /
+ * non-destructive MCP annotations skip it; "allow" runs everything. The
+ * list is keyed per server, so the lookup composes the same
+ * `${serverType}_${toolName}` token the settings routes and the approval
+ * dialog write (DocSpace bug 84009). The permission state is read once
+ * for the whole message.
+ *
+ * @param storage - Storage the permission state is read from.
+ * @param scope - Where to read it and which tools were offered.
+ * @param message - The assistant message to scan.
+ * @returns The pending calls in emission order, empty when none.
+ */
+export async function resolvePendingToolCalls(
+  storage: StorageAdapter,
+  scope: PendingToolCallScope,
+  message: ThreadMessageLike
+): Promise<PendingToolCall[]> {
+  const indices = findPendingToolCalls(message);
+  if (indices.length === 0) return [];
+  const [allowList, mode] = await Promise.all([
+    storage.toolPrefs.readAllowAlways(scope.entityId),
+    readToolPermissionMode(
+      storage,
+      scope.entityId,
+      scope.defaultToolPermissionMode
+    ),
+  ]);
+  return indices.map((idx) => {
+    const toolName = readToolCall(message, idx)?.toolName ?? null;
+    const tool = scope.tools?.find((t) => t.name === toolName);
+    const autoAllow =
+      !!toolName &&
+      resolveAutoAllow(mode, {
+        allowListed: isAllowAlwaysListed(
+          allowList,
+          tool?.serverType,
+          toolName
+        ),
+        requireApproval: tool?.requireApproval,
+        annotations: tool?.annotations,
+      });
+    return { idx, toolName, autoAllow };
+  });
+}
+
+/** Calls run from one answer; the rest are answered without running. */
+export const MAX_TOOL_CALLS_PER_ANSWER = 10;
+
+/** JSON with sorted keys, so equal arguments give equal text. */
+function canonicalArgs(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalArgs).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).sort(
+      ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)
+    );
+    const fields = entries.map(
+      ([key, item]) => `${JSON.stringify(key)}:${canonicalArgs(item)}`
+    );
+    return `{${fields.join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+/**
+ * Identity of a tool-call part: its id, tool and arguments together. The
+ * id alone is not enough — some compatible providers start numbering call
+ * ids again on each reply, so one id can name different operations.
+ * `undefined` for a part that is not a tool call or carries no id.
+ */
+function toolCallKey(part: unknown): string | undefined {
+  const call = part as {
+    type?: string;
+    toolCallId?: string;
+    toolName?: string;
+    args?: unknown;
+  } | null;
+  if (call?.type !== "tool-call" || !call.toolCallId) return undefined;
+  return JSON.stringify([
+    call.toolCallId,
+    call.toolName,
+    canonicalArgs(call.args ?? {}),
+  ]);
+}
+
+/**
+ * Drop the calls a resumed reply only replays: a provider may send back
+ * the calls it was just answered for, and running them again would repeat
+ * their side effects. A replay is told apart from a new call by position —
+ * the reply's first calls must repeat the base message's last calls, in
+ * order (same id, tool and arguments), and their saved results stay. An
+ * equal call that comes after other calls ran is new work (read, switch
+ * the document, read again) even when a provider that restarts its call
+ * ids gives it the old id, so it is kept and runs.
+ *
+ * @param base - The stored message the reply resumes (its calls settled).
+ * @param fresh - The resumed reply, before it is merged into `base`.
+ * @returns `fresh` without the replayed calls, or `fresh` itself when it
+ *   replays none.
+ * @see settleExtraToolCalls for the calls repeated inside one reply.
+ */
+export function dropReplayedToolCalls(
+  base: ThreadMessageLike,
+  fresh: ThreadMessageLike
+): ThreadMessageLike {
+  if (!Array.isArray(base.content) || !Array.isArray(fresh.content)) {
+    return fresh;
+  }
+  const baseKeys = base.content
+    .filter((part) => part?.type === "tool-call")
+    .map((part) => (isToolCallSettled(part) ? toolCallKey(part) : undefined));
+  const freshCalls = fresh.content.flatMap((part, index) =>
+    part?.type === "tool-call" ? [{ index, key: toolCallKey(part) }] : []
   );
+  let replayed = 0;
+  for (let k = Math.min(baseKeys.length, freshCalls.length); k > 0; k--) {
+    const tail = baseKeys.slice(baseKeys.length - k);
+    if (
+      tail.every((key, i) => key !== undefined && key === freshCalls[i].key)
+    ) {
+      replayed = k;
+      break;
+    }
+  }
+  if (replayed === 0) return fresh;
+  const dropped = new Set(freshCalls.slice(0, replayed).map((c) => c.index));
+  const content = fresh.content.filter((_, index) => !dropped.has(index));
+  return { ...fresh, content } as ThreadMessageLike;
+}
+
+/**
+ * Trim the pending calls of one answer: a call that repeats a pending call
+ * before it (same id, tool and arguments — a provider that sent one call
+ * twice) is dropped, and the calls past {@link MAX_TOOL_CALLS_PER_ANSWER}
+ * are answered without running. Some models write dozens of calls in one
+ * answer, each planned without the result of the one before. Settled calls
+ * of earlier rounds are left alone and never make a new call a duplicate —
+ * a resumed reply's replays are removed by {@link dropReplayedToolCalls}.
+ *
+ * @param message - The merged assistant message of the round.
+ * @returns The trimmed message, or `message` itself when nothing changed.
+ */
+export function settleExtraToolCalls(
+  message: ThreadMessageLike
+): ThreadMessageLike {
+  if (!Array.isArray(message.content)) return message;
+  const pending = new Set<string>();
+  let runnable = 0;
+  let changed = false;
+  const content = message.content.flatMap((part) => {
+    if (part?.type !== "tool-call" || isToolCallSettled(part)) return [part];
+    const key = toolCallKey(part);
+    if (key !== undefined) {
+      if (pending.has(key)) {
+        changed = true;
+        return [];
+      }
+      pending.add(key);
+    }
+    if (runnable < MAX_TOOL_CALLS_PER_ANSWER) {
+      runnable += 1;
+      return [part];
+    }
+    changed = true;
+    const result = `Not run: at most ${MAX_TOOL_CALLS_PER_ANSWER} tool calls are run from one answer. Call it again if it is still needed.`;
+    return [{ ...part, result }];
+  });
+  return changed ? { ...message, content } : message;
 }
 
 /**
@@ -142,10 +358,34 @@ function mergeResume(
 ): ThreadMessageLike {
   const baseContent = Array.isArray(base.content) ? base.content : [];
   const freshContent = Array.isArray(fresh.content) ? fresh.content : [];
+  // `metadata.steps` is one entry per provider round, so a resumed round
+  // appends its step after the ones the base already carries instead of
+  // replacing them; the rest of the metadata follows the fresh snapshot.
+  const baseSteps = base.metadata?.steps ?? [];
+  const freshSteps = fresh.metadata?.steps ?? [];
+  let metadata =
+    baseSteps.length > 0 || freshSteps.length > 0
+      ? {
+          ...base.metadata,
+          ...fresh.metadata,
+          steps: [...baseSteps, ...freshSteps],
+        }
+      : fresh.metadata;
+  // `custom` belongs to the message, not to a provider round — a
+  // regenerated reply's versions live there and must outlive a tool hop
+  // whose provider snapshot carries no metadata at all.
+  const baseCustom = base.metadata?.custom;
+  if (baseCustom) {
+    metadata = {
+      ...metadata,
+      custom: { ...baseCustom, ...metadata?.custom },
+    };
+  }
   return {
     ...fresh,
     role: fresh.role ?? base.role,
     content: [...baseContent, ...freshContent],
+    ...(metadata ? { metadata } : {}),
   } as ThreadMessageLike;
 }
 
@@ -270,7 +510,11 @@ export async function* processStream(
   try {
     for await (const result of stream) {
       if ("isEnd" in result) {
-        const final = merge(result.responseMessage);
+        let final = merge(
+          base
+            ? dropReplayedToolCalls(base, result.responseMessage)
+            : result.responseMessage
+        );
 
         if (final.status?.type === "incomplete") {
           // Persist the terminal state (error / cancelled) so it survives a
@@ -293,48 +537,21 @@ export async function* processStream(
         }
 
         if (final?.role === "assistant" && Array.isArray(final.content)) {
-          const toolIdx = findPendingToolCall(final);
-          if (toolIdx !== -1) {
+          // The first unresolved call is surfaced; the rest follow one at a
+          // time from `resumeChat` as each result lands, so the consumer
+          // handles every round the same way.
+          final = settleExtraToolCalls(final);
+          const [first] = await resolvePendingToolCalls(storage, ctx, final);
+          if (first) {
             await persistFinal(final);
-
-            const toolName = readToolCall(final, toolIdx)?.toolName ?? null;
-            const [allowList, mode] = await Promise.all([
-              storage.toolPrefs.readAllowAlways(ctx.entityId),
-              readToolPermissionMode(
-                storage,
-                ctx.entityId,
-                ctx.defaultToolPermissionMode
-              ),
-            ]);
-            // Whether the call skips the dialog is the permission mode's
-            // call (see `resolveAutoAllow`): under "ask" nothing does, not
-            // even a tool pinned to the persisted "always-allow" list;
-            // "auto" lets the list, `requireApproval === false` and
-            // read-only / non-destructive MCP annotations skip it; "allow"
-            // runs everything. The list is keyed per server, so the
-            // lookup composes the same `${serverType}_${toolName}` token the
-            // settings routes and the approval dialog write (DocSpace bug
-            // 84009).
-            const tool = ctx.tools?.find((t) => t.name === toolName);
-            const autoAllow =
-              !!toolName &&
-              resolveAutoAllow(mode, {
-                allowListed: isAllowAlwaysListed(
-                  allowList,
-                  tool?.serverType,
-                  toolName
-                ),
-                requireApproval: tool?.requireApproval,
-                annotations: tool?.annotations,
-              });
 
             yield {
               type: "tool-call-pending",
               message: withId(final),
-              idx: toolIdx,
+              idx: first.idx,
               messageId,
               threadId,
-              autoAllow,
+              autoAllow: first.autoAllow,
             };
             return;
           }
@@ -359,7 +576,14 @@ export async function* processStream(
           // the post-loop salvage below writes this content.
           dirty = true;
         }
-        yield { type: "message-delta", message: withId(merged), messageId };
+        // The snapshot kept for storage keeps a regenerated reply's earlier
+        // versions; the delta goes out without them (see
+        // `withoutReplyVersions`) — every chunk would otherwise resend them.
+        yield {
+          type: "message-delta",
+          message: withId(withoutReplyVersions(merged)),
+          messageId,
+        };
       }
     }
 

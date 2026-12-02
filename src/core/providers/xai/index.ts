@@ -15,14 +15,18 @@ import { getXAIReasoningSupport } from "./reasoning";
  * list (Grok has its own capability heuristics).
  */
 class XAIProvider extends OpenAIProvider {
+  /** The backend accepts `stream_options`; see {@link OpenAIProvider.requestsStreamUsage}. */
+  protected override requestsStreamUsage(): boolean {
+    return true;
+  }
+
   /**
    * `reasoning_effort` only where xAI documents it — the level is clamped
    * to {@link getXAIReasoningSupport}, so grok-3-mini gets `low` / `high`,
    * grok-4.5 `low` … `high`, grok-4.6+ up to `xhigh`, and the models that
    * reject the parameter (grok-4, 4.1-fast, code-fast) get nothing; the
    * inherited `"medium"` used to 400 there. Grok's reasoning cannot be
-   * disabled, so a stored off means the standard depth, `"medium"` (`"high"`
-   * on grok-3-mini, which has no medium).
+   * disabled, so a stored off means the lowest depth, `"low"`.
    */
   private reasoningEffort(
     model: string,

@@ -11,6 +11,7 @@ import type {
   SendMessageResult,
 } from "../../../shared/send-message-args";
 import type { SendMessageSyncArgs } from "../../../shared/send-message-sync-args";
+import { topLevelCacheControl, withCacheControl } from "../cache-control";
 import { OpenAIProvider } from "../openai";
 import { openrouterInfo } from "./info";
 import { checkCredentials, listModels } from "./models";
@@ -20,6 +21,7 @@ import {
   retryWhenReasoningMandatory,
 } from "./reasoning";
 import {
+  isClaudeRoute,
   openRouterModalityFields,
   openRouterRoutingFields,
 } from "./routing";
@@ -31,6 +33,11 @@ import {
  * `/models/user` route aren't exposed through the SDK).
  */
 class OpenRouterProvider extends OpenAIProvider {
+  /** The backend accepts `stream_options`; see {@link OpenAIProvider.requestsStreamUsage}. */
+  protected override requestsStreamUsage(): boolean {
+    return true;
+  }
+
   static override getName(): string {
     return openrouterInfo.name;
   }
@@ -68,6 +75,11 @@ class OpenRouterProvider extends OpenAIProvider {
     };
   }
 
+  /** Claude routes: the tool loop's history is cached up to the last tool result. */
+  protected override streamBody(model: string): Record<string, unknown> {
+    return topLevelCacheControl(model);
+  }
+
   /**
    * OpenRouter takes extended thinking through its own unified `reasoning`
    * object, not OpenAI's `reasoning_effort`. That matters most for the
@@ -79,18 +91,35 @@ class OpenRouterProvider extends OpenAIProvider {
    * documented "disables reasoning entirely" level. Omitting the field is
    * not enough: models OpenRouter marks as reasoning-by-default (Gemini 3,
    * …) keep thinking when nothing says otherwise. Routes that cannot stop
-   * upstream get the standard depth — see {@link openRouterReasoningFields}.
+   * upstream get the lowest depth — see {@link openRouterReasoningFields}.
    */
   /**
-   * Both request shapes retry once at the standard depth when a route the
-   * catalogue calls switchable answers "reasoning is mandatory" to `none` —
-   * see {@link retryWhenReasoningMandatory}.
+   * Both request shapes carry Anthropic-style prompt-caching breakpoints
+   * ({@link withCacheControl}) on Claude routes only. Claude is the one
+   * upstream that caches nothing without an explicit marker; the others
+   * either cache a repeated prefix on their own at no write cost (OpenAI,
+   * DeepSeek, Grok, Gemini 2.5+ implicit caching) or turn a marker into a
+   * paid explicit write (Gemini, Qwen, GPT-5.6+), so marking them would
+   * cost money for nothing. The marker also normalises a string `content`
+   * into a block array, which some routes (Cloudflare Workers AI) reject —
+   * see `openai/messages.ts`. A one-shot call marks the system prompt
+   * alone: its message is never resent, and a cache write of it would be
+   * billed for nothing. The thread id in `session_id` only keeps the turns
+   * on one endpoint; it does not mark the prefix. The streaming chat also
+   * carries the top-level marker ({@link streamBody}): a message marker
+   * stops at the user turn, and a tool loop's calls and results after it
+   * would go uncached on every round.
+   *
+   * Both also retry once at the lowest depth when a route the catalogue
+   * calls switchable answers "reasoning is mandatory" to `none` — see
+   * {@link retryWhenReasoningMandatory}.
    */
   protected override getStream(params: {
     messages: OpenAI.Chat.ChatCompletionMessageParam[];
     model: string;
     tools: OpenAI.Chat.ChatCompletionTool[];
     reasoningLevel: ReasoningLevel;
+    strictReasoning?: boolean;
     signal?: AbortSignal;
   }) {
     return retryWhenReasoningMandatory(
@@ -101,8 +130,16 @@ class OpenRouterProvider extends OpenAIProvider {
           params.model,
           getOpenRouterReasoningSupport
         ),
+        strict: params.strictReasoning,
       },
-      (reasoningLevel) => super.getStream({ ...params, reasoningLevel })
+      (reasoningLevel) =>
+        super.getStream({
+          ...params,
+          reasoningLevel,
+          messages: isClaudeRoute(params.model)
+            ? withCacheControl(params.messages)
+            : params.messages,
+        })
     );
   }
 
@@ -121,7 +158,14 @@ class OpenRouterProvider extends OpenAIProvider {
           getOpenRouterReasoningSupport
         ),
       },
-      (reasoningLevel) => super.getCompletion({ ...params, reasoningLevel })
+      (reasoningLevel) =>
+        super.getCompletion({
+          ...params,
+          reasoningLevel,
+          messages: isClaudeRoute(params.model)
+            ? withCacheControl(params.messages, { lastMessage: false })
+            : params.messages,
+        })
     );
   }
 

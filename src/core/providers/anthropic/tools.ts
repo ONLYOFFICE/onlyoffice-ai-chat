@@ -12,11 +12,16 @@ import type { TMCPItem } from "../../../shared/mcp-item";
  * @returns Tools in the Anthropic `ToolUnion` shape.
  */
 export const convertTools = (tools: TMCPItem[]): ToolUnion[] =>
-  tools.map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    input_schema: {
-      type: "object",
-      ...tool.inputSchema,
-    },
-  }));
+  tools.map((tool) => {
+    // strict tool use is in the API but not yet in this SDK's types
+    const converted: ToolUnion & { strict?: boolean } = {
+      name: tool.name,
+      description: tool.description,
+      input_schema: {
+        type: "object",
+        ...tool.inputSchema,
+      },
+      ...(tool.strict ? { strict: true } : {}),
+    };
+    return converted;
+  });

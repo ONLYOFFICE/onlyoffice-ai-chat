@@ -19,17 +19,19 @@ vi.mock("../../dropdown-item", () => ({
   DropDownItem: ({
     text,
     subMenu,
+    subMenuContent,
     onDrill,
     navigation,
   }: {
     text: string;
     subMenu?: unknown[];
+    subMenuContent?: unknown;
     onDrill?: () => void;
     navigation?: string;
   }) => (
     <div data-testid="row" data-nav={navigation}>
       <span>{text}</span>
-      {subMenu && subMenu.length ? (
+      {(subMenu && subMenu.length) || subMenuContent ? (
         <button data-testid={`drill-${text}`} onClick={onDrill}>
           drill
         </button>
@@ -71,6 +73,46 @@ const renderMenu = (
   );
 
 describe("DropdownMenu drill-down", () => {
+  it("drills into a row whose level the caller draws, and back", () => {
+    renderMenu({
+      items: [
+        { text: "Leaf", onClick: vi.fn() },
+        {
+          text: "Skills",
+          onClick: vi.fn(),
+          subMenuContent: <div data-testid="own-level">Skill list</div>,
+        },
+      ],
+    });
+    expect(screen.queryByTestId("own-level")).toBeNull();
+    fireEvent.click(screen.getByTestId("drill-Skills"));
+    expect(screen.getByTestId("own-level")).toBeInTheDocument();
+    expect(screen.queryByText("Leaf")).toBeNull();
+    fireEvent.click(screen.getByTestId("dropdown-back-button"));
+    expect(screen.queryByTestId("own-level")).toBeNull();
+    expect(screen.getByText("Leaf")).toBeInTheDocument();
+  });
+
+  it("heads a drilled-in level with the header of the row it opened from", () => {
+    renderMenu({
+      items: [
+        { text: "Leaf", onClick: vi.fn() },
+        {
+          text: "Sources",
+          onClick: vi.fn(),
+          subMenu: [{ text: "Reports", onClick: vi.fn() }],
+          subMenuHeader: <p data-testid="level-header">What they are for</p>,
+        },
+      ],
+    });
+    expect(screen.queryByTestId("level-header")).toBeNull();
+    fireEvent.click(screen.getByTestId("drill-Sources"));
+    expect(screen.getByTestId("level-header")).toBeInTheDocument();
+    expect(screen.getByText("Reports")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("dropdown-back-button"));
+    expect(screen.queryByTestId("level-header")).toBeNull();
+  });
+
   it("renders the root level with no back row and navigation=drilldown", () => {
     renderMenu();
     expect(screen.getByText("Leaf")).toBeInTheDocument();
@@ -201,7 +243,7 @@ describe("DropdownMenu drill-down", () => {
   });
 
   it("resets to the root level when a controlled close happens outside Radix", () => {
-    // ComposerActionPrompts closes the menu by flipping the controlled `open`
+    // The composer's "+" menu closes itself by flipping the controlled `open`
     // prop from a leaf action; Radix never calls onOpenChange for that, so the
     // reset has to hang off the actual close.
     const { rerender } = renderMenu();
@@ -379,6 +421,28 @@ describe("DropdownMenu drill-down", () => {
         screen.getByText("Effort")
       );
       expect(screen.getByText("Leaf")).toBeInTheDocument();
+    });
+
+    it("lets a row force flyout while the rest of the menu drills", () => {
+      const flyoutFooter = footer.map((row) =>
+        row.isSeparator ? row : { ...row, navigation: "flyout" as const }
+      );
+      renderMenu({ footerItems: flyoutFooter });
+      const navOf = (text: string) =>
+        screen
+          .getByText(text)
+          .closest("[data-testid='row']")
+          ?.getAttribute("data-nav");
+      expect(navOf("Effort")).toBe("flyout");
+      expect(navOf("Folder")).toBe("drilldown");
+
+      // The flyout row gets no drill handler, so clicking it stays at root.
+      fireEvent.click(screen.getByTestId("drill-Effort"));
+      expect(screen.queryByText("Low")).not.toBeInTheDocument();
+      expect(screen.getByText("Leaf")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId("drill-Folder"));
+      expect(screen.getByText("ChildLeaf")).toBeInTheDocument();
     });
   });
 });

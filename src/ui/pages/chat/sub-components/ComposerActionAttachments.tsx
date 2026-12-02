@@ -13,7 +13,10 @@ import {
 } from "../../../../shared/attachment-formats";
 import { useStores } from "../../../store/context";
 import { useWidgetConfig } from "../../../../widget-config";
+import { useOpenSettings } from "../../../hooks/useOpenSettings";
 import logger from "../../../../shared/logger";
+import { usePromptsMenu } from "./ComposerActionPrompts";
+import { useSourceMenus } from "./ComposerSourceMenus";
 
 // The engine resolves the web-search tools on the fly per-request, so they
 // never appear in the UI's `servers` aggregator — the composer toggle has
@@ -31,13 +34,40 @@ const hasPath = (
 ): entry is TRecentEntry & { path: string } =>
   typeof entry.path === "string" && entry.path !== "";
 
+// The density of the boards (the `--composer-*` tokens in index.css): the
+// menu's own rows are taller, the lists it opens a little lower. The ten-row
+// cap is worked out again from the row height of each panel, or the taller
+// rows would scroll the menu.
+const MENU_DENSITY =
+  "[--dropdown-item-height:var(--composer-menu-item-height,36px)] [--dropdown-menu-max-height:calc(10.5*var(--dropdown-item-height)+2*var(--dropdown-menu-padding-y,5px))]";
+const SUBMENU_DENSITY =
+  "[--dropdown-item-height:var(--composer-submenu-item-height,32px)] [--dropdown-menu-max-height:calc(10.5*var(--dropdown-item-height)+2*var(--dropdown-menu-padding-y,5px))]";
+
+/**
+ * The rows with the lists' density on every flyout they open. A flyout is a
+ * panel of its own, portaled apart from the menu, so it takes nothing from
+ * the menu's panel and gets the tokens through its row.
+ */
+const withSubmenuDensity = (rows: DropDownItemProps[]): DropDownItemProps[] =>
+  rows.map((row) =>
+    row.subMenu
+      ? {
+          ...row,
+          subMenu: withSubmenuDensity(row.subMenu),
+          subMenuClassName: row.subMenuClassName
+            ? `${SUBMENU_DENSITY} ${row.subMenuClassName}`
+            : SUBMENU_DENSITY,
+        }
+      : row
+  );
+
 const ComposerActionAttachment = () => {
   const { DropdownMenu, IconButton, TooltipIconButton } = useComponents();
-  const [isOpen, setIsOpen] = React.useState(false);
   const imageInputRef = React.useRef<HTMLInputElement>(null);
   const platform = usePlatform();
   const { eventBus } = useToolsContext();
-  const { useAttachmentsStore, useServersStore } = useStores();
+  const { useAttachmentsStore, useServersStore, usePromptsStore } = useStores();
+  const openSettings = useOpenSettings();
 
   const addAttachmentFile = useAttachmentsStore((s) => s.addAttachmentFile);
   const addAttachmentImage = useAttachmentsStore((s) => s.addAttachmentImage);
@@ -48,6 +78,49 @@ const ComposerActionAttachment = () => {
     (s) => s.failPendingAttachments
   );
   const changeToolStatus = useServersStore((s) => s.changeToolStatus);
+  const ensureServers = useServersStore((s) => s.ensureServers);
+  const ensurePrompts = usePromptsStore((s) => s.ensurePrompts);
+  // The menu opens at once. The reads it needs start on the open and none
+  // holds it shut: the web-search toggle follows the store when the servers
+  // land, and the Prompts row stays disabled until the prompts are read.
+  const promptsLoaded = usePromptsStore((s) => s.promptsLoaded);
+  const [isOpen, setIsOpen] = React.useState(false);
+  const [promptsLoading, setPromptsLoading] = React.useState(false);
+  const mounted = React.useRef(false);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const onOpenChange = React.useCallback(
+    (next: boolean) => {
+      setIsOpen(next);
+      if (!next) return;
+      void ensureServers().catch(() => undefined);
+      if (promptsLoaded) return;
+      setPromptsLoading(true);
+      void ensurePrompts()
+        .catch(() => undefined)
+        .then(() => {
+          if (mounted.current) setPromptsLoading(false);
+        });
+    },
+    [ensureServers, ensurePrompts, promptsLoaded]
+  );
+  // The menu is rendered controlled so a pick inside a flyout can close it:
+  // a flyout submenu is its own Radix root, and selecting a row there
+  // dismisses only that root.
+  const closeMenu = React.useCallback(
+    () => onOpenChange(false),
+    [onOpenChange]
+  );
+  // For the recent-files rows, built in an effect-driven read whose
+  // callback must not depend on the open state.
+  const closeMenuRef = React.useRef(closeMenu);
+  closeMenuRef.current = closeMenu;
+  const prompts = usePromptsMenu(closeMenu, promptsLoading);
+  const sources = useSourceMenus(closeMenu);
   const webSearchEnabled = useServersStore((s) => s.webSearchEnabled);
   const disabledTools = useServersStore((s) => s.disabledTools);
 
@@ -55,12 +128,17 @@ const ComposerActionAttachment = () => {
   const webSearchActive =
     webSearchEnabled &&
     WEB_SEARCH_TOOL_NAMES.some((n) => !webSearchDisabledNames.includes(n));
-  const { composerActions, addLocalImageEnabled, attachFilesByPath } =
-    useWidgetConfig();
-
-  const onOpenChange = (open: boolean) => {
-    setIsOpen(open);
-  };
+  const {
+    composerActions,
+    addLocalImageEnabled,
+    attachFilesByPath,
+    hideSettingsButton,
+    onSettingsClick,
+  } = useWidgetConfig();
+  // A host that hides the settings button keeps users out of the settings,
+  // so the shortcut into them goes too — unless the host takes the click
+  // itself and decides where it leads.
+  const canOpenSettings = !hideSettingsButton || !!onSettingsClick;
 
   const selectRecentFile = React.useCallback(
     async (path: string, type: number) => {
@@ -282,7 +360,11 @@ const ComposerActionAttachment = () => {
                     noColor
                   />
                 ),
-                onClick: () => selectRecentFile(file.path, type),
+                onClick: () => {
+                  // The flyout is a Radix root of its own: close the menu.
+                  closeMenuRef.current();
+                  void selectRecentFile(file.path, type);
+                },
               };
             });
           setRecentFiles(items);
@@ -381,36 +463,67 @@ const ComposerActionAttachment = () => {
     }
   }
 
-  if (items.length > 0) {
-    items.push({
-      text: "",
+  // The globe in the weight of the menu's other rows; the hairline
+  // "btn-web-search" stays on a web search's tool call in the thread.
+  const webSearchIcon = (
+    <IconButton iconName="source-web-search" size={24} disableHover />
+  );
+
+  // Nothing when web search is off and the user cannot open its settings.
+  const webSearch: DropDownItemProps[] = [];
+  if (webSearchEnabled) {
+    webSearch.push({
+      text: t("WebSearch"),
+      "data-testid": "attachment-menu-web-search",
       onClick: () => {
         // ignore
       },
-      isSeparator: true,
+      icon: webSearchIcon,
+      withToggle: true,
+      toggleChecked: webSearchActive,
+      onToggleChange: async () => {
+        const next = !webSearchActive;
+        // Flip both web-search tools in one atomic write — a per-tool
+        // Promise.all races and leaves one tool enabled.
+        await changeToolStatus(WEB_SEARCH_TYPE, WEB_SEARCH_TOOL_NAMES, next);
+        eventBus.emit("tools-changed");
+      },
+    });
+  } else if (canOpenSettings) {
+    webSearch.push({
+      text: t("SetUpWebSearch"),
+      "data-testid": "attachment-menu-set-up-web-search",
+      icon: webSearchIcon,
+      onClick: () => openSettings("web-search"),
     });
   }
 
-  items.push({
-    text: t("WebSearch"),
-    "data-testid": "attachment-menu-web-search",
-    onClick: () => {
-      // ignore
-    },
-    icon: <IconButton iconName="btn-web-search" size={24} disableHover />,
-    withToggle: true,
-    toggleChecked: webSearchActive,
-    toggleDisabled: !webSearchEnabled,
-    tooltipText: webSearchEnabled ? "" : t("EnableWebSearch"),
-    onToggleChange: async () => {
-      if (!webSearchEnabled) return;
-      const next = !webSearchActive;
-      // Flip both web-search tools in one atomic write — a per-tool
-      // Promise.all races and leaves one tool enabled.
-      await changeToolStatus(WEB_SEARCH_TYPE, WEB_SEARCH_TOOL_NAMES, next);
-      eventBus.emit("tools-changed");
-    },
-  });
+  // The groups of the menu, a separator between each two that have rows:
+  // the files, then what the request is built from (prompts, skills,
+  // knowledge), then the data it reads, then web search.
+  const groups: DropDownItemProps[][] = [
+    items,
+    [prompts.item, sources.skills, sources.knowledge].filter(
+      (row): row is DropDownItemProps => row !== null
+    ),
+    sources.dataSources ? [sources.dataSources] : [],
+    webSearch,
+  ];
+
+  const menuItems: DropDownItemProps[] = [];
+  for (const group of groups) {
+    if (group.length === 0) continue;
+    if (menuItems.length > 0) {
+      menuItems.push({
+        text: "",
+        onClick: () => {
+          // ignore
+        },
+        isSeparator: true,
+      });
+    }
+    menuItems.push(...group);
+  }
 
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target;
@@ -477,10 +590,24 @@ const ComposerActionAttachment = () => {
       />
       <DropdownMenu
         trigger={trigger}
-        items={items}
+        items={withSubmenuDensity(menuItems)}
+        contentClassName={MENU_DENSITY}
+        open={isOpen}
         onOpenChange={onOpenChange}
+        // Always above the composer: picked by the space around the
+        // trigger, the menu dropped onto the input whenever the composer
+        // sat in the upper half of the screen (an empty or fullscreen chat).
+        side="top"
+        align="start"
+        // Not modal: a click in the input while the menu is open (after an
+        // Escape that only reached a hover flyout, say) closes the menu and
+        // lands in the input, which keeps the focus. As a modal the menu
+        // swallowed that click and handed the focus back to its trigger, so
+        // the text typed next went nowhere.
+        modal={false}
         data-testid="attachment-menu"
       />
+      {prompts.dialogs}
     </>
   );
 };

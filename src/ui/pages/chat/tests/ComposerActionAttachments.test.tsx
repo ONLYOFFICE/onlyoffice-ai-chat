@@ -29,8 +29,39 @@ const mockGetFileType = vi.fn();
 const mockGetRecentFiles = vi.fn();
 const mockOnRecentFilesChange = vi.fn();
 const mockLoggerError = vi.fn();
+const mockGoToSettings = vi.fn();
+const mockRequestSettingsTab = vi.fn();
+const mockOnSettingsClick = vi.fn();
 
 let mockServers: Record<string, { name: string; enabled: boolean }[]> = {};
+const mockEnsureServers = vi.fn(() => Promise.resolve());
+const mockEnsurePrompts = vi.fn(() => Promise.resolve());
+type MockRow = { id?: string; text: string; isSeparator?: boolean };
+let mockPromptsItem: MockRow | null = null;
+let mockSourceMenus: {
+  skills: MockRow | null;
+  knowledge: MockRow | null;
+  dataSources: MockRow | null;
+} = { skills: null, knowledge: null, dataSources: null };
+let mockMenuClose: (() => void) | undefined;
+let mockPromptsLoading = false;
+let mockPromptsLoaded = false;
+
+// The Prompts row and the source rows have tests of their own; here they
+// are stand-ins, so the menu's grouping and closing can be checked.
+vi.mock("../sub-components/ComposerActionPrompts", () => ({
+  usePromptsMenu: (closeMenu: () => void, loading: boolean) => {
+    mockMenuClose = closeMenu;
+    mockPromptsLoading = loading;
+    return {
+      item: mockPromptsItem,
+      dialogs: <div data-testid="prompts-dialogs" />,
+    };
+  },
+}));
+vi.mock("../sub-components/ComposerSourceMenus", () => ({
+  useSourceMenus: () => mockSourceMenus,
+}));
 let mockWebSearchEnabled = false;
 let mockGetWebSearchEnabled = () => false;
 let mockExtendedThinking = false;
@@ -48,6 +79,8 @@ let mockPlatformFile: unknown = null;
 let mockComposerActions: unknown = undefined;
 let mockAddLocalImageEnabled = false;
 let mockAttachFilesByPath = false;
+let mockOnSettingsClickEnabled = false;
+let mockHideSettingsButton = false;
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
@@ -67,10 +100,29 @@ vi.mock("../../../store/context", () => ({
     useServersStore: (selector?: (s: unknown) => unknown) => {
       const state = {
         servers: mockServers,
+        ensureServers: mockEnsureServers,
         changeToolStatus: mockChangeToolStatus,
         webSearchEnabled: mockWebSearchEnabled,
         getWebSearchEnabled: mockGetWebSearchEnabled,
         disabledTools: {} as Record<string, string[]>,
+      };
+      return typeof selector === "function" ? selector(state) : state;
+    },
+    useRouter: (selector?: (s: unknown) => unknown) => {
+      const state = {
+        goToSettings: mockGoToSettings,
+        requestSettingsTab: mockRequestSettingsTab,
+        requestSettingsTabFor: (tab: unknown, open: () => void) => {
+          mockRequestSettingsTab(tab);
+          open();
+        },
+      };
+      return typeof selector === "function" ? selector(state) : state;
+    },
+    usePromptsStore: (selector?: (s: unknown) => unknown) => {
+      const state = {
+        ensurePrompts: mockEnsurePrompts,
+        promptsLoaded: mockPromptsLoaded,
       };
       return typeof selector === "function" ? selector(state) : state;
     },
@@ -113,6 +165,10 @@ vi.mock("../../../../widget-config", () => ({
     composerActions: mockComposerActions,
     addLocalImageEnabled: mockAddLocalImageEnabled,
     attachFilesByPath: mockAttachFilesByPath,
+    hideSettingsButton: mockHideSettingsButton,
+    onSettingsClick: mockOnSettingsClickEnabled
+      ? mockOnSettingsClick
+      : undefined,
   }),
 }));
 
@@ -122,16 +178,34 @@ vi.mock("../../../components/dropdown", () => ({
   DropdownMenu: ({
     trigger,
     items,
+    open,
     onOpenChange,
+    side,
+    align,
+    modal,
+    contentClassName,
   }: {
     trigger: React.ReactNode;
     items: unknown[];
+    open?: boolean;
     onOpenChange?: (open: boolean) => void;
+    side?: string;
+    align?: string;
+    modal?: boolean;
+    contentClassName?: string;
   }) => {
     mockDropdownItems = items;
     mockOnOpenChange = onOpenChange;
     return (
-      <div data-testid="dropdown-menu" data-item-count={items.length}>
+      <div
+        data-testid="dropdown-menu"
+        data-item-count={items.length}
+        data-open={String(open)}
+        data-side={side}
+        data-align={align}
+        data-modal={String(modal)}
+        data-content-class={contentClassName}
+      >
         {trigger}
       </div>
     );
@@ -229,11 +303,158 @@ describe("ComposerActionAttachment", () => {
     mockComposerActions = undefined;
     mockAddLocalImageEnabled = false;
     mockAttachFilesByPath = false;
+    mockPromptsItem = null;
+    mockSourceMenus = { skills: null, knowledge: null, dataSources: null };
+    mockMenuClose = undefined;
+    mockPromptsLoading = false;
+    mockPromptsLoaded = false;
+    mockOnSettingsClickEnabled = false;
+    mockHideSettingsButton = false;
+    mockEnsureServers.mockImplementation(() => Promise.resolve());
+    mockEnsurePrompts.mockImplementation(() => Promise.resolve());
+  });
+
+  describe("menu groups", () => {
+    const texts = () =>
+      (mockDropdownItems as MockRow[]).map((row) =>
+        row.isSeparator ? "|" : row.text
+      );
+
+    it("puts the files first, then prompts, skills and knowledge, then data sources, then web search", () => {
+      mockComposerActions = [
+        { id: "storage", text: "Add files from storage", onClick: vi.fn() },
+      ];
+      mockPromptsItem = { id: "prompts", text: "Prompts" };
+      mockSourceMenus = {
+        skills: { id: "skills", text: "SkillSets" },
+        knowledge: { id: "knowledge", text: "KnowledgeBases" },
+        dataSources: { id: "data-sources", text: "DataSources" },
+      };
+      render(<ComposerActionAttachment />);
+      expect(texts()).toEqual([
+        "Add files from storage",
+        "|",
+        "Prompts",
+        "SkillSets",
+        "KnowledgeBases",
+        "|",
+        "DataSources",
+        "|",
+        "SetUpWebSearch",
+      ]);
+    });
+
+    it("leaves out an empty group and its separator", () => {
+      mockSourceMenus = {
+        skills: { id: "skills", text: "SkillSets" },
+        knowledge: null,
+        dataSources: null,
+      };
+      render(<ComposerActionAttachment />);
+      expect(texts()).toEqual(["SkillSets", "|", "SetUpWebSearch"]);
+    });
+
+    it("ends on its last row, not a separator, when web search is hidden", () => {
+      mockHideSettingsButton = true;
+      mockSourceMenus = {
+        skills: { id: "skills", text: "SkillSets" },
+        knowledge: null,
+        dataSources: { id: "data-sources", text: "DataSources" },
+      };
+      render(<ComposerActionAttachment />);
+      expect(texts()).toEqual(["SkillSets", "|", "DataSources"]);
+    });
+
+    it("renders the prompt dialogs next to the menu", () => {
+      render(<ComposerActionAttachment />);
+      expect(screen.getByTestId("prompts-dialogs")).toBeInTheDocument();
+    });
+
+    it("opens at once and keeps the Prompts row disabled until the prompts are read", async () => {
+      // Reads that never settle must not keep the menu shut.
+      mockEnsureServers.mockImplementation(() => new Promise<void>(() => {}));
+      let release!: () => void;
+      mockEnsurePrompts.mockImplementation(
+        () =>
+          new Promise<void>((r) => {
+            release = r;
+          })
+      );
+      render(<ComposerActionAttachment />);
+      const menu = () =>
+        screen.getByTestId("dropdown-menu").getAttribute("data-open");
+      act(() => mockOnOpenChange?.(true));
+      expect(menu()).toBe("true");
+      expect(mockEnsureServers).toHaveBeenCalledTimes(1);
+      expect(mockEnsurePrompts).toHaveBeenCalledTimes(1);
+      expect(mockPromptsLoading).toBe(true);
+      await act(async () => {
+        release();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(mockPromptsLoading).toBe(false);
+      // A pick inside a flyout closes the whole menu through this.
+      act(() => mockMenuClose?.());
+      expect(menu()).toBe("false");
+    });
+
+    it("does not read the prompts again once they are loaded", () => {
+      mockPromptsLoaded = true;
+      render(<ComposerActionAttachment />);
+      act(() => mockOnOpenChange?.(true));
+      expect(mockEnsurePrompts).not.toHaveBeenCalled();
+      expect(mockPromptsLoading).toBe(false);
+    });
   });
 
   it("renders the dropdown trigger", () => {
     render(<ComposerActionAttachment />);
     expect(screen.getByTestId("dropdown-menu")).toBeInTheDocument();
+  });
+
+  it("opens the menu above the composer, at its start", () => {
+    render(<ComposerActionAttachment />);
+    const menu = screen.getByTestId("dropdown-menu");
+    expect(menu.getAttribute("data-side")).toBe("top");
+    expect(menu.getAttribute("data-align")).toBe("start");
+  });
+
+  it("draws its rows taller in the regular weight, and the lists it opens lower", () => {
+    mockSourceMenus = {
+      skills: {
+        id: "skills",
+        text: "SkillSets",
+        subMenu: [
+          { id: "set", text: "Legal", subMenu: [{ id: "s", text: "Summary" }] },
+        ],
+      } as MockRow,
+      knowledge: null,
+      dataSources: null,
+    };
+    render(<ComposerActionAttachment />);
+    expect(
+      screen.getByTestId("dropdown-menu").getAttribute("data-content-class")
+    ).toContain("--composer-menu-item-height");
+    expect(
+      screen.getByTestId("dropdown-menu").getAttribute("data-content-class")
+    ).not.toContain("--dropdown-item-font-weight");
+    type Row = MockRow & { subMenu?: Row[]; subMenuClassName?: string };
+    const skills = (mockDropdownItems as Row[]).find((r) => r.id === "skills");
+    expect(skills?.subMenuClassName).toContain(
+      "--composer-submenu-item-height"
+    );
+    expect(skills?.subMenu?.[0].subMenuClassName).toContain(
+      "--composer-submenu-item-height"
+    );
+    const webSearch = (mockDropdownItems as Row[]).at(-1);
+    expect(webSearch?.subMenuClassName).toBeUndefined();
+  });
+
+  it("keeps the menu non-modal, so a click in the input lands there", () => {
+    render(<ComposerActionAttachment />);
+    expect(screen.getByTestId("dropdown-menu").getAttribute("data-modal")).toBe(
+      "false"
+    );
   });
 
   it("renders the attachment button with tooltip", () => {
@@ -639,8 +860,21 @@ describe("ComposerActionAttachment", () => {
       const recentItem = items.find((i) => i.text === "RecentFiles")!;
 
       await act(async () => {
+        mockOnOpenChange?.(true);
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(
+        screen.getByTestId("dropdown-menu").getAttribute("data-open")
+      ).toBe("true");
+
+      await act(async () => {
         recentItem.subMenu![0].onClick();
       });
+      // The recent files sit in a flyout, a Radix root of its own: the pick
+      // closes the whole menu.
+      expect(
+        screen.getByTestId("dropdown-menu").getAttribute("data-open")
+      ).toBe("false");
 
       await waitFor(() => {
         expect(mockConvertFileToText).toHaveBeenCalledWith(
@@ -937,7 +1171,62 @@ describe("ComposerActionAttachment", () => {
       expect(items.find((i) => i.text === "Effort")).toBeUndefined();
     });
 
-    it("renders web search item with toggle disabled when not enabled", () => {
+    it("offers to set up web search instead of a toggle when not configured", () => {
+      render(<ComposerActionAttachment />);
+      const items = mockDropdownItems as {
+        text: string;
+        withToggle?: boolean;
+        "data-testid"?: string;
+      }[];
+      expect(items.find((i) => i.text === "WebSearch")).toBeUndefined();
+      const setUp = items.find((i) => i.text === "SetUpWebSearch");
+      expect(setUp).toBeDefined();
+      expect(setUp?.withToggle).toBeFalsy();
+      expect(setUp?.["data-testid"]).toBe("attachment-menu-set-up-web-search");
+    });
+
+    it("leaves out the shortcut when the host hides the settings button", () => {
+      mockHideSettingsButton = true;
+      render(<ComposerActionAttachment />);
+      const texts = (mockDropdownItems as { text: string }[]).map((i) => i.text);
+      expect(texts).not.toContain("SetUpWebSearch");
+    });
+
+    it("keeps it with the settings button hidden when the host takes the click", () => {
+      mockHideSettingsButton = true;
+      mockOnSettingsClickEnabled = true;
+      render(<ComposerActionAttachment />);
+      const texts = (mockDropdownItems as { text: string }[]).map((i) => i.text);
+      expect(texts).toContain("SetUpWebSearch");
+    });
+
+    it("opens the web search settings tab on click", () => {
+      render(<ComposerActionAttachment />);
+      const items = mockDropdownItems as {
+        text: string;
+        onClick: () => void;
+      }[];
+      items.find((i) => i.text === "SetUpWebSearch")!.onClick();
+      expect(mockGoToSettings).toHaveBeenCalledWith("web-search");
+      expect(mockOnSettingsClick).not.toHaveBeenCalled();
+    });
+
+    it("hands the click to the host's onSettingsClick with the tab requested", () => {
+      mockOnSettingsClickEnabled = true;
+      render(<ComposerActionAttachment />);
+      const items = mockDropdownItems as {
+        text: string;
+        onClick: () => void;
+      }[];
+      items.find((i) => i.text === "SetUpWebSearch")!.onClick();
+      expect(mockRequestSettingsTab).toHaveBeenCalledWith("web-search");
+      expect(mockOnSettingsClick).toHaveBeenCalledWith("web-search");
+      expect(mockGoToSettings).not.toHaveBeenCalled();
+    });
+
+    it("renders the web search toggle when configured", () => {
+      mockGetWebSearchEnabled = () => true;
+      mockWebSearchEnabled = true;
       render(<ComposerActionAttachment />);
       const items = mockDropdownItems as {
         text: string;
@@ -945,25 +1234,11 @@ describe("ComposerActionAttachment", () => {
         toggleChecked?: boolean;
         toggleDisabled?: boolean;
       }[];
+      expect(items.find((i) => i.text === "SetUpWebSearch")).toBeUndefined();
       const wsItem = items.find((i) => i.text === "WebSearch");
-      expect(wsItem).toBeDefined();
       expect(wsItem?.withToggle).toBe(true);
-      expect(wsItem?.toggleChecked).toBe(false);
-      expect(wsItem?.toggleDisabled).toBe(true);
-    });
-
-    it("renders web search toggle enabled when getWebSearchEnabled returns true", () => {
-      mockGetWebSearchEnabled = () => true;
-      mockWebSearchEnabled = true;
-      render(<ComposerActionAttachment />);
-      const items = mockDropdownItems as {
-        text: string;
-        toggleChecked?: boolean;
-        toggleDisabled?: boolean;
-      }[];
-      const wsItem = items.find((i) => i.text === "WebSearch");
       expect(wsItem?.toggleChecked).toBe(true);
-      expect(wsItem?.toggleDisabled).toBe(false);
+      expect(wsItem?.toggleDisabled).toBeFalsy();
     });
 
     it("web search onToggleChange calls changeToolStatus and emits event", async () => {
@@ -982,28 +1257,6 @@ describe("ComposerActionAttachment", () => {
         false
       );
       expect(mockEmit).toHaveBeenCalledWith("tools-changed");
-    });
-
-    it("shows tooltip text when web search is not available", () => {
-      mockGetWebSearchEnabled = () => false;
-      render(<ComposerActionAttachment />);
-      const items = mockDropdownItems as {
-        text: string;
-        tooltipText?: string;
-      }[];
-      const wsItem = items.find((i) => i.text === "WebSearch");
-      expect(wsItem?.tooltipText).toBe("EnableWebSearch");
-    });
-
-    it("shows empty tooltip when web search is available", () => {
-      mockGetWebSearchEnabled = () => true;
-      render(<ComposerActionAttachment />);
-      const items = mockDropdownItems as {
-        text: string;
-        tooltipText?: string;
-      }[];
-      const wsItem = items.find((i) => i.text === "WebSearch");
-      expect(wsItem?.tooltipText).toBe("EnableWebSearch");
     });
   });
 
@@ -1220,7 +1473,7 @@ describe("ComposerActionAttachment", () => {
       }[];
       const customIdx = items.findIndex((i) => i.id === "act-1");
       const sepIdx = items.findIndex((i) => i.isSeparator);
-      const wsIdx = items.findIndex((i) => i.text === "WebSearch");
+      const wsIdx = items.findIndex((i) => i.text === "SetUpWebSearch");
       expect(customIdx).toBeGreaterThanOrEqual(0);
       expect(customIdx).toBeLessThan(sepIdx);
       expect(sepIdx).toBeLessThan(wsIdx);

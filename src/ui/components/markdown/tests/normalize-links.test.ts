@@ -133,6 +133,26 @@ describe("normalizeLinkDestinations", () => {
     expect(normalizeLinkDestinations(md)).toBe(md);
   });
 
+  it("does not open a code span on an escaped backtick", () => {
+    // The escaped backtick is literal, so the span is the two after it.
+    const md = "a \\` then `[a](/My Docs/a.png)` here";
+    expect(normalizeLinkDestinations(md)).toBe(md);
+    // ...and a link between two escaped backticks is prose, rewritten.
+    expect(normalizeLinkDestinations("\\`[a](/My Docs/a.png)\\`")).toBe(
+      "\\`[a](</My Docs/a.png>)\\`"
+    );
+    // An escaped backslash escapes nothing: the backtick opens a span.
+    const literal = "\\\\`[a](/My Docs/a.png)`";
+    expect(normalizeLinkDestinations(literal)).toBe(literal);
+  });
+
+  it("closes a code span on a backtick after a backslash", () => {
+    // Inside code a backslash is literal; the span ends at that backtick.
+    expect(normalizeLinkDestinations("`a\\` [b](/My Docs/b.png)")).toBe(
+      "`a\\` [b](</My Docs/b.png>)"
+    );
+  });
+
   it("rewrites links after a fence closes and after indented code", () => {
     expect(
       normalizeLinkDestinations("~~~\ncode\n~~~\n[a](/My Docs/a.png)")
@@ -156,5 +176,59 @@ describe("normalizeLinkDestinations", () => {
     expect(normalizeLinkDestinations(md)).toBe(md);
     const escaped = "\\[a](/x y)";
     expect(normalizeLinkDestinations(escaped)).toBe(escaped);
+  });
+
+  it("reads a backtick run with no partner of its length as text", () => {
+    // The ``` never closes, so the single backticks pair up around the link.
+    const md = "x ``` `[a](/My Docs/a.png)`";
+    expect(normalizeLinkDestinations(md)).toBe(md);
+    expect(normalizeLinkDestinations("x ``` [a](/My Docs/a.png)")).toBe(
+      "x ``` [a](</My Docs/a.png>)"
+    );
+  });
+
+  it("does not write a destination that holds a ]( twice", () => {
+    const md = "[a](https://h [b](/x y))";
+    expect(normalizeLinkDestinations(md)).toBe(md);
+  });
+
+  // Prompt-injected replies a backtracking or rescanning pass took seconds
+  // over, on every re-render. Sized so the old quadratic and cubic passes
+  // took 6–12 s each: a regression fails on the 5 s test timeout instead of
+  // hanging the run — a synchronous loop can't be interrupted.
+  describe("stays linear on hostile input", () => {
+    it("a long backtick run", () => {
+      const md = `x ${"`".repeat(3_000)} [a](/My Docs/a.png)`;
+      expect(normalizeLinkDestinations(md)).toBe(
+        `x ${"`".repeat(3_000)} [a](</My Docs/a.png>)`
+      );
+    });
+
+    it("backtick runs of many lengths", () => {
+      const runs = Array.from({ length: 150 }, (_, i) => "`".repeat(i + 1));
+      const md = `${runs.join(" ")} [a](/x y)`;
+      expect(normalizeLinkDestinations(md)).toBe(
+        `${runs.join(" ")} [a](</x y>)`
+      );
+    });
+
+    it("a long line of ](", () => {
+      const md = "](".repeat(50_000);
+      expect(normalizeLinkDestinations(md)).toBe(md);
+    });
+
+    // Rewriting each inner destination again grew the output quadratically,
+    // until it overran the engine's maximum string length and threw.
+    it("deeply nested links", () => {
+      const md = "[a](/x ".repeat(30_000) + ")".repeat(30_000);
+      expect(normalizeLinkDestinations(md)).toBe(`[a](<${md.slice(4, -1)}>)`);
+    });
+
+    it("a long run of spaces before the closing )", () => {
+      const spaces = " ".repeat(120_000);
+      expect(normalizeLinkDestinations(`[a](/a${spaces}x)`)).toBe(
+        `[a](</a${spaces}x>)`
+      );
+    });
   });
 });

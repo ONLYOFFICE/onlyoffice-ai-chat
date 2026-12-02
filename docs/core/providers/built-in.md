@@ -314,6 +314,51 @@ Behavioral notes:
 
 ---
 
+## Prompt caching
+
+Every path that can reach Claude marks the request so the model reuses
+its static prefix; the markers are pure additions, so a backend that
+does not know them sees an otherwise unchanged request.
+
+| Provider | What is sent | Where |
+| --- | --- | --- |
+| Anthropic | `cache_control: {type: "ephemeral"}` on the last tool, the `system` prompt (sent as a one-block array) and the last message's last cacheable block — three of the four breakpoints the API allows | [`anthropic/cache-control.ts`](../../../src/core/providers/anthropic/cache-control.ts) |
+| ONLYOFFICE | OpenAI-format markers on the leading `system` message and the last message that can carry one — never a `tool` message, and past an assistant turn with no text (`tool_calls` only), so a tool round keeps the history before it cached. The route fronts Claude | [`cache-control.ts`](../../../src/core/providers/cache-control.ts) |
+| OpenRouter | The same markers, on `anthropic/*` routes only. Every other upstream caches a repeated prefix on its own (OpenAI, DeepSeek, Grok, Gemini 2.5+) or turns a marker into a paid explicit write (Gemini, Qwen, GPT-5.6+), and some reject the block-array `content` the marker needs | [`openrouter/routing.ts`](../../../src/core/providers/openrouter/routing.ts) `isClaudeRoute` |
+| OpenAI | `prompt_cache_key` = the thread id (`ProviderCredentials.sessionId`) on chat completions and the Responses API, so the turns of one thread reach the machine holding the cached prefix. Sent to `api.openai.com` only: an edited base URL, an External profile based on OpenAI and the OpenAI-compatible subclasses do not send it — override `cacheKeyFields` in a subclass whose backend honours it | [`openai/index.ts`](../../../src/core/providers/openai/index.ts) |
+| External | whatever the `basedOn` provider sends (an External profile based on OpenAI sends no `prompt_cache_key`, its base URL is not OpenAI's) | — |
+| Gemini, DeepSeek, Groq, xAI, Zhipu, local servers | nothing — these cache a repeated prefix on their own | — |
+
+A one-shot action (`sendMessageSync`) marks the system prompt only:
+every call of the action shares it, while its message is sent once and a
+cache write of it, billed at a premium, would never be read back. One-shot
+calls carry no tools. The shipped action prompts are far below Claude's
+minimum cacheable size, so the marker only takes effect for a long host
+override.
+
+The chat engine sends its tool list sorted by name, so the cached prefix
+survives a source answering in a different order; a one-shot action sends
+the caller's tools as given.
+
+---
+
+## Context windows
+
+The engine's [automatic compaction](../services/ai-engine.md#automatic-compaction)
+measures a thread against the model's context window. Where it comes
+from, in order:
+
+| Source | Providers |
+| --- | --- |
+| The catalogue's `context_length`, carried as `Model.contextWindow` and copied onto the profile when it is saved | OpenRouter, ONLYOFFICE |
+| The id-based table in [`context-window.ts`](../../../src/core/providers/context-window.ts) — Claude, GPT, Gemini, Grok, DeepSeek, Mistral, GLM, Llama, Qwen, Kimi and the other open models, matched by pattern so `vendor/model` and the bare id land on the same row | every provider, for a profile saved before the field existed or whose catalogue carries no size |
+| `CompactionOptions.defaultContextWindow` (128k unless the host says otherwise) | a model in neither — typically a local server's custom model |
+
+`getContextWindow(type, model)` in the registry answers synchronously; a
+custom provider can override the table with a static `getContextWindow`.
+
+---
+
 ## Extended thinking depth
 
 Every provider receives the same provider-neutral
@@ -325,24 +370,24 @@ sending a value the API would reject:
 
 | Provider | Knob | off | low | medium | high | max |
 | --- | --- | --- | --- | --- | --- | --- |
-| Anthropic 4.6+ / 5 / Fable | `thinking: adaptive` + `output_config.effort` | `disabled` (`effort: medium` on Fable / Mythos, which cannot stop) | `low` | `medium` | `high` | `max` |
+| Anthropic 4.6+ / 5 / Fable | `thinking: adaptive` + `output_config.effort` | `disabled` (`effort: low` on Fable / Mythos, which cannot stop) | `low` | `medium` | `high` | `max` |
 | Anthropic ≤ 4.5 | `thinking: enabled` + `budget_tokens` | omitted | 4000 | 10000 | 20000 | 28000 |
 | OpenAI gpt-5.1+ | `reasoning_effort` | `none` | `low` | `medium` | `high` | `max` (5.5+), `xhigh` (5.2+, codex-max), else `high` |
-| OpenAI gpt-6 | `reasoning_effort` | `minimal` (no `none`) | `low` | `medium` | `high` | `max` |
-| OpenAI gpt-5.0 | `reasoning_effort` | `medium` (no `none`) | `low` | `medium` | `high` | `high` |
-| OpenAI o-series | `reasoning_effort` | `medium` (no `none`) | `low` | `medium` | `high` | `high` |
+| OpenAI gpt-6 | `reasoning_effort` | `none` | `low` | `medium` | `high` | `max` |
+| OpenAI gpt-5.0 | `reasoning_effort` | `low` (no `none`) | `low` | `medium` | `high` | `high` |
+| OpenAI o-series | `reasoning_effort` | `low` (no `none`) | `low` | `medium` | `high` | `high` |
 | OpenAI `*-pro` | `reasoning_effort` | `medium` (never lower) | `medium` | `medium` | `high` | `max` / `xhigh` / `high` per family |
 | OpenAI-compatible backends, unknown ids | `reasoning_effort` | omitted | `low` | `medium` | `high` | `high` |
-| Google Gemini 3.x | `thinkingLevel` | `MEDIUM` (cannot stop; `HIGH` on 3 Pro preview) | `LOW` | `MEDIUM` (`HIGH` on 3 Pro preview, which has no medium) | `HIGH` | `HIGH` |
-| Google Gemini 2.5 | `thinkingLevel` | `thinkingBudget: 0` (Flash) / `MEDIUM` (Pro, cannot stop) | `LOW` | `MEDIUM` | `HIGH` | `HIGH` |
-| OpenRouter | `reasoning.effort` | `none` (`medium` on `x-ai/*` and Claude Fable / Mythos, which cannot stop) | `low` | `medium` | `high` | `xhigh` (`high` on `google/*`) |
+| Google Gemini 3.x | `thinkingLevel` | `LOW` (cannot stop) | `LOW` | `MEDIUM` (`HIGH` on 3 Pro preview, which has no medium) | `HIGH` | `HIGH` |
+| Google Gemini 2.5 | `thinkingLevel` | `thinkingBudget: 0` (Flash) / `LOW` (Pro, cannot stop) | `LOW` | `MEDIUM` | `HIGH` | `HIGH` |
+| OpenRouter | `reasoning.effort` | `none` (`low` on `x-ai/*`, Claude Fable / Mythos and the routes the catalogue marks mandatory, which cannot stop) | `low` | `medium` | `high` | `xhigh` (`high` on `google/*`) |
 | DeepSeek V4 | `thinking.type` + `reasoning_effort` | `disabled` | `low` | enabled, default depth | `high` | `max` |
 | DeepSeek `deepseek-reasoner` | — | omitted (thinks always) | — | — | — | — |
 | Groq Qwen 3.8+ | `reasoning_effort` | `none` | `low` | `default` | `high` | `high` |
 | Groq other Qwen (qwen3-32b, 3.6) | `reasoning_effort` | `none` | `default` | `default` | `default` | `default` |
-| Groq GPT-OSS | `reasoning_effort` | `medium` (cannot stop) | `low` | `medium` | `high` | `high` |
-| xAI grok-4.5+ | `reasoning_effort` | `medium` (cannot stop) | `low` | `medium` | `high` | `xhigh` (4.6+) else `high` |
-| xAI grok-3-mini | `reasoning_effort` | `high` (cannot stop, no medium) | `low` | `high` | `high` | `high` |
+| Groq GPT-OSS | `reasoning_effort` | `low` (cannot stop) | `low` | `medium` | `high` | `high` |
+| xAI grok-4.5+ | `reasoning_effort` | `low` (cannot stop) | `low` | `medium` | `high` | `xhigh` (4.6+) else `high` |
+| xAI grok-3-mini | `reasoning_effort` | `low` (cannot stop) | `low` | `high` | `high` | `high` |
 | xAI grok-4 / 4.1 / code-fast | — | omitted (reject the parameter) | — | — | — | — |
 | Zhipu GLM-4.5+ | `thinking.type` | `disabled` | `enabled` | `enabled` | `enabled` | `enabled` |
 | Mistral | model swap | original model | Magistral | Magistral | Magistral | Magistral |
@@ -369,7 +414,40 @@ stored on the model and copied onto the profile at save time
 (`Model.reasoningSupport` / `Profile.reasoningSupport`). Where present it
 overrides the id-based table: `mandatory` is the off switch (a request with
 `effort: "none"` on a mandatory model is a 400), `supported_efforts` the
-depths, `default_effort` what a stored off means on a mandatory model.
+depths, `default_effort` the depth a newly chosen model starts at.
+
+Neither the tables nor a catalogue can say for sure whether a route takes
+off: OpenRouter passes `effort: "none"` on to Mistral, which answers 400
+("supported values: high, low, medium"), and DeepSeek V4 is listed as not
+mandatory but refuses `none`. The capability probe run when a profile is
+saved (`probeCapabilities`) asks the provider itself: it sends its tool
+probe with reasoning off, strictly (`SendMessageArgs.strictReasoning`, no
+fallback), and when the provider rejects that request with a 400 while the
+same probe at the lowest depth gets a tool call, the profile is saved with
+`reasoningSupport.canDisable: false`. The composer then shows no off
+switch, and off goes out as the lowest depth. OpenRouter and ONLYOFFICE
+still retry a round once at the lowest depth when the route answers
+"reasoning is mandatory" (`retryWhenReasoningMandatory`), for profiles
+saved before the probe did this.
+
+The same probe then checks `strict`: it sends the call that worked once
+more with the tool marked `strict` and saves `Profile.strictTools`. For such
+a profile the chat action marks `strict` every tool whose schema is already
+strict-shaped (`isStrictSchema`: an object at the root, closed objects,
+every property required, every value typed, and only the keywords a strict
+mode is known to take, so a schema with `$ref`, `oneOf`, `format` and the
+like is sent as before; `anyOf` may share its node only with `title` and
+`description`), as many as one request may carry: Anthropic refuses a
+request with more than 20 strict tools or more than 16 union-typed
+parameters (`anyOf`, a list of types) across them, so `markStrictTools`
+stops at `MAX_STRICT_TOOLS` / `MAX_STRICT_UNIONS`, the tools with the fewest
+arguments first, and the rest go out as before. The converters pass it on: `function.strict` on chat completions,
+`strict` on Responses tools (otherwise `false`, as their default `true`
+fits few MCP schemas) and on Anthropic tools. With `aiChatIntent` as their
+only argument the tools without arguments of their own are such tools, and
+GPT-6 Luna wrote a stray key after the intent in most of their calls in a
+long tool history; under `strict` the provider allows only the end of the
+object there.
 
 The same table drives the composer. Each provider folder has an SDK-free
 `reasoning.ts` exporting `get<Provider>ReasoningSupport(model)` — a
@@ -378,8 +456,8 @@ registry serves synchronously through `getReasoningSupport(type, model)`
 and the request builders clamp to (`clampReasoningLevel`: nearest listed
 depth, ties upward). The composer's Effort row hides for a model that cannot
 think, lists no Off where thinking cannot be switched off (the "i" note
-says so; a stored off then means the standard depth, `medium` clamped to
-the model, on the wire and in the row alike — `effectiveReasoningLevel`), lists "No thinking" / On where
+says so; a stored off then means the model's lowest depth, on the wire
+and in the row alike — `effectiveReasoningLevel`), lists "No thinking" / On where
 there is a switch but no depth, and otherwise exactly the depths the
 model distinguishes; its value is the depth the model actually runs. Switching
 the chat model — a composer pick, a Chat assignment, an edit of the current

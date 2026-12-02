@@ -1,5 +1,5 @@
 import type { Mistral } from "@mistralai/mistralai";
-import type { Messages } from "@mistralai/mistralai/models/components";
+import type { ChatCompletionRequestMessage } from "@mistralai/mistralai/models/components";
 import { isAbortError } from "../../../shared/abort";
 import type { TErrorData } from "../../../shared/error-data";
 import logger from "../../../shared/logger";
@@ -33,7 +33,8 @@ class MistralProvider extends AbstractBaseProvider {
   }
 
   async *sendMessage(args: SendMessageArgs): AsyncGenerator<SendMessageResult> {
-    const { messages, model, systemPrompt, tools, signal } = args;
+    const { messages, model, systemPrompt, tools, parallelToolCalls, signal } =
+      args;
 
     try {
       const convertedTools = convertTools(tools ?? []);
@@ -48,10 +49,13 @@ class MistralProvider extends AbstractBaseProvider {
         messages: [
           { role: "system", content: systemPrompt },
           ...convertMessages(messages),
-        ] as Messages[],
+        ] as ChatCompletionRequestMessage[],
         tools: convertedTools.length > 0 ? convertedTools : undefined,
-        // Force one tool call per turn. Only valid when tools are present.
-        ...(convertedTools.length > 0 ? { parallelToolCalls: false } : {}),
+        // One call per turn unless the engine asked for parallel calls.
+        // Only valid when tools are present.
+        ...(convertedTools.length > 0
+          ? { parallelToolCalls: parallelToolCalls === true }
+          : {}),
       });
 
       yield* processStream(stream, signal);
@@ -75,7 +79,7 @@ class MistralProvider extends AbstractBaseProvider {
       messages: [
         { role: "system", content: systemPrompt },
         ...convertMessages(messages),
-      ] as Messages[],
+      ] as ChatCompletionRequestMessage[],
     });
     const content = response.choices?.[0]?.message?.content;
     return typeof content === "string" ? content : "";

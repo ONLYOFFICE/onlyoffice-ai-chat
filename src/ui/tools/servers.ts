@@ -3,6 +3,7 @@ import type { PlatformAdapter } from "../providers/PlatformProvider/types";
 import type { TMCPItem } from "../../types";
 import logger from "../../shared/logger";
 import { stripToolIntent } from "../../shared/tool-intent";
+import type { ToolCallOptions } from "../../shared/tool-progress";
 import { CustomServers } from "./sources/CustomServers";
 import { HostToolSource } from "./sources/HostToolSource";
 
@@ -60,15 +61,27 @@ class Servers {
   callTools = async (
     type: string,
     name: string,
-    args: Record<string, unknown>
+    args: Record<string, unknown>,
+    options?: ToolCallOptions
   ) => {
     // Strip the synthetic `aiChatIntent` arg before it reaches the real tool.
     const cleanArgs = stripToolIntent(args);
+    // Options go along only when set (progress on), so a source sees the
+    // same call shape as before.
     if (this.hostToolSource.getGroupIds().includes(type)) {
-      return this.hostToolSource.callTool(name, cleanArgs);
+      return options
+        ? this.hostToolSource.callTool(name, cleanArgs, options)
+        : this.hostToolSource.callTool(name, cleanArgs);
     }
     try {
-      return await this.customServers.callToolFromMCP(type, name, cleanArgs);
+      return options
+        ? await this.customServers.callToolFromMCP(
+            type,
+            name,
+            cleanArgs,
+            options
+          )
+        : await this.customServers.callToolFromMCP(type, name, cleanArgs);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       logger.warn("[mcp] tool call failed", { type, name, error: message });

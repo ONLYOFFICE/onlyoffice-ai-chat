@@ -103,6 +103,14 @@ export const EditModelCard = ({
     setErrors({});
 
     const selectedModel = models.find((m) => m.id === values.model);
+    // What the profile recorded about its model (the probe's reasoning
+    // record among it) describes that model only: it is not carried over
+    // to another model the list says nothing about.
+    const sameModel =
+      values.model === profile.modelId &&
+      values.provider === profile.providerType &&
+      values.baseUrl === profile.baseUrl;
+    const recorded = sameModel ? profile : undefined;
 
     // The store normalizes failures to TErrorData, but keep a hard
     // guarantee here regardless: whatever happens inside the await, the
@@ -117,9 +125,10 @@ export const EditModelCard = ({
         key: values.apiKey || undefined,
         modelId: values.model,
         capabilities: selectedModel?.capabilities ?? profile.capabilities,
-        reasoning: selectedModel?.reasoning ?? profile.reasoning,
+        reasoning: selectedModel?.reasoning ?? recorded?.reasoning,
         reasoningSupport:
-          selectedModel?.reasoningSupport ?? profile.reasoningSupport,
+          selectedModel?.reasoningSupport ?? recorded?.reasoningSupport,
+        contextWindow: selectedModel?.contextWindow ?? recorded?.contextWindow,
         isCloudProvider: values.isCloudProvider,
       });
     } catch (e) {

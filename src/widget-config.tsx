@@ -4,11 +4,17 @@ import { setVerboseExport } from "./utils";
 import type { SystemPromptOverride } from "./core/actions";
 import type { AssistantAction } from "./ui/pages/chat/assistant-actions";
 import type { ComposerAction } from "./ui/pages/chat/composer-actions";
+import type { ComposerMenuItem } from "./ui/pages/chat/composer-menu-items";
 import type { ProfilePickerAction } from "./ui/pages/chat/profile-picker-actions";
+import type { ToolResultRenderer } from "./ui/pages/chat/tool-result-renderers";
 import type { Suggestion } from "./ui/pages/chat/suggestions";
 import type { ModelFormValues } from "./ui/components/model-config-cards/sub-components/ModelConfigForm";
 import type { ChatErrorPayload } from "./core/services";
 import type { Profile, Thread } from "./types";
+import type { ProviderType } from "./shared/provider-type";
+import type { SettingsTab } from "./ui/store/create-router-store";
+import type { ImageViewerRequest } from "./ui/components/image-viewer";
+import type { ThreadSourceList } from "./ui/store/create-clouds-store";
 
 export interface WidgetConfig {
   /**
@@ -40,7 +46,8 @@ export interface WidgetConfig {
    * before (everything scopes by `entityId`).
    *
    * A room the user connects as context from the composer overrides this
-   * while {@link WidgetConfig.contextRoomScopesRounds} is on.
+   * while {@link WidgetConfig.contextRoomScopesRounds} is on, and a folder
+   * connected through the host's picker overrides both.
    */
   contextEntityId?: string;
   /**
@@ -59,24 +66,111 @@ export interface WidgetConfig {
    */
   contextRoomScopesRounds?: boolean;
   /**
-   * Drop the "Disconnect room" entry from the connected room's menu. For a
-   * host that connects the room itself (DocSpace connects the room the user
-   * is in) and offers no cog to pick another, disconnecting would leave no
-   * way back. With it on, a room without skills shows nothing at all: an
-   * empty skills folder is not worth a button.
+   * Keep the built-in Skill sets list (used while
+   * {@link WidgetConfig.composerSkills} is unset) from disconnecting a room:
+   * a click on a ticked room does nothing. For a host that connects the room
+   * itself and offers no way to pick another, disconnecting would leave no
+   * way back.
    */
   hideContextRoomDisconnect?: boolean;
   /**
-   * Skip the cloud level of the context menu: the rooms of every cloud are
-   * listed at the root, each still carrying its cloud when picked. For a
-   * host that is one cloud to the widget (DocSpace is its own portal) the
-   * account row would be a step with a single choice.
+   * Skip the cloud level of the built-in Skill sets and Knowledge bases
+   * lists: the rooms of every cloud are listed at their first level, each
+   * still carrying its cloud when picked. For a host that is one cloud to the
+   * widget the account row would be a step with a single choice.
    */
   hideContextClouds?: boolean;
   /**
-   * Where the "Read more" button in the context menu's hint points: the
-   * host's article on connecting a room as chat context. Omitted → the
-   * hint has no button, only its text.
+   * Leave the sources out of the composer's "+" menu: no Skill sets,
+   * Knowledge bases or Data sources rows. For a host that shows and manages
+   * those sources somewhere else on the screen (DocSpace's AI project view
+   * lists them in a column beside the chat). The sources stay connected and
+   * still reach every round; only their controls move out.
+   */
+  hideComposerContext?: boolean;
+  /**
+   * Leave the knowledge base picker out of the built-in Knowledge bases list
+   * (used while {@link WidgetConfig.composerKnowledge} is unset): no rooms to
+   * connect and no "Change rooms". For a host whose knowledge search is
+   * switched off: a base picked earlier is still listed and can be
+   * disconnected, but no new one can be picked.
+   */
+  hideKnowledgePicker?: boolean;
+  /**
+   * @deprecated Read nowhere: the composer's slash menu lists the skill sets
+   * only, so it has no knowledge base to disconnect. Kept so hosts that
+   * still pass it compile.
+   */
+  hideKnowledgeDisconnect?: boolean;
+  /**
+   * The source lists the host sets itself for every conversation - DocSpace
+   * sets an agent's skill sets and knowledge bases while the chat runs on
+   * one. Where the stores remember each conversation's sources
+   * (`CreateStoresConfig.threadSources`), a conversation opened again does
+   * not bring back its own copy of these lists; the others come back as it
+   * left them. Handed to the clouds store's `hostOwnedSources` by the chat
+   * page.
+   */
+  hostOwnedSources?: ThreadSourceList[];
+  /**
+   * Opens the host's folder picker from the built-in Data sources list (used
+   * while {@link WidgetConfig.composerDataSources} is unset): the row itself
+   * while no folder is connected, "Change folder" once one is. The host
+   * calls the clouds store's `selectFolderContext` with the pick. Omitted →
+   * no Data sources row until a folder is connected.
+   */
+  onPickFolderContext?: () => void;
+  /**
+   * Opens the connected context folder in the host, from its row in the
+   * built-in Data sources list. Omitted → the row is only a label.
+   */
+  onOpenFolderContext?: (
+    cloud: string,
+    folder: { id: string; name: string; path?: string }
+  ) => void;
+  /**
+   * Opens the host's room picker from the built-in Skill sets list (used
+   * while {@link WidgetConfig.composerSkills} is unset), instead of the
+   * engine's room list: the Skill sets row itself while no room is
+   * connected, "Change rooms" below the connected ones after that. The host
+   * calls the clouds store's `selectContextFolders` with the pick. Omitted →
+   * the engine's list (`getContextFolders`).
+   */
+  onPickContextRooms?: () => void;
+  /**
+   * Called once the user has disconnected a skill set from its row in the
+   * composer's slash menu, after the clouds store dropped the room. For a
+   * host that keeps the connected rooms somewhere of its own (DocSpace
+   * saves them with an AI project) and has to take the room out there too.
+   */
+  onDisconnectContextRoom?: (cloud: string, roomId: string) => void;
+  /**
+   * Opens a connected context room in the host, from its row in the
+   * built-in Skill sets list of a host with its own picker. Omitted → the
+   * rows only list the rooms.
+   */
+  onOpenContextRoom?: (
+    cloud: string,
+    room: { id: string; name: string }
+  ) => void;
+  /**
+   * Opens the host's room picker from the built-in Knowledge bases list, as
+   * {@link WidgetConfig.onPickContextRooms} does for the skills; the host
+   * calls the clouds store's `selectKnowledgeFolders` with the pick.
+   * Omitted → the engine's list (`getKnowledgeFolders`).
+   */
+  onPickKnowledgeRooms?: () => void;
+  /**
+   * Opens a connected knowledge base in the host, from its row in the
+   * built-in Knowledge bases list of a host with its own picker.
+   */
+  onOpenKnowledgeRoom?: (
+    cloud: string,
+    room: { id: string; name: string }
+  ) => void;
+  /**
+   * @deprecated The composer no longer shows the room picker's hint, so
+   * nothing links to this article; kept so existing configs still compile.
    */
   roomContextHelpUrl?: string;
   /**
@@ -94,6 +188,15 @@ export interface WidgetConfig {
    * identical to previous releases.
    */
   enablePagination?: boolean;
+  /**
+   * Live progress of the tools the widget runs itself (host tools and
+   * custom MCP servers; default false). When on, the call gets an
+   * `onprogress` callback in the shape of MCP progress (an MCP server gets
+   * a `progressToken`), and the progress is drawn under the tool card
+   * until the result arrives. Tools the engine runs are switched by
+   * `AIEngineDeps.toolProgress`.
+   */
+  toolProgress?: boolean;
   /**
    * Controls the composer's model (profile) picker. Tri-state:
    *
@@ -136,6 +239,12 @@ export interface WidgetConfig {
   /**
    * Hide the settings (gear) button in the header. The settings page itself
    * remains reachable programmatically via the router store.
+   *
+   * The chat's own ways into what the settings do go with it: the "Set up
+   * Web search..." entry of the composer's "+" menu (kept when
+   * {@link WidgetConfig.onSettingsClick} takes the click) and the model
+   * picker's "Add model..." row (kept when {@link WidgetConfig.onAddModel}
+   * supplies the flow).
    */
   hideSettingsButton?: boolean;
   /**
@@ -219,11 +328,27 @@ export interface WidgetConfig {
    */
   hideToolAllowAlways?: boolean | string[];
   /**
+   * Stop offering the model the built-in `ask_user_question` tool. By
+   * default the chat sends it with every round, so the model can pause and
+   * ask a multiple-choice clarifying question (e.g. "edit the original or
+   * work on a copy?") that the user answers in a panel in place of the composer before it acts.
+   */
+  disableAskUserTool?: boolean;
+  /**
    * Fully takes over the click on the header settings button. When provided,
    * the default behavior (`router.setCurrentPage("settings" | "chat")`) is
    * NOT invoked — the host is responsible for any navigation, modal, etc.
+   *
+   * Also called by in-chat shortcuts into settings (e.g. "Set up Web
+   * search..." in the composer), with `tab` naming the settings tab to
+   * open. The header button calls it without a tab.
+   *
+   * To show the widget's own settings page, call `router.goToSettings(tab)`.
+   * A `router.setCurrentPage("settings")` made right inside the callback
+   * opens it on `tab` too; made later (after an `await`), it opens on the
+   * default tab.
    */
-  onSettingsClick?: () => void;
+  onSettingsClick?: (tab?: SettingsTab) => void;
   /**
    * Forces the header settings button into its active (highlighted) state.
    * Useful when `onSettingsClick` renders an external panel whose open state
@@ -237,6 +362,15 @@ export interface WidgetConfig {
    * still wins when explicitly passed.
    */
   isDialogFullscreen?: boolean;
+  /**
+   * Shows a chat picture full size in the host instead of the built-in
+   * viewer, which with `isDialogFullscreen` covers only the widget's portal
+   * container. Called on a click on an attached image, a picture the AI
+   * generated or one a tool returned; the host shows it in a viewer of its
+   * own and should download through `image.onDownload` when it is set.
+   * Omitted → the built-in viewer.
+   */
+  onOpenImage?: (image: ImageViewerRequest) => void;
   /**
    * Override (replace or append) for the built-in chat system prompt.
    * Forwarded as `actionArgs.prompt` on every `sendWithStream`,
@@ -254,11 +388,102 @@ export interface WidgetConfig {
    */
   assistantActions?: AssistantAction[];
   /**
-   * Extra items appended to the composer's "+" (attachments) dropdown,
-   * rendered above the built-in Web Search / Extended Thinking block. Each
-   * item is an onClick-only entry; toggles and submenus are not supported.
+   * A logo at the start of every assistant reply, such as the agent the
+   * chat runs on. A string is an image URL; an element (the host's own
+   * logo, a tile with initials) is drawn as is. Either sits in a box of
+   * `--chat-assistant-logo-size` (24px) with `--chat-assistant-logo-radius`
+   * (6px) corners and `--chat-assistant-logo-gap` (10px) before the reply,
+   * and is hidden from assistive technology, as the agent is named
+   * elsewhere. Unset (a chat with no agent, or its default one) → no logo,
+   * and the reply keeps the column's full width.
+   */
+  assistantLogo?: string | React.ReactElement;
+  /**
+   * The host's drawing of the result of named tools, such as a card for a
+   * document a tool created that opens it on a click. Keyed by the tool's
+   * name as the model calls it (`docspace_create_file`) or by the bare name
+   * the MCP Servers page lists (`create_file`); the full name wins. The
+   * renderer is drawn under the tool call's row, in place of the pictures
+   * the widget would draw for that result, while the call runs as well as
+   * once it has a result (see {@link ToolResultRenderProps.isRunning}), and
+   * again when the conversation is opened later, from the stored result. It
+   * may draw `null`. One that throws is logged and the widget's own drawing
+   * is shown instead. Keep the record stable between renders.
+   */
+  toolResultRenderers?: Record<string, ToolResultRenderer>;
+  /**
+   * Extra items appended to the composer's "+" menu, in its first group
+   * after the built-in file entries (the place for "Add files from …").
+   * Each item is an onClick-only entry; toggles and submenus are not
+   * supported.
    */
   composerActions?: ComposerAction[];
+  /**
+   * The rows of the "+" menu's Skill sets submenu, built by the host — up
+   * to two levels: a row with `items` opens a second level. `[]` drops the
+   * Skill sets row. Unset → the widget builds the list itself: the rooms of
+   * the engine's `getContextFolders` (per cloud, unless
+   * {@link WidgetConfig.hideContextClouds}), ticked while connected and
+   * switched on and off by a click — or, with
+   * {@link WidgetConfig.onPickContextRooms}, the connected rooms and a
+   * "Change rooms" row that opens the host's picker.
+   */
+  composerSkills?: ComposerMenuItem[];
+  /**
+   * Make the "+" menu's Skill sets entry open the slash menu's skill list
+   * instead of rows: the "Skill sets" caption and its hint, every connected
+   * skill set as a group that folds (a set with no skill as an empty one)
+   * with its skills, a bin per set that disconnects it (not with
+   * {@link WidgetConfig.hideContextRoomDisconnect}; the host hears of it
+   * through {@link WidgetConfig.onDisconnectContextRoom}) and "Manage skill
+   * sets..." in the link colour. A click on a skill adds its call to the
+   * end of the draft, or takes out a call the draft already has, and the
+   * menu stays open on the tick; the slash menu takes the same skill as
+   * called. {@link WidgetConfig.composerSkills} is then ignored. The entry is
+   * left out while no set is connected and nothing can connect one.
+   */
+  composerSkillList?: boolean;
+  /**
+   * With {@link WidgetConfig.composerSkillList}, for a host with no picker of
+   * its own (neither {@link WidgetConfig.onManageSkillSets} nor
+   * {@link WidgetConfig.onPickContextRooms}): the list also offers the
+   * engine's sets that are not connected yet (`getContextFolders`), after
+   * the connected ones, each labelled by its cloud when there are several
+   * and {@link WidgetConfig.hideContextClouds} is off. A click connects one
+   * and its skills come under it. Off by default: a host that leaves the
+   * pickers out to lock the chat's sets (an agent's, for one who may not
+   * change them) must not get them offered.
+   */
+  composerOfferSkillSets?: boolean;
+  /**
+   * What "Manage skill sets..." of the "+" menu's skill list
+   * ({@link WidgetConfig.composerSkillList}) opens, where it differs from
+   * the slash menu's - DocSpace opens an agent's edit form there for those
+   * who may change the agent. The menu closes first. Omitted →
+   * {@link WidgetConfig.onPickContextRooms}; with neither, there is no such
+   * row.
+   */
+  onManageSkillSets?: () => void;
+  /**
+   * The rows of the "+" menu's Knowledge bases submenu, built by the host,
+   * as {@link WidgetConfig.composerSkills} does for the skills. Unset → the
+   * widget lists the engine's `getKnowledgeFolders` rooms (or, with
+   * {@link WidgetConfig.onPickKnowledgeRooms}, the connected bases and
+   * "Change rooms").
+   */
+  composerKnowledge?: ComposerMenuItem[];
+  /**
+   * The rows of the "+" menu's Data sources submenu, built by the host, as
+   * {@link WidgetConfig.composerSkills} does for the skills. Unset → the
+   * widget offers the context folders: the connected ones (opened through
+   * {@link WidgetConfig.onOpenFolderContext}), "Change folder" and
+   * "Disconnect folder" — or, with none connected, a Data sources row that
+   * opens {@link WidgetConfig.onPickFolderContext}. A chat takes up to
+   * `FOLDER_CONTEXTS_LIMIT` folders and rooms (the clouds store's
+   * `addFolderContext` / `selectFolderContexts` / `deselectFolderContext`);
+   * every round carries them as `actionArgs.folderContexts`.
+   */
+  composerDataSources?: ComposerMenuItem[];
   /**
    * Extra items appended to the composer's model (profile) picker dropdown,
    * rendered after a separator below the profile list. Each entry is either
@@ -278,6 +503,13 @@ export interface WidgetConfig {
    * host calls to the profiles store.
    */
   onProfilePickerSelect?: (profile: Profile, actionId?: string) => void;
+  /**
+   * Awaited when the composer's model picker is asked to open, before the
+   * menu shows: the host refreshes what its
+   * {@link WidgetConfig.profilePickerActions} list (the AI projects) so the
+   * picker opens on a current list instead of reading it on every mount.
+   */
+  onProfilePickerOpen?: () => void | Promise<void>;
   /**
    * Show the built-in "Add local image" item in the composer's "+"
    * (attachments) dropdown. Opt-in: the item appears only when this is `true`.
@@ -336,7 +568,8 @@ export interface WidgetConfig {
   /**
    * Disable the composer entirely. The input becomes non-editable (no
    * typing, no Enter-to-send) and every composer control — attachments,
-   * prompts, model selector, send — is made non-interactive and dimmed.
+   * prompts, model selector, send — is made non-interactive and dimmed, as
+   * is the clarifying-question panel shown in the composer's place.
    * Pair it with {@link WidgetConfig.composerHeader} to explain why (e.g.
    * an "AI features aren't active" banner). The composer root also carries
    * a `composer-disabled` class for host CSS targeting. Defaults to `false`.
@@ -392,6 +625,22 @@ export interface WidgetConfig {
    */
   composerHeader?: React.ReactNode;
   /**
+   * What keeps the chat from working right now — an empty wallet, a
+   * spending limit reached — shown as a warning bar directly above the
+   * composer, under {@link WidgetConfig.composerHeader}. It describes a
+   * state, not an event: the host sets it while the state lasts and clears
+   * it (`null`) the moment the state ends, e.g. on a wallet top-up, so the
+   * bar never outlives its cause. The errored answer itself keeps its own
+   * past-tense note in the history.
+   *
+   * With `blocksSending` the user can still type, but the Send button,
+   * Enter, the Retry of an interrupted answer and the Submit of the
+   * clarifying-question panel are off until the notice is cleared — every
+   * send would only fail the same way again. Closing the questions starts
+   * no round and stays available. Omit or pass `null` to render nothing.
+   */
+  composerNotice?: ComposerNotice | null;
+  /**
    * Handler for the "Import" link in the add-profile card. The host
    * owns the entire import flow (file picker, parsing, registering a
    * custom provider via `registerProvider`, etc.); the widget only
@@ -445,6 +694,16 @@ export interface WidgetConfig {
    * When omitted, the button is not rendered.
    */
   onOpenCustomProvider?: () => void;
+  /**
+   * Host-owned flow behind the composer model picker's "Add model..." row.
+   * When provided, the row calls this instead of opening the built-in
+   * "Connect AI Model" dialog — for hosts whose widget frame is too small
+   * to hold it and that show the form in a window of their own. Resolve
+   * with the new profile's id to have the picker reload the profiles and
+   * select it; resolve with nothing when the user cancelled. When omitted,
+   * the built-in dialog is used.
+   */
+  onAddModel?: () => Promise<string | null | undefined> | void;
   /**
    * Custom confirmation for deleting a profile (AI model). When provided,
    * the widget's built-in confirmation dialog is NOT shown — the host owns
@@ -625,29 +884,28 @@ export interface WidgetConfig {
     ctx: ToolCallApproveContext
   ) => void | Promise<void>;
   /**
-   * Rewrites the text and the action of the in-chat assistant error box.
-   * Called before the widget renders, with the normalized
-   * {@link ChatErrorPayload} — branch on `payload.code` (e.g.
-   * `"insufficient_funds"`, `"auth"`, `"rate_limit"`), never on the
+   * Rewrites the text and the action of the note under an interrupted
+   * answer ("Response interrupted: ..."). Called before the widget renders,
+   * with the normalized {@link ChatErrorPayload} — branch on `payload.code`
+   * (e.g. `"insufficient_funds"`, `"auth"`, `"rate_limit"`), never on the
    * provider's message text — and the {@link ChatErrorContext} the error
    * belongs to.
    *
-   * Return a {@link ChatErrorOverride} to replace the title, the
-   * description, or the button; every field is optional and an omitted one
-   * keeps the widget's default. Return `null` / `undefined` for the codes
-   * you don't handle. The box itself — layout, fill, `role="alert"` — stays
+   * The note records an event, so write it in the past tense and leave the
+   * current state (an empty wallet, a limit reached) and its call to action
+   * to {@link WidgetConfig.composerNotice}. Return a {@link ChatErrorOverride}
+   * to replace the text (`title`) or the Retry link; every field is optional
+   * and an omitted one keeps the widget's default. `description` is no
+   * longer rendered. Return `null` / `undefined` for the codes you don't
+   * handle. The note itself — layout, colour, `role="alert"` — stays
    * library-owned, so a host cannot break the chat's appearance; a throw is
    * caught and logged and the defaults are used.
    *
    * @example
    * ```tsx
-   * formatChatError={(payload) =>
-   *   payload.code === "insufficient_funds"
-   *     ? {
-   *         title: t("WalletEmpty"),
-   *         description: t("TopUpToContinue"),
-   *         action: { text: t("TopUp"), onClick: () => goToWallet() },
-   *       }
+   * formatChatError={(payload, { providerType }) =>
+   *   payload.code === "insufficient_funds" && providerType === "onlyoffice"
+   *     ? { title: t("InterruptedWalletEmpty") }
    *     : null
    * }
    * ```
@@ -738,12 +996,19 @@ export interface ChatErrorContext {
   /** Thread the errored turn belongs to; empty for a not-yet-persisted chat. */
   threadId?: string;
   /**
-   * Title the widget would render by default — the localized
-   * `ChatError.<code>` string for a known code, otherwise the provider's
-   * `payload.message`. Use it to decorate instead of replacing.
+   * Provider type of the chat's current profile (`"onlyoffice"` is the
+   * DocSpace gateway), to tell the host's own billing failure from a
+   * provider's. It is the profile selected now, which for an older errored
+   * turn may differ from the one that produced it.
+   */
+  providerType?: ProviderType;
+  /**
+   * Text the widget would render by default — the localized past-tense
+   * note for the code (`ChatInterrupted.<code>`, a generic one for an
+   * unknown code). Use it to decorate instead of replacing.
    */
   defaultTitle: string;
-  /** Description the widget would render by default: the error code. */
+  /** The error code; kept for hosts that read it, no longer rendered. */
   defaultDescription: string;
 }
 
@@ -767,6 +1032,30 @@ export interface ChatErrorOverride {
    * A throw from `onClick` is caught and logged.
    */
   action?: ChatErrorAction | null;
+  /**
+   * How the error is drawn under the answer:
+   * - `"box"` (default) — the red error box with a button
+   * - `"note"` — a muted line with a pause icon and a Retry link, for an
+   *   answer a state cut short (an empty wallet, a spending limit) while a
+   *   {@link WidgetConfig.composerNotice} tells the user about that state
+   */
+  appearance?: "box" | "note";
+}
+
+/** A state notice above the composer — see {@link WidgetConfig.composerNotice}. */
+export interface ComposerNotice {
+  /** Bold first line: what is going on, in the present tense. */
+  title: string;
+  /** Second line: why, or what to do. */
+  description?: string;
+  /** A button on the right that fixes the state, e.g. "Top up wallet". */
+  action?: { text: string; onClick: () => void };
+  /**
+   * Turns sending and Retry off while the notice is shown. Leave it off for
+   * a state the widget cannot see end (credits topped up at a provider):
+   * there the next successful answer is what clears the notice.
+   */
+  blocksSending?: boolean;
 }
 
 /** Button descriptor for {@link ChatErrorOverride.action}. */
