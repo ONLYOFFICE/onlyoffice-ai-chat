@@ -232,10 +232,17 @@ export interface CreateAttachmentsStoreConfig {
   callbacksManager?: CallbacksManager;
 }
 
-/** The host file an attachment was made from: `path` is `"<entryId>/<title>"`. */
+/**
+ * The host file an attachment was made from: `path` is `"<entryId>/<title>"`.
+ * A device file's own path (`/Users/...`, `C:\...`, `C:/...`) names no
+ * host entry and gives none.
+ */
 const entryIdOf = (path: string | undefined): string | undefined => {
-  const entryId = path?.split("/", 1)[0];
-  return entryId ? entryId : undefined;
+  if (!path) return undefined;
+  const slash = path.indexOf("/");
+  if (slash <= 0) return undefined;
+  const entryId = path.slice(0, slash);
+  return /[:\\]/.test(entryId) ? undefined : entryId;
 };
 
 const ATTACHMENT_LIMIT = 5;

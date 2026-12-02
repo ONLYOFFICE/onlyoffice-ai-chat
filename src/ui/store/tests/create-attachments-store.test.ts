@@ -506,6 +506,24 @@ describe("createAttachmentsStore", () => {
       );
     });
 
+    it.each([
+      "/Users/me/Sales.xlsx",
+      "C:\\Users\\me\\Sales.xlsx",
+      "C:/Users/me/Sales.xlsx",
+    ])("names no host file for a device path (%s)", async (path) => {
+      const { store, onDraftAttachmentRemoved } = withCallback();
+      await store.getState().addAttachmentFile({ path, content: "", type: 1 });
+      const [ref] = store.getState().attachmentFiles;
+
+      await store.getState().deleteAttachmentFile(ref.id);
+
+      expect(onDraftAttachmentRemoved).toHaveBeenCalledWith({
+        id: ref.id,
+        kind: "file",
+        entryId: undefined,
+      });
+    });
+
     it("stays silent for an id the draft does not hold", async () => {
       const { store, onDraftAttachmentRemoved } = withCallback();
       await store.getState().deleteAttachmentFile("nope");
