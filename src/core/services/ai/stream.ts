@@ -170,57 +170,125 @@ export async function resolvePendingToolCalls(
 /** Calls run from one answer; the rest are answered without running. */
 export const MAX_TOOL_CALLS_PER_ANSWER = 10;
 
+/** JSON with sorted keys, so equal arguments give equal text. */
 function canonicalArgs(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalArgs).join(",")}]`;
   if (value && typeof value === "object") {
     const entries = Object.entries(value as Record<string, unknown>).sort(
       ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)
     );
-    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalArgs(item)}`).join(",")}}`;
+    const fields = entries.map(
+      ([key, item]) => `${JSON.stringify(key)}:${canonicalArgs(item)}`
+    );
+    return `{${fields.join(",")}}`;
   }
   return JSON.stringify(value) ?? "null";
 }
 
+/**
+ * Identity of a tool-call part: its id, tool and arguments together. The
+ * id alone is not enough — some compatible providers start numbering call
+ * ids again on each reply, so one id can name different operations.
+ * `undefined` for a part that is not a tool call or carries no id.
+ */
+function toolCallKey(part: unknown): string | undefined {
+  const call = part as {
+    type?: string;
+    toolCallId?: string;
+    toolName?: string;
+    args?: unknown;
+  } | null;
+  if (call?.type !== "tool-call" || !call.toolCallId) return undefined;
+  return JSON.stringify([
+    call.toolCallId,
+    call.toolName,
+    canonicalArgs(call.args ?? {}),
+  ]);
+}
+
+/**
+ * Drop the calls a resumed reply only replays: a provider may send back
+ * the calls it was just answered for, and running them again would repeat
+ * their side effects. A replay is told apart from a new call by position —
+ * the reply's first calls must repeat the base message's last calls, in
+ * order (same id, tool and arguments), and their saved results stay. An
+ * equal call that comes after other calls ran is new work (read, switch
+ * the document, read again) even when a provider that restarts its call
+ * ids gives it the old id, so it is kept and runs.
+ *
+ * @param base - The stored message the reply resumes (its calls settled).
+ * @param fresh - The resumed reply, before it is merged into `base`.
+ * @returns `fresh` without the replayed calls, or `fresh` itself when it
+ *   replays none.
+ * @see settleExtraToolCalls for the calls repeated inside one reply.
+ */
+export function dropReplayedToolCalls(
+  base: ThreadMessageLike,
+  fresh: ThreadMessageLike
+): ThreadMessageLike {
+  if (!Array.isArray(base.content) || !Array.isArray(fresh.content)) {
+    return fresh;
+  }
+  const baseKeys = base.content
+    .filter((part) => part?.type === "tool-call")
+    .map((part) => (isToolCallSettled(part) ? toolCallKey(part) : undefined));
+  const freshCalls = fresh.content.flatMap((part, index) =>
+    part?.type === "tool-call" ? [{ index, key: toolCallKey(part) }] : []
+  );
+  let replayed = 0;
+  for (let k = Math.min(baseKeys.length, freshCalls.length); k > 0; k--) {
+    const tail = baseKeys.slice(baseKeys.length - k);
+    if (
+      tail.every((key, i) => key !== undefined && key === freshCalls[i].key)
+    ) {
+      replayed = k;
+      break;
+    }
+  }
+  if (replayed === 0) return fresh;
+  const dropped = new Set(freshCalls.slice(0, replayed).map((c) => c.index));
+  const content = fresh.content.filter((_, index) => !dropped.has(index));
+  return { ...fresh, content } as ThreadMessageLike;
+}
+
+/**
+ * Trim the pending calls of one answer: a call that repeats a pending call
+ * before it (same id, tool and arguments — a provider that sent one call
+ * twice) is dropped, and the calls past {@link MAX_TOOL_CALLS_PER_ANSWER}
+ * are answered without running. Some models write dozens of calls in one
+ * answer, each planned without the result of the one before. Settled calls
+ * of earlier rounds are left alone and never make a new call a duplicate —
+ * a resumed reply's replays are removed by {@link dropReplayedToolCalls}.
+ *
+ * @param message - The merged assistant message of the round.
+ * @returns The trimmed message, or `message` itself when nothing changed.
+ */
 export function settleExtraToolCalls(
   message: ThreadMessageLike
 ): ThreadMessageLike {
   if (!Array.isArray(message.content)) return message;
-  const content = message.content;
-  const retained = new Map<string, number>();
-  const keys = content.map((part, index) => {
-    if (part?.type !== "tool-call" || !part.toolCallId) return undefined;
-    // Some compatible providers start numbering call IDs again on each reply.
-    const key = JSON.stringify([part.toolCallId, part.toolName, canonicalArgs(part.args ?? {})]);
-    const previous = retained.get(key);
-    if (
-      previous === undefined ||
-      (!isToolCallSettled(content[previous]) && isToolCallSettled(part))
-    ) {
-      retained.set(key, index);
-    }
-    return key;
-  });
-
+  const pending = new Set<string>();
   let runnable = 0;
   let changed = false;
-  const settled = content.flatMap((part, index) => {
-    if (part?.type !== "tool-call") return [part];
-    const key = keys[index];
-    if (key !== undefined && retained.get(key) !== index) {
-      changed = true;
-      return [];
+  const content = message.content.flatMap((part) => {
+    if (part?.type !== "tool-call" || isToolCallSettled(part)) return [part];
+    const key = toolCallKey(part);
+    if (key !== undefined) {
+      if (pending.has(key)) {
+        changed = true;
+        return [];
+      }
+      pending.add(key);
     }
-    if (isToolCallSettled(part)) return [part];
     if (runnable < MAX_TOOL_CALLS_PER_ANSWER) {
       runnable += 1;
       return [part];
     }
-
     changed = true;
     const result = `Not run: at most ${MAX_TOOL_CALLS_PER_ANSWER} tool calls are run from one answer. Call it again if it is still needed.`;
     return [{ ...part, result }];
   });
-  return changed ? { ...message, content: settled } : message;
+  return changed ? { ...message, content } : message;
 }
 
 /**
@@ -442,7 +510,11 @@ export async function* processStream(
   try {
     for await (const result of stream) {
       if ("isEnd" in result) {
-        let final = merge(result.responseMessage);
+        let final = merge(
+          base
+            ? dropReplayedToolCalls(base, result.responseMessage)
+            : result.responseMessage
+        );
 
         if (final.status?.type === "incomplete") {
           // Persist the terminal state (error / cancelled) so it survives a

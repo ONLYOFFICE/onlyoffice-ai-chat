@@ -243,8 +243,12 @@ describe("processStream", () => {
         call("read-before", "get_document_info", {}),
         call("switch", "create_document", { format: "docx" }),
         call("read-after", "get_document_info", {}),
-        call("insert-a", "word_insert_paragraphs", { paragraphs: ["Same line"] }),
-        call("insert-b", "word_insert_paragraphs", { paragraphs: ["Same line"] }),
+        call("insert-a", "word_insert_paragraphs", {
+          paragraphs: ["Same line"],
+        }),
+        call("insert-b", "word_insert_paragraphs", {
+          paragraphs: ["Same line"],
+        }),
       ],
     } as unknown as ThreadMessageLike;
     const events = [];
@@ -300,22 +304,67 @@ describe("processStream", () => {
   it.each([
     ["save_document", { path: "report.docx" }],
     ["get_document_info", { include_statistics: true }],
-  ])("runs a different operation under a reused call id: %s", async (toolName, args) => {
+  ])(
+    "runs a different operation under a reused call id: %s",
+    async (toolName, args) => {
+      const { storage, update } = makeStorage();
+      const first = {
+        type: "tool-call" as const,
+        toolCallId: "call_0",
+        toolName: "get_document_info",
+        args: {},
+        result: "Word document",
+      };
+      const next = { ...first, toolName, args, result: undefined };
+      const events = [];
+      for await (const event of processStream(
+        feed([
+          {
+            isEnd: true,
+            responseMessage: { role: "assistant", content: [next] },
+          },
+        ]),
+        {
+          storage,
+          threadId: "t",
+          isResume: true,
+          resumeMessageId: "m1",
+          resumeBaseMessage: { role: "assistant", content: [first] },
+        }
+      )) {
+        events.push(event);
+      }
+      expect(events[0]).toMatchObject({ type: "tool-call-pending", idx: 1 });
+      expect(update).toHaveBeenCalledWith(
+        "m1",
+        expect.objectContaining({ content: [first, next] })
+      );
+    }
+  );
+
+  it("runs an equal call again once another call ran in between, under a restarted call id", async () => {
     const { storage, update } = makeStorage();
-    const first = {
+    const read = {
       type: "tool-call" as const,
-      toolCallId: "call_0",
+      toolCallId: "functions.get_document_info:0",
       toolName: "get_document_info",
       args: {},
-      result: "Word document",
+      result: "Document A",
     };
-    const next = { ...first, toolName, args, result: undefined };
+    const switched = {
+      type: "tool-call" as const,
+      toolCallId: "functions.switch_document:0",
+      toolName: "switch_document",
+      args: { id: 2 },
+      result: "Switched",
+    };
+    const readAgain = { ...read, result: undefined };
     const events = [];
     for await (const event of processStream(
       feed([
         {
           isEnd: true,
-          responseMessage: { role: "assistant", content: [next] },
+          responseMessage: { role: "assistant", content: [readAgain] },
         },
       ]),
       {
@@ -323,15 +372,54 @@ describe("processStream", () => {
         threadId: "t",
         isResume: true,
         resumeMessageId: "m1",
-        resumeBaseMessage: { role: "assistant", content: [first] },
+        resumeBaseMessage: { role: "assistant", content: [read, switched] },
       }
     )) {
       events.push(event);
     }
-    expect(events[0]).toMatchObject({ type: "tool-call-pending", idx: 1 });
+    expect(events[0]).toMatchObject({ type: "tool-call-pending", idx: 2 });
     expect(update).toHaveBeenCalledWith(
       "m1",
-      expect.objectContaining({ content: [first, next] })
+      expect.objectContaining({ content: [read, switched, readAgain] })
+    );
+  });
+
+  it("keeps the saved results of every call a resumed reply replays", async () => {
+    const { storage, update } = makeStorage();
+    const call = (toolCallId: string, text: string) => ({
+      type: "tool-call" as const,
+      toolCallId,
+      toolName: "word_insert_paragraphs",
+      args: { paragraphs: [text] },
+    });
+    const savedA = { ...call("a", "One"), result: "Saved" };
+    const savedB = { ...call("b", "Two"), result: "Saved" };
+    const next = call("c", "Three");
+    const events = [];
+    for await (const event of processStream(
+      feed([
+        {
+          isEnd: true,
+          responseMessage: {
+            role: "assistant",
+            content: [call("a", "One"), call("b", "Two"), next],
+          },
+        },
+      ]),
+      {
+        storage,
+        threadId: "t",
+        isResume: true,
+        resumeMessageId: "m1",
+        resumeBaseMessage: { role: "assistant", content: [savedA, savedB] },
+      }
+    )) {
+      events.push(event);
+    }
+    expect(events[0]).toMatchObject({ type: "tool-call-pending", idx: 2 });
+    expect(update).toHaveBeenCalledWith(
+      "m1",
+      expect.objectContaining({ content: [savedA, savedB, next] })
     );
   });
 
