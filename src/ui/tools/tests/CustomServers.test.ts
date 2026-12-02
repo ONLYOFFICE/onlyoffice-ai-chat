@@ -708,6 +708,72 @@ describe("CustomServers", () => {
       expect(methodsSent(stdinMock)).toHaveLength(3);
     });
 
+    it("should hold a refresh waiter through the re-initialize a refused listing starts", async () => {
+      customServers.setCustomServers({
+        mcpServers: { test: { command: "npx" } },
+      });
+      customServers.startCustomServers();
+      const proc = customServers.customServersProcesses.test;
+      const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;
+      const send = (msg: object) =>
+        customServers.onProcess(
+          "test",
+          0,
+          JSON.stringify({ jsonrpc: "2.0", ...msg })
+        );
+      const lastListId = () =>
+        stdinMock.mock.calls
+          .map((c: string[]) => JSON.parse(c[0]))
+          .filter((m: { method?: string }) => m.method === "tools/list")
+          .at(-1).id as string;
+
+      send({ id: "init-test", result: {} });
+      let released = false;
+      void customServers
+        .waitForToolsRefresh("test", 60_000)
+        .then(() => (released = true));
+
+      // The listing is refused: the handshake runs again.
+      send({ id: lastListId(), error: { code: -32602, message: "no session" } });
+      await Promise.resolve();
+      expect(released).toBe(false);
+      expect(methodsSent(stdinMock).at(-1)).toBe("initialize");
+
+      send({ id: "init-test", result: {} });
+      await Promise.resolve();
+      expect(released).toBe(false);
+
+      send({ id: lastListId(), result: { tools: [] } });
+      await Promise.resolve();
+      expect(released).toBe(true);
+    });
+
+    it("should release a refresh waiter when the re-initialize is refused", async () => {
+      customServers.setCustomServers({
+        mcpServers: { test: { command: "npx" } },
+      });
+      customServers.startCustomServers();
+      const proc = customServers.customServersProcesses.test;
+      const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;
+      const send = (msg: object) =>
+        customServers.onProcess(
+          "test",
+          0,
+          JSON.stringify({ jsonrpc: "2.0", ...msg })
+        );
+      send({ id: "init-test", result: {} });
+      const listId = JSON.parse(stdinMock.mock.calls.at(-1)![0]).id as string;
+      let released = false;
+      void customServers
+        .waitForToolsRefresh("test", 60_000)
+        .then(() => (released = true));
+
+      send({ id: listId, error: { code: -32602, message: "no session" } });
+      send({ id: "init-test", error: { code: -32600, message: "nope" } });
+      await Promise.resolve();
+      expect(released).toBe(true);
+    });
+
     it("should ignore a duplicate init answer", () => {
       customServers.setCustomServers({
         mcpServers: { test: { command: "npx" } },

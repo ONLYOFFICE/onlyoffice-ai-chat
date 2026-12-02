@@ -16,7 +16,9 @@ import type {
   SetStateAction,
 } from "react";
 import type { ConnectedRoomSkill, ContextRoom } from "../../../../core/storage";
+import { Item } from "@radix-ui/react-dropdown-menu";
 import { Icon } from "../../../components/icon";
+import { IconButton } from "../../../components/icon-button";
 import type { IconName } from "../../../providers/ImagesProvider";
 import { skillLabel } from "../../../components/markdown/skill-refs";
 import { Tooltip, TooltipTrigger } from "../../../components/tooltip";
@@ -184,7 +186,10 @@ const ROW_BOX =
 // or the focus is on the bin; a touch screen keeps it shown.
 const REMOVE_BUTTON =
   "pointer-coarse:opacity-100 flex size-[20px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] opacity-0 group-hover/set:opacity-100 hover:text-[var(--drop-down-menu-item-color)] focus-visible:opacity-100 [&_svg_path]:fill-current";
-const MANAGE_ROW = `${ROW_BOX} ${ROW_TEXT} w-full border-0 bg-transparent ps-[var(--chat-skills-menu-padding-x,12px)] text-start text-[var(--chat-skill-ref-color,var(--text-link))] hover:bg-[var(--drop-down-menu-item-hover-color)]`;
+// A button row under the sets: an offered set, or "Manage ..." in the link colour.
+const BUTTON_ROW = `${ROW_BOX} ${ROW_TEXT} w-full border-0 bg-transparent ps-[var(--chat-skills-menu-padding-x,12px)] text-start hover:bg-[var(--drop-down-menu-item-hover-color)]`;
+const MANAGE_ROW = `${BUTTON_ROW} text-[var(--chat-skill-ref-color,var(--text-link))]`;
+const OFFERED_ROW = `${BUTTON_ROW} text-[var(--text-secondary)]`;
 
 /**
  * The draft with a skill's call added from the "+" menu's list: a "/query"
@@ -258,6 +263,8 @@ type SkillListOptions = {
   addCall: (text: string, name: string) => string;
   /** Takes the draft a pick or a set's removal leaves. */
   onDraft: (draft: string) => void;
+  /** Runs once a pick has changed the draft. */
+  onPicked?: () => void;
 };
 
 /**
@@ -265,7 +272,13 @@ type SkillListOptions = {
  * call or takes it out, a set's removal (absent with
  * `hideContextRoomDisconnect`) and the folding.
  */
-function useSkillList({ query, text, addCall, onDraft }: SkillListOptions) {
+function useSkillList({
+  query,
+  text,
+  addCall,
+  onDraft,
+  onPicked,
+}: SkillListOptions) {
   const { onDisconnectContextRoom, hideContextRoomDisconnect } =
     useWidgetConfig();
   const { useCloudsStore } = useStores();
@@ -330,6 +343,7 @@ function useSkillList({ query, text, addCall, onDraft }: SkillListOptions) {
           ? removeLastSkillCall(text, skill.name)
           : removeSkillCall(text, skill.name)
       );
+      onPicked?.();
       return;
     }
     // An alike one ticked only by its name being there is now picked too.
@@ -337,6 +351,7 @@ function useSkillList({ query, text, addCall, onDraft }: SkillListOptions) {
       ...new Set([...ids, ...alike.map((other) => other.id), skill.id]),
     ]);
     onDraft(addCall(text, skill.name));
+    onPicked?.();
   };
 
   // Disconnects a set. The calls of its ticked skills leave the draft with
@@ -614,7 +629,7 @@ const SkillListBody = ({
           key={`${set.cloud}:${set.room.id}`}
           type="button"
           data-testid="composer-skills-menu-offered-set"
-          className={`${ROW_BOX} ${ROW_TEXT} w-full border-0 bg-transparent ps-[var(--chat-skills-menu-padding-x,12px)] text-start text-[var(--text-secondary)] hover:bg-[var(--drop-down-menu-item-hover-color)]`}
+          className={OFFERED_ROW}
           onMouseDown={keepFocus}
           onClick={() => onConnect?.(set)}
         >
@@ -670,6 +685,8 @@ export type ComposerSourceRow = {
   onClick?: () => void;
   /** The bin that ends the row. */
   remove?: { label: string; onClick: () => void };
+  /** The host marks the source as on (connected, selected): a tick ends the row. */
+  checked?: boolean;
   /** The "Manage ..." row that ends the list, in the link colour. */
   isManage?: boolean;
 };
@@ -730,58 +747,93 @@ export const ComposerSourceList = ({
       testId={`attachment-menu-${section}`}
     />
     <div className="flex min-h-0 flex-col overflow-y-auto">
-      {rows.map((row) =>
-        row.isManage ? (
-          <button
-            key={row.id}
-            type="button"
-            data-testid={`attachment-menu-${section}-item`}
-            className={MANAGE_ROW}
-            onClick={row.onClick}
-          >
-            {sourceIcon(
-              row.icon ?? "btn-gear",
-              "var(--chat-skill-ref-color,var(--text-link))"
-            )}
-            <span className="min-w-0 flex-1 truncate">{row.text}</span>
-          </button>
+      {rows.map((row) => {
+        // Menu items, so the arrows, Enter / Space and typeahead reach the
+        // rows as they reach the dropdown's own. The row decides itself
+        // whether the menu closes (`onClick` closes it), so the item's own
+        // close on select is held back.
+        const onSelect = (e: Event) => {
+          e.preventDefault();
+          row.onClick?.();
+        };
+        return row.isManage ? (
+          <Item key={row.id} asChild textValue={row.text} onSelect={onSelect}>
+            <button
+              type="button"
+              data-testid={`attachment-menu-${section}-item`}
+              className={`${MANAGE_ROW} outline-none data-[highlighted]:bg-[var(--drop-down-menu-item-hover-color)]`}
+            >
+              {sourceIcon(
+                row.icon ?? "btn-gear",
+                "var(--chat-skill-ref-color,var(--text-link))"
+              )}
+              <span className="min-w-0 flex-1 truncate">{row.text}</span>
+            </button>
+          </Item>
         ) : (
-          <div
+          <Item
             key={row.id}
-            data-testid={`attachment-menu-${section}-item`}
-            className={`group/set ${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] hover:bg-[var(--drop-down-menu-item-hover-color)] ${
-              row.onClick ? "" : "cursor-default"
-            }`}
-            onClick={row.onClick}
+            asChild
+            textValue={row.text}
+            onSelect={onSelect}
+            {...(row.checked !== undefined
+              ? { role: "menuitemcheckbox", "aria-checked": row.checked }
+              : {})}
+            onKeyDown={(e) => {
+              // The bin is out of reach of Tab inside a menu: Delete runs it.
+              if (
+                row.remove &&
+                (e.key === "Delete" || e.key === "Backspace")
+              ) {
+                e.preventDefault();
+                row.remove.onClick();
+              }
+            }}
           >
-            {sourceIcon(
-              row.icon,
-              "var(--drop-down-menu-item-color)",
-              SOURCE_ICON_SIZE,
-              SOURCE_ICON_CLASS
-            )}
-            <span className="min-w-0 flex-1 truncate" title={row.text}>
-              {row.text}
-            </span>
-            {row.remove ? (
-              <button
-                type="button"
-                data-testid={`attachment-menu-${section}-item-action`}
-                aria-label={row.remove.label}
-                title={row.remove.label}
-                className={REMOVE_BUTTON}
-                onClick={(e) => {
-                  // Not a click on the row: its source must not open.
-                  e.stopPropagation();
-                  row.remove?.onClick();
-                }}
-              >
-                <Icon name="btn-remove" size={16} />
-              </button>
-            ) : null}
-          </div>
-        )
-      )}
+            <div
+              data-testid={`attachment-menu-${section}-item`}
+              className={`group/set ${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] outline-none hover:bg-[var(--drop-down-menu-item-hover-color)] data-[highlighted]:bg-[var(--drop-down-menu-item-hover-color)] ${
+                row.onClick ? "" : "cursor-default"
+              }`}
+            >
+              {sourceIcon(
+                row.icon,
+                "var(--drop-down-menu-item-color)",
+                SOURCE_ICON_SIZE,
+                SOURCE_ICON_CLASS
+              )}
+              <span className="min-w-0 flex-1 truncate" title={row.text}>
+                {row.text}
+              </span>
+              {row.checked ? (
+                <IconButton
+                  iconName="checked"
+                  size={24}
+                  disableHover
+                  isStroke
+                />
+              ) : null}
+              {row.remove ? (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid={`attachment-menu-${section}-item-action`}
+                  aria-label={row.remove.label}
+                  title={row.remove.label}
+                  className={`${REMOVE_BUTTON} group-data-[highlighted]/set:opacity-100`}
+                  onClick={(e) => {
+                    // Not a click on the row: its source must not open.
+                    e.stopPropagation();
+                    row.remove?.onClick();
+                  }}
+                >
+                  <Icon name="btn-remove" size={16} />
+                </button>
+              ) : null}
+            </div>
+          </Item>
+        );
+      })}
     </div>
   </div>
 );
@@ -819,14 +871,8 @@ export const ComposerSkillsList = ({
     text,
     addCall: appendSkillCall,
     onDraft: (draft) => aui.composer.setText(draft),
+    onPicked,
   });
-  const pickAndClose = {
-    ...list,
-    pick: (skill: ConnectedRoomSkill) => {
-      list.pick(skill);
-      onPicked?.();
-    },
-  };
   return (
     <div
       data-testid="composer-skills-list"
@@ -834,7 +880,7 @@ export const ComposerSkillsList = ({
     >
       <SkillListHeader />
       <SkillListBody
-        list={pickAndClose}
+        list={list}
         query=""
         listboxId={listboxId}
         onManage={onManage}

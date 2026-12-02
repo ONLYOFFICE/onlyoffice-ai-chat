@@ -819,6 +819,20 @@ describe("settleRegenerateHandOff", () => {
     ]);
   });
 
+  it("keeps an empty reply that completed, as the engine does", () => {
+    const empty = {
+      id: "n1",
+      role: "assistant",
+      content: [],
+      status: { type: "complete", reason: "stop" },
+    } as never;
+    const stored = [msg("u1", "user"), msg("a1", "assistant"), empty];
+    expect(settleRegenerateHandOff(stored, "a1").map((m) => m.id)).toEqual([
+      "u1",
+      "n1",
+    ]);
+  });
+
   it("keeps a stopped reply that has a tool call, as the engine does", () => {
     const partial = {
       id: "n1",

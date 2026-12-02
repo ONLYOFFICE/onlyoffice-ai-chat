@@ -475,6 +475,55 @@ describe("createAttachmentsStore", () => {
       );
     });
 
+    it("names the image made for a loading chip dismissed while it was saved", async () => {
+      const onDraftAttachmentRemoved = vi.fn();
+      const callbacksManager = new CallbacksManager();
+      callbacksManager.setCallbacks({ onDraftAttachmentRemoved });
+      const engine = makeStubEngine();
+      const attachments = engine as unknown as Parameters<
+        typeof createAttachmentsStore
+      >[0]["attachments"];
+      const store = createAttachmentsStore({ attachments, callbacksManager });
+      const [lease] = store
+        .getState()
+        .beginPendingAttachments([{ title: "pic.png", kind: "image" }]);
+      const save = engine.saveImagesMany.getMockImplementation();
+      engine.saveImagesMany.mockImplementationOnce(async (inputs) => {
+        store.getState().cancelPendingAttachment(lease);
+        return save!(inputs);
+      });
+
+      await store
+        .getState()
+        .addAttachmentImage(
+          { name: "pic.png", base64: "data:image/png;base64,AA" },
+          { pendingIds: [lease] }
+        );
+
+      expect(store.getState().attachmentImages).toEqual([]);
+      expect(onDraftAttachmentRemoved).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "image" })
+      );
+    });
+
+    it.each([
+      "/Users/me/Sales.xlsx",
+      "C:\\Users\\me\\Sales.xlsx",
+      "C:/Users/me/Sales.xlsx",
+    ])("names no host file for a device path (%s)", async (path) => {
+      const { store, onDraftAttachmentRemoved } = withCallback();
+      await store.getState().addAttachmentFile({ path, content: "", type: 1 });
+      const [ref] = store.getState().attachmentFiles;
+
+      await store.getState().deleteAttachmentFile(ref.id);
+
+      expect(onDraftAttachmentRemoved).toHaveBeenCalledWith({
+        id: ref.id,
+        kind: "file",
+        entryId: undefined,
+      });
+    });
+
     it("stays silent for an id the draft does not hold", async () => {
       const { store, onDraftAttachmentRemoved } = withCallback();
       await store.getState().deleteAttachmentFile("nope");

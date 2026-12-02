@@ -232,10 +232,17 @@ export interface CreateAttachmentsStoreConfig {
   callbacksManager?: CallbacksManager;
 }
 
-/** The host file an attachment was made from: `path` is `"<entryId>/<title>"`. */
+/**
+ * The host file an attachment was made from: `path` is `"<entryId>/<title>"`.
+ * A device file's own path (`/Users/...`, `C:\...`, `C:/...`) names no
+ * host entry and gives none.
+ */
 const entryIdOf = (path: string | undefined): string | undefined => {
-  const entryId = path?.split("/", 1)[0];
-  return entryId ? entryId : undefined;
+  if (!path) return undefined;
+  const slash = path.indexOf("/");
+  if (slash <= 0) return undefined;
+  const entryId = path.slice(0, slash);
+  return /[:\\]/.test(entryId) ? undefined : entryId;
 };
 
 const ATTACHMENT_LIMIT = 5;
@@ -499,10 +506,12 @@ export function createAttachmentsStore(
           const still = new Set(get().pendingAttachments.map((p) => p.id));
           const keep: TAttachmentRef[] = [];
           const orphans: string[] = [];
+          const orphanRecords: Attachment[] = [];
           const cacheAdditions: Record<string, string> = {};
           records.forEach((record, i) => {
             if (!still.has(liveLeases[i])) {
               orphans.push(record.id);
+              orphanRecords.push(record);
               return;
             }
             keep.push({
@@ -524,6 +533,15 @@ export function createAttachmentsStore(
 
           if (orphans.length > 0) {
             await attachments.deleteMany(orphans).catch(() => undefined);
+            // Same as addAttachmentFile: a dismissed loading chip's image
+            // is dropped as it lands, and the host hears about it.
+            notifyRemoved(
+              orphanRecords.map((record) => ({
+                id: record.id,
+                kind: "image" as const,
+                path: record.path,
+              }))
+            );
           }
         }).catch((err) => {
           get().failPendingAttachments(leases);

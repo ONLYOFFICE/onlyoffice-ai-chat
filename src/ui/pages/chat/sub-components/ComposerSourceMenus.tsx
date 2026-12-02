@@ -115,19 +115,23 @@ export const offeredSkillSets = (
   connected: RoomRef[],
   hideClouds: boolean
 ): OfferedSkillSet[] => {
-  const labelled =
-    !hideClouds && folders.filter((f) => f.rooms.length > 0).length > 1;
-  return folders.flatMap((folder) =>
-    folder.rooms
-      .filter(
+  const offered = folders
+    .map((folder) => ({
+      cloud: folder.cloud,
+      rooms: folder.rooms.filter(
         (room) =>
           !connected.some((item) => sameRoom(item, folder.cloud, room.id))
-      )
-      .map((room) => ({
-        cloud: folder.cloud,
-        room,
-        ...(labelled ? { label: folder.cloud } : {}),
-      }))
+      ),
+    }))
+    .filter((folder) => folder.rooms.length > 0);
+  // Labels only when the sets offered come from more than one cloud.
+  const labelled = !hideClouds && offered.length > 1;
+  return offered.flatMap((folder) =>
+    folder.rooms.map((room) => ({
+      cloud: folder.cloud,
+      room,
+      ...(labelled ? { label: folder.cloud } : {}),
+    }))
   );
 };
 
@@ -322,6 +326,7 @@ const useSourceMenus = (closeMenu: () => void) => {
         text: item.text,
         icon: item.icon,
         isManage: item.tone === "link",
+        checked: item.checked,
         onClick: onClick
           ? () => {
               closeMenu();

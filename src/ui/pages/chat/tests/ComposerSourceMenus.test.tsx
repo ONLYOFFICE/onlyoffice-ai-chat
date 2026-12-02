@@ -8,6 +8,7 @@ import {
   screen,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: "en" } }),
@@ -69,7 +70,10 @@ vi.mock("../../../store/context", () => ({
   }),
 }));
 
-import { useSourceMenus } from "../sub-components/ComposerSourceMenus";
+import {
+  offeredSkillSets,
+  useSourceMenus,
+} from "../sub-components/ComposerSourceMenus";
 import {
   WidgetConfigProvider,
   type WidgetConfig,
@@ -80,6 +84,14 @@ const closeMenu = vi.fn();
 
 // The built-in lists start their engine read on mount; the rows are read
 // once it has landed.
+// A source list's rows are menu items: they are drawn inside an open menu.
+const inMenu = (node: ReactNode) => (
+  <Menu.Root open modal={false}>
+    <Menu.Trigger />
+    <Menu.Content>{node}</Menu.Content>
+  </Menu.Root>
+);
+
 const renderMenus = async (config: WidgetConfig = {}) => {
   const { result } = renderHook(() => useSourceMenus(closeMenu), {
     wrapper: ({ children }: { children: ReactNode }) => (
@@ -143,10 +155,12 @@ describe("useSourceMenus", () => {
       // The Skill sets level is headed only as the slash menu's list.
       expect(skills?.subMenuHeader).toBeUndefined();
       render(
-        <>
-          {knowledge?.subMenuContent}
-          {dataSources?.subMenuContent}
-        </>
+        inMenu(
+          <>
+            {knowledge?.subMenuContent}
+            {dataSources?.subMenuContent}
+          </>
+        )
       );
       expect(
         screen.getByTestId("attachment-menu-knowledge-title")
@@ -180,7 +194,7 @@ describe("useSourceMenus", () => {
       });
       // No dropdown rows: the level is the list itself.
       expect(knowledge?.subMenu).toBeUndefined();
-      render(<>{knowledge?.subMenuContent}</>);
+      render(inMenu(knowledge?.subMenuContent));
       const [row, manage] = screen.getAllByTestId(
         "attachment-menu-knowledge-item"
       );
@@ -200,7 +214,7 @@ describe("useSourceMenus", () => {
         composerKnowledge: [{ id: "a", text: "Wiki", onClick }],
       });
       expect(knowledge?.text).toBe("KnowledgeBases");
-      render(<>{knowledge?.subMenuContent}</>);
+      render(inMenu(knowledge?.subMenuContent));
       fireEvent.click(screen.getByTestId("attachment-menu-knowledge-item"));
       await flush();
       expect(closeMenu).toHaveBeenCalledTimes(1);
@@ -218,7 +232,7 @@ describe("useSourceMenus", () => {
         ],
       });
       expect(dataSources?.text).toBe("DataSources");
-      render(<>{dataSources?.subMenuContent}</>);
+      render(inMenu(dataSources?.subMenuContent));
       fireEvent.click(screen.getByTestId("attachment-menu-data-sources-item"));
       await flush();
       expect(mockLoggerError).toHaveBeenCalled();
@@ -241,7 +255,7 @@ describe("useSourceMenus", () => {
           },
         ],
       });
-      render(<>{dataSources?.subMenuContent}</>);
+      render(inMenu(dataSources?.subMenuContent));
       const bin = screen.getByTestId(
         "attachment-menu-data-sources-item-action"
       );
@@ -251,6 +265,58 @@ describe("useSourceMenus", () => {
       expect(onRemove).toHaveBeenCalledTimes(1);
       expect(onOpen).not.toHaveBeenCalled();
       expect(closeMenu).not.toHaveBeenCalled();
+    });
+
+    it("marks the source the host checks", async () => {
+      const { knowledge } = await renderMenus({
+        composerKnowledge: [
+          { id: "a", text: "Wiki", checked: true },
+          { id: "b", text: "Docs", checked: false },
+          { id: "c", text: "Notes" },
+        ],
+      });
+      render(inMenu(knowledge?.subMenuContent));
+      const [on, off, plain] = screen.getAllByTestId(
+        "attachment-menu-knowledge-item"
+      );
+      expect(on).toHaveAttribute("role", "menuitemcheckbox");
+      expect(on).toHaveAttribute("aria-checked", "true");
+      expect(on.querySelector('[data-icon="checked"]')).not.toBeNull();
+      expect(off).toHaveAttribute("aria-checked", "false");
+      expect(off.querySelector('[data-icon="checked"]')).toBeNull();
+      expect(plain).toHaveAttribute("role", "menuitem");
+      expect(plain).not.toHaveAttribute("aria-checked");
+    });
+
+    it("reaches the rows from the keyboard: Enter opens one, Delete runs its bin", async () => {
+      const onOpen = vi.fn();
+      const onRemove = vi.fn();
+      const { knowledge } = await renderMenus({
+        composerKnowledge: [
+          {
+            id: "a",
+            text: "Wiki",
+            onClick: onOpen,
+            trailingAction: {
+              icon: "btn-remove",
+              label: "Remove Wiki",
+              onClick: onRemove,
+            },
+          },
+        ],
+      });
+      render(inMenu(knowledge?.subMenuContent));
+      const row = screen.getByTestId("attachment-menu-knowledge-item");
+      expect(row).toHaveAttribute("role", "menuitem");
+      expect(row).toHaveAttribute("tabindex");
+      fireEvent.keyDown(row, { key: "Delete" });
+      await flush();
+      expect(onRemove).toHaveBeenCalledTimes(1);
+      expect(onOpen).not.toHaveBeenCalled();
+      fireEvent.keyDown(row, { key: "Enter" });
+      await flush();
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(closeMenu).toHaveBeenCalledTimes(1);
     });
 
     it("logs a bin that fails", async () => {
@@ -267,7 +333,7 @@ describe("useSourceMenus", () => {
           },
         ],
       });
-      render(<>{knowledge?.subMenuContent}</>);
+      render(inMenu(knowledge?.subMenuContent));
       fireEvent.click(
         screen.getByTestId("attachment-menu-knowledge-item-action")
       );
@@ -744,5 +810,23 @@ describe("useSourceMenus", () => {
       click(dataSources?.subMenu?.[3]);
       expect(mockClearFolderContext).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("offeredSkillSets", () => {
+  const room = (id: string) => ({ id, name: id });
+
+  it("names the cloud only when the sets offered come from several", () => {
+    const folders = [
+      { cloud: "A", rooms: [room("a1")] },
+      { cloud: "B", rooms: [room("b1")] },
+    ];
+    // A's only set is connected: B's lone set needs no cloud name.
+    expect(
+      offeredSkillSets(folders, [{ cloud: "A", room: room("a1") }], false)
+    ).toEqual([{ cloud: "B", room: room("b1") }]);
+    expect(
+      offeredSkillSets(folders, [], false).map((set) => set.label)
+    ).toEqual(["A", "B"]);
   });
 });

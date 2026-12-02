@@ -29,6 +29,24 @@ const sameFolder = (
   item.room.path === folder.path &&
   item.room.kind === folder.kind;
 
+// A folder picked again where the host did not resolve its path or kind
+// keeps what an earlier, fuller pick stored rather than dropping it.
+const withKnownFields = (
+  stored: ContextRoom | undefined,
+  folder: ContextRoom
+): ContextRoom =>
+  stored
+    ? {
+        ...folder,
+        ...(folder.path === undefined && stored.path !== undefined
+          ? { path: stored.path }
+          : {}),
+        ...(folder.kind === undefined && stored.kind !== undefined
+          ? { kind: stored.kind }
+          : {}),
+      }
+    : folder;
+
 // The same entries in the same order: a restore that changes nothing keeps
 // the lists the components hold.
 const sameList = (a: SelectedContextFolder[], b: SelectedContextFolder[]) =>
@@ -346,9 +364,10 @@ export function createCloudsStore({
       // The same folder picked again keeps its place and its reference
       // unless its name, path or kind changed (renamed, moved, or a fuller
       // read than the first pick).
-      if (sameFolder(current[index], cloud, folder)) return;
+      const room = withKnownFields(current[index].room, folder);
+      if (sameFolder(current[index], cloud, room)) return;
       const next = current.slice();
-      next[index] = { cloud, room: folder };
+      next[index] = { cloud, room };
       set(folderContextsState(next));
     },
     selectFolderContexts: (cloud, folders) => {
@@ -359,8 +378,13 @@ export function createCloudsStore({
         if (seen.has(folder.id) || next.length >= FOLDER_CONTEXTS_LIMIT)
           continue;
         seen.add(folder.id);
-        const kept = current.find((item) => sameFolder(item, cloud, folder));
-        next.push(kept ?? { cloud, room: folder });
+        const stored = current.find(
+          (item) => item.cloud === cloud && item.room.id === folder.id
+        );
+        const room = withKnownFields(stored?.room, folder);
+        next.push(
+          stored && sameFolder(stored, cloud, room) ? stored : { cloud, room }
+        );
       }
       if (
         next.length === current.length &&
@@ -378,8 +402,12 @@ export function createCloudsStore({
     },
     selectFolderContext: (cloud, folder) => {
       const current = get().selectedFolderContexts;
-      if (current.length === 1 && sameFolder(current[0], cloud, folder)) return;
-      set(folderContextsState([{ cloud, room: folder }]));
+      const stored = current.find(
+        (item) => item.cloud === cloud && item.room.id === folder.id
+      );
+      const room = withKnownFields(stored?.room, folder);
+      if (current.length === 1 && sameFolder(current[0], cloud, room)) return;
+      set(folderContextsState([{ cloud, room }]));
     },
     clearFolderContext: () => {
       if (get().selectedFolderContexts.length > 0) set(folderContextsState([]));
