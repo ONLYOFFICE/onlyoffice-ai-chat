@@ -180,8 +180,9 @@ function waitingAskUserCalls(message: ThreadMessageLike): number[] {
  * drops the one about to go, so the screen shows where storage ends up.
  *
  * An empty new row is read as that shell whether or not the server has
- * marked it cancelled yet. Only an errored one stays: the engine keeps it,
- * so Retry can throw it away.
+ * marked it cancelled yet. An errored one stays (the engine keeps it, so
+ * Retry can throw it away), and so does a complete one: the engine hands
+ * the thread over to a reply that ended, empty or not.
  *
  * @param messages - The thread as just read from storage.
  * @param replacedId - Storage id of the reply the round re-rolled.
@@ -196,7 +197,8 @@ export function settleRegenerateHandOff(
   if (!next || next.role !== "assistant") return messages;
   const status = next.status as { type?: string; reason?: string } | undefined;
   const isErrored = status?.type === "incomplete" && status.reason === "error";
-  const isStoppedShell = !isErrored && !hasReplyContent(next);
+  const isComplete = status?.type === "complete";
+  const isStoppedShell = !isErrored && !isComplete && !hasReplyContent(next);
   const goingId = isStoppedShell ? next.id : replacedId;
   return messages.filter((m) => m.id !== goingId);
 }
