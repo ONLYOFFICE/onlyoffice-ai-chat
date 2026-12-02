@@ -260,6 +260,8 @@ type SkillListOptions = {
   addCall: (text: string, name: string) => string;
   /** Takes the draft a pick or a set's removal leaves. */
   onDraft: (draft: string) => void;
+  /** Runs once a pick has changed the draft. */
+  onPicked?: () => void;
 };
 
 /**
@@ -267,7 +269,13 @@ type SkillListOptions = {
  * call or takes it out, a set's removal (absent with
  * `hideContextRoomDisconnect`) and the folding.
  */
-function useSkillList({ query, text, addCall, onDraft }: SkillListOptions) {
+function useSkillList({
+  query,
+  text,
+  addCall,
+  onDraft,
+  onPicked,
+}: SkillListOptions) {
   const { onDisconnectContextRoom, hideContextRoomDisconnect } =
     useWidgetConfig();
   const { useCloudsStore } = useStores();
@@ -332,6 +340,7 @@ function useSkillList({ query, text, addCall, onDraft }: SkillListOptions) {
           ? removeLastSkillCall(text, skill.name)
           : removeSkillCall(text, skill.name)
       );
+      onPicked?.();
       return;
     }
     // An alike one ticked only by its name being there is now picked too.
@@ -339,6 +348,7 @@ function useSkillList({ query, text, addCall, onDraft }: SkillListOptions) {
       ...new Set([...ids, ...alike.map((other) => other.id), skill.id]),
     ]);
     onDraft(addCall(text, skill.name));
+    onPicked?.();
   };
 
   // Disconnects a set. The calls of its ticked skills leave the draft with
@@ -858,14 +868,8 @@ export const ComposerSkillsList = ({
     text,
     addCall: appendSkillCall,
     onDraft: (draft) => aui.composer.setText(draft),
+    onPicked,
   });
-  const pickAndClose = {
-    ...list,
-    pick: (skill: ConnectedRoomSkill) => {
-      list.pick(skill);
-      onPicked?.();
-    },
-  };
   return (
     <div
       data-testid="composer-skills-list"
@@ -873,7 +877,7 @@ export const ComposerSkillsList = ({
     >
       <SkillListHeader />
       <SkillListBody
-        list={pickAndClose}
+        list={list}
         query=""
         listboxId={listboxId}
         onManage={onManage}
