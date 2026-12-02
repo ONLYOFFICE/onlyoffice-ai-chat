@@ -260,8 +260,8 @@ describe("SelectModel profilePickerActions", () => {
       { id: "manage", text: "Manage models", onClick: () => {} },
     ]);
     expect(items).toHaveLength(4);
-    expect(items[0].text).toBe("GPT-4");
-    expect(items[1].text).toBe("AddModelMenuItem");
+    expect(items[0].text).toBe("AddModelMenuItem");
+    expect(items[1].text).toBe("GPT-4");
     expect(items[2].isSeparator).toBe(true);
     expect(items[3].text).toBe("Manage models");
   });
@@ -352,7 +352,7 @@ describe("SelectModel profilePickerActions", () => {
       </WidgetConfigProvider>
     );
     const items = lastComboBoxProps.items as DropDownItemProps[];
-    expect(items[0].checked).toBe(false);
+    expect(items[1].checked).toBe(false);
     expect(items[3].checked).toBe(true);
     expect(lastComboBoxProps.value).toBe("Agent One");
   });
@@ -383,7 +383,7 @@ describe("SelectModel profilePickerActions", () => {
       "a1"
     );
 
-    items[0].onClick(new Event("click"));
+    items[1].onClick(new Event("click"));
     expect(onProfilePickerSelect).toHaveBeenLastCalledWith({
       id: "1",
       name: "GPT-4",
@@ -416,7 +416,7 @@ describe("SelectModel profilePickerActions", () => {
       </WidgetConfigProvider>
     );
     const items = lastComboBoxProps.items as DropDownItemProps[];
-    items[0].onClick(new Event("click"));
+    items[1].onClick(new Event("click"));
     expect(mockSetSessionChatProfile).toHaveBeenCalledWith(
       { id: "1", name: "GPT-4" },
       { persistAssignment: true }
@@ -437,7 +437,7 @@ describe("SelectModel profilePickerActions", () => {
       </WidgetConfigProvider>
     );
     const items = lastComboBoxProps.items as DropDownItemProps[];
-    items[1].onClick(new Event("click"));
+    items[2].onClick(new Event("click"));
     expect(mockSetSessionChatProfile).toHaveBeenCalledWith(
       { id: "2", name: "Claude" },
       { persistAssignment: true }
@@ -492,9 +492,9 @@ describe("SelectModel effort row", () => {
     render(<SelectModel />);
     // Only the profiles scroll; Effort is a footer row and stays in view.
     expect(items().map((i) => i.text)).toEqual([
+      "AddModelMenuItem",
       "GPT",
       "Claude",
-      "AddModelMenuItem",
     ]);
     expect(footer().map((i) => i.text)).toEqual(["", "Effort", "Permissions"]);
     expect(footer()[0].isSeparator).toBe(true);
@@ -519,9 +519,9 @@ describe("SelectModel effort row", () => {
       </WidgetConfigProvider>
     );
     expect(items().map((i) => i.text)).toEqual([
+      "AddModelMenuItem",
       "GPT",
       "Claude",
-      "AddModelMenuItem",
       "",
       "Agent A",
       "Agent B",
@@ -539,9 +539,9 @@ describe("SelectModel effort row", () => {
     mockReasoningSupport = { thinks: false, canDisable: false, depths: [] };
     render(<SelectModel />);
     expect(items().map((i) => i.text)).toEqual([
+      "AddModelMenuItem",
       "GPT",
       "Claude",
-      "AddModelMenuItem",
     ]);
     expect(footer().map((i) => i.text)).toEqual(["", "Permissions"]);
   });

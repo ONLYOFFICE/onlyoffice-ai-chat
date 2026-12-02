@@ -199,7 +199,7 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
     }));
 
     if (canAddModel) {
-      profileItems.push({
+      profileItems.unshift({
         text: t("AddModelMenuItem"),
         id: "add-model",
         "data-testid": "model-selector-add-model",
