@@ -186,7 +186,10 @@ const ROW_BOX =
 // or the focus is on the bin; a touch screen keeps it shown.
 const REMOVE_BUTTON =
   "pointer-coarse:opacity-100 flex size-[20px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] opacity-0 group-hover/set:opacity-100 hover:text-[var(--drop-down-menu-item-color)] focus-visible:opacity-100 [&_svg_path]:fill-current";
-const MANAGE_ROW = `${ROW_BOX} ${ROW_TEXT} w-full border-0 bg-transparent ps-[var(--chat-skills-menu-padding-x,12px)] text-start text-[var(--chat-skill-ref-color,var(--text-link))] hover:bg-[var(--drop-down-menu-item-hover-color)]`;
+// A button row under the sets: an offered set, or "Manage ..." in the link colour.
+const BUTTON_ROW = `${ROW_BOX} ${ROW_TEXT} w-full border-0 bg-transparent ps-[var(--chat-skills-menu-padding-x,12px)] text-start hover:bg-[var(--drop-down-menu-item-hover-color)]`;
+const MANAGE_ROW = `${BUTTON_ROW} text-[var(--chat-skill-ref-color,var(--text-link))]`;
+const OFFERED_ROW = `${BUTTON_ROW} text-[var(--text-secondary)]`;
 
 /**
  * The draft with a skill's call added from the "+" menu's list: a "/query"
@@ -626,7 +629,7 @@ const SkillListBody = ({
           key={`${set.cloud}:${set.room.id}`}
           type="button"
           data-testid="composer-skills-menu-offered-set"
-          className={`${ROW_BOX} ${ROW_TEXT} w-full border-0 bg-transparent ps-[var(--chat-skills-menu-padding-x,12px)] text-start text-[var(--text-secondary)] hover:bg-[var(--drop-down-menu-item-hover-color)]`}
+          className={OFFERED_ROW}
           onMouseDown={keepFocus}
           onClick={() => onConnect?.(set)}
         >
