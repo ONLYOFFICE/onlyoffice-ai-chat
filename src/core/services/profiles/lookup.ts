@@ -27,7 +27,7 @@ export async function providerFor(type: string): Promise<ProviderConstructor> {
 /** Map the subset of profile fields used for provider calls. */
 export function credsOf(
   input: Pick<Profile, "baseUrl" | "key"> &
-    Partial<Pick<Profile, "headers" | "basedOn">>,
+    Partial<Pick<Profile, "headers" | "basedOn" | "reasoningSupport">>,
   fetch?: ProviderFetch
 ): ProviderCredentials {
   return {
@@ -35,6 +35,10 @@ export function credsOf(
     apiKey: input.key,
     ...(input.headers ? { headers: input.headers } : {}),
     ...(input.basedOn ? { basedOn: input.basedOn } : {}),
+    // the probe builds its requests as the chat will
+    ...(input.reasoningSupport
+      ? { reasoningSupport: input.reasoningSupport }
+      : {}),
     ...(fetch ? { fetch } : {}),
   };
 }

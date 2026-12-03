@@ -9,7 +9,10 @@ import {
 } from "../../../providers";
 import type { StorageAdapter } from "../../../storage";
 import type { SendMessageArgs } from "../../../../shared/send-message-args";
-import { isCompactionMessage } from "../../../actions/compaction";
+import {
+  buildCompactionMessage,
+  isCompactionMessage,
+} from "../../../actions/compaction";
 import { AIEngine } from "../engine";
 import {
   DEFAULT_COMPACTION,
@@ -377,6 +380,37 @@ describe("AIEngine compaction", () => {
     // The old reply ends the thread again, as before the round.
     expect(store.messages.filter(isCompactionMessage)).toHaveLength(0);
     expect(store.messages.map((m) => m.id)).toEqual(["m1", "m2", "m3", "m4", "m5", "m6"]);
+  });
+
+  it("drops a summary that ends on the re-rolled question", async () => {
+    // A large q2: the next round's tail budget moved the cut past it, so the
+    // summary stored with q3 covers until q2 itself.
+    const store = makeStorage([
+      user("q1"),
+      assistant("a1"),
+      user("q2"),
+      assistant("a2"),
+      user("q3"),
+      buildCompactionMessage("RECAP", {
+        coversUntil: "m3",
+        coveredCount: 3,
+        estimatedTokens: 90,
+        contextWindow: 100,
+      }),
+      assistant("a3"),
+    ]);
+    sendMessageMock.mockReturnValueOnce(reply("a2b"));
+    const engine = new AIEngine({
+      storage: store.storage,
+      compaction: { enabled: false },
+    });
+
+    await drain(engine.regenerateStream({ threadId: "t1", messageId: "m3" }));
+
+    const chatArgs = sendMessageMock.mock.calls[0][0] as SendMessageArgs;
+    // The question is still the request's closing user turn.
+    expect(chatArgs.messages.map((m) => m.id)).toEqual(["m1", "m2", "m3"]);
+    expect(store.messages.filter(isCompactionMessage)).toHaveLength(0);
   });
 
   it("applies the summary on regenerate", async () => {

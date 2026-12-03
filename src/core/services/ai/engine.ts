@@ -38,12 +38,17 @@ import {
 } from "./stream";
 import { allowAlwaysToken, isAllowAlwaysListed } from "../tools/allow-always";
 import { compactThread, resolveCompactionOptions } from "./compaction";
-import { loadPendingToolCall, readToolCall, resumeChat } from "./tool-call";
+import {
+  loadPendingToolCall,
+  patchToolCallArgs,
+  readToolCall,
+  resumeChat,
+} from "./tool-call";
 import {
   type ReplyVersionsCustom,
   collectReplyVersionRefIds,
   findReplacedReply,
-  isArchivableReply,
+  hasReplyContent,
   stampReplyVersions,
   versionsForRegenerate,
 } from "./reply-versions";
@@ -51,6 +56,8 @@ import {
   type AdapterBatchItem,
   type AdapterRunContext,
   buildToolContext,
+  withProgrammaticTools,
+  withToolSearch,
   executeAdapterTool,
   executeAdapterTools,
   resolveToolSource,
@@ -158,15 +165,24 @@ function entityMetaOf(
   };
 }
 
-/** Storage id of the reply an event belongs to, when the event carries one. */
-function newReplyIdOf(event: ChatEvent): string | undefined {
+/**
+ * The stored reply an event belongs to, when the event carries one: its
+ * storage id, its snapshot, and whether the event ends the round.
+ */
+function replyOf(
+  event: ChatEvent
+):
+  | { id: string | undefined; message: ThreadMessageLike; isTerminal: boolean }
+  | undefined {
   switch (event.type) {
     case "message-start":
+    case "message-delta":
+      return { id: event.messageId, message: event.message, isTerminal: false };
     case "message-end":
     case "tool-call-pending":
-      return event.messageId;
+      return { id: event.messageId, message: event.message, isTerminal: true };
     case "message-incomplete":
-      return event.message.id;
+      return { id: event.message.id, message: event.message, isTerminal: true };
     default:
       return undefined;
   }
@@ -180,7 +196,7 @@ function newReplyIdOf(event: ChatEvent): string | undefined {
 function isStoppedShell(event: ChatEvent): boolean {
   if (event.type !== "message-incomplete") return false;
   const status = event.message.status as { reason?: string } | undefined;
-  return status?.reason === "cancelled" && !isArchivableReply(event.message);
+  return status?.reason === "cancelled" && !hasReplyContent(event.message);
 }
 
 export class AIEngine {
@@ -268,6 +284,24 @@ export class AIEngine {
     return resolveFlag(this.deps.parallelToolCalls);
   }
 
+  /**
+   * Finish a round's tool context once its profile is known: which tools
+   * wait behind the provider's tool search, then which ones a program
+   * may call.
+   */
+  private settleTools(
+    ctx: ToolContext,
+    profile: Parameters<typeof withProgrammaticTools>[1],
+    entityId: string | undefined
+  ): Promise<ToolContext> {
+    return withProgrammaticTools(withToolSearch(ctx, profile), profile, {
+      enabled: resolveFlag(this.deps.programmaticToolCalling),
+      storage: this.deps.storage,
+      entityId,
+      defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
+    });
+  }
+
   /** Resolve the `disableBuiltinImageTool` switch (lazy or static). */
   private isBuiltinImageToolDisabled(): boolean {
     return resolveFlag(this.deps.disableBuiltinImageTool);
@@ -294,11 +328,31 @@ export class AIEngine {
    * {@link callerTools} for the paths that pass `actionArgs` through as
    * given (`send`, `sendCustom`): `{ tools }` when the caller sent tools,
    * nothing otherwise, so an absent list stays absent.
+   *
+   * A `deferLoading` mark is dropped here: these one-shot paths do not
+   * settle the marks against the profile, so a tool a caller marked could
+   * reach a provider that has no search to find it with.
+   * An `allowedCallers` mark goes the same way: nothing here answers the
+   * calls a program would make.
    */
   private callerToolsArg(
     tools: TMCPItem[] | undefined
   ): { tools?: TMCPItem[] } {
-    return tools ? { tools: this.callerTools(tools) } : {};
+    if (!tools) return {};
+    return {
+      tools: this.callerTools(tools).map((tool) => {
+        if (
+          tool.deferLoading === undefined &&
+          tool.allowedCallers === undefined
+        ) {
+          return tool;
+        }
+        const { deferLoading, allowedCallers, ...rest } = tool;
+        void deferLoading;
+        void allowedCallers;
+        return rest;
+      }),
+    };
   }
 
   /**
@@ -538,17 +592,21 @@ export class AIEngine {
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
-    const toolCtx = await buildToolContext(
-      this.deps.storage,
-      this.deps.toolsAdapter,
-      this.callerTools(input.actionArgs?.tools),
-      contextScope,
-      {
-        attachmentId: collectRefIds([...priorMessages, userMessage]),
-      },
-      this.getSystemServerTypes(),
-      this.isBuiltinImageToolDisabled(),
-      skills
+    const toolCtx = await this.settleTools(
+      await buildToolContext(
+        this.deps.storage,
+        this.deps.toolsAdapter,
+        this.callerTools(input.actionArgs?.tools),
+        contextScope,
+        {
+          attachmentId: collectRefIds([...priorMessages, userMessage]),
+        },
+        this.getSystemServerTypes(),
+        this.isBuiltinImageToolDisabled(),
+        skills
+      ),
+      profile,
+      contextScope
     );
 
     const proxiedFetch = this.pickFetch(profile);
@@ -896,9 +954,13 @@ export class AIEngine {
     // it, so one that covers only turns before the re-rolled message sits
     // in the tail and must survive the re-roll; one that covers a turn
     // being re-rolled (a rewind past it) describes an answer that is about
-    // to change and goes with the rest of the tail.
+    // to change and goes with the rest of the tail. The re-rolled message
+    // itself counts as part of its turn: a summary that ends on it (the
+    // tail budget moved the cut past a large question) would fold the
+    // question away, leaving the request with the recap and no user turn
+    // to answer.
     const kept = stored.slice(0, userIdx + 1);
-    const keptIds = new Set(kept.map((m) => m.id));
+    const keptIds = new Set(stored.slice(0, userIdx).map((m) => m.id));
     const tail = stored.slice(userIdx + 1);
     // The turn's own reply, whose versions carry over. The UI picks the
     // same row through the same helper, so both keep it until the new
@@ -954,15 +1016,19 @@ export class AIEngine {
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
-    const toolCtx = await buildToolContext(
-      this.deps.storage,
-      this.deps.toolsAdapter,
-      this.callerTools(input.actionArgs?.tools),
-      contextScope,
-      { attachmentId: collectRefIds(priorMessages) },
-      this.getSystemServerTypes(),
-      this.isBuiltinImageToolDisabled(),
-      skills
+    const toolCtx = await this.settleTools(
+      await buildToolContext(
+        this.deps.storage,
+        this.deps.toolsAdapter,
+        this.callerTools(input.actionArgs?.tools),
+        contextScope,
+        { attachmentId: collectRefIds(priorMessages) },
+        this.getSystemServerTypes(),
+        this.isBuiltinImageToolDisabled(),
+        skills
+      ),
+      profile,
+      contextScope
     );
 
     const proxiedFetch = this.pickFetch(profile);
@@ -1048,9 +1114,15 @@ export class AIEngine {
     // Decide on the persisted message, before any side effect (the host
     // hook, the always-allow pin): a replayed or stale approve must change
     // nothing (DocSpace bugs 84283, 84287, 84291).
+    const stored = await this.loadPendingToolCall(input);
+    // Arguments rewritten by the consumer's `beforeToolCall` middleware go
+    // onto the stored call: a system tool below runs with them, and the
+    // persisted history shows what actually ran.
     const pending: ApproveToolCallInput & PendingToolCallData = {
       ...input,
-      message: await this.loadPendingToolCall(input),
+      message: input.args
+        ? patchToolCallArgs(stored, input.idx, input.args)
+        : stored,
     };
     const contextScope = input.contextEntityId ?? input.entityId;
     // Resolved once here and handed to whichever branch resumes the chat, so
@@ -1109,10 +1181,16 @@ export class AIEngine {
       );
       if (toolCtx.systemToolNames.has(toolCall.toolName)) {
         const proxiedFetch = this.pickFetch(profile);
+        // The context above was built before the profile was known.
+        const searchCtx = await this.settleTools(
+          toolCtx,
+          profile,
+          contextScope
+        );
         const runCtx: AdapterRunContext = {
           profile,
           profileId,
-          tools: toolCtx.mergedTools,
+          tools: searchCtx.mergedTools,
           prompt: withSkillsIndex(input.actionArgs?.prompt, skills),
           toolInstructions: input.actionArgs?.toolInstructions,
           skills,
@@ -1143,7 +1221,7 @@ export class AIEngine {
           },
           runCtx
         );
-        yield* this.runChatStream(resumed, toolCtx, runCtx);
+        yield* this.runChatStream(resumed, searchCtx, runCtx);
         return;
       }
     }
@@ -1206,15 +1284,19 @@ export class AIEngine {
 
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
-    const toolCtx = await buildToolContext(
-      this.deps.storage,
-      this.deps.toolsAdapter,
-      this.callerTools(input.actionArgs?.tools),
-      contextScope,
-      undefined,
-      this.getSystemServerTypes(),
-      this.isBuiltinImageToolDisabled(),
-      skills
+    const toolCtx = await this.settleTools(
+      await buildToolContext(
+        this.deps.storage,
+        this.deps.toolsAdapter,
+        this.callerTools(input.actionArgs?.tools),
+        contextScope,
+        undefined,
+        this.getSystemServerTypes(),
+        this.isBuiltinImageToolDisabled(),
+        skills
+      ),
+      profile,
+      contextScope
     );
     const proxiedFetch = this.pickFetch(profile);
     const runCtx: AdapterRunContext = {
@@ -1272,18 +1354,21 @@ export class AIEngine {
 
   /**
    * Pass a regenerated round's events through, deleting the reply it
-   * replaces as soon as the new reply's message exists in storage — the
-   * first event carrying its id. The new message already holds the old
-   * reply as a version, so from then on the old row is a duplicate; until
-   * then it is the only copy, and a round that ends with nothing stored
-   * leaves it in place.
+   * replaces once the new reply has something to show: the first event
+   * whose snapshot has content ({@link hasReplyContent}), or the event that
+   * ends the round. The new message already holds the old reply
+   * as a version, so from then on the old row is a duplicate; until then it
+   * is the only copy.
    *
-   * A round stopped before its first token still stores something: the
-   * provider's empty "stopped" shell. Keeping that shell as the active
-   * reply would push the real answer behind an arrow, and the UI — which
-   * stops reading at Stop and never sees the shell — puts the old reply
-   * back on screen. So the shell is deleted instead, its event is not
-   * passed on, and storage ends where the screen does: on the old reply.
+   * The new row is stored on the first chunk, and that chunk can be empty:
+   * Anthropic's `message_start`, or any provider's role-only opening delta.
+   * A round stopped before its first token therefore stores an empty shell
+   * — the provider's "stopped" message, or just the opening snapshot when
+   * the consumer stops reading. Keeping that shell as the active reply
+   * would push the real answer behind an arrow, and the UI — which stops
+   * reading at Stop and never sees the shell — puts the old reply back on
+   * screen. So the shell is deleted instead, a cancelled shell's event is
+   * not passed on, and storage ends where the screen does: on the old reply.
    *
    * The hand-off runs beside the stream rather than ahead of the event, so
    * the first token is not held up by two storage writes, and is awaited
@@ -1298,22 +1383,34 @@ export class AIEngine {
   ): AsyncGenerator<ChatEvent> {
     let handOff: Promise<void> | undefined;
     let isReplaced = false;
+    // The new reply's row while it is still empty: deleted if the round
+    // ends before it gets any content.
+    let shellId: string | undefined;
     try {
       for await (const event of stream) {
         if (!handOff) {
-          const newId = newReplyIdOf(event);
-          if (newId && newId !== replacedId) {
+          const reply = replyOf(event);
+          if (reply?.id && reply.id !== replacedId) {
             if (isStoppedShell(event)) {
-              handOff = this.dropStoppedShell(newId);
+              shellId = undefined;
+              handOff = this.dropStoppedShell(reply.id);
               continue;
             }
-            isReplaced = true;
-            handOff = this.handOffReply(replacedId, newId, versions);
+            if (reply.isTerminal || hasReplyContent(reply.message)) {
+              shellId = undefined;
+              isReplaced = true;
+              handOff = this.handOffReply(replacedId, reply.id, versions);
+            } else {
+              shellId = reply.id;
+            }
           }
         }
         yield event;
       }
     } finally {
+      // The round ended — Stop, the consumer stopped reading, or the stream
+      // threw — while the new reply was still empty.
+      if (!handOff && shellId) handOff = this.dropStoppedShell(shellId);
       await handOff;
       // A summary this round stored sits after the old reply when no new
       // reply came to follow it, which leaves the old reply short of the

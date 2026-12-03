@@ -9,6 +9,7 @@ import type {
 } from "openai/resources/chat/completions";
 import { parseGuardedImageDataUrl } from "../../../shared/image-data-url";
 import { splitToolResultImages } from "../../../shared/mcp-result";
+import { withoutProviderRunParts } from "../../../shared/programmatic-tools";
 
 /**
  * Produce a unique fallback tool-call identifier when the SDK chunk
@@ -157,10 +158,10 @@ const buildToolImagesMessage = (
  * `reasoning_content` (Bug 83335) — and for every other backend the
  * per-round form is simply what the model produced.
  *
- * A round ends once it holds a tool call and a non-tool part follows:
- * that part was streamed *after* the tool result, i.e. by the next
- * request. Consecutive tool calls stay in one round — the model may have
- * issued them in parallel, and the wire shape is valid either way.
+ * Every tool call ends its round: a message already sent never changes,
+ * so the provider's prompt cache holds. That also parts the calls of one
+ * answer (`[reasoning, call A, call B]`), and B's round has no reasoning
+ * of its own — {@link convertMessages} sends it an empty one.
  *
  * @param message - One assistant message from the thread.
  * @returns The rounds, in order; a message with no parts yields one empty
@@ -175,7 +176,7 @@ const splitAssistantRounds = (
   let round = createRound();
 
   for (const part of message.content) {
-    if (part.type !== "tool-call" && round.toolCalls.length > 0) {
+    if (round.toolCalls.length > 0) {
       rounds.push(round);
       round = createRound();
     }
@@ -211,12 +212,10 @@ const splitAssistantRounds = (
             type: "text",
             text: `Image(s) returned by the tool "${part.toolName}":`,
           },
-          ...images.map(
-            (img): ChatCompletionContentPart => ({
-              type: "image_url",
-              image_url: { url: img.dataUrl, detail: "high" },
-            })
-          )
+          ...images.map((img): ChatCompletionContentPart => ({
+            type: "image_url",
+            image_url: { url: img.dataUrl, detail: "high" },
+          }))
         );
       }
     }
@@ -288,7 +287,8 @@ export const convertMessages = (
     typeof options === "boolean" ? { downgradeSystem: options } : options;
   const result: ChatCompletionMessageParam[] = [];
 
-  for (const message of messages) {
+  // Chat Completions has no program or tool search to send back.
+  for (const message of withoutProviderRunParts(messages)) {
     if (message.role === "user" || message.role === "system") {
       const role =
         message.role === "system" && downgradeSystem ? "user" : message.role;
@@ -311,6 +311,14 @@ export const convertMessages = (
       continue;
     }
 
+    // A backend that wrote reasoning into this message reads the field, and
+    // a thinking one (DeepSeek's shape behind any compatible route) wants
+    // it on every `tool_calls` message that follows: a call split off its
+    // answer's first one has none of its own, so it gets an empty one. Only
+    // the rounds after the first reasoning get it — an earlier round was
+    // already sent without the field and must not change.
+    let reasoningSeen = false;
+
     for (const round of splitAssistantRounds(
       message as ThreadMessageLike & {
         content: Exclude<ThreadMessageLike["content"], string>;
@@ -322,9 +330,14 @@ export const convertMessages = (
       };
 
       const reasoning = round.reasoning.join("\n");
-      if (reasoning || reasoningContent === "always") {
+      if (
+        reasoning ||
+        reasoningContent === "always" ||
+        (reasoningSeen && round.toolCalls.length > 0)
+      ) {
         assistantMessage.reasoning_content = reasoning;
       }
+      if (reasoning) reasoningSeen = true;
 
       if (round.toolCalls.length > 0) {
         assistantMessage.tool_calls = round.toolCalls;

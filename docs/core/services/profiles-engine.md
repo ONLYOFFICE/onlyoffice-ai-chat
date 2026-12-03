@@ -22,6 +22,13 @@ express on its own:
   actions read this flag to switch into the text-protocol fallback
   for models without native function-calling. See
   [`probe-tools.ts`](../../../src/core/services/profiles/probe-tools.ts).
+- **Strict probe** — the probe that brought a tool call is sent once
+  more with the tool marked `strict` (closed schema, every property
+  required). A tool call stores `Profile.strictTools: true`; a 400 or
+  no call stores `false`. The chat action then marks strict-shaped
+  tools `strict` only for such a profile, since a provider that does
+  not know the field refuses the whole request. See
+  [`strict-tools.ts`](../../../src/shared/strict-tools.ts).
 - **Storage + provider joins** for `listModels` and
   `testConnection` — single calls that fetch the profile, look
   up the provider class, and run the relevant provider method.

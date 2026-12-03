@@ -17,7 +17,7 @@ const BUTTON_STYLES =
   "rounded-[4px] cursor-pointer disabled:cursor-not-allowed flex items-center justify-center shrink-0 bg-[var(--chat-composer-action-send-background-color)] hover:enabled:bg-[var(--chat-composer-action-send-background-hover-color)] active:enabled:bg-[var(--chat-composer-action-send-background-pressed-color)]";
 
 const ComposerActionSend = () => {
-  const { IconButton } = useComponents();
+  const { IconButton, TooltipIconButton } = useComponents();
   const { t } = useI18n();
   const {
     useAttachmentsStore,
@@ -53,17 +53,20 @@ const ComposerActionSend = () => {
   // instead, allowing either text or a settled attachment/image.
 
   return isStreamRunning ? (
-    <ComposerPrimitive.Cancel asChild>
-      <IconButton
-        iconName="stop"
-        size={composerActionSendBoxSize}
-        className={BUTTON_STYLES}
-        width={composerActionSendSize}
-        height={composerActionSendSize}
-        color="var(--chat-composer-action-send-color)"
-        data-testid="stop-button"
-      />
-    </ComposerPrimitive.Cancel>
+    <TooltipIconButton tooltip={t("Stop")}>
+      <ComposerPrimitive.Cancel asChild>
+        <IconButton
+          iconName="stop"
+          size={composerActionSendBoxSize}
+          className={BUTTON_STYLES}
+          width={composerActionSendSize}
+          height={composerActionSendSize}
+          color="var(--chat-composer-action-send-color)"
+          aria-label={t("Stop")}
+          data-testid="stop-button"
+        />
+      </ComposerPrimitive.Cancel>
+    </TooltipIconButton>
   ) : (
     <ThreadPrimitive.If running={false}>
       <IconButton

@@ -1,5 +1,6 @@
 import { useAui, useAuiState } from "@assistant-ui/react";
 import {
+  Fragment,
   createContext,
   useContext,
   useEffect,
@@ -15,8 +16,10 @@ import type {
   RefObject,
   SetStateAction,
 } from "react";
-import type { ConnectedRoomSkill } from "../../../../core/storage";
+import type { ConnectedRoomSkill, ContextRoom } from "../../../../core/storage";
+import { Item } from "@radix-ui/react-dropdown-menu";
 import { Icon } from "../../../components/icon";
+import { IconButton } from "../../../components/icon-button";
 import type { IconName } from "../../../providers/ImagesProvider";
 import { skillLabel } from "../../../components/markdown/skill-refs";
 import { Tooltip, TooltipTrigger } from "../../../components/tooltip";
@@ -176,6 +179,32 @@ export function groupSkillsBySet(
   return [...groups.values()];
 }
 
+/** The sets of one cloud, as a list headed by cloud shows them. */
+export type CloudSection<G, O> = { cloud: string; groups: G[]; offered: O[] };
+
+/**
+ * The sets of a skill list by cloud, as the Knowledge bases list puts its
+ * bases under their cloud: every cloud in the order it first comes, its
+ * connected sets (`groups`), then the ones it offers.
+ */
+export function sectionsByCloud<
+  G extends { cloud: string },
+  O extends { cloud: string },
+>(groups: G[], offered: O[]): CloudSection<G, O>[] {
+  const sections = new Map<string, CloudSection<G, O>>();
+  const of = (cloud: string) => {
+    let section = sections.get(cloud);
+    if (!section) {
+      section = { cloud, groups: [], offered: [] };
+      sections.set(cloud, section);
+    }
+    return section;
+  };
+  for (const group of groups) of(group.cloud).groups.push(group);
+  for (const set of offered) of(set.cloud).offered.push(set);
+  return [...sections.values()];
+}
+
 const ROW_TEXT =
   "text-[length:var(--chat-skills-menu-font-size,13px)] leading-[var(--chat-skills-menu-line-height,20px)]";
 const ROW_BOX =
@@ -184,7 +213,18 @@ const ROW_BOX =
 // or the focus is on the bin; a touch screen keeps it shown.
 const REMOVE_BUTTON =
   "pointer-coarse:opacity-100 flex size-[20px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-0 bg-transparent p-0 text-[var(--icon-gray-secondary)] opacity-0 group-hover/set:opacity-100 hover:text-[var(--drop-down-menu-item-color)] focus-visible:opacity-100 [&_svg_path]:fill-current";
-const MANAGE_ROW = `${ROW_BOX} ${ROW_TEXT} w-full border-0 bg-transparent ps-[var(--chat-skills-menu-padding-x,12px)] text-start text-[var(--chat-skill-ref-color,var(--text-link))] hover:bg-[var(--drop-down-menu-item-hover-color)]`;
+// A button row under the sets: an offered set, or "Manage ..." in the link colour.
+const BUTTON_ROW = `${ROW_BOX} ${ROW_TEXT} w-full border-0 bg-transparent text-start hover:bg-[var(--drop-down-menu-item-hover-color)]`;
+const MANAGE_ROW = `${BUTTON_ROW} ps-[var(--chat-skills-menu-padding-x,12px)] text-[var(--chat-skill-ref-color,var(--text-link))]`;
+const OFFERED_ROW = `${BUTTON_ROW} text-[var(--text-secondary)]`;
+// Where a set's row and a skill's row start: under a cloud's row they go
+// one step in.
+const SET_START = "ps-[var(--chat-skills-menu-padding-x,12px)]";
+const SET_START_IN_CLOUD =
+  "ps-[calc(var(--chat-skills-menu-padding-x,12px)+var(--chat-skills-menu-indent,24px))]";
+const SKILL_START = "ps-[var(--chat-skills-menu-item-padding-start,36px)]";
+const SKILL_START_IN_CLOUD =
+  "ps-[calc(var(--chat-skills-menu-item-padding-start,36px)+var(--chat-skills-menu-indent,24px))]";
 
 /**
  * The draft with a skill's call added from the "+" menu's list: a "/query"
@@ -258,16 +298,30 @@ type SkillListOptions = {
   addCall: (text: string, name: string) => string;
   /** Takes the draft a pick or a set's removal leaves. */
   onDraft: (draft: string) => void;
+  /** Runs once a pick has changed the draft. */
+  onPicked?: () => void;
 };
 
 /**
  * What both lists of skills share: the groups, the ticks, a pick that adds a
  * call or takes it out, a set's removal (absent with
- * `hideContextRoomDisconnect`) and the folding.
+ * `hideContextRoomDisconnect`) and the folding. Unless `hideContextClouds`
+ * is on the sets are headed by their cloud (`byCloud`), the groups ordered
+ * cloud by cloud so the arrows walk them as they are drawn.
  */
-function useSkillList({ query, text, addCall, onDraft }: SkillListOptions) {
-  const { onDisconnectContextRoom, hideContextRoomDisconnect } =
-    useWidgetConfig();
+function useSkillList({
+  query,
+  text,
+  addCall,
+  onDraft,
+  onPicked,
+}: SkillListOptions) {
+  const {
+    onDisconnectContextRoom,
+    hideContextRoomDisconnect,
+    hideContextClouds,
+  } = useWidgetConfig();
+  const byCloud = !hideContextClouds;
   const { useCloudsStore } = useStores();
   const roomSkills = useCloudsStore((s) => s.roomSkills);
   const disabledSkillIds = useCloudsStore((s) => s.disabledSkillIds);
@@ -282,15 +336,16 @@ function useSkillList({ query, text, addCall, onDraft }: SkillListOptions) {
     () => filterChatSkills(roomSkills, disabledSkillIds, ""),
     [roomSkills, disabledSkillIds]
   );
-  const groups = useMemo(
-    () =>
-      buildSkillSetGroups(
-        selectedContextFolders,
-        filterChatSkills(roomSkills, disabledSkillIds, query),
-        query !== ""
-      ),
-    [selectedContextFolders, roomSkills, disabledSkillIds, query]
-  );
+  const groups = useMemo(() => {
+    const built = buildSkillSetGroups(
+      selectedContextFolders,
+      filterChatSkills(roomSkills, disabledSkillIds, query),
+      query !== ""
+    );
+    return byCloud
+      ? sectionsByCloud(built, []).flatMap((section) => section.groups)
+      : built;
+  }, [selectedContextFolders, roomSkills, disabledSkillIds, query, byCloud]);
   // The skills the draft already calls: ticked, and a pick takes them out.
   const calledNames = useMemo(() => getCalledSkillNames(text), [text]);
   const called = useMemo(
@@ -330,6 +385,7 @@ function useSkillList({ query, text, addCall, onDraft }: SkillListOptions) {
           ? removeLastSkillCall(text, skill.name)
           : removeSkillCall(text, skill.name)
       );
+      onPicked?.();
       return;
     }
     // An alike one ticked only by its name being there is now picked too.
@@ -337,6 +393,7 @@ function useSkillList({ query, text, addCall, onDraft }: SkillListOptions) {
       ...new Set([...ids, ...alike.map((other) => other.id), skill.id]),
     ]);
     onDraft(addCall(text, skill.name));
+    onPicked?.();
   };
 
   // Disconnects a set. The calls of its ticked skills leave the draft with
@@ -373,6 +430,7 @@ function useSkillList({ query, text, addCall, onDraft }: SkillListOptions) {
 
   return {
     groups,
+    byCloud,
     skills,
     called,
     hasAny: all.length > 0,
@@ -443,13 +501,29 @@ type SkillListBodyProps = {
   onHover?: (index: number) => void;
   onManage?: () => void;
   keepFocus: (e: ReactMouseEvent) => void;
+  /**
+   * Skill sets the chat could connect, listed after the connected ones: a
+   * click connects the set and its skills come under it. For a host with no
+   * picker of its own (see {@link ComposerSkillsList}).
+   */
+  offered?: OfferedSkillSet[];
+  onConnect?: (set: OfferedSkillSet) => void;
+};
+
+/** A skill set the chat is not connected to, as {@link ComposerSkillsList} offers it. */
+export type OfferedSkillSet = {
+  cloud: string;
+  room: ContextRoom;
 };
 
 /**
  * The groups of a skill list - each set's row folds and unfolds its skills
- * and ends in a bin, each skill is ticked while the draft calls it - or the
- * line saying there is nothing to list, then "Manage skill sets..." when
- * there is somewhere to manage them.
+ * and ends in a bin; a skill the draft calls is marked `aria-checked`, with
+ * no tick drawn - or the line saying there is nothing to list, then the sets that could be
+ * connected (`offered`), then "Manage skill sets..." when there is somewhere
+ * to manage them. Unless `hideContextClouds` is on, each cloud's row (its
+ * name and the ONLYOFFICE icon, as in the Knowledge bases list) comes first
+ * and its connected and offered sets one step in under it.
  */
 const SkillListBody = ({
   list,
@@ -460,16 +534,174 @@ const SkillListBody = ({
   onHover,
   onManage,
   keepFocus,
+  offered = [],
+  onConnect,
 }: SkillListBodyProps) => {
   const { t } = useI18n();
   const { TooltipContent } = useComponents();
-  const { groups, called, hasAny, isFolded, toggleSet, pick, removeSet } = list;
+  const {
+    groups,
+    byCloud,
+    called,
+    hasAny,
+    isFolded,
+    toggleSet,
+    pick,
+    removeSet,
+  } = list;
   const optionId = (index: number) => `${listboxId}-option-${index}`;
   let optionIndex = 0;
+  const setStart = byCloud ? SET_START_IN_CLOUD : SET_START;
+  const skillStart = byCloud ? SKILL_START_IN_CLOUD : SKILL_START;
+
+  const cloudRow = (cloud: string) => (
+    <div
+      role="presentation"
+      data-testid="composer-skills-menu-cloud"
+      title={cloud}
+      className={`flex h-[var(--chat-skills-menu-item-height,32px)] min-w-0 items-center gap-[8px] px-[var(--chat-skills-menu-padding-x,12px)] ${ROW_TEXT} text-[var(--drop-down-menu-item-color)]`}
+    >
+      <Icon name="onlyoffice" size={16} className="shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{cloud}</span>
+    </div>
+  );
+
+  const setGroup = (group: SkillSetGroup) => {
+    const folded = isFolded(group);
+    const name = list.setName(group);
+    const headingId = `${listboxId}-set-${group.key}`;
+    return (
+      <div key={group.key} role="group" aria-labelledby={headingId}>
+        <div
+          id={headingId}
+          role="presentation"
+          data-testid="composer-skills-menu-set"
+          data-folded={folded}
+          className={`group/set ${ROW_BOX} ${ROW_TEXT} ${setStart} font-semibold text-[var(--drop-down-menu-item-color)] hover:bg-[var(--drop-down-menu-item-hover-color)]`}
+          onMouseDown={keepFocus}
+          onClick={() => toggleSet(group.key)}
+        >
+          <Icon
+            name="arrow.bottom"
+            size={12}
+            isStroke
+            color="var(--icon-gray-secondary)"
+            className={`shrink-0 transition-transform ${
+              folded ? "-rotate-90 rtl:rotate-90" : ""
+            }`}
+          />
+          <span className="min-w-0 flex-1 truncate">{name}</span>
+          {removeSet ? (
+            <button
+              type="button"
+              data-testid="composer-skills-menu-set-remove"
+              aria-label={t("DisconnectRoom")}
+              title={t("DisconnectRoom")}
+              className={REMOVE_BUTTON}
+              onMouseDown={keepFocus}
+              onClick={(e) => {
+                // Not a click on the row: the set must not fold.
+                e.stopPropagation();
+                removeSet(group);
+              }}
+            >
+              <Icon name="btn-remove" size={16} />
+            </button>
+          ) : null}
+        </div>
+        {folded
+          ? null
+          : group.skills.map((skill) => {
+              const index = optionIndex++;
+              const isActive = index === active;
+              const isCalled = called.has(skill.id);
+              return (
+                <Tooltip key={skill.id}>
+                  <TooltipTrigger asChild>
+                    <div
+                      id={optionId(index)}
+                      role="option"
+                      aria-selected={isActive}
+                      aria-checked={isCalled}
+                      data-testid="composer-skills-menu-item"
+                      className={`${ROW_BOX} ${ROW_TEXT} ${skillStart} hover:bg-[var(--drop-down-menu-item-hover-color)] ${
+                        isActive
+                          ? "bg-[var(--drop-down-menu-item-hover-color)]"
+                          : ""
+                      }`}
+                      onMouseDown={keepFocus}
+                      onMouseEnter={onHover ? () => onHover(index) : undefined}
+                      onClick={() => pick(skill)}
+                    >
+                      {/* A skill's own icon, the scroll the host draws a
+                          skill with; "source-skills" stays the icon of the
+                          Skill sets entry. */}
+                      <Icon
+                        name="skill"
+                        size={16}
+                        color="var(--icon-gray-secondary)"
+                        className="shrink-0"
+                      />
+                      <span
+                        data-testid="composer-skills-menu-item-name"
+                        className="min-w-0 flex-1 truncate text-[var(--drop-down-menu-item-color)]"
+                      >
+                        {skillLabel(skill.name)}
+                      </span>
+                    </div>
+                  </TooltipTrigger>
+                  {skill.description ? (
+                    <TooltipContent
+                      side="right"
+                      align="center"
+                      sideOffset={4}
+                      className={`max-w-[min(400px,var(--radix-tooltip-content-available-width))] whitespace-normal break-words ${ROW_TEXT}`}
+                    >
+                      {skill.description}
+                    </TooltipContent>
+                  ) : null}
+                </Tooltip>
+              );
+            })}
+      </div>
+    );
+  };
+
+  const offeredRow = (set: OfferedSkillSet) => (
+    <button
+      key={`${set.cloud}:${set.room.id}`}
+      type="button"
+      data-testid="composer-skills-menu-offered-set"
+      className={`${OFFERED_ROW} ${setStart}`}
+      onMouseDown={keepFocus}
+      onClick={() => onConnect?.(set)}
+    >
+      <Icon
+        name="arrow.bottom"
+        size={12}
+        isStroke
+        color="var(--icon-gray-secondary)"
+        className="shrink-0 -rotate-90 rtl:rotate-90"
+      />
+      <span className="min-w-0 flex-1 truncate">{set.room.name}</span>
+    </button>
+  );
+
+  // The offered sets stay out of the listbox while no cloud row ties them to
+  // the connected ones, as they used to.
+  const rows = byCloud
+    ? sectionsByCloud(groups, offered).map((section) => (
+        <Fragment key={`cloud:${section.cloud}`}>
+          {cloudRow(section.cloud)}
+          {section.groups.map(setGroup)}
+          {section.offered.map(offeredRow)}
+        </Fragment>
+      ))
+    : groups.map(setGroup);
 
   return (
     <>
-      {groups.length === 0 ? (
+      {groups.length === 0 && offered.length === 0 ? (
         <p
           data-testid="composer-skills-menu-empty"
           className={`px-[var(--chat-skills-menu-padding-x,12px)] py-[6px] ${ROW_TEXT} text-[var(--text-secondary)]`}
@@ -478,127 +710,19 @@ const SkillListBody = ({
             ? t("NoMatchingSkills").replace("{{query}}", () => query)
             : t("NoConnectedSkills")}
         </p>
-      ) : (
+      ) : groups.length > 0 ? (
         <div
           ref={listRef}
           id={listboxId}
           role="listbox"
           aria-label={t("SkillSets")}
         >
-          {groups.map((group) => {
-            const folded = isFolded(group);
-            const name = list.setName(group);
-            const headingId = `${listboxId}-set-${group.key}`;
-            return (
-              <div key={group.key} role="group" aria-labelledby={headingId}>
-                <div
-                  id={headingId}
-                  role="presentation"
-                  data-testid="composer-skills-menu-set"
-                  data-folded={folded}
-                  className={`group/set ${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] hover:bg-[var(--drop-down-menu-item-hover-color)]`}
-                  onMouseDown={keepFocus}
-                  onClick={() => toggleSet(group.key)}
-                >
-                  <Icon
-                    name="arrow.bottom"
-                    size={12}
-                    isStroke
-                    color="var(--icon-gray-secondary)"
-                    className={`shrink-0 transition-transform ${
-                      folded ? "-rotate-90 rtl:rotate-90" : ""
-                    }`}
-                  />
-                  <span className="min-w-0 flex-1 truncate">{name}</span>
-                  {removeSet ? (
-                    <button
-                      type="button"
-                      data-testid="composer-skills-menu-set-remove"
-                      aria-label={t("DisconnectRoom")}
-                      title={t("DisconnectRoom")}
-                      className={REMOVE_BUTTON}
-                      onMouseDown={keepFocus}
-                      onClick={(e) => {
-                        // Not a click on the row: the set must not fold.
-                        e.stopPropagation();
-                        removeSet(group);
-                      }}
-                    >
-                      <Icon name="btn-remove" size={16} />
-                    </button>
-                  ) : null}
-                </div>
-                {folded
-                  ? null
-                  : group.skills.map((skill) => {
-                      const index = optionIndex++;
-                      const isActive = index === active;
-                      const isCalled = called.has(skill.id);
-                      return (
-                        <Tooltip key={skill.id}>
-                          <TooltipTrigger asChild>
-                            <div
-                              id={optionId(index)}
-                              role="option"
-                              aria-selected={isActive}
-                              aria-checked={isCalled}
-                              data-testid="composer-skills-menu-item"
-                              className={`${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-item-padding-start,36px)] hover:bg-[var(--drop-down-menu-item-hover-color)] ${
-                                isActive
-                                  ? "bg-[var(--drop-down-menu-item-hover-color)]"
-                                  : ""
-                              }`}
-                              onMouseDown={keepFocus}
-                              onMouseEnter={
-                                onHover ? () => onHover(index) : undefined
-                              }
-                              onClick={() => pick(skill)}
-                            >
-                              <Icon
-                                name="source-skills"
-                                size={16}
-                                color="var(--icon-gray-secondary)"
-                                className="shrink-0"
-                              />
-                              <span
-                                data-testid="composer-skills-menu-item-name"
-                                className="min-w-0 flex-1 truncate text-[var(--drop-down-menu-item-color)]"
-                              >
-                                {skillLabel(skill.name)}
-                              </span>
-                              {isCalled ? (
-                                <span
-                                  data-testid="composer-skills-menu-item-check"
-                                  className="flex shrink-0"
-                                >
-                                  <Icon
-                                    name="checked"
-                                    size={16}
-                                    isStroke
-                                    color="var(--chat-skill-ref-color,var(--text-link))"
-                                  />
-                                </span>
-                              ) : null}
-                            </div>
-                          </TooltipTrigger>
-                          {skill.description ? (
-                            <TooltipContent
-                              side="right"
-                              align="center"
-                              sideOffset={4}
-                              className={`max-w-[min(400px,var(--radix-tooltip-content-available-width))] whitespace-normal break-words ${ROW_TEXT}`}
-                            >
-                              {skill.description}
-                            </TooltipContent>
-                          ) : null}
-                        </Tooltip>
-                      );
-                    })}
-              </div>
-            );
-          })}
+          {rows}
         </div>
-      )}
+      ) : byCloud ? (
+        <div>{rows}</div>
+      ) : null}
+      {byCloud ? null : offered.map(offeredRow)}
       {onManage ? (
         <button
           type="button"
@@ -636,6 +760,8 @@ export type ComposerSourceRow = {
   onClick?: () => void;
   /** The bin that ends the row. */
   remove?: { label: string; onClick: () => void };
+  /** The host marks the source as on (connected, selected): a tick ends the row. */
+  checked?: boolean;
   /** The "Manage ..." row that ends the list, in the link colour. */
   isManage?: boolean;
 };
@@ -696,58 +822,90 @@ export const ComposerSourceList = ({
       testId={`attachment-menu-${section}`}
     />
     <div className="flex min-h-0 flex-col overflow-y-auto">
-      {rows.map((row) =>
-        row.isManage ? (
-          <button
-            key={row.id}
-            type="button"
-            data-testid={`attachment-menu-${section}-item`}
-            className={MANAGE_ROW}
-            onClick={row.onClick}
-          >
-            {sourceIcon(
-              row.icon ?? "btn-gear",
-              "var(--chat-skill-ref-color,var(--text-link))"
-            )}
-            <span className="min-w-0 flex-1 truncate">{row.text}</span>
-          </button>
+      {rows.map((row) => {
+        // Menu items, so the arrows, Enter / Space and typeahead reach the
+        // rows as they reach the dropdown's own. The row decides itself
+        // whether the menu closes (`onClick` closes it), so the item's own
+        // close on select is held back.
+        const onSelect = (e: Event) => {
+          e.preventDefault();
+          row.onClick?.();
+        };
+        return row.isManage ? (
+          <Item key={row.id} asChild textValue={row.text} onSelect={onSelect}>
+            <button
+              type="button"
+              data-testid={`attachment-menu-${section}-item`}
+              className={`${MANAGE_ROW} outline-none data-[highlighted]:bg-[var(--drop-down-menu-item-hover-color)]`}
+            >
+              {sourceIcon(
+                row.icon ?? "btn-gear",
+                "var(--chat-skill-ref-color,var(--text-link))"
+              )}
+              <span className="min-w-0 flex-1 truncate">{row.text}</span>
+            </button>
+          </Item>
         ) : (
-          <div
+          <Item
             key={row.id}
-            data-testid={`attachment-menu-${section}-item`}
-            className={`group/set ${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] hover:bg-[var(--drop-down-menu-item-hover-color)] ${
-              row.onClick ? "" : "cursor-default"
-            }`}
-            onClick={row.onClick}
+            asChild
+            textValue={row.text}
+            onSelect={onSelect}
+            {...(row.checked !== undefined
+              ? { role: "menuitemcheckbox", "aria-checked": row.checked }
+              : {})}
+            onKeyDown={(e) => {
+              // The bin is out of reach of Tab inside a menu: Delete runs it.
+              if (row.remove && (e.key === "Delete" || e.key === "Backspace")) {
+                e.preventDefault();
+                row.remove.onClick();
+              }
+            }}
           >
-            {sourceIcon(
-              row.icon,
-              "var(--drop-down-menu-item-color)",
-              SOURCE_ICON_SIZE,
-              SOURCE_ICON_CLASS
-            )}
-            <span className="min-w-0 flex-1 truncate" title={row.text}>
-              {row.text}
-            </span>
-            {row.remove ? (
-              <button
-                type="button"
-                data-testid={`attachment-menu-${section}-item-action`}
-                aria-label={row.remove.label}
-                title={row.remove.label}
-                className={REMOVE_BUTTON}
-                onClick={(e) => {
-                  // Not a click on the row: its source must not open.
-                  e.stopPropagation();
-                  row.remove?.onClick();
-                }}
-              >
-                <Icon name="btn-remove" size={16} />
-              </button>
-            ) : null}
-          </div>
-        )
-      )}
+            <div
+              data-testid={`attachment-menu-${section}-item`}
+              className={`group/set ${ROW_BOX} ${ROW_TEXT} ps-[var(--chat-skills-menu-padding-x,12px)] font-semibold text-[var(--drop-down-menu-item-color)] outline-none hover:bg-[var(--drop-down-menu-item-hover-color)] data-[highlighted]:bg-[var(--drop-down-menu-item-hover-color)] ${
+                row.onClick ? "" : "cursor-default"
+              }`}
+            >
+              {sourceIcon(
+                row.icon,
+                "var(--drop-down-menu-item-color)",
+                SOURCE_ICON_SIZE,
+                SOURCE_ICON_CLASS
+              )}
+              <span className="min-w-0 flex-1 truncate" title={row.text}>
+                {row.text}
+              </span>
+              {row.checked ? (
+                <IconButton
+                  iconName="checked"
+                  size={24}
+                  disableHover
+                  isStroke
+                />
+              ) : null}
+              {row.remove ? (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid={`attachment-menu-${section}-item-action`}
+                  aria-label={row.remove.label}
+                  title={row.remove.label}
+                  className={`${REMOVE_BUTTON} group-data-[highlighted]/set:opacity-100`}
+                  onClick={(e) => {
+                    // Not a click on the row: its source must not open.
+                    e.stopPropagation();
+                    row.remove?.onClick();
+                  }}
+                >
+                  <Icon name="btn-remove" size={16} />
+                </button>
+              ) : null}
+            </div>
+          </Item>
+        );
+      })}
     </div>
   </div>
 );
@@ -757,19 +915,35 @@ export const ComposerSourceList = ({
  * the slash menu's list - the caption, the hint, every connected set as a
  * group that folds (a set with no skill as an empty one), its skills - with
  * nothing typed. A click on a skill adds its call to the end of the draft,
- * or takes out a call the draft already has, and the menu stays open on the
- * tick, which the slash menu shows too. A set's bin disconnects it as in the
- * slash menu. "Manage skill sets..." runs `onManage` when given.
+ * or takes out a call the draft already has, and then runs `onPicked` - the
+ * "+" menu closes on it, as the slash menu closes on a pick. A set's bin
+ * disconnects it as in the
+ * slash menu. "Manage skill sets..." runs `onManage` when given. A host with
+ * no picker of its own passes the sets it could connect (`offered`): they
+ * come after the connected ones, and a click connects one, its skills then
+ * listed under it.
  */
-export const ComposerSkillsList = ({ onManage }: { onManage?: () => void }) => {
+export const ComposerSkillsList = ({
+  onManage,
+  offered,
+  onPicked,
+}: {
+  onManage?: () => void;
+  offered?: OfferedSkillSet[];
+  /** Runs once a click on a skill has changed the draft. */
+  onPicked?: () => void;
+}) => {
   const aui = useAui();
   const text = useAuiState((s) => s.composer.text);
   const listboxId = useId();
+  const { useCloudsStore } = useStores();
+  const selectContextFolder = useCloudsStore((s) => s.selectContextFolder);
   const list = useSkillList({
     query: "",
     text,
     addCall: appendSkillCall,
     onDraft: (draft) => aui.composer.setText(draft),
+    onPicked,
   });
   return (
     <div
@@ -783,6 +957,8 @@ export const ComposerSkillsList = ({ onManage }: { onManage?: () => void }) => {
         listboxId={listboxId}
         onManage={onManage}
         keepFocus={keepFocus}
+        offered={offered}
+        onConnect={(set) => selectContextFolder(set.cloud, set.room)}
       />
     </div>
   );
@@ -811,13 +987,13 @@ type ComposerSkillsMenuProps = {
  * is unfolded and only the sets with a match are left. A click,
  * or Enter / Tab on the row the arrows moved to, picks the skill: the
  * "/query" becomes "/name " and the trailing space closes the list. A skill
- * the draft already calls stays listed, ticked, and picking it again takes
- * its "/name" out of the draft - the list stays open, as the "/query" does.
+ * the draft already calls stays listed, with no tick drawn here, and picking
+ * it again takes its "/name" out of the draft - the list stays open, as the "/query" does.
  * A set's row ends in a bin that disconnects the set, taking the calls of
- * its ticked skills out of the draft (not with `hideContextRoomDisconnect`);
+ * its called skills out of the draft (not with `hideContextRoomDisconnect`);
  * the host hears of it through `onDisconnectContextRoom`.
  * Skills are told apart by id, not by name: of several named alike only the
- * ones picked here or in the "+" menu's list are ticked (see
+ * ones picked here or in the "+" menu's list count as called (see
  * {@link getCalledSkillIds} and {@link SkillPicksProvider}). With a host room picker
  * (`onPickContextRooms`) the row after the skills, "Manage skill sets",
  * opens it and the list stays open under it. The menu lists the skill sets

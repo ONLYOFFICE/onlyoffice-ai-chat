@@ -8,7 +8,7 @@ import type {
 } from "@mistralai/mistralai/models/components";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { toChatError } from "../../services/ai/error";
-import { toStepUsage, withStepUsage } from "../usage";
+import { statsFromMistral, toStepUsage, withStepUsage } from "../usage";
 
 // ---------------------------------------------------------------------------
 // Response factories
@@ -250,7 +250,8 @@ export async function* processStream(
         isEnd: true,
         responseMessage: withStepUsage(
           responseMessage,
-          toStepUsage(usage?.promptTokens, usage?.completionTokens)
+          toStepUsage(usage?.promptTokens, usage?.completionTokens),
+          statsFromMistral(usage, event.data.model)
         ),
       };
       return;

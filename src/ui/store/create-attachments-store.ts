@@ -2,6 +2,7 @@ import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type { TAttachmentRef } from "../../types";
 import type { AttachmentsApi } from "../providers/ApiProvider/attachments";
 import type { Attachment } from "../../core";
+import type { CallbacksManager } from "../providers/EventsProvider/callbacks";
 
 /**
  * Zustand state for file and image attachment refs on the current
@@ -223,7 +224,26 @@ export interface CreateAttachmentsStoreConfig {
    * web-search.
    */
   getEntityId?: () => string | undefined;
+  /**
+   * Tells the host which attachments the user dropped from the draft
+   * (`onDraftAttachmentRemoved`), so a file it brought into its storage for
+   * the draft can go too.
+   */
+  callbacksManager?: CallbacksManager;
 }
+
+/**
+ * The host file an attachment was made from: `path` is `"<entryId>/<title>"`.
+ * A device file's own path (`/Users/...`, `C:\...`, `C:/...`) names no
+ * host entry and gives none.
+ */
+const entryIdOf = (path: string | undefined): string | undefined => {
+  if (!path) return undefined;
+  const slash = path.indexOf("/");
+  if (slash <= 0) return undefined;
+  const entryId = path.slice(0, slash);
+  return /[:\\]/.test(entryId) ? undefined : entryId;
+};
 
 const ATTACHMENT_LIMIT = 5;
 
@@ -253,8 +273,19 @@ export const selectImageBase64 =
 export function createAttachmentsStore(
   config: CreateAttachmentsStoreConfig
 ): UseBoundStore<StoreApi<AttachmentsStoreState>> {
-  const { attachments, getEntityId } = config;
+  const { attachments, getEntityId, callbacksManager } = config;
   const entity = () => getEntityId?.();
+  const notifyRemoved = (
+    removed: { id: string; kind: "file" | "image"; path?: string }[]
+  ) => {
+    for (const { id, kind, path } of removed) {
+      callbacksManager?.emit("onDraftAttachmentRemoved", {
+        id,
+        kind,
+        entryId: entryIdOf(path),
+      });
+    }
+  };
 
   // Per-store mutex — every `add*` call queues onto this chain so
   // limit-check + storage-write + state-update cannot interleave with
@@ -373,9 +404,11 @@ export function createAttachmentsStore(
           const keep: TAttachmentRef[] = [];
           const keptRecords: Attachment[] = [];
           const orphans: string[] = [];
+          const orphanRecords: Attachment[] = [];
           records.forEach((record, i) => {
             if (!still.has(liveLeases[i])) {
               orphans.push(record.id);
+              orphanRecords.push(record);
               return;
             }
             keptRecords.push(record);
@@ -400,6 +433,15 @@ export function createAttachmentsStore(
 
           if (orphans.length > 0) {
             await attachments.deleteMany(orphans).catch(() => undefined);
+            // A dismissed loading chip: the attachment made for it is
+            // dropped as it lands.
+            notifyRemoved(
+              orphanRecords.map((record) => ({
+                id: record.id,
+                kind: "file" as const,
+                path: record.path,
+              }))
+            );
           }
 
           return keptRecords;
@@ -416,6 +458,8 @@ export function createAttachmentsStore(
         // and keep the ref visible so the user can retry. No silent split
         // between UI and persistence.
         await attachments.delete(id);
+        const removed = get().attachmentFiles.find((f) => f.id === id);
+        if (removed) notifyRemoved([removed]);
         set((s) => ({
           attachmentFiles: s.attachmentFiles.filter((f) => f.id !== id),
         }));
@@ -462,10 +506,12 @@ export function createAttachmentsStore(
           const still = new Set(get().pendingAttachments.map((p) => p.id));
           const keep: TAttachmentRef[] = [];
           const orphans: string[] = [];
+          const orphanRecords: Attachment[] = [];
           const cacheAdditions: Record<string, string> = {};
           records.forEach((record, i) => {
             if (!still.has(liveLeases[i])) {
               orphans.push(record.id);
+              orphanRecords.push(record);
               return;
             }
             keep.push({
@@ -487,6 +533,15 @@ export function createAttachmentsStore(
 
           if (orphans.length > 0) {
             await attachments.deleteMany(orphans).catch(() => undefined);
+            // Same as addAttachmentFile: a dismissed loading chip's image
+            // is dropped as it lands, and the host hears about it.
+            notifyRemoved(
+              orphanRecords.map((record) => ({
+                id: record.id,
+                kind: "image" as const,
+                path: record.path,
+              }))
+            );
           }
         }).catch((err) => {
           get().failPendingAttachments(leases);
@@ -496,6 +551,8 @@ export function createAttachmentsStore(
 
       deleteAttachmentImage: async (id) => {
         await attachments.delete(id);
+        const removed = get().attachmentImages.find((i) => i.id === id);
+        if (removed) notifyRemoved([removed]);
         set((s) => {
           const cache = { ...s._imageCache };
           delete cache[id];

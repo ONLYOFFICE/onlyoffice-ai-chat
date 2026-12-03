@@ -18,5 +18,6 @@ export const convertTools = (tools: TMCPItem[]): ChatCompletionTool[] =>
       name: tool.name,
       description: tool.description,
       parameters: { ...tool.inputSchema },
+      ...(tool.strict ? { strict: true } : {}),
     },
   }));

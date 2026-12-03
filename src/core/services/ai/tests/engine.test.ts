@@ -1070,6 +1070,79 @@ describe("AIEngine.regenerateStream", () => {
       expect(events.some((e) => e.type === "message-incomplete")).toBe(false);
     });
 
+    it("keeps the old reply when a round stops after an empty opening chunk", async () => {
+      // Anthropic's `message_start` (or any role-only first delta) stores the
+      // new row with no content before the first token.
+      const { storage, events } = await run(
+        {
+          id: "asst-old",
+          role: "assistant",
+          content: [{ type: "text", text: "old" }],
+        },
+        [
+          { role: "assistant", content: [] },
+          {
+            isEnd: true,
+            responseMessage: {
+              role: "assistant",
+              content: "",
+              status: { type: "incomplete", reason: "cancelled" },
+            },
+          },
+        ]
+      );
+
+      const deletedIds = (
+        storage.messages.delete as ReturnType<typeof vi.fn>
+      ).mock.calls.map((c: unknown[]) => c[0]);
+      expect(deletedIds).toEqual([NEW_ID]);
+      expect(events.some((e) => e.type === "message-incomplete")).toBe(false);
+    });
+
+    it("keeps the old reply when the consumer stops reading before the first token", async () => {
+      sendMessageMock.mockReturnValueOnce(
+        arrayToStream([
+          { role: "assistant", content: [] },
+          { role: "assistant", content: [{ type: "text", text: "late" }] },
+          ...freshReply(),
+        ])
+      );
+      const { storage } = makeStorage();
+      (
+        storage.messages.readByThread as ReturnType<typeof vi.fn>
+      ).mockResolvedValueOnce([
+        user,
+        { id: "asst-old", role: "assistant", content: [{ type: "text", text: "old" }] },
+      ]);
+      const engine = new AIEngine({ storage });
+      for await (const ev of engine.regenerateStream({ threadId: "t1" })) {
+        if (ev.type === "message-start") break;
+      }
+
+      const deletedIds = (
+        storage.messages.delete as ReturnType<typeof vi.fn>
+      ).mock.calls.map((c: unknown[]) => c[0]);
+      expect(deletedIds).toEqual([NEW_ID]);
+    });
+
+    it("retires the old reply once a stream that opened empty gets content", async () => {
+      const { storage } = await run(
+        {
+          id: "asst-old",
+          role: "assistant",
+          content: [{ type: "text", text: "old" }],
+        },
+        [
+          { role: "assistant", content: [] },
+          { role: "assistant", content: [{ type: "text", text: "fr" }] },
+          ...freshReply(),
+        ]
+      );
+
+      expect(storage.messages.delete).toHaveBeenCalledWith("asst-old");
+      expect(storage.messages.delete).not.toHaveBeenCalledWith(NEW_ID);
+    });
+
     it("retires the old reply when a round is stopped after its first token", async () => {
       const { storage } = await run(
         {

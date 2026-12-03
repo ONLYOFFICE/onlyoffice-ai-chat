@@ -52,6 +52,7 @@ import type { ThemeTokens } from "./ui/providers/ThemeProvider";
 import { StoresProvider, useStores } from "./ui/store/context";
 import { createStores } from "./ui/store/create-stores";
 import { ToolsProvider, useToolsContext } from "./ui/tools/context";
+import { createMcpSampler } from "./ui/tools/sampling";
 import Servers from "./ui/tools/servers";
 import type { ToolsAdapter } from "./core/tools-adapter";
 import type { HostToolGroup } from "./ui/tools/types";
@@ -239,6 +240,13 @@ export interface AIChatWidgetProps {
    */
   persistThreadSources?: boolean | { scope: string };
   /**
+   * Keeps the order picked for the AI Models list (kept in `settings`)
+   * apart for each user of one browser profile - pass the user id.
+   * Omitted: one order for everyone who opens the widget there. See
+   * `CreateStoresConfig.modelsSort`.
+   */
+  modelsSortScope?: string;
+  /**
    * Live progress of running tools (default false): the MCP-shaped
    * progress a tool reports while it works is drawn under its card until
    * the result arrives. Switches it on for the in-process engine
@@ -254,6 +262,14 @@ export interface AIChatWidgetProps {
    * itself still surface one at a time, each with its own approval.
    */
   parallelToolCalls?: boolean;
+  /**
+   * Let the model write a program that calls the round's tools (default
+   * false). Switches `AIEngineDeps.programmaticToolCalling` on for the
+   * in-process engine; a remote engine is switched on by its own host.
+   * Only the tools that run without an approval dialog are opened to
+   * programs, and only on a profile whose provider runs them.
+   */
+  programmaticToolCalling?: boolean;
   /**
    * Fold a thread that nears its model's context window into a summary
    * before the round (default on). `false` switches
@@ -401,6 +417,12 @@ export interface AIChatWidgetProps {
    * See {@link WidgetConfig.debugExport}.
    */
   debugExport?: WidgetConfig["debugExport"];
+  /**
+   * Show each reply's request statistics — tokens, cache, reasoning, the
+   * price a provider reported, timing — under the reply, in the debug
+   * export and in the log. See {@link WidgetConfig.debugUsage}.
+   */
+  debugUsage?: WidgetConfig["debugUsage"];
 }
 
 export const AIChatWidget = React.forwardRef<
@@ -452,8 +474,10 @@ export const AIChatWidget = React.forwardRef<
       disableBuiltinImageTool,
       enablePagination,
       persistThreadSources,
+      modelsSortScope,
       toolProgress,
       parallelToolCalls,
+      programmaticToolCalling,
       compaction,
       apiConfig,
       assistantActions,
@@ -479,6 +503,7 @@ export const AIChatWidget = React.forwardRef<
       formatChatError,
       logLevel,
       debugExport,
+      debugUsage,
     },
     ref
   ) => {
@@ -528,6 +553,7 @@ export const AIChatWidget = React.forwardRef<
         formatChatError,
         logLevel,
         debugExport,
+        debugUsage,
       }),
       [
         hideProfilePicker,
@@ -574,6 +600,7 @@ export const AIChatWidget = React.forwardRef<
         formatChatError,
         logLevel,
         debugExport,
+        debugUsage,
       ]
     );
 
@@ -584,6 +611,16 @@ export const AIChatWidget = React.forwardRef<
       : typeof persistThreadSources === "object"
         ? persistThreadSources.scope
         : "";
+    // The fields, not the prop: `compaction={{ threshold: 0.7 }}` is a new
+    // object on every render and must not rebuild the stores either.
+    const compactionKey =
+      compaction === undefined
+        ? undefined
+        : JSON.stringify(
+            typeof compaction === "boolean"
+              ? { enabled: compaction }
+              : compaction
+          );
     // The memory reads `settings` through a ref: a host that passes a new
     // adapter object on every render must not rebuild the stores.
     const settingsRef = useRef(settings);
@@ -660,13 +697,9 @@ export const AIChatWidget = React.forwardRef<
         ...(enablePagination ? { pagination: true } : {}),
         ...(toolProgress ? { toolProgress: true } : {}),
         ...(parallelToolCalls ? { parallelToolCalls: true } : {}),
-        ...(compaction !== undefined
-          ? {
-              compaction:
-                typeof compaction === "boolean"
-                  ? { enabled: compaction }
-                  : compaction,
-            }
+        ...(programmaticToolCalling ? { programmaticToolCalling: true } : {}),
+        ...(compactionKey !== undefined
+          ? { compaction: JSON.parse(compactionKey) as CompactionOptions }
           : {}),
       });
 
@@ -703,6 +736,14 @@ export const AIChatWidget = React.forwardRef<
       };
 
       const api = createServerAPI(serverApiConfig, engines);
+      const settingsStorage: SettingsAdapter = {
+        get: (key: string) => settingsRef.current.get(key),
+        set: (key: string, value: string) =>
+          settingsRef.current.set(key, value),
+        remove: (key: string) => settingsRef.current.remove(key),
+      };
+      // Before any server is started: `sampling` is stated at `initialize`.
+      servers.setSampler(createMcpSampler(api, entityId));
       const stores = createStores({
         keys: storeKeys,
         ctx,
@@ -712,16 +753,17 @@ export const AIChatWidget = React.forwardRef<
         ...(threadSourcesScope !== null
           ? {
               threadSources: {
-                storage: {
-                  get: (key: string) => settingsRef.current.get(key),
-                  set: (key: string, value: string) =>
-                    settingsRef.current.set(key, value),
-                  remove: (key: string) => settingsRef.current.remove(key),
-                },
+                storage: settingsStorage,
                 scope: threadSourcesScope || undefined,
               },
             }
           : {}),
+        // The widget is always handed `settings`, so the AI Models list
+        // keeps the order the user picked without the host opting in.
+        modelsSort: {
+          storage: settingsStorage,
+          ...(modelsSortScope ? { scope: modelsSortScope } : {}),
+        },
       });
 
       return { ctx, stores, engines, serverApiConfig };
@@ -740,9 +782,11 @@ export const AIChatWidget = React.forwardRef<
       disableBuiltinImageTool,
       enablePagination,
       threadSourcesScope,
+      modelsSortScope,
       toolProgress,
       parallelToolCalls,
-      compaction,
+      programmaticToolCalling,
+      compactionKey,
     ]);
 
     // Tear down MCP servers when this widget instance is replaced (ctx

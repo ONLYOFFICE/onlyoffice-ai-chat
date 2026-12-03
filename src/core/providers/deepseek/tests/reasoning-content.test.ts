@@ -77,9 +77,10 @@ describe("DeepSeekProvider — reasoning_content replay", () => {
       reasoning_content?: string;
     }>;
     const assistants = sent.filter((m) => m.role === "assistant");
-    expect(assistants).toHaveLength(2);
+    expect(assistants).toHaveLength(3);
     expect(assistants.every((m) => "reasoning_content" in m)).toBe(true);
     expect(assistants[0].reasoning_content).toBe("");
     expect(assistants[1].reasoning_content).toBe("need the cells");
+    expect(assistants[2].reasoning_content).toBe("");
   });
 });

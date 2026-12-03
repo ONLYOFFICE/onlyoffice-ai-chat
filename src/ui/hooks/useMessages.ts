@@ -9,7 +9,7 @@ import { toChatError } from "../../core/services";
 import {
   carryReplyVersions,
   findReplacedReply,
-  isArchivableReply,
+  hasReplyContent,
 } from "../../core/services/ai/reply-versions";
 import {
   compactionMetaOf,
@@ -21,7 +21,10 @@ import type {
   FolderContextRef,
   KnowledgeRoomRef,
 } from "../../core/storage";
-import { isToolCallSettled } from "../../core/services/ai/stream";
+import {
+  closeUnfinishedPrograms,
+  isToolCallSettled,
+} from "../../core/services/ai/stream";
 import {
   normalizeToolResult,
   patchToolCallArgs,
@@ -173,11 +176,16 @@ function waitingAskUserCalls(message: ThreadMessageLike): number[] {
 
 /**
  * The messages a stopped regenerate leaves once the engine's hand-off
- * settles. The engine deletes the replaced reply beside the stream as soon
- * as a new reply exists, and deletes instead the empty shell of a round
- * stopped before its first token (`retireReplacedReply`). Read while a
- * server still runs that delete, storage holds both rows; this drops the
- * one about to go, so the screen shows where storage ends up.
+ * settles. The engine deletes the replaced reply beside the stream once
+ * the new reply has content, and deletes instead the new reply's empty
+ * shell when the round stops before its first token (`retireReplacedReply`).
+ * Read while a server still runs that delete, storage holds both rows; this
+ * drops the one about to go, so the screen shows where storage ends up.
+ *
+ * An empty new row is read as that shell whether or not the server has
+ * marked it cancelled yet. An errored one stays (the engine keeps it, so
+ * Retry can throw it away), and so does a complete one: the engine hands
+ * the thread over to a reply that ended, empty or not.
  *
  * @param messages - The thread as just read from storage.
  * @param replacedId - Storage id of the reply the round re-rolled.
@@ -191,10 +199,9 @@ export function settleRegenerateHandOff(
   const next = messages.slice(at + 1).find((m) => !isCompactionMessage(m));
   if (!next || next.role !== "assistant") return messages;
   const status = next.status as { type?: string; reason?: string } | undefined;
-  const isStoppedShell =
-    status?.type === "incomplete" &&
-    status.reason === "cancelled" &&
-    !isArchivableReply(next);
+  const isErrored = status?.type === "incomplete" && status.reason === "error";
+  const isComplete = status?.type === "complete";
+  const isStoppedShell = !isErrored && !isComplete && !hasReplyContent(next);
   const goingId = isStoppedShell ? next.id : replacedId;
   return messages.filter((m) => m.id !== goingId);
 }
@@ -233,9 +240,14 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   );
   const setManageToolData = useServersStore((s) => s.setManageToolData);
   const setIsApprovingTool = useServersStore((s) => s.setIsApprovingTool);
-  // resume paths must read tools fresh from the store, not the stale render snapshot
-  const currentTools = useCallback(() => {
-    const t = useServersStore.getState().tools;
+  // Resume paths read the live aggregator, not the store's `tools`: that
+  // snapshot is rebuilt through API round trips after a `list_changed`, so
+  // the turn right after a call that changed the catalog would still be
+  // built from the old list. The engine applies the disabled map itself.
+  const currentTools = useCallback(async () => {
+    const t = await useServersStore
+      .getState()
+      .getUserTools({ waitForServers: false });
     return t.length > 0 ? t : undefined;
   }, [useServersStore]);
   // Same reason as `currentTools`: an MCP server may have (re)connected
@@ -381,17 +393,19 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
   // default-model assignment and the user's model choice is silently lost
   // (the bug this centralisation prevents from recurring). Same `actionArgs`
   // the original `sendWithStream` sent, so the resumed round is identical.
+  // `tools` comes from `currentTools()`, awaited by the caller before any
+  // stop / orphan gate so no await sits between that gate and the resume.
   const resumeCommon = useCallback(
     // `signal` is set by a resume the user starts (`armRoundSignal`); the
     // in-stream resumes leave it out and share the round's controller.
-    (signal?: AbortSignal) => ({
+    (tools: TMCPItem[] | undefined, signal?: AbortSignal) => ({
       entityId,
       contextEntityId,
       profileId: currentProfile?.id,
       actionArgs: {
         isReasoning: extendedThinking,
         reasoningLevel,
-        tools: withAskUserTool(currentTools()),
+        tools: withAskUserTool(tools),
         toolInstructions: currentToolInstructions(),
         prompt: systemPrompt,
         contextRooms,
@@ -407,7 +421,6 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       currentProfile?.id,
       extendedThinking,
       reasoningLevel,
-      currentTools,
       withAskUserTool,
       currentToolInstructions,
       systemPrompt,
@@ -571,7 +584,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // flag off so the "Analyzing" indicator surfaces immediately on submit
       // and stays visible until the first chunk lands. Each chunk flips it
       // back on and arms a 300ms idle timer — if no further chunk arrives
-      // within that window the indicator reappears until the next chunk.
+      // within that window the indicator may reappear until the next chunk
+      // (the chat UI keeps it hidden while the reply's text is being
+      // written, so it only fills the gaps between steps).
       // Note: during tool execution the chat UI gates "Analyzing" on
       // `isToolPending`, so we don't need any special handling here.
       //
@@ -849,8 +864,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             markChunk();
             if (!middlewareRunner.isEmpty) {
               const status = event.message.status as
-                | { reason?: string; error?: unknown; type?: string }
-                | undefined;
+                { reason?: string; error?: unknown; type?: string } | undefined;
               await middlewareRunner.runOnError({
                 error: status?.error,
                 type: "provider",
@@ -869,8 +883,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
               lastDisplayedMessage = display;
             }
             const status = event.message.status as
-              | { reason?: string; error?: unknown }
-              | undefined;
+              { reason?: string; error?: unknown } | undefined;
             callbacksManager.emit("onStreamError", {
               threadId: resolvedThreadId,
               messageUID: "",
@@ -976,17 +989,16 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           lastDisplayedMessage &&
           lastDisplayedMessage.status?.type !== "incomplete"
         ) {
-          lastDisplayedMessage = {
+          lastDisplayedMessage = closeUnfinishedPrograms({
             ...lastDisplayedMessage,
             status: { type: "incomplete", reason: "cancelled" },
-          } as ThreadMessageLike;
+          } as ThreadMessageLike);
           updateLastMessage(lastDisplayedMessage);
         }
 
         if (lastDisplayedMessage?.status?.type === "incomplete") {
           const status = lastDisplayedMessage.status as
-            | { reason?: string; error?: unknown }
-            | undefined;
+            { reason?: string; error?: unknown } | undefined;
           callbacksManager.emit("onStreamError", {
             threadId: resolvedThreadId,
             messageUID: "",
@@ -1067,6 +1079,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         const isServerExecuted = Boolean(event.serverExecuted);
 
         let toolArgs = (toolCall.args ?? {}) as Record<string, unknown>;
+        // Set only when the middleware rewrote the arguments; sent back with
+        // the approve so the engine runs and stores the call with them.
+        let rewrittenArgs: ReadonlyJSONObject | undefined;
 
         if (!middlewareRunner.isEmpty) {
           const mw = await middlewareRunner.runBeforeToolCall({
@@ -1083,11 +1098,12 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           }
           if (mw.action === "deny") {
             setIsToolPending(false);
+            const tools = await currentTools();
             const next = api.ai.denyToolCall({
               threadId: event.threadId,
               messageId: event.messageId,
               idx: event.idx,
-              ...resumeCommon(),
+              ...resumeCommon(tools),
             });
             await processStream(next, resolvedThreadId, {
               hasAssistantPlaceholder: true,
@@ -1097,21 +1113,25 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           }
           if (mw.action === "continue" && mw.args) {
             toolArgs = mw.args;
+            rewrittenArgs = mw.args as ReadonlyJSONObject;
           }
         }
 
-        const dialogMessage =
-          toolArgs !== toolCall.args
-            ? patchToolCallArgs(
-                event.message,
-                event.idx,
-                toolArgs as ReadonlyJSONObject
-              )
-            : event.message;
+        const dialogMessage = rewrittenArgs
+          ? patchToolCallArgs(event.message, event.idx, rewrittenArgs)
+          : event.message;
 
         if (event.autoAllow) {
-          if (isServerExecuted) await approveServerExecuted(event);
-          else await dispatchAndApprove(event, toolCall.toolName, toolArgs);
+          if (isServerExecuted) {
+            await approveServerExecuted(event, rewrittenArgs);
+          } else {
+            await dispatchAndApprove(
+              event,
+              toolCall.toolName,
+              toolArgs,
+              rewrittenArgs
+            );
+          }
           return;
         }
 
@@ -1126,7 +1146,26 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           idx: event.idx,
           messageId: event.messageId,
           ...(isServerExecuted ? { serverExecuted: true } : {}),
+          ...(rewrittenArgs ? { args: rewrittenArgs } : {}),
         });
+      }
+
+      // Close the programs of a round that ends here with nothing left to
+      // resume it. A program left without a result would be stored as
+      // running: sent back as running on a later turn, and spinning in
+      // its card after a reload. A message without one is left alone.
+      async function closeProgramsOf(
+        message: ThreadMessageLike,
+        messageId: string
+      ) {
+        const closed = closeUnfinishedPrograms(message);
+        if (closed === message) return;
+        if (!isOrphaned()) updateLastMessage(closed);
+        try {
+          await api.threads.updateMessage(messageId, closed);
+        } catch (err) {
+          logger.error("Failed to persist a closed program:", err);
+        }
       }
 
       // Answer an `ask_user_question` call the panel cannot show with an
@@ -1140,6 +1179,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         const patched = patchToolCallResult(event.message, event.idx, result);
         if (!isOrphaned()) updateLastMessage(patched);
         const retries = (options?.askUserRetries ?? 0) + 1;
+        // Read before the stop gate, as the other in-stream resumes do.
+        const tools = await currentTools();
         // After Stop, once the round is orphaned, or once the model has had
         // its retries, nothing resumes. The result is still stored so the
         // call does not wait forever, as the string `resumeChat` would have
@@ -1149,13 +1190,18 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           isOrphaned() ||
           retries > ASK_USER_MAX_RETRIES
         ) {
+          if (!isOrphaned()) {
+            updateLastMessage(closeUnfinishedPrograms(patched));
+          }
           try {
             await api.threads.updateMessage(
               event.messageId,
-              patchToolCallResult(
-                event.message,
-                event.idx,
-                normalizeToolResult(result)
+              closeUnfinishedPrograms(
+                patchToolCallResult(
+                  event.message,
+                  event.idx,
+                  normalizeToolResult(result)
+                )
               )
             );
           } catch (err) {
@@ -1168,7 +1214,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           messageId: event.messageId,
           idx: event.idx,
           result,
-          ...resumeCommon(),
+          ...resumeCommon(tools),
         });
         await processStream(next, event.threadId, {
           hasAssistantPlaceholder: true,
@@ -1179,20 +1225,28 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
       // Approve a server-executed (system) tool: no local dispatch — just
       // resume; the engine runs the tool in-process and streams the result.
+      // `rewrittenArgs` are the middleware's arguments for the call — the
+      // engine reads the call from storage, so they must travel with it.
       async function approveServerExecuted(
-        event: Extract<ChatEvent, { type: "tool-call-pending" }>
+        event: Extract<ChatEvent, { type: "tool-call-pending" }>,
+        rewrittenArgs?: ReadonlyJSONObject
       ) {
         setIsToolPending(false);
+        const tools = await currentTools();
         // No resume after Stop — or after the round was orphaned (the
         // flags were reset by `orphanStreams`, but a newer round may have
         // set them again, so the flag alone can't be trusted).
-        if (!useMessageStore.getState().isStreamRunning || isOrphaned()) return;
+        if (!useMessageStore.getState().isStreamRunning || isOrphaned()) {
+          await closeProgramsOf(event.message, event.messageId);
+          return;
+        }
         const next = api.ai.approveToolCall({
           threadId: event.threadId,
           messageId: event.messageId,
           idx: event.idx,
           result: undefined,
-          ...resumeCommon(),
+          ...(rewrittenArgs ? { args: rewrittenArgs } : {}),
+          ...resumeCommon(tools),
         });
         await processStream(next, event.threadId, {
           hasAssistantPlaceholder: true,
@@ -1203,15 +1257,21 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       async function dispatchAndApprove(
         event: Extract<ChatEvent, { type: "tool-call-pending" }>,
         toolName: string,
-        toolArgs: Record<string, unknown>
+        toolArgs: Record<string, unknown>,
+        rewrittenArgs?: ReadonlyJSONObject
       ) {
         const serverType = servers.getServerType(toolName);
         const bareName = servers.toBareName(serverType, toolName);
+        // The call as it runs: with the middleware's arguments, so the card
+        // and the stored result show what actually ran.
+        const message = rewrittenArgs
+          ? patchToolCallArgs(event.message, event.idx, rewrittenArgs)
+          : event.message;
         let result: unknown = await callToolWithProgress(
           serverType,
           bareName,
           toolArgs,
-          event.message,
+          message,
           event.idx,
           isOrphaned
         );
@@ -1227,6 +1287,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             setIsStreamRunning(false);
             setIsRequestRunning(false);
             setIsToolPending(false);
+            await closeProgramsOf(message, event.messageId);
             return;
           }
           if (mw.action === "continue" && mw.result !== undefined) {
@@ -1245,7 +1306,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // mirrors this write to storage inside `resumeChat`. Skipped when
         // the active thread changed while the tool ran — the list no
         // longer ends with this round's message.
-        const patched = patchToolCallResult(event.message, event.idx, result);
+        const patched = patchToolCallResult(message, event.idx, result);
         if (!isOrphaned()) updateLastMessage(patched);
 
         // Tool finished — give the UI a 300ms grace window before we
@@ -1253,6 +1314,10 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // doesn't flash between the tool spinner and the model's next
         // chunk.
         setTimeout(() => setIsToolPending(false), 300);
+
+        // Read before the stop gate below; `callTools` already waited out
+        // the catalog refresh this call may have triggered.
+        const tools = await currentTools();
 
         // If the user pressed stop while the client-side tool was running,
         // don't resume — the original stream was already torn down. Unlike
@@ -1267,15 +1332,23 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // trusted: a newer round may have set it again). The result is
         // stored as the string `resumeChat` would have stored: an object
         // would be replayed to the provider as is (Bug 82862), and an
-        // empty one would read as still running.
+        // empty one would read as still running. A program the call
+        // belongs to is over too: nothing resumes it, and left without a
+        // result it would be stored as running, be sent back as running
+        // on every later turn and spin in its card after a reload.
         if (!useMessageStore.getState().isStreamRunning || isOrphaned()) {
+          if (!isOrphaned()) {
+            updateLastMessage(closeUnfinishedPrograms(patched));
+          }
           try {
             await api.threads.updateMessage(
               event.messageId,
-              patchToolCallResult(
-                event.message,
-                event.idx,
-                normalizeToolResult(result)
+              closeUnfinishedPrograms(
+                patchToolCallResult(
+                  message,
+                  event.idx,
+                  normalizeToolResult(result)
+                )
               )
             );
           } catch (err) {
@@ -1289,7 +1362,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           messageId: event.messageId,
           idx: event.idx,
           result,
-          ...resumeCommon(),
+          ...(rewrittenArgs ? { args: rewrittenArgs } : {}),
+          ...resumeCommon(tools),
         });
         await processStream(next, event.threadId, {
           hasAssistantPlaceholder: true,
@@ -1316,6 +1390,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       setManageToolData,
       setPendingQuestion,
       useMessageStore,
+      currentTools,
       resumeCommon,
       callToolWithProgress,
       openRound,
@@ -1557,13 +1632,15 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // and streams the result back, which the watcher hands to the callback.
       if (data.serverExecuted) {
         setIsToolPending(false);
+        const tools = await currentTools();
         const stream = api.ai.approveToolCall({
           threadId: data.threadId,
           messageId: data.messageId,
           idx: data.idx,
           result: undefined,
           allowAlways,
-          ...resumeCommon(armRoundSignal()),
+          ...(data.args ? { args: data.args } : {}),
+          ...resumeCommon(tools, armRoundSignal()),
         });
         await processStream(stream, data.threadId, {
           hasAssistantPlaceholder: true,
@@ -1652,13 +1729,15 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
       setTimeout(() => setIsToolPending(false), 300);
 
+      const tools = await currentTools();
       const stream = api.ai.approveToolCall({
         threadId: data.threadId,
         messageId: data.messageId,
         idx: data.idx,
         result,
         allowAlways,
-        ...resumeCommon(armRoundSignal()),
+        ...(data.args ? { args: data.args } : {}),
+        ...resumeCommon(tools, armRoundSignal()),
       });
       await processStream(stream, data.threadId, {
         hasAssistantPlaceholder: true,
@@ -1679,6 +1758,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       setManageToolData,
       updateLastMessage,
       useServersStore,
+      currentTools,
       resumeCommon,
       callToolWithProgress,
     ]
@@ -1691,11 +1771,12 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
     setIsToolPending(false);
 
+    const tools = await currentTools();
     const stream = api.ai.denyToolCall({
       threadId: data.threadId,
       messageId: data.messageId,
       idx: data.idx,
-      ...resumeCommon(armRoundSignal()),
+      ...resumeCommon(tools, armRoundSignal()),
     });
     await processStream(stream, data.threadId, {
       hasAssistantPlaceholder: true,
@@ -1706,6 +1787,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     setIsToolPending,
     setManageToolData,
     useServersStore,
+    currentTools,
     resumeCommon,
     armRoundSignal,
   ]);
@@ -1758,7 +1840,11 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         let stored = data.message;
         for (const idx of calls) {
           shown = patchToolCallResult(shown, idx, result);
-          stored = patchToolCallResult(stored, idx, normalizeToolResult(result));
+          stored = patchToolCallResult(
+            stored,
+            idx,
+            normalizeToolResult(result)
+          );
         }
         updateLastMessage(shown);
         try {
@@ -1769,12 +1855,13 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         return;
       }
 
+      const tools = await currentTools();
       const stream = api.ai.approveToolCall({
         threadId: data.threadId,
         messageId: data.messageId,
         idx: data.idx,
         result,
-        ...resumeCommon(armRoundSignal()),
+        ...resumeCommon(tools, armRoundSignal()),
       });
       await processStream(stream, data.threadId, {
         hasAssistantPlaceholder: true,
@@ -1789,6 +1876,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       updateLastMessage,
       useMessageStore,
       useServersStore,
+      currentTools,
       resumeCommon,
       armRoundSignal,
     ]
@@ -1819,10 +1907,11 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
       // What leaves the screen now, and what stays: the engine drops every
       // message after the turn except the summaries that cover only the
-      // turns before it, which go on reaching the model. The list mirrors
+      // turns before it, which go on reaching the model. A summary that
+      // ends on the re-rolled question itself goes too. The list mirrors
       // that, so no summary vanishes from the screen while still sent.
       const tail = msgs.slice(parentIndex + 1);
-      const keptIds = new Set(msgs.slice(0, parentIndex + 1).map((m) => m.id));
+      const keptIds = new Set(msgs.slice(0, parentIndex).map((m) => m.id));
       const keptSummaries = tail.filter((m) => {
         const meta = compactionMetaOf(m);
         return !!meta && keptIds.has(meta.coversUntil);

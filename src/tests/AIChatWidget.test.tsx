@@ -26,10 +26,12 @@ vi.mock("../shared/logger", () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-// Servers class - needs hostToolSource.setGroups and dispose (called on unmount)
+// Servers class - needs hostToolSource.setGroups, setSampler (called while
+// the widget is built) and dispose (called on unmount)
 vi.mock("../ui/tools/servers", () => ({
   default: class MockServers {
     hostToolSource = { setGroups: vi.fn() };
+    setSampler = vi.fn();
     dispose = vi.fn();
   },
 }));
@@ -397,6 +399,45 @@ describe("AIChatWidget", () => {
       expect(storage.get("k")).toBe("v");
       storage.remove("k");
       expect(data.size).toBe(0);
+    });
+  });
+
+  describe("modelsSortScope", () => {
+    const lastStoresConfig = () =>
+      vi.mocked(createStores).mock.calls.at(-1)?.[0];
+
+    it("keeps the AI Models order in settings, one for everyone by default", async () => {
+      render(<AIChatWidget {...defaultProps} />);
+      await vi.waitFor(() => expect(createStores).toHaveBeenCalled());
+      expect(lastStoresConfig()?.modelsSort).toBeDefined();
+      expect(lastStoresConfig()?.modelsSort?.scope).toBeUndefined();
+    });
+
+    it("keeps the order under the user it names", async () => {
+      render(<AIChatWidget {...defaultProps} modelsSortScope="u1" />);
+      await vi.waitFor(() =>
+        expect(lastStoresConfig()?.modelsSort?.scope).toBe("u1")
+      );
+    });
+  });
+
+  describe("compaction", () => {
+    it("does not rebuild the stores for a literal object with the same fields", async () => {
+      const { rerender } = render(
+        <AIChatWidget {...defaultProps} compaction={{ threshold: 0.7 }} />
+      );
+      await vi.waitFor(() => expect(createStores).toHaveBeenCalled());
+      const built = vi.mocked(createStores).mock.calls.length;
+
+      rerender(
+        <AIChatWidget {...defaultProps} compaction={{ threshold: 0.7 }} />
+      );
+      expect(vi.mocked(createStores).mock.calls.length).toBe(built);
+
+      rerender(
+        <AIChatWidget {...defaultProps} compaction={{ threshold: 0.5 }} />
+      );
+      expect(vi.mocked(createStores).mock.calls.length).toBe(built + 1);
     });
   });
 });

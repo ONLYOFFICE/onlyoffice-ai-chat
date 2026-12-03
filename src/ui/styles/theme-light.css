@@ -146,6 +146,7 @@
   --input-error-color: var(--border-error);
   --combo-box-height: 24px;
   --combo-box-value-suffix-gap: 6px;
+  --combo-box-value-prefix-gap: 4px;
 
   /* tabs */
   --tabs-border-width: 1px;
@@ -197,6 +198,7 @@
   /* radio button */
   --radio-button-color: var(--checkbox-border-normal);
   --radio-button-active-color: var(--background-accent-button);
+  --radio-button-bg-color: var(--checkbox-bg-color);
 
   /* toggle button */
   --toggle-button-background-color: var(--background-accent-button);

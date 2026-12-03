@@ -26,12 +26,14 @@
   pointer-events: none;
 }
 
-[data-toast-position="top"] {
+/* Scoped to the viewport's own class, not `.aui-root`: without a theme
+   container the viewport renders in the host's tree, outside the root. */
+.aui-toast-viewport[data-toast-position="top"] {
   --aui-toast-enter-offset: -4px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-slot="toast"] {
+  .aui-toast-viewport [data-slot="toast"] {
     animation: none !important;
   }
 }

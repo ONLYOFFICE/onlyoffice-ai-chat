@@ -98,8 +98,8 @@ export function sendsDisabledThinking(fields: ThinkingField): boolean {
  *
  * - **Fable / Mythos and Opus 5.5+** think always and reject both
  *   `"enabled"` and `"disabled"`: any level sends `adaptive` (accepted) plus the matching
- *   `output_config.effort`; a stored off means the standard depth,
- *   `effort: "medium"` (the composer offers them no switch).
+ *   `output_config.effort`; a stored off means the lowest depth,
+ *   `effort: "low"` (the composer offers them no switch).
  * - **4.6 and newer** (Opus 4.6+, Sonnet 4.6+, Opus 5, Sonnet 5) run
  *   adaptive thinking, and the depth is `output_config.effort`
  *   (`low` … `max`, a 1:1 match with {@link ReasoningLevel}). `"enabled"`

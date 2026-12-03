@@ -108,9 +108,9 @@ describe("GroqProvider", () => {
       });
     });
 
-    it("sends the GPT-OSS standard depth when off, since it cannot be disabled", () => {
+    it("sends the GPT-OSS lowest depth when off, since it cannot be disabled", () => {
       expect(fieldsOf("openai/gpt-oss-120b", "off")).toEqual({
-        reasoning_effort: "medium",
+        reasoning_effort: "low",
       });
       expect(fieldsOf("openai/gpt-oss-20b", "medium")).toEqual({
         reasoning_effort: "medium",

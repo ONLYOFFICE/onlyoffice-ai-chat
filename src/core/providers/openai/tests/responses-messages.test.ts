@@ -221,6 +221,35 @@ describe("openai/responses-messages/convertMessagesToResponses", () => {
       ]);
     });
 
+    it("keeps the items of an earlier call unchanged after the next call is appended", () => {
+      const call = (id: string) => ({
+        type: "tool-call" as const,
+        toolCallId: id,
+        toolName: "t",
+        argsText: "{}",
+        args: {},
+        result: "r" + id,
+      });
+      const before = convertMessagesToResponses([
+        { role: "assistant", content: [call("a")] } as ThreadMessageLike,
+      ]);
+      const after = convertMessagesToResponses([
+        {
+          role: "assistant",
+          content: [call("a"), { type: "text", text: "next" }, call("b")],
+        } as ThreadMessageLike,
+      ]);
+
+      expect(after.slice(0, before.length)).toEqual(before);
+      expect(after.map((i) => ("role" in i ? i.role : i.type))).toEqual([
+        "function_call",
+        "function_call_output",
+        "assistant",
+        "function_call",
+        "function_call_output",
+      ]);
+    });
+
     it("drops reasoning parts from history", () => {
       const out = convertMessagesToResponses([
         {
@@ -287,5 +316,16 @@ describe("openai/responses-messages/convertToolsToResponses", () => {
 
   it("returns an empty array when no tools are provided", () => {
     expect(convertToolsToResponses([])).toEqual([]);
+  });
+
+  it("is strict only for a tool marked strict", () => {
+    const out = convertToolsToResponses([
+      { name: "a", description: "", inputSchema: {} },
+      { name: "b", description: "", inputSchema: {}, strict: true },
+    ]);
+    expect(out.map((t) => (t as { strict?: boolean }).strict)).toEqual([
+      false,
+      true,
+    ]);
   });
 });

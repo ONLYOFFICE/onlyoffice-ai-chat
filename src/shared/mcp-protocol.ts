@@ -23,8 +23,9 @@ export const MCP_SUPPORTED_PROTOCOL_VERSIONS: readonly string[] = [
 ];
 
 /**
- * Client capabilities sent with `initialize`. The client offers none of
- * the optional ones (roots, sampling, elicitation).
+ * Client capabilities sent with `initialize`. None of the optional ones
+ * (roots, sampling, elicitation) — except that the widget's stdio client
+ * states `sampling` when it can answer it, see `mcp-sampling.ts`.
  */
 export const MCP_CLIENT_CAPABILITIES = {};
 

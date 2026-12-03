@@ -188,14 +188,15 @@ when the user leaves the room.
 
 ## One cloud, no cloud row (`hideContextClouds`)
 
-The built-in Skill sets list of the `+` menu mirrors the host's
-hierarchy: a row per cloud, its rooms one level down, each ticked while
-connected and switched on and off by a click. A host that is a single cloud to the widget (DocSpace is its
-own portal; `getContextFolders` returns one entry) can set
-`WidgetConfig.hideContextClouds` and the rooms are listed at the
-submenu's first level. A pick still calls `selectContextFolder(cloud,
-room)` with the room's own cloud, so the skills and the check mark work
-exactly as with the cloud rows.
+The built-in Skill sets and Knowledge bases lists of the `+` menu mirror
+the host's hierarchy: a row per cloud, its rooms one level down, each
+ticked while connected and switched on and off by a click. A host that is a single cloud to the widget (DocSpace is its
+own portal; `getContextFolders` and `getKnowledgeFolders` return one
+entry) can set `WidgetConfig.hideContextClouds` and the rooms of both
+lists are listed at the submenu's first level. A pick still calls
+`selectContextFolder(cloud, room)` / `selectKnowledgeFolder(cloud, room)`
+with the room's own cloud, so the skills, the knowledge search and the
+check mark work exactly as with the cloud rows.
 
 ---
 

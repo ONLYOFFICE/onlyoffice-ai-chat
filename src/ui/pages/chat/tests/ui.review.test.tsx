@@ -712,6 +712,30 @@ describe("ui.review: a regenerate leaves the screen where storage is", () => {
     expect(ids()).toEqual(["u0", "a0", "u1", "s2", "n1"]);
   });
 
+  it("drops from screen a summary that ends on the re-rolled question", async () => {
+    // The engine drops it: kept, it would fold the question away.
+    stores.messageState.messages = [
+      { id: "u0", role: "user", content: text("q0") },
+      { id: "a0", role: "assistant", content: text("r0") },
+      { id: "u1", role: "user", content: text("q1") },
+      { id: "a1", role: "assistant", content: text("r1") },
+      { id: "u2", role: "user", content: text("q2") },
+      summaryCovering("s2", "u1"),
+      { id: "a2", role: "assistant", content: text("r2") },
+    ];
+    const reply = { id: "n1", role: "assistant", content: text("new") };
+    stores.apiAi.regenerateStream = () =>
+      arr([
+        { type: "message-start", message: reply, messageId: "n1" },
+        { type: "message-end", message: reply, messageId: "n1" },
+      ]);
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u1");
+    });
+    expect(ids()).toEqual(["u0", "a0", "u1", "n1"]);
+  });
+
   it("shows what storage holds when Stop drops the reply's first event", async () => {
     stores.messageState.messages = [
       { id: "u1", role: "user", content: text("q") },
@@ -783,6 +807,57 @@ describe("settleRegenerateHandOff", () => {
     expect(settleRegenerateHandOff(stored, "a1").map((m) => m.id)).toEqual([
       "u1",
       "a1",
+    ]);
+  });
+
+  it("drops an empty new reply the server has not marked cancelled yet", () => {
+    const shell = { id: "n1", role: "assistant", content: [] } as never;
+    const stored = [msg("u1", "user"), msg("a1", "assistant"), shell];
+    expect(settleRegenerateHandOff(stored, "a1").map((m) => m.id)).toEqual([
+      "u1",
+      "a1",
+    ]);
+  });
+
+  it("keeps an empty reply that completed, as the engine does", () => {
+    const empty = {
+      id: "n1",
+      role: "assistant",
+      content: [],
+      status: { type: "complete", reason: "stop" },
+    } as never;
+    const stored = [msg("u1", "user"), msg("a1", "assistant"), empty];
+    expect(settleRegenerateHandOff(stored, "a1").map((m) => m.id)).toEqual([
+      "u1",
+      "n1",
+    ]);
+  });
+
+  it("keeps a stopped reply that has a tool call, as the engine does", () => {
+    const partial = {
+      id: "n1",
+      role: "assistant",
+      content: [{ type: "tool-call", toolCallId: "c1", toolName: "x", args: {} }],
+      status: { type: "incomplete", reason: "cancelled" },
+    } as never;
+    const stored = [msg("u1", "user"), msg("a1", "assistant"), partial];
+    expect(settleRegenerateHandOff(stored, "a1").map((m) => m.id)).toEqual([
+      "u1",
+      "n1",
+    ]);
+  });
+
+  it("keeps an errored empty reply for Retry to throw away", () => {
+    const errored = {
+      id: "n1",
+      role: "assistant",
+      content: [],
+      status: { type: "incomplete", reason: "error" },
+    } as never;
+    const stored = [msg("u1", "user"), msg("a1", "assistant"), errored];
+    expect(settleRegenerateHandOff(stored, "a1").map((m) => m.id)).toEqual([
+      "u1",
+      "n1",
     ]);
   });
 

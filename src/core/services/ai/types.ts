@@ -1,4 +1,5 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
+import type { ReadonlyJSONObject } from "assistant-stream/utils";
 import type { ActionType } from "../../../shared/action-type";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import type { SourceResolver } from "../../../shared/source-meta";
@@ -163,6 +164,19 @@ export type AIEngineDeps = {
    * function to resolve lazily.
    */
   parallelToolCalls?: boolean | (() => boolean);
+
+  /**
+   * Let the model write a program that calls the round's tools (default
+   * false): the provider runs the code in its own sandbox, the engine
+   * answers the calls it makes, and only the program's output reaches the
+   * model's context. Applies to a profile whose provider runs programs
+   * (Anthropic, OpenAI through the Responses API) and to the tools that
+   * run without an approval dialog under the user's permission mode;
+   * elsewhere it changes nothing. Off by default because the model's code
+   * and the tool results it handles are processed on the provider's
+   * side. Pass a function to resolve lazily.
+   */
+  programmaticToolCalling?: boolean | (() => boolean);
 
   /**
    * Global cursor-pagination switch. When enabled, every full-history
@@ -501,6 +515,16 @@ export type ApproveToolCallInput = ToolCallData & {
 
   /** Persist auto-approve for this tool's name. */
   allowAlways?: boolean;
+
+  /**
+   * Arguments the call runs with, when the consumer's `beforeToolCall`
+   * middleware rewrote the ones the model sent. The engine puts them on
+   * the stored message before resuming, so a server-executed (system)
+   * tool runs with them and the history shows what actually ran. Leave it
+   * out when the arguments are unchanged: sending them back would inflate
+   * the request (DocSpace bug 84608).
+   */
+  args?: ReadonlyJSONObject;
 };
 
 /**

@@ -38,6 +38,7 @@ import {
   type ThreadsStoreState,
 } from "./create-threads-store";
 import { bindThreadSources, type ThreadSourcesConfig } from "./thread-sources";
+import type { ModelsSortConfig } from "./models-sort";
 
 export type { AttachmentsStoreState } from "./create-attachments-store";
 export type {
@@ -48,6 +49,7 @@ export type {
   ThreadSources,
 } from "./create-clouds-store";
 export type { ThreadSourcesConfig } from "./thread-sources";
+export type { ModelsSort, ModelsSortConfig } from "./models-sort";
 export type { MessageStoreState } from "./create-message-store";
 export type { ProfilesStoreState } from "./create-profiles-store";
 export type { PromptsStoreState } from "./create-prompts-store";
@@ -125,6 +127,13 @@ export interface CreateStoresConfig {
    * see `CloudsStoreState.hostOwnedSources`.
    */
   threadSources?: ThreadSourcesConfig;
+  /**
+   * Remember the order the user picks for the AI Models list in Settings
+   * (date added, name or provider), after a page reload too. It is kept in
+   * `storage` (the host's `SettingsAdapter` will do), per `scope` (the
+   * user). Omitted: the list opens newest first in every new bundle.
+   */
+  modelsSort?: ModelsSortConfig;
 }
 
 /**
@@ -136,7 +145,15 @@ export interface CreateStoresConfig {
  * mutable state.
  */
 export function createStores(config: CreateStoresConfig): Stores {
-  const { keys, ctx, api, entityId, enablePagination, threadSources } = config;
+  const {
+    keys,
+    ctx,
+    api,
+    entityId,
+    enablePagination,
+    threadSources,
+    modelsSort,
+  } = config;
 
   // Mutable scope holder: scoped stores read it per call, so the host can
   // re-scope the live bundle via `setEntityId` instead of re-creating it.
@@ -150,10 +167,12 @@ export function createStores(config: CreateStoresConfig): Stores {
     ctx,
     api,
     getEntityId,
+    modelsSort,
   });
   const useAttachmentsStore = createAttachmentsStore({
     attachments: api.attachments,
     getEntityId,
+    callbacksManager: ctx.callbacksManager,
   });
   // Bound once the sources memory exists, below.
   let forgetThreadSources: (threadId: string) => void = () => undefined;

@@ -33,8 +33,8 @@ class GroqProvider extends OpenAIProvider {
    *
    * - Qwen: `reasoning_effort: "none"` switches reasoning off; `medium`
    *   sends `"default"`, the one level every Qwen variant accepts.
-   * - GPT-OSS: cannot stop reasoning, so a stored off is the standard depth,
-   *   `"medium"`.
+   * - GPT-OSS: cannot stop reasoning, so a stored off is the lowest depth,
+   *   `"low"`.
    * - Everything else (Llama, …) has no reasoning and rejects the
    *   parameter, so nothing is sent.
    */

@@ -136,6 +136,7 @@ export interface ThemeTokens {
   "--checkbox-check-mark-background"?: string;
   "--checkbox-color"?: string;
   "--combo-box-height"?: string;
+  "--combo-box-value-prefix-gap"?: string;
   "--combo-box-value-suffix-gap"?: string;
   "--drop-down-menu-background-color"?: string;
   "--drop-down-menu-border-color"?: string;
@@ -208,6 +209,7 @@ export interface ThemeTokens {
   "--modal-dialog-overlay-background"?: string;
   "--modal-dialog-shadows"?: string;
   "--radio-button-active-color"?: string;
+  "--radio-button-bg-color"?: string;
   "--radio-button-color"?: string;
   "--servers-available-tools-border-color"?: string;
   "--servers-available-tools-current-tool-color"?: string;

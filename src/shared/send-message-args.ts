@@ -32,6 +32,12 @@ export type SendMessageArgs = {
    * Providers that do not implement this path may ignore the flag.
    */
   useResponsesApi?: boolean;
+  /**
+   * Send {@link reasoningLevel} as asked, with no fallback when the provider
+   * refuses it. Set by the capability probe, which records the refusal on
+   * the profile instead.
+   */
+  strictReasoning?: boolean;
   signal?: AbortSignal;
 };
 

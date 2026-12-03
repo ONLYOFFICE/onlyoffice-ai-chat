@@ -47,13 +47,19 @@ describe("mistral converter after a compaction", () => {
     expect(out[out.length - 1].role).toBe("user");
   });
 
-  // Pre-existing, not caused by compaction: the converter reads tool results
-  // only off user messages, while the engine stores them on the assistant
-  // message that issued the call — so a kept tool round reaches Mistral as an
-  // assistant `toolCalls` entry with no `tool` message after it. Pinned as
-  // observed so a fix shows up here.
-  it("documents: a stored tool round yields no tool message (pre-existing)", () => {
+  // The engine stores tool results on the assistant message that issued the
+  // call; a kept tool round must still reach Mistral as an assistant
+  // `toolCalls` entry followed by its `tool` answer. The model never
+  // answered this one, and Mistral rejects `user` right after `tool`, so
+  // an `assistant` entry closes the round before the next question.
+  it("a stored tool round keeps its tool message", () => {
     const out = convertMessages([summary(), toolRound(), user("q5")]);
-    expect(out.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(out.map((m) => m.role)).toEqual([
+      "user",
+      "assistant",
+      "tool",
+      "assistant",
+      "user",
+    ]);
   });
 });

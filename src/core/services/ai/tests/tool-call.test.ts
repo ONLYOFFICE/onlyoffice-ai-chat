@@ -108,6 +108,16 @@ describe("tool-call helpers", () => {
       expect((out.content as ToolCallPart[])[0].toolName).toBe("echo");
     });
 
+    // The OpenAI and Mistral converters send `argsText`: a stale one would
+    // put the original arguments next to the rewritten call's result.
+    it("keeps argsText in step with the rewritten args", () => {
+      const m = message([
+        toolCallPart({ args: { a: 1 }, argsText: '{"a":1}' }),
+      ]);
+      const out = patchToolCallArgs(m, 0, { a: 2 });
+      expect((out.content as ToolCallPart[])[0].argsText).toBe('{"a":2}');
+    });
+
     it("returns the same message when there is no tool-call at idx", () => {
       const m = message([{ type: "text", text: "x" }]);
       expect(patchToolCallArgs(m, 0, {})).toBe(m);
@@ -323,14 +333,12 @@ describe("tool-call helpers", () => {
       }
     );
 
-    it("resumes the provider straight away without the flag, as before", async () => {
-      processStreamMock.mockImplementation(async function* () {
-        yield { type: "message-end" };
-      });
+    it("surfaces the next unresolved call without the flag too", async () => {
       const update = vi.fn().mockResolvedValue(undefined);
       const ctx = {
         storage: {
-          messages: { update, readByThread: vi.fn().mockResolvedValue([]) },
+          messages: { update, readByThread: vi.fn() },
+          toolPrefs: { readAllowAlways: vi.fn().mockResolvedValue([]) },
         },
       } as never;
       chatMock.mockClear();
@@ -351,12 +359,10 @@ describe("tool-call helpers", () => {
         events.push(e);
       }
 
-      expect(events).toEqual([{ type: "message-end" }]);
-      expect(chatMock).toHaveBeenCalledTimes(1);
-      const sent = (
-        chatMock.mock.calls as unknown as [[Record<string, unknown>]]
-      )[0][0];
-      expect(sent.parallelToolCalls).toBeFalsy();
+      // a route may ignore parallel_tool_calls: false, so the second call runs first
+      expect(chatMock).not.toHaveBeenCalled();
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({ type: "tool-call-pending", idx: 1 });
     });
 
     it("persists generate_image base64 to attachments and stores a ref marker", async () => {

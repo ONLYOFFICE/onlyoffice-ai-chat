@@ -83,6 +83,13 @@ type AIEngineDeps = {
   parallelToolCalls?: boolean | (() => boolean);
 
   /**
+   * Let the model write a program that calls the round's tools — see
+   * "Programmatic tool calling" in the headless guide. Static or lazy;
+   * off by default.
+   */
+  programmaticToolCalling?: boolean | (() => boolean);
+
+  /**
    * Switch the built-in `ask_user_question` tool off for every client:
    * the engine drops it from `actionArgs.tools` on every path (streamed,
    * one-shot `send`, `sendCustom`, regenerate, tool-call resume), so the
@@ -220,6 +227,18 @@ consumer side, around this generator.
      default `"auto"`), `storage.toolPrefs.readAllowAlways()` and the
      tool's `requireApproval` and MCP `annotations` — see `resolveAutoAllow` in
      [`auto-allow.ts`](../../../src/core/services/tools/auto-allow.ts).
+   - several calls in one answer → each runs in turn, and the model is
+     asked again only after the last one has its result. Equal arguments
+     alone never make a call a duplicate (read, switch the document, read
+     again are three operations); a call the provider sent twice (same id,
+     tool and arguments) runs once, and the calls after the first
+     `MAX_TOOL_CALLS_PER_ANSWER` (10) are answered without running —
+     `settleExtraToolCalls` in `stream.ts`.
+   - a resumed reply that opens by repeating the calls it was just
+     answered for (same ids, tools and arguments, in order) keeps their
+     saved results instead of running them again; an equal call that
+     comes after other calls ran is new work and runs, even under a
+     provider that restarts its call ids — `dropReplayedToolCalls`.
 6. **Wrap in [`runChatStream`](../../../src/core/services/ai/engine.ts).**
    For every `tool-call-pending`:
    - If the tool came from `toolsAdapter` / built-in source **and is
@@ -392,16 +411,20 @@ A headless host reads and switches versions with `getReplyVersions`,
   call are dropped rather than kept — every version is checked, so an
   errored regeneration the user switched away from goes on the next
   Regenerate as well.
-- The old reply's row stays until the new reply's message exists (the
-  first event carrying its id). The attachments the kept versions
+- The old reply's row stays until the new reply has content (the first
+  event whose message shows any text, reasoning, tool call or file) or
+  the round ends. An empty opening chunk — Anthropic's `message_start`,
+  a role-only first delta — is not enough. The attachments the kept versions
   reference (generated images) move to the new message
   (`attachments.updateManyByIds`) and the row is deleted; a dropped
   version's attachments go with the row. The hand-off runs beside the
   stream, and a failed delete is logged rather than ending the round.
 - A round that stores nothing leaves the old reply in place. One stopped
-  before its first token stores the provider's empty `cancelled` shell:
-  the engine deletes that shell and does not yield its
-  `message-incomplete`, so the thread keeps the old reply.
+  before its first token stores an empty shell — the provider's
+  `cancelled` message, or just the opening chunk when the consumer stops
+  reading or the stream throws: the engine deletes that shell and does
+  not yield a cancelled shell's `message-incomplete`, so the thread keeps
+  the old reply.
 - Only the turn's single reply is versioned. A turn stored as several
   rows (tool hops as separate messages, as older threads keep them) is
   re-rolled without versions, and regenerating an older turn still
@@ -451,6 +474,8 @@ type ApproveToolCallInput = ToolCallData & {
   result: unknown;
   /** Persist `toolName` to `storage.toolPrefs.allowAlways`. */
   allowAlways?: boolean;
+  /** Args rewritten by `beforeToolCall` middleware; omit when unchanged. */
+  args?: ReadonlyJSONObject;
 };
 // `ToolCallData` carries the original `actionArgs` and `entityId` —
 // when `allowAlways: true` is combined with a non-empty `entityId`,
@@ -461,6 +486,12 @@ type ApproveToolCallInput = ToolCallData & {
 Persists `result` onto the assistant message that issued the call
 and resumes the chat. Wrapped in `runChatStream` so any further
 adapter tool calls in the resumed round still auto-execute.
+
+The call is read from storage, not from the request. When the
+consumer's `beforeToolCall` middleware rewrote the arguments, send
+them as `args`: the engine puts them on the stored call first, so a
+server-executed (system) tool runs with them and the history shows
+what actually ran.
 
 When `allowAlways: true`, the engine appends the prefixed tool
 name to `storage.toolPrefs.allowAlways`; subsequent rounds surface
@@ -742,7 +773,9 @@ behind a toggle).
 and then the messages after `coversUntil`, older summaries left out. A
 regenerate deletes the tail after the re-rolled user message as before,
 except a summary that covers only turns before it, which survives; a
-rewind past a summary's covered stretch drops it. Both `sendWithStream`
+rewind past a summary's covered stretch drops it. A summary that ends on
+the re-rolled user message itself is dropped too: kept, it would fold the
+question away and leave the request with no user turn to answer. Both `sendWithStream`
 and `regenerateStream` run the measure, so a thread that outgrew its
 summary is compacted again.
 

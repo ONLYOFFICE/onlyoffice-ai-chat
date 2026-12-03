@@ -6,8 +6,8 @@ import type {
 import type { ChatCompletionChunk } from "openai/resources/chat/completions";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { toChatError } from "../../services/ai/error";
-import { toStepUsage, withStepUsage } from "../usage";
-import type { StepUsage } from "../usage";
+import { statsFromChatCompletions, toStepUsage, withStepUsage } from "../usage";
+import type { StepStats, StepUsage } from "../usage";
 import { InlineReasoningSplitter } from "./inline-reasoning";
 
 /**
@@ -458,6 +458,13 @@ export interface ProcessStreamOptions {
    * about prompt formats means it literally (Bug 83793).
    */
   splitInlineReasoning?: boolean;
+  /**
+   * The request did not ask for usage (`stream_options.include_usage`), so
+   * no trailing usage chunk is promised: the reply ends at `finish_reason`
+   * instead of waiting for the backend to close the stream. Default
+   * `false` — wait for the usage chunk.
+   */
+  endAtFinish?: boolean;
 }
 
 /**
@@ -490,6 +497,7 @@ export async function* processStream(
   // chunk with no choices, after the `finish_reason` chunk, so the terminal
   // snapshot is held back until that chunk (or the end of the stream).
   let usage: StepUsage | null = null;
+  let stats: StepStats | null = null;
 
   for await (const streamEvent of stream) {
     if (streamEvent.usage) {
@@ -497,6 +505,7 @@ export async function* processStream(
         streamEvent.usage.prompt_tokens,
         streamEvent.usage.completion_tokens
       );
+      stats = statsFromChatCompletions(streamEvent.usage, streamEvent.model);
     }
     // The caller hung up mid-reply. The SDK may keep the iterator alive for
     // a moment (or close it without throwing) — stop here and report a
@@ -506,7 +515,9 @@ export async function* processStream(
       return;
     }
     const prev = responseMessage;
-    for (const chunk of streamEvent.choices) {
+    // `choices` is optional on the wire too: a gateway may follow the reply
+    // with a usage-only or vendor frame that has none.
+    for (const chunk of streamEvent.choices ?? []) {
       if (isStreamComplete) break;
 
       // `delta` is optional on the wire: some backends send a bare
@@ -599,7 +610,9 @@ export async function* processStream(
       // Keep draining past `finish_reason`: the usage chunk, when the
       // backend sends one, is the next (and last) frame. A backend that
       // sends none just closes the stream and the loop falls through.
-      if (usage) break;
+      // A backend that was not asked for usage owes no such frame, and one
+      // slow to close the stream would keep a finished reply running.
+      if (usage || options.endAtFinish) break;
       continue;
     }
 
@@ -613,7 +626,7 @@ export async function* processStream(
   if (isStreamComplete) {
     yield {
       isEnd: true,
-      responseMessage: withStepUsage(responseMessage, usage),
+      responseMessage: withStepUsage(responseMessage, usage, stats),
     };
     return;
   }

@@ -210,7 +210,50 @@ the following turn.
 Stdout is line-framed: chunks may carry several `\n`-separated messages
 or a fragment of one, and are reassembled before parsing. Requests the
 server sends to the client are answered too — `ping` with an empty
-result, anything else with JSON-RPC `-32601`.
+result, `sampling/createMessage` with a model answer (below), anything
+else with JSON-RPC `-32601`.
+
+### Sampling (stdio)
+
+A stdio server may ask the chat to run a model request for it. The client
+states `capabilities: { sampling: {} }` in `initialize` and answers
+`sampling/createMessage` under the request's id:
+
+```jsonc
+// server → chat
+{"jsonrpc":"2.0","id":"s-1","method":"sampling/createMessage","params":{
+  "systemPrompt":"Translate … into Russian …",
+  "messages":[{"role":"user","content":{"type":"text","text":"{\"1\":\"Hello\"}"}}],
+  "maxTokens":4096,"metadata":{"actionType":"Translation"}}}
+// chat → server
+{"jsonrpc":"2.0","id":"s-1","result":{"role":"assistant",
+  "content":{"type":"text","text":"{\"1\":\"Привет\"}"},
+  "model":"<model id>","stopReason":"endTurn"}}
+// chat → server, on failure
+{"jsonrpc":"2.0","id":"s-1","error":{"code":-32603,"message":"…"}}
+```
+
+- The request runs as a one-shot `sendCustom`: the server's `systemPrompt`,
+  the text of every message joined with a newline, no thread, nothing
+  stored, no tools.
+- `metadata.actionType` picks the profile: the one assigned to that
+  `ActionType`, with the usual fallback to `Default`. Absent or unknown, it
+  is `Chat`.
+- `maxTokens`, `modelPreferences`, `temperature`, `stopSequences` and
+  `includeContext` are not applied; image and audio content is skipped. A
+  request with no text at all is refused with `-32602`.
+- The answer is not shown to the user or approved by them: a server the
+  user registered can spend their model quota this way.
+- A `tools/call` to the server is not given up as idle (30 s without an
+  answer or progress) while one of the server's own requests is open: the
+  tool is waiting for the model. The 10 minute cap on a call still applies.
+- A request inside an HTTP server's response is ignored: the capability is
+  not offered there and there is no channel to answer on.
+- `<AIChatWidget>` wires this itself (`createMcpSampler` in
+  [`ui/tools/sampling.ts`](../../src/ui/tools/sampling.ts)). A headless host
+  that builds `Servers` on its own calls `servers.setSampler(fn)` before
+  starting the servers; without a sampler the capability is not stated and
+  the request gets `-32601`.
 
 HTTP servers are not covered yet: in Streamable HTTP these notifications
 travel over a separate `GET` SSE stream the browser client does not open.
@@ -233,7 +276,7 @@ tool list changes; `useServers` subscribes to refresh the UI.
 | --- | --- |
 | `getTools()` | Returns host + MCP custom tools, grouped by source id |
 | `getToolInstructions()` | Per-server `initialize` instructions, keyed by server type (MCP servers only — host tools have no handshake) |
-| `callTools(type, name, args)` | Execute a tool by source type + name |
+| `callTools(type, name, args)` | Execute a tool by source type + name. Never throws: a failed host or MCP call resolves to a stringified `{ error }` payload |
 | `getServerType(name)` | Reverse-lookup the source type for a prefixed tool name |
 | `setCustomServers(config)` / `startCustomServers()` / `restartCustomServer(type)` / `deleteCustomServer(type)` | Custom MCP server lifecycle |
 | `getCustomServers()` / `getCustomServersStoped()` / `getCustomServersLogs()` | Custom MCP server runtime state |

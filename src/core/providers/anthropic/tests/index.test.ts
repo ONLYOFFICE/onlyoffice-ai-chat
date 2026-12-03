@@ -44,6 +44,143 @@ describe("AnthropicProvider", () => {
   });
 
   describe("sendMessage", () => {
+    it("continues a turn the API paused instead of ending the reply", async () => {
+      const serverToolUse = {
+        type: "server_tool_use",
+        id: "srvtoolu_1",
+        name: "code_execution",
+        input: {},
+      };
+      messagesCreateMock
+        .mockResolvedValueOnce(
+          iter([
+            makeEv({ type: "message_start", message: { role: "assistant" } }),
+            makeEv({
+              type: "content_block_start",
+              content_block: serverToolUse,
+            }),
+            makeEv({
+              type: "content_block_delta",
+              delta: { type: "input_json_delta", partial_json: '{"code":"x"}' },
+            }),
+            makeEv({
+              type: "message_delta",
+              delta: {
+                stop_reason: "pause_turn",
+                container: { id: "container_1" },
+              },
+              usage: { input_tokens: 10, output_tokens: 5 },
+            }),
+            makeEv({ type: "message_stop" }),
+          ])
+        )
+        .mockResolvedValueOnce(
+          iter([
+            makeEv({ type: "message_start", message: { role: "assistant" } }),
+            makeEv({
+              type: "content_block_start",
+              content_block: {
+                type: "code_execution_tool_result",
+                tool_use_id: "srvtoolu_1",
+                content: {
+                  type: "code_execution_result",
+                  stdout: "done",
+                  stderr: "",
+                  return_code: 0,
+                  content: [],
+                },
+              },
+            }),
+            makeEv({
+              type: "content_block_start",
+              content_block: { type: "text", text: "All set." },
+            }),
+            makeEv({
+              type: "message_delta",
+              delta: { stop_reason: "end_turn" },
+              usage: { input_tokens: 20, output_tokens: 7 },
+            }),
+            makeEv({ type: "message_stop" }),
+          ])
+        );
+      const p = new AnthropicProvider({
+        baseUrl: "https://api.anthropic.com",
+        apiKey: "sk",
+      });
+      const frames = await drain(
+        p.sendMessage({
+          messages: [{ role: "user", content: "q" }],
+          model: "claude-opus-4-6",
+          systemPrompt: "",
+          tools: [
+            {
+              name: "query",
+              description: "query",
+              inputSchema: { properties: {} },
+              allowedCallers: ["direct", "programmatic"],
+            },
+          ],
+        })
+      );
+
+      expect(messagesCreateMock).toHaveBeenCalledTimes(2);
+      const second = messagesCreateMock.mock.calls[1][0] as {
+        container?: string;
+        messages: Array<{ role: string; content: unknown }>;
+      };
+      // the paused response goes back as it came, in its container
+      expect(second.container).toBe("container_1");
+      expect(second.messages).toHaveLength(2);
+      expect(second.messages[1].role).toBe("assistant");
+      expect(second.messages[1].content).toMatchObject([
+        { ...serverToolUse, input: { code: "x" } },
+      ]);
+
+      // the paused round's usage is on the reply before the next one starts
+      const carried = frames.find(
+        (frame) => !("isEnd" in frame) && frame.metadata?.steps?.length === 1
+      );
+      expect(carried).toBeDefined();
+
+      // one terminal frame, with the program finished in its own part
+      const ends = frames.filter((frame) => "isEnd" in frame);
+      expect(ends).toHaveLength(1);
+      const reply = (ends[0] as { responseMessage: ThreadMessageLike })
+        .responseMessage;
+      expect(reply.content).toMatchObject([
+        { type: "tool-call", toolCallId: "srvtoolu_1", result: "done" },
+        { type: "text", text: "All set." },
+      ]);
+      expect(reply.metadata?.steps).toHaveLength(2);
+    });
+
+    it("ends a paused turn that brought nothing instead of resending it", async () => {
+      messagesCreateMock.mockResolvedValue(
+        iter([
+          makeEv({ type: "message_start", message: { role: "assistant" } }),
+          makeEv({
+            type: "message_delta",
+            delta: { stop_reason: "pause_turn" },
+            usage: { input_tokens: 10, output_tokens: 0 },
+          }),
+          makeEv({ type: "message_stop" }),
+        ])
+      );
+      const p = new AnthropicProvider({
+        baseUrl: "https://api.anthropic.com",
+        apiKey: "sk",
+      });
+      const frames = await drain(
+        p.sendMessage({
+          messages: [{ role: "user", content: "q" }],
+          model: "claude-opus-4-6",
+          systemPrompt: "",
+        })
+      );
+      expect(messagesCreateMock).toHaveBeenCalledTimes(1);
+      expect(frames.filter((frame) => "isEnd" in frame)).toHaveLength(1);
+    });
+
     it("streams events and yields isEnd on message_stop", async () => {
       messagesCreateMock.mockResolvedValueOnce(
         iter([
@@ -324,10 +461,10 @@ describe("AnthropicProvider", () => {
           thinking: { type: "adaptive" },
           output_config: { effort: "high" },
         });
-        // Fable cannot stop: a stored off is the standard depth.
+        // Fable cannot stop: a stored off is the lowest depth.
         expect(await fieldsFor("claude-fable-5-1", "off")).toEqual({
           thinking: { type: "adaptive" },
-          output_config: { effort: "medium" },
+          output_config: { effort: "low" },
         });
       });
 

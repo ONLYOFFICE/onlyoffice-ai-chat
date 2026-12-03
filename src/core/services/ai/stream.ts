@@ -2,9 +2,20 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
+import { stripToolIntent } from "../../../shared/tool-intent";
+import {
+  joinProgramParts,
+  readProgramData,
+} from "../../../shared/programmatic-tools";
+import { readToolSearchData } from "../../../shared/tool-search";
 import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
 import logger from "../../../shared/logger";
+import {
+  getUsageDebug,
+  logStepStats,
+  withStepTiming,
+} from "../../providers/usage";
 import type { Profile } from "../../types";
 import { isAllowAlwaysListed } from "../tools/allow-always";
 import { readToolPermissionMode, resolveAutoAllow } from "../tools/auto-allow";
@@ -34,8 +45,15 @@ export function hasSendableContent(message: ThreadMessageLike): boolean {
  * engine never persists an empty result (see `normalizeToolResult`), so an
  * answered call can never read as pending again. Every pending/resolved
  * check goes through here so the helpers cannot disagree.
+ *
+ * A program (see `shared/programmatic-tools`) and a search for deferred
+ * tools (see `shared/tool-search`) are run by the provider and have
+ * nothing for the engine to answer, so they always read as settled: with
+ * or without a result they are never surfaced, run or approved, and they
+ * stay in the request history the provider replays them from.
  */
 export function isToolCallSettled(part: unknown): boolean {
+  if (readProgramData(part) || readToolSearchData(part)) return true;
   const result = (part as { result?: unknown } | null)?.result;
   return result !== undefined && result !== null && result !== "";
 }
@@ -155,16 +173,140 @@ export async function resolvePendingToolCalls(
     const autoAllow =
       !!toolName &&
       resolveAutoAllow(mode, {
-        allowListed: isAllowAlwaysListed(
-          allowList,
-          tool?.serverType,
-          toolName
-        ),
+        allowListed: isAllowAlwaysListed(allowList, tool?.serverType, toolName),
         requireApproval: tool?.requireApproval,
         annotations: tool?.annotations,
       });
     return { idx, toolName, autoAllow };
   });
+}
+
+/** Calls run from one answer; the rest are answered without running. */
+export const MAX_TOOL_CALLS_PER_ANSWER = 10;
+
+/** JSON with sorted keys, so equal arguments give equal text. */
+function canonicalArgs(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalArgs).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).sort(
+      ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)
+    );
+    const fields = entries.map(
+      ([key, item]) => `${JSON.stringify(key)}:${canonicalArgs(item)}`
+    );
+    return `{${fields.join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+/**
+ * Identity of a tool-call part: its id, tool and arguments together. The
+ * id alone is not enough — some compatible providers start numbering call
+ * ids again on each reply, so one id can name different operations. The
+ * synthetic `aiChatIntent` argument is left out: it is the model's free-form
+ * label of the call, and a replay may word it differently.
+ * `undefined` for a part that is not a tool call or carries no id.
+ */
+function toolCallKey(part: unknown): string | undefined {
+  const call = part as {
+    type?: string;
+    toolCallId?: string;
+    toolName?: string;
+    args?: unknown;
+  } | null;
+  if (call?.type !== "tool-call" || !call.toolCallId) return undefined;
+  return JSON.stringify([
+    call.toolCallId,
+    call.toolName,
+    canonicalArgs(
+      stripToolIntent((call.args ?? {}) as Record<string, unknown>)
+    ),
+  ]);
+}
+
+/**
+ * Drop the calls a resumed reply only replays: a provider may send back
+ * the calls it was just answered for, and running them again would repeat
+ * their side effects. A replay is told apart from a new call by position —
+ * the reply's first calls must repeat the base message's last calls, in
+ * order (same id, tool and arguments), and their saved results stay. An
+ * equal call that comes after other calls ran is new work (read, switch
+ * the document, read again) even when a provider that restarts its call
+ * ids gives it the old id, so it is kept and runs.
+ *
+ * @param base - The stored message the reply resumes (its calls settled).
+ * @param fresh - The resumed reply, before it is merged into `base`.
+ * @returns `fresh` without the replayed calls, or `fresh` itself when it
+ *   replays none.
+ * @see settleExtraToolCalls for the calls repeated inside one reply.
+ */
+export function dropReplayedToolCalls(
+  base: ThreadMessageLike,
+  fresh: ThreadMessageLike
+): ThreadMessageLike {
+  if (!Array.isArray(base.content) || !Array.isArray(fresh.content)) {
+    return fresh;
+  }
+  const baseKeys = base.content
+    .filter((part) => part?.type === "tool-call")
+    .map((part) => (isToolCallSettled(part) ? toolCallKey(part) : undefined));
+  const freshCalls = fresh.content.flatMap((part, index) =>
+    part?.type === "tool-call" ? [{ index, key: toolCallKey(part) }] : []
+  );
+  let replayed = 0;
+  for (let k = Math.min(baseKeys.length, freshCalls.length); k > 0; k--) {
+    const tail = baseKeys.slice(baseKeys.length - k);
+    if (
+      tail.every((key, i) => key !== undefined && key === freshCalls[i].key)
+    ) {
+      replayed = k;
+      break;
+    }
+  }
+  if (replayed === 0) return fresh;
+  const dropped = new Set(freshCalls.slice(0, replayed).map((c) => c.index));
+  const content = fresh.content.filter((_, index) => !dropped.has(index));
+  return { ...fresh, content } as ThreadMessageLike;
+}
+
+/**
+ * Trim the pending calls of one answer: a call that repeats a pending call
+ * before it (same id, tool and arguments — a provider that sent one call
+ * twice) is dropped, and the calls past {@link MAX_TOOL_CALLS_PER_ANSWER}
+ * are answered without running. Some models write dozens of calls in one
+ * answer, each planned without the result of the one before. Settled calls
+ * of earlier rounds are left alone and never make a new call a duplicate —
+ * a resumed reply's replays are removed by {@link dropReplayedToolCalls}.
+ *
+ * @param message - The merged assistant message of the round.
+ * @returns The trimmed message, or `message` itself when nothing changed.
+ */
+export function settleExtraToolCalls(
+  message: ThreadMessageLike
+): ThreadMessageLike {
+  if (!Array.isArray(message.content)) return message;
+  const pending = new Set<string>();
+  let runnable = 0;
+  let changed = false;
+  const content = message.content.flatMap((part) => {
+    if (part?.type !== "tool-call" || isToolCallSettled(part)) return [part];
+    const key = toolCallKey(part);
+    if (key !== undefined) {
+      if (pending.has(key)) {
+        changed = true;
+        return [];
+      }
+      pending.add(key);
+    }
+    if (runnable < MAX_TOOL_CALLS_PER_ANSWER) {
+      runnable += 1;
+      return [part];
+    }
+    changed = true;
+    const result = `Not run: at most ${MAX_TOOL_CALLS_PER_ANSWER} tool calls are run from one answer. Call it again if it is still needed.`;
+    return [{ ...part, result }];
+  });
+  return changed ? { ...message, content } : message;
 }
 
 /**
@@ -260,9 +402,46 @@ function mergeResume(
   return {
     ...fresh,
     role: fresh.role ?? base.role,
-    content: [...baseContent, ...freshContent],
+    content: joinProgramParts(baseContent, freshContent),
     ...(metadata ? { metadata } : {}),
   } as ThreadMessageLike;
+}
+
+/** What a program that ended without an output is recorded with. */
+export const UNFINISHED_PROGRAM_RESULT = "The program did not finish.";
+
+/** What a tool search that ended without a result is recorded with. */
+export const UNFINISHED_SEARCH_RESULT = "The search did not finish.";
+
+/**
+ * Close the programs of a reply that is over. A program whose output
+ * never came (the round was stopped, failed, or the model ended on it)
+ * would otherwise stay a call without a result: a card that keeps
+ * spinning and a reply that never reads as finished. Closed here it
+ * carries no output id, so the provider layer does not send it back.
+ * A tool search the provider never answered is closed the same way.
+ *
+ * @param message - The reply as it is about to be stored.
+ * @returns The reply with every such program and search marked failed,
+ *   or `message` itself when there is none.
+ */
+export function closeUnfinishedPrograms(
+  message: ThreadMessageLike
+): ThreadMessageLike {
+  if (!Array.isArray(message.content)) return message;
+  let changed = false;
+  const content = message.content.map((part) => {
+    if (part.type !== "tool-call") return part;
+    if (part.result !== undefined && part.result !== null) return part;
+    if (readToolSearchData(part)) {
+      changed = true;
+      return { ...part, result: UNFINISHED_SEARCH_RESULT, isError: true };
+    }
+    if (!readProgramData(part)) return part;
+    changed = true;
+    return { ...part, result: UNFINISHED_PROGRAM_RESULT, isError: true };
+  });
+  return changed ? ({ ...message, content } as ThreadMessageLike) : message;
 }
 
 /** Default {@link ProcessStreamContext.persistIntervalMs}. */
@@ -383,10 +562,20 @@ export async function* processStream(
     }
   };
 
+  // The round's wall-clock timing, measured here once for every provider:
+  // the generator is lazy, so the request leaves on the loop's first pull.
+  const startedAt = Date.now();
+  let firstTokenMs: number | undefined;
+
   try {
     for await (const result of stream) {
       if ("isEnd" in result) {
-        const final = merge(result.responseMessage);
+        const timed = withStepTiming(result.responseMessage, {
+          durationMs: Date.now() - startedAt,
+          firstTokenMs,
+        });
+        if (getUsageDebug()) logStepStats(timed);
+        let final = merge(base ? dropReplayedToolCalls(base, timed) : timed);
 
         if (final.status?.type === "incomplete") {
           // Persist the terminal state (error / cancelled) so it survives a
@@ -396,10 +585,10 @@ export async function* processStream(
           // prior delta there is nothing to preserve — save the empty shell
           // plus status; `hasSendableContent` keeps it out of future
           // request history.
-          const persisted = {
+          const persisted = closeUnfinishedPrograms({
             ...(lastSnapshot ?? final),
             status: final.status,
-          } as ThreadMessageLike;
+          } as ThreadMessageLike);
           await persistFinal(persisted);
           yield {
             type: "message-incomplete",
@@ -409,9 +598,10 @@ export async function* processStream(
         }
 
         if (final?.role === "assistant" && Array.isArray(final.content)) {
-          // The first unresolved call is surfaced; with parallel calls the
-          // rest follow one at a time from `resumeChat` as each result
-          // lands, so the consumer handles every round the same way.
+          // The first unresolved call is surfaced; the rest follow one at a
+          // time from `resumeChat` as each result lands, so the consumer
+          // handles every round the same way.
+          final = settleExtraToolCalls(final);
           const [first] = await resolvePendingToolCalls(storage, ctx, final);
           if (first) {
             await persistFinal(final);
@@ -428,12 +618,14 @@ export async function* processStream(
           }
         }
 
+        final = closeUnfinishedPrograms(final);
         await persistFinal(final);
 
         yield { type: "message-end", message: withId(final), messageId };
         return;
       }
 
+      firstTokenMs ??= Date.now() - startedAt;
       const merged = merge(result);
       lastSnapshot = merged;
       if (!inited) {

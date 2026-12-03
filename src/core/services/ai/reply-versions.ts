@@ -2,6 +2,7 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { collectRefIds } from "../../actions/attachment-resolution";
 import { isCompactionMessage } from "../../actions/compaction/history";
+import { isToolCallSettled } from "./stream";
 
 /**
  * Key under `metadata.custom` that carries an assistant reply's earlier
@@ -182,20 +183,34 @@ export function isArchivableReply(
     | undefined;
   if (status?.type === "incomplete" && status.reason === "error") return false;
   const content = message.content;
-  if (typeof content === "string") return content.trim().length > 0;
-  if (!Array.isArray(content) || content.length === 0) return false;
-  let hasContent = false;
-  for (const part of content) {
-    if (part.type === "tool-call") {
-      if (part.result === undefined) return false;
-      hasContent = true;
-    } else if (part.type === "text" || part.type === "reasoning") {
-      if (part.text.trim().length > 0) hasContent = true;
-    } else {
-      hasContent = true;
-    }
+  if (
+    Array.isArray(content) &&
+    content.some((part) => part.type === "tool-call" && !isToolCallSettled(part))
+  ) {
+    return false;
   }
-  return hasContent;
+  return hasReplyContent(message);
+}
+
+/**
+ * Whether a reply shows anything at all: non-blank text or reasoning, or
+ * any other part (a tool call, settled or not, a file, an image). The
+ * opening snapshot some providers store before the first token — an empty
+ * content list, or empty text — has none.
+ *
+ * @param message - The reply, as stored or as streamed.
+ */
+export function hasReplyContent(
+  message: Pick<ThreadMessageLike, "content">
+): boolean {
+  const content = message.content;
+  if (typeof content === "string") return content.trim().length > 0;
+  if (!Array.isArray(content)) return false;
+  return content.some((part) =>
+    part.type === "text" || part.type === "reasoning"
+      ? part.text.trim().length > 0
+      : true
+  );
 }
 
 /**

@@ -50,6 +50,31 @@ function namespaced(prefix: string): SettingsAdapter {
 }
 ```
 
+### Remembered UI choices
+
+A host that builds its own stores hands `createStores` an adapter for
+the choices the user makes in the widget's own UI. `AIChatWidget` passes
+its `settings` for you, with the scope from its `modelsSortScope` and
+`persistThreadSources: { scope }` props.
+
+| `CreateStoresConfig` field | Key | What is kept |
+| --- | --- | --- |
+| `modelsSort: { storage, scope? }` | `ai-chat.models-sort[.scope]` | The order of the AI Models list: `"date-added"` (newest first, the default), `"name"` or `"provider"` |
+| `threadSources: { storage, scope? }` | `ai-chat.thread-sources[.scope]…` | The sources connected to each conversation |
+
+`scope` keeps apart the users of one browser profile (pass the user
+id). Without `modelsSort` the list opens newest first in every new
+bundle.
+
+```ts
+const stores = createStores({
+  keys,
+  ctx,
+  api,
+  modelsSort: { storage: settings, scope: userId },
+});
+```
+
 ## `StorageAdapter`
 
 Aggregates eleven domain-specific sub-storages plus lifecycle

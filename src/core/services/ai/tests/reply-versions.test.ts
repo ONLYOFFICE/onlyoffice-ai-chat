@@ -132,6 +132,25 @@ describe("reply versions", () => {
         )
       ).toBe(false);
     });
+
+    it("drops a call Mistral opened with an empty result", () => {
+      expect(
+        isArchivableReply(
+          reply("", {
+            content: [
+              { type: "text", text: "calling" },
+              {
+                type: "tool-call",
+                toolCallId: "c",
+                toolName: "t",
+                args: {},
+                result: "",
+              },
+            ],
+          })
+        )
+      ).toBe(false);
+    });
   });
 
   describe("versionsForRegenerate", () => {

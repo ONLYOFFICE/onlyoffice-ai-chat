@@ -22,10 +22,11 @@ import { useComponents } from "../../../providers/ComponentsProvider";
 import { Icon } from "../../../components/icon";
 import { LoadingDots } from "../../../components/loading-dots";
 import { MarkdownContent, MarkdownText } from "../../../components/markdown";
-import { ToolFallback } from "../../../components/tool-fallback";
+import { ToolCall } from "../../../components/tool-fallback/tool-call";
 import { GeneratedImagePart } from "../../../components/generated-image";
 import { AskUserQuestionCall } from "../../../components/ask-user-question";
 import { ASK_USER_TOOL } from "../../../../shared/ask-user";
+import { ToolGroup } from "../../../components/tool-fallback/tool-group";
 import {
   cn,
   convertMessagesToMd,
@@ -43,30 +44,120 @@ import {
   type ChatErrorOverride,
 } from "../../../../widget-config";
 import type { AssistantAction } from "../assistant-actions";
+import { MessageUsage } from "./MessageUsage";
 
 // The reasoning header reads as the same muted aside as a tool call: glyph,
 // label, chevron — no chip background, no status glyph of its own.
 const REASONING_COLOR = "var(--text-tertiary)";
+
+/**
+ * A whole number of seconds as the locale writes it in short form — `12s`,
+ * `1m 5s` in English; other locales get their own narrow unit names.
+ *
+ * @param totalSec - Non-negative whole seconds.
+ * @param locale   - The widget's current locale.
+ */
+const formatThinkingDuration = (totalSec: number, locale: string): string => {
+  const part = (value: number, unit: "minute" | "second") => {
+    try {
+      return new Intl.NumberFormat(locale, {
+        style: "unit",
+        unit,
+        unitDisplay: "narrow",
+      }).format(value);
+    } catch {
+      // An unknown locale tag or an engine without unit formatting.
+      return `${value}${unit === "minute" ? "m" : "s"}`;
+    }
+  };
+  const minutes = Math.floor(totalSec / 60);
+  const seconds = totalSec % 60;
+  if (minutes === 0) return part(seconds, "second");
+  if (seconds === 0) return part(minutes, "minute");
+  return `${part(minutes, "minute")} ${part(seconds, "second")}`;
+};
+
+/**
+ * How long a reasoning block has been thinking, measured on this client:
+ * parts carry no timestamps, so the clock starts when the block is first
+ * seen running and stops when it resolves.
+ *
+ * @param isRunning - Whether the block is still streaming.
+ * @returns `elapsedSec` — live whole seconds while running; `durationSec` —
+ *   the final figure once it resolves, or `null` for a block never seen
+ *   running (one loaded from history).
+ */
+const useThinkingTimer = (isRunning: boolean) => {
+  const [startedAt, setStartedAt] = useState<number | null>(() =>
+    isRunning ? Date.now() : null
+  );
+  const [now, setNow] = useState(() => Date.now());
+  const [durationMs, setDurationMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!isRunning) {
+      if (startedAt !== null && durationMs === null) {
+        setDurationMs(Date.now() - startedAt);
+      }
+      return;
+    }
+    // Running again after a pause: the block keeps its original start, and
+    // its total is settled anew when it resolves for good.
+    if (durationMs !== null) setDurationMs(null);
+    if (startedAt === null) {
+      setStartedAt(Date.now());
+      return;
+    }
+    const tick = () => setNow(Date.now());
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [isRunning, startedAt, durationMs]);
+
+  return {
+    elapsedSec:
+      isRunning && startedAt !== null
+        ? Math.max(0, Math.floor((now - startedAt) / 1000))
+        : 0,
+    durationSec:
+      durationMs === null ? null : Math.max(1, Math.round(durationMs / 1000)),
+  };
+};
 
 const ThinkingMarkdownText = memo(
   ({
     text,
     type,
     parentId,
+    status,
   }: {
     text: string;
     type: string;
     parentId?: string;
+    status?: { type?: string };
   }) => {
-    const { t, isRTL } = useI18n();
+    const { t, isRTL, locale } = useI18n();
     const [isCollapsed, setIsCollapsed] = useState(true);
+    const { useMessageStore } = useStores();
+    const isStreamRunning = useMessageStore((s) => s.isStreamRunning);
+    const isLastMessage = useAuiState((s) => s.message.isLast);
 
     // A finalized reasoning part carries the provider's signature in
     // `parentId` (see the reasoning handling in the openai/anthropic streams);
-    // while the block is still streaming that field is absent. Running state
-    // shows as dots trailing the label — the same cue a running tool call
-    // gets — instead of a spinner, and a resolved one simply drops them.
-    const isRunning = !parentId;
+    // while the block is still streaming that field is absent. Not every
+    // ending stamps one — Gemini and Mistral never do, nor does Stop
+    // mid-thought — so the block also counts as resolved once anything
+    // follows it (assistant-ui marks every part but the message's last
+    // `complete`) or its reply stops streaming. Otherwise its clock would
+    // run on through the answer, or forever. Running state shows as dots
+    // trailing the label — the same cue a running tool call gets — plus
+    // the time spent so far; a resolved one reads "Thought for …".
+    const isRunning =
+      !parentId &&
+      status?.type !== "complete" &&
+      isStreamRunning &&
+      isLastMessage !== false;
+    const { elapsedSec, durationSec } = useThinkingTimer(isRunning);
 
     return (
       <>
@@ -84,9 +175,30 @@ const ThinkingMarkdownText = memo(
               onClick={() => setIsCollapsed((val) => !val)}
             >
               <Icon name="btn-thinking" size={24} />
-              <span className="min-w-0 truncate font-normal text-[var(--text-tertiary)]">
-                {t("Thinking")}
-                {isRunning ? <LoadingDots /> : null}
+              <span
+                data-testid="assistant-reasoning-label"
+                className="min-w-0 truncate font-normal text-[var(--text-tertiary)]"
+              >
+                {isRunning ? (
+                  <>
+                    {t("Thinking")}
+                    <LoadingDots />
+                    {elapsedSec > 0 ? (
+                      <span
+                        data-testid="assistant-reasoning-elapsed"
+                        className="ms-[4px] tabular-nums"
+                      >
+                        {formatThinkingDuration(elapsedSec, locale)}
+                      </span>
+                    ) : null}
+                  </>
+                ) : durationSec !== null ? (
+                  t("ThoughtFor").replace("{{duration}}", () =>
+                    formatThinkingDuration(durationSec, locale)
+                  )
+                ) : (
+                  t("Thinking")
+                )}
               </span>
               <span className={isRTL && isCollapsed ? "rotate-180" : ""}>
                 <Icon
@@ -803,8 +915,7 @@ function hasRenderableContent(content: unknown): boolean {
 export const AssistantMessage = memo(() => {
   const message = useAuiState((s) => s.message);
   const status = message.status as
-    | { type?: string; reason?: string }
-    | undefined;
+    { type?: string; reason?: string } | undefined;
 
   // Don't render an empty assistant shell. Two cases produce one:
   //   • a user-cancelled turn (stop pressed before any content streamed)
@@ -843,8 +954,14 @@ export const AssistantMessage = memo(() => {
             components={{
               tools: {
                 by_name: { [ASK_USER_TOOL]: AskUserQuestionCall },
-                Fallback: ToolFallback,
+                Fallback: ToolCall,
               },
+              // Consecutive tool calls collapse into one "N actions" block.
+              // assistant-ui marks this slot deprecated in favour of
+              // `MessagePrimitive.GroupedParts` with a `groupBy`; it still
+              // works in the version pinned here. Move the grouping there
+              // before an upgrade that drops the slot.
+              ToolGroup,
               Reasoning: ThinkingMarkdownText,
               // Normal streaming text uses the block-memoized markdown
               // primitive (same one the static user message uses) so only the
@@ -855,6 +972,7 @@ export const AssistantMessage = memo(() => {
             }}
           />
           <MessageError />
+          <MessageUsage />
         </div>
 
         <AssistantActionBar />

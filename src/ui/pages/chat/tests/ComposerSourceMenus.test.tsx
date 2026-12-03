@@ -8,6 +8,7 @@ import {
   screen,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: "en" } }),
@@ -69,7 +70,10 @@ vi.mock("../../../store/context", () => ({
   }),
 }));
 
-import { useSourceMenus } from "../sub-components/ComposerSourceMenus";
+import {
+  offeredSkillSets,
+  useSourceMenus,
+} from "../sub-components/ComposerSourceMenus";
 import {
   WidgetConfigProvider,
   type WidgetConfig,
@@ -80,6 +84,14 @@ const closeMenu = vi.fn();
 
 // The built-in lists start their engine read on mount; the rows are read
 // once it has landed.
+// A source list's rows are menu items: they are drawn inside an open menu.
+const inMenu = (node: ReactNode) => (
+  <Menu.Root open modal={false}>
+    <Menu.Trigger />
+    <Menu.Content>{node}</Menu.Content>
+  </Menu.Root>
+);
+
 const renderMenus = async (config: WidgetConfig = {}) => {
   const { result } = renderHook(() => useSourceMenus(closeMenu), {
     wrapper: ({ children }: { children: ReactNode }) => (
@@ -143,10 +155,12 @@ describe("useSourceMenus", () => {
       // The Skill sets level is headed only as the slash menu's list.
       expect(skills?.subMenuHeader).toBeUndefined();
       render(
-        <>
-          {knowledge?.subMenuContent}
-          {dataSources?.subMenuContent}
-        </>
+        inMenu(
+          <>
+            {knowledge?.subMenuContent}
+            {dataSources?.subMenuContent}
+          </>
+        )
       );
       expect(
         screen.getByTestId("attachment-menu-knowledge-title")
@@ -180,7 +194,7 @@ describe("useSourceMenus", () => {
       });
       // No dropdown rows: the level is the list itself.
       expect(knowledge?.subMenu).toBeUndefined();
-      render(<>{knowledge?.subMenuContent}</>);
+      render(inMenu(knowledge?.subMenuContent));
       const [row, manage] = screen.getAllByTestId(
         "attachment-menu-knowledge-item"
       );
@@ -200,7 +214,7 @@ describe("useSourceMenus", () => {
         composerKnowledge: [{ id: "a", text: "Wiki", onClick }],
       });
       expect(knowledge?.text).toBe("KnowledgeBases");
-      render(<>{knowledge?.subMenuContent}</>);
+      render(inMenu(knowledge?.subMenuContent));
       fireEvent.click(screen.getByTestId("attachment-menu-knowledge-item"));
       await flush();
       expect(closeMenu).toHaveBeenCalledTimes(1);
@@ -218,7 +232,7 @@ describe("useSourceMenus", () => {
         ],
       });
       expect(dataSources?.text).toBe("DataSources");
-      render(<>{dataSources?.subMenuContent}</>);
+      render(inMenu(dataSources?.subMenuContent));
       fireEvent.click(screen.getByTestId("attachment-menu-data-sources-item"));
       await flush();
       expect(mockLoggerError).toHaveBeenCalled();
@@ -241,7 +255,7 @@ describe("useSourceMenus", () => {
           },
         ],
       });
-      render(<>{dataSources?.subMenuContent}</>);
+      render(inMenu(dataSources?.subMenuContent));
       const bin = screen.getByTestId(
         "attachment-menu-data-sources-item-action"
       );
@@ -251,6 +265,58 @@ describe("useSourceMenus", () => {
       expect(onRemove).toHaveBeenCalledTimes(1);
       expect(onOpen).not.toHaveBeenCalled();
       expect(closeMenu).not.toHaveBeenCalled();
+    });
+
+    it("marks the source the host checks", async () => {
+      const { knowledge } = await renderMenus({
+        composerKnowledge: [
+          { id: "a", text: "Wiki", checked: true },
+          { id: "b", text: "Docs", checked: false },
+          { id: "c", text: "Notes" },
+        ],
+      });
+      render(inMenu(knowledge?.subMenuContent));
+      const [on, off, plain] = screen.getAllByTestId(
+        "attachment-menu-knowledge-item"
+      );
+      expect(on).toHaveAttribute("role", "menuitemcheckbox");
+      expect(on).toHaveAttribute("aria-checked", "true");
+      expect(on.querySelector('[data-icon="checked"]')).not.toBeNull();
+      expect(off).toHaveAttribute("aria-checked", "false");
+      expect(off.querySelector('[data-icon="checked"]')).toBeNull();
+      expect(plain).toHaveAttribute("role", "menuitem");
+      expect(plain).not.toHaveAttribute("aria-checked");
+    });
+
+    it("reaches the rows from the keyboard: Enter opens one, Delete runs its bin", async () => {
+      const onOpen = vi.fn();
+      const onRemove = vi.fn();
+      const { knowledge } = await renderMenus({
+        composerKnowledge: [
+          {
+            id: "a",
+            text: "Wiki",
+            onClick: onOpen,
+            trailingAction: {
+              icon: "btn-remove",
+              label: "Remove Wiki",
+              onClick: onRemove,
+            },
+          },
+        ],
+      });
+      render(inMenu(knowledge?.subMenuContent));
+      const row = screen.getByTestId("attachment-menu-knowledge-item");
+      expect(row).toHaveAttribute("role", "menuitem");
+      expect(row).toHaveAttribute("tabindex");
+      fireEvent.keyDown(row, { key: "Delete" });
+      await flush();
+      expect(onRemove).toHaveBeenCalledTimes(1);
+      expect(onOpen).not.toHaveBeenCalled();
+      fireEvent.keyDown(row, { key: "Enter" });
+      await flush();
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(closeMenu).toHaveBeenCalledTimes(1);
     });
 
     it("logs a bin that fails", async () => {
@@ -267,7 +333,7 @@ describe("useSourceMenus", () => {
           },
         ],
       });
-      render(<>{knowledge?.subMenuContent}</>);
+      render(inMenu(knowledge?.subMenuContent));
       fireEvent.click(
         screen.getByTestId("attachment-menu-knowledge-item-action")
       );
@@ -395,11 +461,14 @@ describe("useSourceMenus", () => {
 
   describe("the shared skill list", () => {
     const sales = { cloud: "docspace", room: { id: "10", name: "Sales" } };
-    type ListProps = { onManage?: () => void };
+    type ListProps = {
+      onManage?: () => void;
+      offered?: { cloud: string; room: { id: string }; label?: string }[];
+    };
     const listProps = (row: DropDownItemProps | null) =>
       (row?.subMenuContent as { props: ListProps } | undefined)?.props;
 
-    it("opens the slash menu's list instead of the host's rows, and reads nothing", async () => {
+    it("opens the slash menu's list instead of the host's rows", async () => {
       mockClouds.selectedContextFolders = [sales];
       const { skills } = await renderMenus({
         composerSkillList: true,
@@ -411,8 +480,76 @@ describe("useSourceMenus", () => {
         (skills?.subMenuContent as { type?: { name?: string } }).type?.name
       ).toBe("ComposerSkillsList");
       expect(skills?.subMenuMaxWidth).toContain("--chat-skills-menu-width");
-      expect(mockFetchContextFolders).not.toHaveBeenCalled();
       expect(listProps(skills)?.onManage).toBeUndefined();
+    });
+
+    it("reads nothing and offers nothing for a host with its own picker", async () => {
+      mockClouds.contextFolders = [{ cloud: "docspace", rooms: [sales.room] }];
+      const { skills } = await renderMenus({
+        composerSkillList: true,
+        onManageSkillSets: vi.fn(),
+      });
+      expect(mockFetchContextFolders).not.toHaveBeenCalled();
+      expect(listProps(skills)?.offered).toEqual([]);
+    });
+
+    it("offers the engine's sets not connected yet to a host that asks for it", async () => {
+      const legal = { id: "11", name: "Legal" };
+      const wiki = { id: "12", name: "Wiki" };
+      mockClouds.contextFolders = [
+        { cloud: "c1", rooms: [sales.room, legal] },
+        { cloud: "c2", rooms: [wiki] },
+      ];
+      mockClouds.selectedContextFolders = [{ cloud: "c1", room: sales.room }];
+      const { skills } = await renderMenus({
+        composerSkillList: true,
+        composerOfferSkillSets: true,
+      });
+      expect(mockFetchContextFolders).toHaveBeenCalledTimes(1);
+      expect(listProps(skills)?.offered).toEqual([
+        { cloud: "c1", room: legal },
+        { cloud: "c2", room: wiki },
+      ]);
+    });
+
+    it("has a row to connect a first set from", async () => {
+      mockClouds.contextFolders = [{ cloud: "c1", rooms: [sales.room] }];
+      const { skills } = await renderMenus({
+        composerSkillList: true,
+        composerOfferSkillSets: true,
+      });
+      expect(skills?.text).toBe("SkillSets");
+      expect(listProps(skills)?.offered).toHaveLength(1);
+    });
+
+    it("offers nothing to a host that locks the sets by leaving the pickers out", async () => {
+      // DocSpace inside an agent, for a member who may not change it.
+      mockClouds.contextFolders = [{ cloud: "docspace", rooms: [sales.room] }];
+      const locked = await renderMenus({
+        composerSkillList: true,
+        hideContextRoomDisconnect: true,
+      });
+      expect(mockFetchContextFolders).not.toHaveBeenCalled();
+      expect(locked.skills).toBeNull();
+
+      mockClouds.selectedContextFolders = [sales];
+      const withSet = await renderMenus({
+        composerSkillList: true,
+        hideContextRoomDisconnect: true,
+      });
+      expect(listProps(withSet.skills)?.offered).toEqual([]);
+      expect(mockFetchContextFolders).not.toHaveBeenCalled();
+    });
+
+    it("offers nothing to a host with a picker, even when it asks", async () => {
+      mockClouds.contextFolders = [{ cloud: "docspace", rooms: [sales.room] }];
+      const { skills } = await renderMenus({
+        composerSkillList: true,
+        composerOfferSkillSets: true,
+        onPickContextRooms: vi.fn(),
+      });
+      expect(mockFetchContextFolders).not.toHaveBeenCalled();
+      expect(listProps(skills)?.offered).toEqual([]);
     });
 
     it("closes the menu before Manage skill sets opens the host's form, else its picker", async () => {
@@ -555,10 +692,29 @@ describe("useSourceMenus", () => {
   describe("built-in Knowledge bases", () => {
     const wiki = { id: "7", name: "Wiki" };
 
-    it("lists the engine's bases at the first level and switches them", async () => {
-      mockClouds.knowledgeFolders = [{ cloud: "c1", rooms: [wiki] }];
+    it("lists the engine's bases under their clouds and switches them", async () => {
+      const handbook = { id: "8", name: "Handbook" };
+      mockClouds.knowledgeFolders = [
+        { cloud: "c1", rooms: [wiki] },
+        { cloud: "c2", rooms: [handbook] },
+      ];
+      mockClouds.selectedKnowledgeFolders = [{ cloud: "c2", room: handbook }];
       const { knowledge } = await renderMenus();
       expect(mockFetchKnowledgeFolders).toHaveBeenCalledTimes(1);
+      expect(texts(knowledge?.subMenu)).toEqual(["c1", "c2"]);
+      const [c1, c2] = knowledge?.subMenu ?? [];
+      expect(texts(c1?.subMenu)).toEqual(["Wiki"]);
+      expect(c2?.subMenu?.map((row) => row.checked)).toEqual([true]);
+
+      click(c1?.subMenu?.[0]);
+      expect(mockSelectKnowledgeFolder).toHaveBeenCalledWith("c1", wiki);
+      click(c2?.subMenu?.[0]);
+      expect(mockDeselectKnowledgeFolder).toHaveBeenCalledWith("c2", "8");
+    });
+
+    it("lists the bases at the first level without the clouds", async () => {
+      mockClouds.knowledgeFolders = [{ cloud: "c1", rooms: [wiki] }];
+      const { knowledge } = await renderMenus({ hideContextClouds: true });
       expect(texts(knowledge?.subMenu)).toEqual(["Wiki"]);
       click(knowledge?.subMenu?.[0]);
       expect(mockSelectKnowledgeFolder).toHaveBeenCalledWith("c1", wiki);
@@ -644,5 +800,23 @@ describe("useSourceMenus", () => {
       click(dataSources?.subMenu?.[3]);
       expect(mockClearFolderContext).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("offeredSkillSets", () => {
+  const room = (id: string) => ({ id, name: id });
+
+  it("leaves out the connected sets and keeps each set's cloud", () => {
+    const folders = [
+      { cloud: "A", rooms: [room("a1"), room("a2")] },
+      { cloud: "B", rooms: [room("a1")] },
+    ];
+    // B's set shares its id with A's connected one: it is still offered.
+    expect(
+      offeredSkillSets(folders, [{ cloud: "A", room: room("a1") }])
+    ).toEqual([
+      { cloud: "A", room: room("a2") },
+      { cloud: "B", room: room("a1") },
+    ]);
   });
 });
