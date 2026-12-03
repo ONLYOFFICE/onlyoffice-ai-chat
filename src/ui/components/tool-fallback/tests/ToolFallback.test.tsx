@@ -10,8 +10,8 @@ vi.mock("../../../../hooks/useDirection", () => ({
   useDirection: () => ({ isRTL: false, direction: "ltr" }),
 }));
 
-const attachmentGetSpy = vi.fn(
-  (_ref: string): Promise<unknown> => Promise.resolve(null)
+const attachmentGetSpy = vi.fn((_ref: string): Promise<unknown> =>
+  Promise.resolve(null)
 );
 vi.mock("../../../providers/ApiProvider", () => ({
   useApi: () => ({
@@ -100,12 +100,22 @@ vi.mock("../../loader", () => ({
   ),
 }));
 
+// Only `ToolGroup` reads the message; `ToolFallback` takes its part as props.
+let groupMessage: { content: unknown[]; status?: { type: string } } = {
+  content: [],
+};
+vi.mock("@assistant-ui/react", () => ({
+  useAuiState: (selector: (s: { message: unknown }) => unknown) =>
+    selector({ message: groupMessage }),
+}));
+
 const copySpy = vi.fn();
 vi.mock("../../markdown/hooks/useCopyToClipboard", () => ({
   default: () => ({ isCopied: false, copyToClipboard: copySpy }),
 }));
 
 import { ToolFallback } from "../index";
+import { ToolGroup } from "../tool-group";
 import { WidgetConfigProvider } from "../../../../widget-config";
 import type { ToolResultRenderProps } from "../../../pages/chat/tool-result-renderers";
 
@@ -1228,6 +1238,120 @@ describe("ToolFallback", () => {
         // step itself must not clip (truncate = overflow: hidden).
         expect(step.className).not.toMatch(/\btruncate\b/);
       }
+    });
+  });
+
+  describe("inside a tool group", () => {
+    const imageResult = JSON.stringify({
+      content: [{ type: "image", data: "AAAA", mimeType: "image/png" }],
+    });
+
+    it("keeps a call's pictures under the closed group and hides its row", () => {
+      groupMessage = {
+        content: [
+          { type: "tool-call", toolName: "custom_my_tool", result: "ok" },
+          { type: "tool-call", toolName: "custom_shot", result: imageResult },
+        ],
+        status: { type: "complete" },
+      };
+      render(
+        <ToolGroup startIndex={0} endIndex={1}>
+          <ToolFallback
+            {...defaultProps}
+            status={{ type: "complete" as const }}
+            result="ok"
+          />
+          <ToolFallback
+            {...defaultProps}
+            toolName="custom_shot"
+            toolCallId="tc-2"
+            status={{ type: "complete" as const }}
+            result={imageResult}
+          />
+        </ToolGroup>
+      );
+
+      // Closed: no rows, but the picture is on screen under the header.
+      expect(screen.queryByTestId("tool-call")).toBeNull();
+      expect(
+        screen.getByTestId("tool-call-generated-image").getAttribute("src")
+      ).toBe("data:image/png;base64,AAAA");
+
+      const picture = screen.getByTestId("tool-call-generated-image");
+      fireEvent.click(screen.getByTestId("tool-group-header"));
+      expect(screen.getAllByTestId("tool-call")).toHaveLength(2);
+      // The same node: opening the group does not remount the picture.
+      expect(screen.getByTestId("tool-call-generated-image")).toBe(picture);
+    });
+
+    it("leaves nothing visible under a closed group for a host renderer that draws nothing", () => {
+      groupMessage = {
+        content: [
+          { type: "tool-call", toolName: "custom_my_tool", result: "ok" },
+          { type: "tool-call", toolName: "custom_my_tool", result: "ok" },
+        ],
+        status: { type: "complete" },
+      };
+      render(
+        <WidgetConfigProvider
+          config={{ toolResultRenderers: { custom_my_tool: () => null } }}
+        >
+          <ToolGroup startIndex={0} endIndex={1}>
+            <ToolFallback
+              {...defaultProps}
+              status={{ type: "complete" as const }}
+              result="ok"
+            />
+            <ToolFallback
+              {...defaultProps}
+              toolCallId="tc-2"
+              status={{ type: "complete" as const }}
+              result="ok"
+            />
+          </ToolGroup>
+        </WidgetConfigProvider>
+      );
+      const slots = screen.getAllByTestId("tool-call-result-slot");
+      expect(slots).toHaveLength(2);
+      for (const slot of slots) {
+        // `display: contents` root, and an empty wrapper that hides itself.
+        expect(slot.className).toBe("contents");
+        const wrapper = slot.lastElementChild as HTMLElement;
+        expect(wrapper.childElementCount).toBe(0);
+        expect(wrapper.className).toContain("empty:hidden");
+      }
+    });
+
+    it("shows a running call's progress, the group being open while it runs", () => {
+      const running = {
+        type: "tool-call",
+        toolName: "custom_my_tool",
+        artifact: {
+          progress: [{ progress: 1, total: 2, message: "Step one" }],
+        },
+      };
+      groupMessage = {
+        content: [
+          { type: "tool-call", toolName: "custom_my_tool", result: "ok" },
+          running,
+        ],
+        status: { type: "running" },
+      };
+      render(
+        <ToolGroup startIndex={0} endIndex={1}>
+          <ToolFallback
+            {...defaultProps}
+            status={{ type: "complete" as const }}
+            result="ok"
+          />
+          <ToolFallback
+            {...defaultProps}
+            toolCallId="tc-2"
+            artifact={running.artifact}
+          />
+        </ToolGroup>
+      );
+      expect(screen.getByTestId("tool-call-progress")).toBeInTheDocument();
     });
   });
 });

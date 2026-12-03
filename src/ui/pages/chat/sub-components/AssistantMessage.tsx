@@ -26,6 +26,7 @@ import { ToolCall } from "../../../components/tool-fallback/tool-call";
 import { GeneratedImagePart } from "../../../components/generated-image";
 import { AskUserQuestionCall } from "../../../components/ask-user-question";
 import { ASK_USER_TOOL } from "../../../../shared/ask-user";
+import { ToolGroup } from "../../../components/tool-fallback/tool-group";
 import {
   cn,
   convertMessagesToMd,
@@ -804,8 +805,7 @@ function hasRenderableContent(content: unknown): boolean {
 export const AssistantMessage = memo(() => {
   const message = useAuiState((s) => s.message);
   const status = message.status as
-    | { type?: string; reason?: string }
-    | undefined;
+    { type?: string; reason?: string } | undefined;
 
   // Don't render an empty assistant shell. Two cases produce one:
   //   • a user-cancelled turn (stop pressed before any content streamed)
@@ -846,6 +846,12 @@ export const AssistantMessage = memo(() => {
                 by_name: { [ASK_USER_TOOL]: AskUserQuestionCall },
                 Fallback: ToolCall,
               },
+              // Consecutive tool calls collapse into one "N actions" block.
+              // assistant-ui marks this slot deprecated in favour of
+              // `MessagePrimitive.GroupedParts` with a `groupBy`; it still
+              // works in the version pinned here. Move the grouping there
+              // before an upgrade that drops the slot.
+              ToolGroup,
               Reasoning: ThinkingMarkdownText,
               // Normal streaming text uses the block-memoized markdown
               // primitive (same one the static user message uses) so only the

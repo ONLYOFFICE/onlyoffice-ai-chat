@@ -29,34 +29,42 @@ export type ToolCallSource = {
  * config name. Anything unresolved is a built-in tool and is attributed to
  * ONLYOFFICE itself.
  */
-export const useToolCallSource = (toolName: string): ToolCallSource => {
+export const useToolSourceResolver = (): ((
+  toolName: string
+) => ToolCallSource) => {
   const { servers: serversInstance } = useToolsContext();
   const { useServersStore } = useStores();
   const serverGroups = useServersStore((s) => s.servers);
 
-  const type = serversInstance.getServerType(toolName);
-  const name = type ? toolName.replace(`${type}_`, "") : toolName;
+  return (toolName: string): ToolCallSource => {
+    const type = serversInstance.getServerType(toolName);
+    const name = type ? toolName.replace(`${type}_`, "") : toolName;
 
-  // Host-executed system servers never reach the local `Servers` instance;
-  // the store map (the one the permission cards render from) still lists
-  // their tools, so fall back to an exact-name lookup there.
-  const storeEntry = Object.entries(serverGroups ?? {}).find(([, items]) =>
-    items.some((item) => item.name === toolName)
-  );
-  const sourceType = type || storeEntry?.[0] || "";
+    // Host-executed system servers never reach the local `Servers` instance;
+    // the store map (the one the permission cards render from) still lists
+    // their tools, so fall back to an exact-name lookup there.
+    const storeEntry = Object.entries(serverGroups ?? {}).find(([, items]) =>
+      items.some((item) => item.name === toolName)
+    );
+    const sourceType = type || storeEntry?.[0] || "";
 
-  const hostGroupIds = serversInstance.getHostToolGroupIds();
-  const sourceLabel = !sourceType
-    ? SYSTEM_SOURCE
-    : hostGroupIds.includes(sourceType)
-      ? serversInstance.getHostToolGroupDisplayName(sourceType)
-      : sourceType;
+    const hostGroupIds = serversInstance.getHostToolGroupIds();
+    const sourceLabel = !sourceType
+      ? SYSTEM_SOURCE
+      : hostGroupIds.includes(sourceType)
+        ? serversInstance.getHostToolGroupDisplayName(sourceType)
+        : sourceType;
 
-  const storeTool =
-    (sourceType ? serverGroups?.[sourceType] : undefined)?.find(
-      (item) => item.name === toolName || item.name === name
-    ) ?? storeEntry?.[1].find((item) => item.name === toolName);
-  const displayName = storeTool?.displayName ?? name;
+    const storeTool =
+      (sourceType ? serverGroups?.[sourceType] : undefined)?.find(
+        (item) => item.name === toolName || item.name === name
+      ) ?? storeEntry?.[1].find((item) => item.name === toolName);
+    const displayName = storeTool?.displayName ?? name;
 
-  return { type, name, displayName, sourceLabel };
+    return { type, name, displayName, sourceLabel };
+  };
 };
+
+/** {@link useToolSourceResolver} for a single tool name. */
+export const useToolCallSource = (toolName: string): ToolCallSource =>
+  useToolSourceResolver()(toolName);

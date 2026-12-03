@@ -8,6 +8,7 @@ import {
 } from "../../../shared/programmatic-tools";
 import { ToolFallback } from "./index";
 import { ProgramCard } from "./program-card";
+import { useIsInCollapsedToolGroup } from "./tool-group";
 
 const readCode = (args: unknown, argsText: string | undefined): string => {
   const code = (args as { code?: unknown } | null | undefined)?.code;
@@ -31,8 +32,12 @@ const readCode = (args: unknown, argsText: string | undefined): string => {
 const ToolCall: ToolCallMessagePartComponent = (props) => {
   const content = useAuiState((s) => s.message.content);
   const { toolName, toolCallId, artifact } = props;
+  const inCollapsedGroup = useIsInCollapsedToolGroup();
 
   if (isProgramPart({ type: "tool-call", toolName, artifact })) {
+    // A closed group shows only what its calls produced for the reader; a
+    // program's card is a row like any other.
+    if (inCollapsedGroup) return null;
     const calls = content.filter(
       (part) =>
         part.type === "tool-call" && readProgramCaller(part) === toolCallId
