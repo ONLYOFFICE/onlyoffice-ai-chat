@@ -464,9 +464,10 @@ URL, none of which is asked for `stream_options.include_usage` (see
 `OpenAIProvider.requestsStreamUsage`). The timing is stamped on the
 round's step and so is absent there too.
 
-`readStepRecords(message)` returns the rounds, `sumStepRecords(rounds)`
-adds them up (each round re-sends and is billed for its prompt, so prompt
-counts are summed), and `formatStepRecord(record)` renders one as a line
+`readStepRecords(message)` returns the rounds, `summarizeStepRecords(rounds)`
+folds them into a reply's headline (the prompt and cache counts are the
+last round's — every round re-sends the conversation, so that is the
+context size — while output, reasoning, cost and time are added up), and `formatStepRecord(record)` renders one as a line
 of text; all three, with `StepStats`, `StepUsage` and `StepRecord`, are
 exported from the package root. `setUsageDebug(true)` — or the widget's
 [`debugUsage`](../../ui/README.md#request-statistics-under-a-reply-debugusage)

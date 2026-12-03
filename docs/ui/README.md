@@ -282,7 +282,7 @@ A debugging aid for whoever tunes prompts, caching or cost. With
 
 `↑` is the prompt, `↓` the output; the cached and reasoning counts are
 parts of those two, not additions. A reply that took several provider
-rounds (tool calls) shows the totals and unfolds into one line per round.
+rounds (tool calls) shows a headline — the last round's prompt (the context size) with the output, cost and time of all rounds added up — and unfolds into one line per round.
 The same figures go to the Markdown export after each reply and, one line
 per round with the provider's raw usage object, to the log at `debug`
 level.

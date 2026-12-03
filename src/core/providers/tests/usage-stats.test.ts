@@ -15,7 +15,7 @@ import {
   statsFromGemini,
   statsFromMistral,
   statsFromResponses,
-  sumStepRecords,
+  summarizeStepRecords,
   withStepTiming,
   withStepUsage,
 } from "../usage";
@@ -309,7 +309,7 @@ describe("providers/usage/withStepTiming", () => {
   });
 });
 
-describe("providers/usage/readStepRecords and sumStepRecords", () => {
+describe("providers/usage/readStepRecords and summarizeStepRecords", () => {
   const message = {
     ...base,
     metadata: {
@@ -356,12 +356,12 @@ describe("providers/usage/readStepRecords and sumStepRecords", () => {
 
   it("returns no rounds for a message without steps", () => {
     expect(readStepRecords(base)).toEqual([]);
-    expect(sumStepRecords([])).toBeUndefined();
+    expect(summarizeStepRecords([])).toBeUndefined();
   });
 
-  it("adds the rounds up", () => {
-    expect(sumStepRecords(readStepRecords(message))).toEqual({
-      usage: { inputTokens: 600, outputTokens: 60 },
+  it("takes the prompt from the last round and adds the rest up", () => {
+    expect(summarizeStepRecords(readStepRecords(message))).toEqual({
+      usage: { inputTokens: 300, outputTokens: 60 },
       stats: {
         cacheReadTokens: 250,
         reasoningTokens: 7,
@@ -376,7 +376,7 @@ describe("providers/usage/readStepRecords and sumStepRecords", () => {
 
   it("adds no stats to the total when no round had any", () => {
     expect(
-      sumStepRecords([{ usage: { inputTokens: 1, outputTokens: 2 } }])
+      summarizeStepRecords([{ usage: { inputTokens: 1, outputTokens: 2 } }])
     ).toEqual({ usage: { inputTokens: 1, outputTokens: 2 } });
   });
 });

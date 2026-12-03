@@ -4,7 +4,7 @@ import {
   formatStepDuration,
   getUsageDebug,
   readStepRecords,
-  sumStepRecords,
+  summarizeStepRecords,
 } from "../../../../core/providers/usage";
 import type { StepRecord } from "../../../../core/providers/usage";
 import { useI18n } from "../../../providers/LocalesProvider";
@@ -12,7 +12,7 @@ import { useI18n } from "../../../providers/LocalesProvider";
 type Translate = ReturnType<typeof useI18n>["t"];
 
 /**
- * One round (or the totals of a reply) as a line of text. The arrows stand
+ * One round (or the headline of a reply) as a line of text. The arrows stand
  * for the prompt and the output so the line needs no words for them; the
  * parts a provider did not report are left out rather than shown as zeros.
  */
@@ -59,7 +59,7 @@ const LINE_CLASS =
 
 /**
  * What the requests behind an assistant reply spent, shown under the reply
- * while the usage debug mode is on (`WidgetConfig.debugUsage`): the totals
+ * while the usage debug mode is on (`WidgetConfig.debugUsage`): the headline
  * on one line, and each provider round on a line of its own when the reply
  * took more than one.
  *
@@ -76,7 +76,7 @@ const MessageUsage = () => {
   if (message.status?.type === "running") return null;
 
   const rounds = readStepRecords(message as unknown as ThreadMessageLike);
-  const total = sumStepRecords(rounds);
+  const total = summarizeStepRecords(rounds);
   if (!total) return null;
 
   if (rounds.length === 1) {

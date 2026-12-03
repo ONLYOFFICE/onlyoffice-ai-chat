@@ -4,7 +4,7 @@ import {
   formatStepRecord,
   getUsageDebug,
   readStepRecords,
-  sumStepRecords,
+  summarizeStepRecords,
 } from "./core/providers/usage";
 import { isDebugEditor } from "./shared/debug-editor";
 import { stripToolIntent } from "./shared/tool-intent";
@@ -70,13 +70,13 @@ const wantsUsage = (
 
 /**
  * The request statistics of an assistant reply as a Markdown block: one
- * line of totals, and one line per provider round when the reply took
+ * headline line, and one line per provider round when the reply took
  * more than one. Empty for a reply whose provider reported no usage.
  */
 const formatUsageBlock = (message: ThreadMessageLike): string => {
   if (message.role !== "assistant") return "";
   const rounds = readStepRecords(message);
-  const total = sumStepRecords(rounds);
+  const total = summarizeStepRecords(rounds);
   if (!total) return "";
   let block = `**Usage:** ${formatStepRecord(total)}\n\n`;
   if (rounds.length > 1) {

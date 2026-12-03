@@ -568,13 +568,13 @@ describe("usage block in the export", () => {
     setUsageDebug(true);
     expect(convertMessagesToMd([user, reply])).toBe(
       "## Question\n\nAnswer\n\n" +
-        "**Usage:** in 300 (cache read 150) · out 30 · 0.500000 credits\n\n" +
+        "**Usage:** in 200 (cache read 150) · out 30 · 0.500000 credits\n\n" +
         "- Round 1: in 100 · out 10\n" +
         "- Round 2: in 200 (cache read 150) · out 20 · 0.500000 credits\n\n"
     );
     expect(getMessageText(reply)).toBe(
       "Answer\n\n" +
-        "**Usage:** in 300 (cache read 150) · out 30 · 0.500000 credits\n\n" +
+        "**Usage:** in 200 (cache read 150) · out 30 · 0.500000 credits\n\n" +
         "- Round 1: in 100 · out 10\n" +
         "- Round 2: in 200 (cache read 150) · out 20 · 0.500000 credits"
     );
@@ -582,7 +582,7 @@ describe("usage block in the export", () => {
 
   it("is written by a verbose export too", () => {
     expect(convertMessagesToMd([reply], { verbose: true })).toContain(
-      "**Usage:** in 300"
+      "**Usage:** in 200"
     );
   });
 

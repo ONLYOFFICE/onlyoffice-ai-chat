@@ -442,32 +442,36 @@ export const readStepRecords = (message: ThreadMessageLike): StepRecord[] => {
   return records;
 };
 
-const SUMMED_FIELDS = [
-  "cacheReadTokens",
-  "cacheWriteTokens",
-  "reasoningTokens",
-  "cost",
-  "durationMs",
-] as const;
+const SUMMED_FIELDS = ["reasoningTokens", "cost", "durationMs"] as const;
+
+const PROMPT_FIELDS = ["cacheReadTokens", "cacheWriteTokens"] as const;
 
 /**
- * Add the rounds of a reply up into one record: what the whole reply
- * spent. Every round sends its prompt again and is billed for it, so the
- * prompt counts are summed, not taken from the last round. A field no
- * round reported stays absent rather than turning into a zero. The model
- * is the last round's, the time to the first token the first round's.
+ * Fold the rounds of a reply into one record for its headline.
+ *
+ * The prompt side — the input tokens and how much of them came from or
+ * went to the cache — is the LAST round's: every round sends the whole
+ * conversation again, so the last prompt is the size of the context, and
+ * adding the rounds up would count the same history once per round. What
+ * each round produced on its own is added up: output and reasoning tokens,
+ * the cost and the time. A field that was not reported stays absent rather
+ * than turning into a zero. The model is the last round's, the time to the
+ * first token the first round's.
  *
  * @param records - The rounds, from {@link readStepRecords}.
- * @returns The totals, or `undefined` for a reply with no rounds on record.
+ * @returns The record, or `undefined` for a reply with no rounds on record.
  */
-export const sumStepRecords = (
+export const summarizeStepRecords = (
   records: StepRecord[]
 ): StepRecord | undefined => {
-  if (records.length === 0) return undefined;
-  const usage: StepUsage = { inputTokens: 0, outputTokens: 0 };
+  const last = records[records.length - 1];
+  if (!last) return undefined;
+  const usage: StepUsage = {
+    inputTokens: last.usage.inputTokens,
+    outputTokens: 0,
+  };
   const stats: StepStats = {};
   for (const round of records) {
-    usage.inputTokens += round.usage.inputTokens;
     usage.outputTokens += round.usage.outputTokens;
     const s = round.stats;
     if (!s) continue;
@@ -477,6 +481,10 @@ export const sumStepRecords = (
     }
     if (s.costUnit) stats.costUnit = s.costUnit;
     if (s.model) stats.model = s.model;
+  }
+  for (const key of PROMPT_FIELDS) {
+    const value = last.stats?.[key];
+    if (value !== undefined) stats[key] = value;
   }
   const first = records[0].stats?.firstTokenMs;
   if (first !== undefined) stats.firstTokenMs = first;

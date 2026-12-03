@@ -746,7 +746,7 @@ export {
   getUsageDebug,
   readStepRecords,
   setUsageDebug,
-  sumStepRecords,
+  summarizeStepRecords,
   type StepRecord,
   type StepStats,
   type StepUsage,

@@ -63,7 +63,7 @@ describe("MessageUsage", () => {
     expect(screen.queryByTestId("assistant-message-usage-round")).toBeNull();
   });
 
-  it("shows the totals and a line per round for a reply of several rounds", () => {
+  it("shows the last prompt, the summed output and a line per round for a reply of several rounds", () => {
     setUsageDebug(true);
     mockMessage.current = {
       ...oneRound,
@@ -81,7 +81,7 @@ describe("MessageUsage", () => {
     const block = screen.getByTestId("assistant-message-usage");
     expect(block.tagName).toBe("DETAILS");
     expect(block.querySelector("summary")?.textContent).toBe(
-      "↑ 300 (UsageCacheRead 150) · ↓ 30 · 0.500000 credits"
+      "↑ 200 (UsageCacheRead 150) · ↓ 30 · 0.500000 credits"
     );
     const rounds = screen.getAllByTestId("assistant-message-usage-round");
     expect(rounds.map((r) => r.textContent)).toEqual([
