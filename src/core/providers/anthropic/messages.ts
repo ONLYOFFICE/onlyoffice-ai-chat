@@ -183,19 +183,34 @@ export type ConvertMessagesOptions = {
    * they are left out and their calls go back as the model's own.
    */
   programs?: boolean;
+  /**
+   * Whether the last message is a turn the API paused (`stop_reason:
+   * "pause_turn"`). Its unfinished program then goes back as it came,
+   * with no call answered: that is what the API continues the turn from.
+   */
+  paused?: boolean;
 };
 
 /**
  * Ids of the programs of one message this request can send back: run by
  * this API, with the code execution tool still in the request, and either
- * finished (the API's result block is stored) or still running with at
- * least one call answered. A program the engine closed without a result
- * is left out: its block would go back with nothing to pair it with.
+ * finished (the API's result block is stored) or still running. A program
+ * the engine closed without a result is left out: its block would go back
+ * with nothing to pair it with.
+ *
+ * A program runs only in the message the request resumes, the last one,
+ * with at least one of its calls answered or the turn paused by the API.
+ * Anywhere earlier a program without a result is one the thread moved on
+ * from (a tab closed while its tool ran): sent back as running it would
+ * have no result block and no container, and the API would refuse every
+ * later request of the thread.
  */
 const replayablePrograms = (
   content: readonly ContentPart[],
-  enabled: boolean | undefined
+  options: ConvertMessagesOptions,
+  live: boolean
 ): ReadonlySet<string> => {
+  const enabled = options.programs;
   const ids = new Set<string>();
   if (!enabled) return ids;
   const answered = new Set<string>();
@@ -210,11 +225,11 @@ const replayablePrograms = (
     const program = readProgramData(part);
     if (program?.provider !== ANTHROPIC_PROGRAM_PROVIDER) continue;
     if (part.type !== "tool-call" || !part.toolCallId) continue;
-    const running = part.result === undefined;
-    if (
-      program.raw !== undefined ||
-      (running && answered.has(part.toolCallId))
-    ) {
+    const running =
+      live &&
+      part.result === undefined &&
+      (options.paused === true || answered.has(part.toolCallId));
+    if (program.raw !== undefined || running) {
       ids.add(part.toolCallId);
     }
   }
@@ -238,7 +253,8 @@ const convertProgramToolResult = (result: unknown): string => {
  */
 const convertAssistantMessage = (
   message: ThreadMessageLike,
-  options: ConvertMessagesOptions
+  options: ConvertMessagesOptions,
+  isLast: boolean
 ): MessageParam[] => {
   const result: MessageParam[] = [];
 
@@ -268,7 +284,7 @@ const convertAssistantMessage = (
     hasToolUse = false;
   };
 
-  const programs = replayablePrograms(message.content, options.programs);
+  const programs = replayablePrograms(message.content, options, isLast);
   // The result block of the program whose calls are being replayed. It
   // opens the round after the last of them, where the API put it.
   let programResult: ContentBlockParam | undefined;
@@ -392,8 +408,12 @@ export const convertMessages = (
   messages: ThreadMessageLike[],
   options: ConvertMessagesOptions = {}
 ): MessageParam[] =>
-  messages.flatMap((message) => {
+  messages.flatMap((message, index) => {
     if (message.role === "user") return convertUserMessage(message);
     if (message.role === "system") return convertSystemMessage(message);
-    return convertAssistantMessage(message, options);
+    return convertAssistantMessage(
+      message,
+      options,
+      index === messages.length - 1
+    );
   });

@@ -2,8 +2,10 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { TMCPItem } from "../../../shared/mcp-item";
 import {
   allowsProgrammaticCalls,
+  joinProgramParts,
   readProgramData,
 } from "../../../shared/programmatic-tools";
+import { markStrictTools } from "../../../shared/strict-tools";
 import { parseClaudeModel } from "./reasoning";
 
 /** Provider type stamped on the programs the Messages API ran. */
@@ -37,15 +39,81 @@ export function anthropicSupportsProgrammaticTools(model: string): boolean {
 }
 
 /**
- * Whether a program may call the tool on this API. A strict tool may
- * not: the API refuses `strict` together with a code execution caller,
- * and the schema guarantee is the one the source asked for.
+ * Whether a program may call the tool on this API. The API refuses
+ * `strict` together with a code execution caller, and the caller wins:
+ * `strict` is the chat action's own pick among the closed schemas (see
+ * `markStrictTools`), not something a source asked for, while the
+ * programmatic mark is the user's switch. Letting `strict` win would
+ * switch programs off for every tool the action happened to pick, and
+ * for the whole request once it picked them all. `convertTools` sends
+ * such a tool without `strict`, and {@link repickStrictTools} hands its
+ * place to a tool that can keep the mark.
  *
  * @param tool - A tool of the request.
  * @returns Whether the tool goes out with a code execution caller.
  */
 export const isOpenToPrograms = (tool: TMCPItem): boolean =>
-  allowsProgrammaticCalls(tool) && tool.strict !== true;
+  allowsProgrammaticCalls(tool);
+
+/**
+ * Choose the strict tools of the request again, among the tools that can
+ * keep the mark here. The chat action picks them before it knows the
+ * provider, the smallest closed schemas first, and those are often the
+ * very tools opened to programs: left as picked, they would hold the
+ * places of the request and go out without `strict`, and the request
+ * could end up with no strict tool at all. A list the action marked
+ * nothing in (the profile does not take `strict`) is left alone.
+ *
+ * @param tools - The tools of the request, as the chat action marked them.
+ * @returns The list with `strict` on tools no program may call only.
+ */
+export function repickStrictTools(tools: TMCPItem[]): TMCPItem[] {
+  if (!tools.some((tool) => tool.strict && isOpenToPrograms(tool))) {
+    return tools;
+  }
+  const unmarked = tools.map((tool): TMCPItem => {
+    if (!tool.strict) return tool;
+    const { strict, ...rest } = tool;
+    void strict;
+    return rest;
+  });
+  return markStrictTools(unmarked, (tool) => !isOpenToPrograms(tool));
+}
+
+/**
+ * How many times in a row one reply is continued after the API paused
+ * it. A pause comes every few minutes of a program's run, so the cap
+ * only stops a turn that never ends.
+ */
+export const MAX_PAUSED_TURNS = 8;
+
+/**
+ * The thread to send after the API paused the turn (`stop_reason:
+ * "pause_turn"`): the same one with what the paused response holds at
+ * its end, which is all the API needs to carry on. A reply that was
+ * already being resumed takes the content into its last message, the way
+ * the engine will store it, so the program the reply is paused on stays
+ * in the last message with the calls it made.
+ *
+ * @param messages - The thread the paused request was built from.
+ * @param paused - The response so far, every paused round joined.
+ * @returns The thread of the request that continues the turn.
+ */
+export function withPausedTurn(
+  messages: ThreadMessageLike[],
+  paused: ThreadMessageLike
+): ThreadMessageLike[] {
+  const last = messages[messages.length - 1];
+  if (
+    last?.role !== "assistant" ||
+    !Array.isArray(last.content) ||
+    !Array.isArray(paused.content)
+  ) {
+    return [...messages, paused];
+  }
+  const content = joinProgramParts(last.content, paused.content);
+  return [...messages.slice(0, -1), { ...last, content } as ThreadMessageLike];
+}
 
 /**
  * The container of the program the thread is paused on. While a call a

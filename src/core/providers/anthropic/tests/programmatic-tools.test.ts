@@ -5,7 +5,11 @@ import type { TMCPItem } from "../../../../shared/mcp-item";
 import { RUN_PROGRAM_TOOL } from "../../../../shared/programmatic-tools";
 import { withToolsCacheControl } from "../cache-control";
 import { convertMessages } from "../messages";
-import { findRunningContainer } from "../programmatic-tools";
+import {
+  findRunningContainer,
+  repickStrictTools,
+  withPausedTurn,
+} from "../programmatic-tools";
 import { processStream } from "../stream";
 import { convertTools } from "../tools";
 
@@ -83,17 +87,67 @@ describe("anthropic/tools — programs", () => {
     expect(withToolsCacheControl(out)[2]).toHaveProperty("cache_control");
   });
 
-  it("keeps a strict tool direct: the API refuses both together", () => {
+  it("drops strict from a tool open to programs: the API refuses both", () => {
     const out = convertTools([
       tool("query", { allowedCallers: open, strict: true }),
+      tool("write", { strict: true }),
     ]);
-    expect(out).toHaveLength(1);
-    expect(out[0]).not.toHaveProperty("allowed_callers");
+    expect(out).toHaveLength(3);
+    expect(out[0]).toHaveProperty("allowed_callers", ["direct", CALLER]);
+    expect(out[0]).not.toHaveProperty("strict");
+    expect(out[1]).toHaveProperty("strict", true);
+    expect(out[2]).toEqual({ type: CALLER, name: "code_execution" });
   });
 });
 
 describe("anthropic/messages — programs", () => {
   const options = { parallelToolCalls: true, programs: true };
+
+  it("does not resume a program the thread moved on from", () => {
+    const out = convertMessages(
+      [
+        ...assistant([program(), nested("toolu_1", { result: "[1]" })]),
+        { role: "user", content: "and now?" },
+      ],
+      options
+    );
+    // no server_tool_use without its result block; the call goes back
+    // as one the model made itself
+    expect(out).toEqual([
+      {
+        role: "assistant",
+        content: [
+          { type: "tool_use", id: "toolu_1", name: "query", input: {} },
+        ],
+      },
+      {
+        role: "user",
+        content: [
+          { type: "tool_result", tool_use_id: "toolu_1", content: "[1]" },
+        ],
+      },
+      { role: "user", content: "and now?" },
+    ]);
+  });
+
+  it("sends a paused program back with no call answered", () => {
+    const history = [
+      { role: "user", content: "go" } as ThreadMessageLike,
+      ...assistant([program()]),
+    ];
+    const block = {
+      type: "server_tool_use",
+      id: "srvtoolu_1",
+      name: "code_execution",
+      input: { code: "rows = await query({})" },
+    };
+    expect(convertMessages(history, { ...options, paused: true })[1]).toEqual({
+      role: "assistant",
+      content: [block],
+    });
+    // without the pause there is nothing to resume it from
+    expect(convertMessages(history, options)).toHaveLength(1);
+  });
 
   it("resumes a paused program with a tool_result-only user message", () => {
     const out = convertMessages(
@@ -390,5 +444,74 @@ describe("anthropic/stream — programs", () => {
       result: "unavailable",
       isError: true,
     });
+  });
+});
+
+describe("anthropic/programmatic-tools — withPausedTurn", () => {
+  it("appends the paused response after a user message", () => {
+    const user = { role: "user", content: "go" } as ThreadMessageLike;
+    const [paused] = assistant([program()]);
+    expect(withPausedTurn([user], paused)).toEqual([user, paused]);
+  });
+
+  it("joins the paused response into the reply being resumed", () => {
+    const stored = assistant([program(), nested("toolu_1", { result: "[1]" })]);
+    const [paused] = assistant([
+      { type: "text", text: "Still running." },
+      // the output of the stored program, known by its id alone
+      {
+        type: "tool-call",
+        toolCallId: "srvtoolu_1",
+        toolName: RUN_PROGRAM_TOOL,
+        args: {},
+        argsText: "",
+        result: "Top 5",
+        artifact: { program: { provider: "anthropic", raw } },
+      },
+    ]);
+    const out = withPausedTurn(stored, paused);
+    expect(out).toHaveLength(1);
+    const content = out[0].content as unknown as Array<Record<string, unknown>>;
+    expect(content.map((part) => part.type)).toEqual([
+      "tool-call",
+      "tool-call",
+      "text",
+    ]);
+    expect(content[0]).toMatchObject({
+      toolCallId: "srvtoolu_1",
+      result: "Top 5",
+      argsText: '{"code":"rows = await query({})"}',
+      artifact: {
+        program: { provider: "anthropic", container: "container_1", raw },
+      },
+    });
+    // the stored message is left as it was
+    expect(stored[0].content[0]).not.toHaveProperty("result");
+  });
+});
+
+describe("anthropic/programmatic-tools — repickStrictTools", () => {
+  const closed = {
+    type: "object",
+    properties: {},
+    additionalProperties: false,
+  };
+
+  it("hands the strict places of program tools to the others", () => {
+    const out = repickStrictTools([
+      tool("read", { inputSchema: closed, allowedCallers: open, strict: true }),
+      tool("write", { inputSchema: closed }),
+      tool("loose"),
+    ]);
+    expect(out.map((t) => t.strict === true)).toEqual([false, true, false]);
+    expect(out[0]).toHaveProperty("allowedCallers", open);
+  });
+
+  it("leaves a list alone when no program tool is strict", () => {
+    const tools = [
+      tool("read", { inputSchema: closed, allowedCallers: open }),
+      tool("write", { inputSchema: closed, strict: true }),
+    ];
+    expect(repickStrictTools(tools)).toBe(tools);
   });
 });

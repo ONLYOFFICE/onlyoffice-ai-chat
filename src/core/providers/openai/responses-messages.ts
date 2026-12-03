@@ -83,6 +83,21 @@ const convertUserContent = (
   });
 };
 
+/** What {@link splitAssistantMessage} knows about the request. */
+type SplitContext = {
+  /** The tools the request defers, by name. */
+  deferred: ReadonlyMap<string, TMCPItem>;
+  /**
+   * Names the `tool_search_output` items sent so far have loaded. Shared
+   * by the messages of one request and filled as they are converted.
+   */
+  loaded: Set<string>;
+  /** Whether the request carries the hosted programs tool. */
+  programsEnabled: boolean;
+  /** Whether this is the message the request resumes. */
+  isLast: boolean;
+};
+
 /**
  * Walk an assistant `ThreadMessageLike` and split it into Responses API
  * input items: assistant text messages and `function_call` items, each
@@ -93,8 +108,7 @@ const convertUserContent = (
  */
 const splitAssistantMessage = (
   message: ThreadMessageLike,
-  deferred: ReadonlyMap<string, TMCPItem>,
-  programsEnabled: boolean
+  { deferred, loaded, programsEnabled, isLast }: SplitContext
 ): ResponseInputItem[] => {
   const items: ResponseInputItem[] = [];
 
@@ -117,7 +131,7 @@ const splitAssistantMessage = (
     assistantText = "";
   };
 
-  const programs = replayablePrograms(message.content, programsEnabled);
+  const programs = replayablePrograms(message.content, programsEnabled, isLast);
   // The output of the program whose calls are being replayed. It goes out
   // after the last of them, where the API put it.
   let programOutput: ResponseInputItem | undefined;
@@ -198,7 +212,9 @@ const splitAssistantMessage = (
           // disconnected since the search must not come back as callable.
           tools: readFoundToolNames(part.result).flatMap((name) => {
             const tool = deferred.get(name);
-            return tool ? [toFunctionTool(tool)] : [];
+            if (!tool) return [];
+            loaded.add(name);
+            return [toFunctionTool(tool)];
           }),
         });
       }
@@ -210,8 +226,13 @@ const splitAssistantMessage = (
       call_id: callId,
       name: part.toolName,
       arguments: part.argsText ?? "",
-      // the API files a loaded top-level function under its own name
-      ...(deferred.has(part.toolName) ? { namespace: part.toolName } : {}),
+      // The API files a function a search loaded under its own name. A
+      // call made while the tool was still sent up front (the thread had
+      // fewer tools then) was a plain one, and no search output before
+      // it defines that namespace: it goes back the way it came.
+      ...(deferred.has(part.toolName) && loaded.has(part.toolName)
+        ? { namespace: part.toolName }
+        : {}),
       ...caller,
     });
 
@@ -238,13 +259,11 @@ const splitAssistantMessage = (
               type: "input_text",
               text: `Image(s) returned by the tool "${part.toolName}":`,
             },
-            ...images.map(
-              (img): ResponseInputContent => ({
-                type: "input_image",
-                image_url: img.dataUrl,
-                detail: "high",
-              })
-            ),
+            ...images.map((img): ResponseInputContent => ({
+              type: "input_image",
+              image_url: img.dataUrl,
+              detail: "high",
+            })),
           ],
         });
       }
@@ -265,10 +284,16 @@ type AssistantParts = Exclude<ThreadMessageLike["content"], string>;
  * the service resumes it from. A program the engine closed without an
  * output (`closeUnfinishedPrograms`) is left out: its item would go back
  * with nothing after it.
+ *
+ * A program runs only in the message the request resumes, the last one.
+ * Anywhere earlier a program without an output is one the thread moved
+ * on from (a tab closed while its tool ran), and sent back as running it
+ * would leave every later request with a program that never ends.
  */
 const replayablePrograms = (
   content: AssistantParts,
-  enabled: boolean
+  enabled: boolean,
+  live: boolean
 ): ReadonlySet<string> => {
   const ids = new Set<string>();
   if (!enabled) return ids;
@@ -285,7 +310,7 @@ const replayablePrograms = (
     if (program?.provider !== OPENAI_PROGRAM_PROVIDER) continue;
     const callId = (part as { toolCallId?: string }).toolCallId;
     if (!callId || !program.id || !program.fingerprint) continue;
-    const running = (part as { result?: unknown }).result === undefined;
+    const running = live && (part as { result?: unknown }).result === undefined;
     if (program.outputId || (running && answered.has(callId))) ids.add(callId);
   }
   return ids;
@@ -322,8 +347,9 @@ export const convertMessagesToResponses = (
     tools.filter(isDeferredTool).map((tool) => [tool.name, tool])
   );
   const programsEnabled = tools.some(allowsProgrammaticCalls);
+  const loaded = new Set<string>();
 
-  for (const message of messages) {
+  messages.forEach((message, index) => {
     if (message.role === "user" || message.role === "system") {
       const role =
         message.role === "system" && downgradeSystem ? "user" : message.role;
@@ -331,11 +357,18 @@ export const convertMessagesToResponses = (
         role,
         content: convertUserContent(message.content),
       } as ResponseInputItem);
-      continue;
+      return;
     }
 
-    result.push(...splitAssistantMessage(message, deferred, programsEnabled));
-  }
+    result.push(
+      ...splitAssistantMessage(message, {
+        deferred,
+        loaded,
+        programsEnabled,
+        isLast: index === messages.length - 1,
+      })
+    );
+  });
 
   return result;
 };

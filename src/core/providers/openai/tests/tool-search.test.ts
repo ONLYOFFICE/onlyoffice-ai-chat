@@ -110,6 +110,32 @@ describe("openai/responses-messages — tool search", () => {
     ]);
   });
 
+  it("leaves a call made before the tool was deferred without a namespace", () => {
+    const direct = {
+      role: "assistant",
+      content: [
+        {
+          type: "tool-call",
+          toolCallId: "call_0",
+          toolName: "create_issue",
+          args: {},
+          argsText: "{}",
+          result: "ok",
+        },
+      ],
+    } as ThreadMessageLike;
+    const out = convertMessagesToResponses(
+      [direct, ...history],
+      false,
+      tools
+    ) as Array<{ type: string; call_id?: string }>;
+    const calls = out.filter((item) => item.type === "function_call");
+    expect(calls.map((item) => item.call_id)).toEqual(["call_0", "call_2"]);
+    // no search output before it defines the namespace
+    expect(calls[0]).not.toHaveProperty("namespace");
+    expect(calls[1]).toHaveProperty("namespace", "create_issue");
+  });
+
   it("replays a search as a plain function call when nothing is deferred", () => {
     const out = convertMessagesToResponses(history, false, [
       tool("create_issue"),

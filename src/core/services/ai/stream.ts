@@ -4,8 +4,8 @@ import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
 import { stripToolIntent } from "../../../shared/tool-intent";
 import {
+  joinProgramParts,
   readProgramData,
-  withProgramData,
 } from "../../../shared/programmatic-tools";
 import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
@@ -166,11 +166,7 @@ export async function resolvePendingToolCalls(
     const autoAllow =
       !!toolName &&
       resolveAutoAllow(mode, {
-        allowListed: isAllowAlwaysListed(
-          allowList,
-          tool?.serverType,
-          toolName
-        ),
+        allowListed: isAllowAlwaysListed(allowList, tool?.serverType, toolName),
         requireApproval: tool?.requireApproval,
         annotations: tool?.annotations,
       });
@@ -399,7 +395,7 @@ function mergeResume(
   return {
     ...fresh,
     role: fresh.role ?? base.role,
-    content: joinPrograms(baseContent, freshContent),
+    content: joinProgramParts(baseContent, freshContent),
     ...(metadata ? { metadata } : {}),
   } as ThreadMessageLike;
 }
@@ -430,48 +426,6 @@ export function closeUnfinishedPrograms(
     return { ...part, result: UNFINISHED_PROGRAM_RESULT, isError: true };
   });
   return changed ? ({ ...message, content } as ThreadMessageLike) : message;
-}
-
-type ContentParts = Exclude<ThreadMessageLike["content"], string>;
-
-/**
- * Append a resumed round to the stored content, folding what it says
- * about a program the base already holds into that program's part. A
- * program paused on a tool call finishes in a later round, and the
- * provider stream of that round only knows the program by its call id:
- * left as a part of its own, the output would show as a second program
- * and the first would never get one.
- */
-function joinPrograms(base: ContentParts, fresh: ContentParts): ContentParts {
-  const stored = new Map<string, number>();
-  base.forEach((part, idx) => {
-    if (part.type === "tool-call" && part.toolCallId && readProgramData(part)) {
-      stored.set(part.toolCallId, idx);
-    }
-  });
-  if (stored.size === 0) return [...base, ...fresh];
-  const content = [...base];
-  for (const part of fresh) {
-    const update = readProgramData(part);
-    const idx =
-      update && part.type === "tool-call" && part.toolCallId
-        ? stored.get(part.toolCallId)
-        : undefined;
-    if (!update || part.type !== "tool-call" || idx === undefined) {
-      content.push(part);
-      continue;
-    }
-    const target = content[idx] as typeof part;
-    content[idx] = {
-      ...target,
-      // The round that only reports the output carries no code.
-      ...(part.argsText ? { args: part.args, argsText: part.argsText } : {}),
-      ...(part.result !== undefined ? { result: part.result } : {}),
-      ...(part.isError ? { isError: true } : {}),
-      artifact: withProgramData(target.artifact, update),
-    } as typeof part;
-  }
-  return content as ContentParts;
 }
 
 /** Default {@link ProcessStreamContext.persistIntervalMs}. */

@@ -47,6 +47,23 @@ const assistant = (content: unknown[]): ThreadMessageLike[] => [
 ];
 
 describe("openai/responses-messages — programs", () => {
+  it("does not resume a program the thread moved on from", () => {
+    const out = convertMessagesToResponses(
+      [
+        ...assistant([program(), nested({ result: "[1]" })]),
+        { role: "user", content: "and now?" },
+      ],
+      false,
+      tools
+    );
+    expect(out.map((item) => (item as { type?: string }).type)).toEqual([
+      "function_call",
+      "function_call_output",
+      undefined,
+    ]);
+    expect(out[0]).not.toHaveProperty("caller");
+  });
+
   it("opens marked tools to programs and adds the hosted tool last", () => {
     expect(convertToolsToResponses(tools)).toEqual([
       {

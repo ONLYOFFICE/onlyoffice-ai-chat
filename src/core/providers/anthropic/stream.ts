@@ -6,6 +6,7 @@ import type {
   ToolCallMessagePart,
 } from "@assistant-ui/react";
 import {
+  joinProgramParts,
   readProgramData,
   RUN_PROGRAM_TOOL,
   withProgramCaller,
@@ -20,9 +21,7 @@ import {
 } from "./programmatic-tools";
 
 type ContentArray = (
-  | TextMessagePart
-  | ToolCallMessagePart
-  | ReasoningMessagePart
+  TextMessagePart | ToolCallMessagePart | ReasoningMessagePart
 )[];
 
 // ---------------------------------------------------------------------------
@@ -366,15 +365,6 @@ export const handleContentBlockDelta = (
 /** Streaming iterable returned by `client.messages.create({ stream: true })`. */
 type AnthropicStream = AsyncIterable<Anthropic.Messages.RawMessageStreamEvent>;
 
-/**
- * Walk an Anthropic streaming response and yield snapshot-style
- * `SendMessageResult`s. Each incoming event updates the accumulating
- * `ThreadMessageLike` in place; a `message_stop` event closes the stream
- * with the terminal `{ isEnd: true, responseMessage }`.
- *
- * @param stream - Async iterable of raw Anthropic stream events.
- * @yields Intermediate snapshots and, last, the terminal `isEnd` result.
- */
 /** Usage counters as Anthropic reports them on `message_start` / `message_delta`. */
 type AnthropicUsageFrame = {
   input_tokens?: number | null;
@@ -405,9 +395,59 @@ const promptTokensOf = (
   );
 };
 
-export async function* processStream(
-  stream: AnthropicStream
-): AsyncGenerator<SendMessageResult> {
+/** How one streamed response ended. */
+export type StreamEnd = {
+  /** The whole reply so far, with the round's usage step. */
+  message: ThreadMessageLike;
+  /**
+   * Whether the API paused the turn (`stop_reason: "pause_turn"`): a
+   * program is still running on its side, and the reply goes on once the
+   * response is sent back as it came.
+   */
+  paused: boolean;
+  /**
+   * Whether the response carried no content of its own. Sending such a
+   * pause back changes nothing in the request.
+   */
+  empty: boolean;
+};
+
+/**
+ * Put a response that continues a paused turn after what the turn
+ * already holds. The usage steps of the earlier rounds stay: every
+ * request of the turn is a round of its own.
+ */
+const continueTurn = (
+  base: ThreadMessageLike | undefined,
+  fresh: ThreadMessageLike
+): ThreadMessageLike => {
+  if (!base || !Array.isArray(base.content) || !Array.isArray(fresh.content)) {
+    return fresh;
+  }
+  return {
+    ...fresh,
+    content: joinProgramParts(base.content, fresh.content),
+    ...(base.metadata ? { metadata: base.metadata } : {}),
+  } as ThreadMessageLike;
+};
+
+/**
+ * Walk one Anthropic streaming response, yielding a snapshot of the
+ * reply after every event that changed it.
+ *
+ * @param stream - Async iterable of raw Anthropic stream events.
+ * @param base - The reply so far, when the response continues a turn the
+ *   API paused; the snapshots then carry it in front of the new content.
+ * @yields The snapshots.
+ * @returns The finished reply and whether the API paused the turn. A
+ *   stream that closes without `message_stop` (network interruption, CDN
+ *   timeout) ends the same way, so the caller always has a reply to
+ *   finalize instead of one left streaming forever.
+ */
+export async function* readStream(
+  stream: AnthropicStream,
+  base?: ThreadMessageLike
+): AsyncGenerator<ThreadMessageLike, StreamEnd> {
   let responseMessage: ThreadMessageLike = createEmptyResponse();
   // Anthropic splits the counts across two frames: `message_start` carries
   // the prompt side, `message_delta` the (cumulative) output side. Both are
@@ -415,6 +455,18 @@ export async function* processStream(
   // the cached prefix (see `promptTokensOf`).
   let promptTokens: number | null = null;
   let completionTokens: number | null = null;
+  let paused = false;
+
+  const end = (): StreamEnd => ({
+    message: withStepUsage(
+      continueTurn(base, responseMessage),
+      toStepUsage(promptTokens, completionTokens)
+    ),
+    paused,
+    empty:
+      !Array.isArray(responseMessage.content) ||
+      responseMessage.content.length === 0,
+  });
 
   for await (const event of stream) {
     const prev = responseMessage;
@@ -426,6 +478,7 @@ export async function* processStream(
       case "message_delta":
         promptTokens = promptTokensOf(event.usage) ?? promptTokens;
         completionTokens = event.usage?.output_tokens ?? completionTokens;
+        paused = event.delta.stop_reason === "pause_turn";
         responseMessage = withContainer(responseMessage, event.delta.container);
         break;
       case "content_block_start":
@@ -435,14 +488,7 @@ export async function* processStream(
         responseMessage = handleContentBlockDelta(event, responseMessage);
         break;
       case "message_stop":
-        yield {
-          isEnd: true,
-          responseMessage: withStepUsage(
-            responseMessage,
-            toStepUsage(promptTokens, completionTokens)
-          ),
-        };
-        return;
+        return end();
       default:
         break;
     }
@@ -452,17 +498,24 @@ export async function* processStream(
     // means a no-op event (ping, `message_delta`, which only updates the
     // usage counters, `content_block_stop`) — skip the redundant downstream
     // write + re-render.
-    if (responseMessage !== prev) yield responseMessage;
+    if (responseMessage !== prev) yield continueTurn(base, responseMessage);
   }
 
-  // Stream closed without a `message_stop` event (network interruption,
-  // CDN timeout, etc.). Emit a terminal event so the caller finalizes
-  // the message in storage instead of leaving it in a "forever streaming" state.
-  yield {
-    isEnd: true,
-    responseMessage: withStepUsage(
-      responseMessage,
-      toStepUsage(promptTokens, completionTokens)
-    ),
-  };
+  return end();
+}
+
+/**
+ * Walk an Anthropic streaming response and yield snapshot-style
+ * `SendMessageResult`s: a snapshot per event that changed the reply,
+ * then the terminal `{ isEnd: true, responseMessage }`. A paused turn is
+ * ended like any other; {@link readStream} is the one to continue it.
+ *
+ * @param stream - Async iterable of raw Anthropic stream events.
+ * @yields Intermediate snapshots and, last, the terminal `isEnd` result.
+ */
+export async function* processStream(
+  stream: AnthropicStream
+): AsyncGenerator<SendMessageResult> {
+  const end = yield* readStream(stream);
+  yield { isEnd: true, responseMessage: end.message };
 }

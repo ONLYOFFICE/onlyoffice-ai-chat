@@ -349,15 +349,22 @@ back to the program. What to know before switching it on:
   Anthropic the feature is not eligible for zero data retention, and the
   container keeps its data for up to 30 days.
 - On Anthropic a program waits about 4 minutes for the result of a call
-  and then fails with a timeout, a tool with `strict: true` is never
-  opened to programs, a program gets the text of a tool result but not
-  its pictures, and parallel tool calls are allowed for the round
+  and then fails with a timeout, a tool opened to programs goes out
+  without `strict` (the API refuses the pair), a program gets the text
+  of a tool result but not its pictures, and parallel tool calls are
+  allowed for the round
   whatever `parallelToolCalls` says: the API refuses the combination
   otherwise.
 - The reply stores the program as a `tool-call` part named `run_program`
   (`RUN_PROGRAM_TOOL`): the code in `args.code`, the output in `result`.
   The calls it made follow it as ordinary parts. A program that ended
-  without an output is stored as failed.
+  without an output is stored as failed, one whose tool call the user
+  stopped included.
+- What the provider needs to resume or replay a program lives on the
+  part's `artifact` (`artifact.program`, and `artifact.caller` on the
+  calls it made). A `StorageAdapter` has to return `artifact` the way it
+  was written: without it the engine reads the program back as an
+  ordinary call nobody answered.
 - The widget draws a program as one row: the last call's label while it
   runs, the number of calls once it is done. Opened, it lists the calls
   as their usual cards (`toolResultRenderers` included), then the code

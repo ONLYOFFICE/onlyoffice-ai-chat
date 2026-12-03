@@ -34,7 +34,9 @@ export const convertTools = (tools: TMCPItem[]): ToolUnion[] => {
         type: "object",
         ...tool.inputSchema,
       },
-      ...(tool.strict ? { strict: true } : {}),
+      // Not with a code execution caller: the API refuses the pair, and
+      // the caller wins (see `isOpenToPrograms`).
+      ...(tool.strict && !isOpenToPrograms(tool) ? { strict: true } : {}),
       ...(tool.inputExamples?.length
         ? { input_examples: tool.inputExamples }
         : {}),

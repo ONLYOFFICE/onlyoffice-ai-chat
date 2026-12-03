@@ -1,3 +1,4 @@
+import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { TMCPItem } from "./mcp-item";
 
 /**
@@ -108,6 +109,56 @@ export function withProgramCaller(
 ): Record<string, unknown> {
   const current = artifact && typeof artifact === "object" ? artifact : {};
   return { ...current, caller };
+}
+
+type ContentParts = Exclude<ThreadMessageLike["content"], string>;
+
+/**
+ * Append a later round to the content a reply already holds, folding
+ * what it says about a program the reply already holds into that
+ * program's part. A program paused on a tool call (or by the provider
+ * itself) finishes in a later round, and the provider stream of that
+ * round only knows the program by its call id: left as a part of its
+ * own, the output would show as a second program and the first would
+ * never get one.
+ *
+ * @param base - The content the reply holds so far.
+ * @param fresh - The content of the round that continues it.
+ * @returns The joined content; neither input is changed.
+ */
+export function joinProgramParts(
+  base: ContentParts,
+  fresh: ContentParts
+): ContentParts {
+  const stored = new Map<string, number>();
+  base.forEach((part, idx) => {
+    if (part.type === "tool-call" && part.toolCallId && readProgramData(part)) {
+      stored.set(part.toolCallId, idx);
+    }
+  });
+  if (stored.size === 0) return [...base, ...fresh];
+  const content = [...base];
+  for (const part of fresh) {
+    const update = readProgramData(part);
+    const idx =
+      update && part.type === "tool-call" && part.toolCallId
+        ? stored.get(part.toolCallId)
+        : undefined;
+    if (!update || part.type !== "tool-call" || idx === undefined) {
+      content.push(part);
+      continue;
+    }
+    const target = content[idx] as typeof part;
+    content[idx] = {
+      ...target,
+      // The round that only reports the output carries no code.
+      ...(part.argsText ? { args: part.args, argsText: part.argsText } : {}),
+      ...(part.result !== undefined ? { result: part.result } : {}),
+      ...(part.isError ? { isError: true } : {}),
+      artifact: withProgramData(target.artifact, update),
+    } as typeof part;
+  }
+  return content as ContentParts;
 }
 
 /**
