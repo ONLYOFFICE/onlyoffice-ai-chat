@@ -26,20 +26,41 @@ type ImageRoute = Pick<
 >;
 
 /**
- * Routes that answered a request carrying images with a refusal of image
- * input, for the lifetime of the page. Their later rounds are sent without
- * images straight away instead of being refused once more first.
+ * How long a route's refusal of image input is trusted. A refusal is not
+ * always the model's: OpenRouter answers "No endpoints found that support
+ * image input" as well when the vision endpoints are down for a while or
+ * filtered out by the account's routing and data-policy settings, which
+ * can change at any time. Past this the route is offered images again and,
+ * if it still refuses, remembered for another stretch at the cost of one
+ * refused request.
  */
-const imageRefusingRoutes = new Set<string>();
+export const IMAGE_REFUSAL_TTL_MS = 10 * 60 * 1000;
+
+/**
+ * Routes that answered a request carrying images with a refusal of image
+ * input, each with the time its refusal stops being trusted. Until then
+ * their later rounds are sent without images straight away instead of
+ * being refused once more first.
+ */
+const imageRefusingRoutes = new Map<string, number>();
 
 const routeKey = (route: Partial<ImageRoute>): string =>
   [route.providerType, route.basedOn, route.baseUrl, route.modelId].join("\n");
+
+const refusesImages = (route: Partial<ImageRoute>): boolean => {
+  const key = routeKey(route);
+  const until = imageRefusingRoutes.get(key);
+  if (until === undefined) return false;
+  if (Date.now() < until) return true;
+  imageRefusingRoutes.delete(key);
+  return false;
+};
 
 /**
  * Whether the profile's model is sent images. Only a catalogue's word that
  * the model has no image input holds them back — an External profile reads
  * its catalogue through the provider it is based on — or the route's own
- * refusal of an earlier request (see {@link withImageInputFallback}). A
+ * recent refusal of an earlier request (see {@link withImageInputFallback}). A
  * profile with no capabilities recorded (unset, `null` or `0` from a
  * host's storage) is sent images as before.
  *
@@ -49,7 +70,7 @@ const routeKey = (route: Partial<ImageRoute>): string =>
 export function takesImages(
   profile: Pick<Profile, "providerType" | "capabilities"> & Partial<ImageRoute>
 ): boolean {
-  if (imageRefusingRoutes.has(routeKey(profile))) return false;
+  if (refusesImages(profile)) return false;
   const catalogue =
     profile.providerType === "external"
       ? profile.basedOn
@@ -93,8 +114,8 @@ export function isImageInputRefusal(message: ThreadMessageLike): boolean {
  * image input") and the task stops, e.g. right after a tool rendered a
  * page preview.
  *
- * The route is remembered, so {@link takesImages} holds images back from
- * its later rounds.
+ * The route is remembered for {@link IMAGE_REFUSAL_TTL_MS}, so
+ * {@link takesImages} holds images back from its later rounds.
  *
  * @param route - The profile the round runs on.
  * @param messages - The round's messages, images still in them.
@@ -121,7 +142,10 @@ export async function* withImageInputFallback(
       logger.warn(
         `Model "${route.modelId}" refused image input; sending the round without images`
       );
-      imageRefusingRoutes.add(routeKey(route));
+      imageRefusingRoutes.set(
+        routeKey(route),
+        Date.now() + IMAGE_REFUSAL_TTL_MS
+      );
       yield* run(stripped);
       return;
     }

@@ -1,9 +1,10 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CapabilitiesUI } from "../../../../shared/capabilities-ui";
 import type { SendMessageResult } from "../../../../shared/send-message-args";
 import {
   IMAGE_NOT_SHOWN_TEXT,
+  IMAGE_REFUSAL_TTL_MS,
   isImageInputRefusal,
   resetImageRefusingRoutes,
   takesImages,
@@ -223,6 +224,30 @@ describe("withImageInputFallback", () => {
         capabilities: CapabilitiesUI.Chat | CapabilitiesUI.Vision,
       })
     ).toBe(false);
+  });
+
+  it("offers the route images again once its refusal is old", async () => {
+    // OpenRouter refuses this way as well while the vision endpoints are
+    // down or filtered out by the account's settings, which can change.
+    vi.useFakeTimers();
+    try {
+      await collect(
+        withImageInputFallback(route, withPreview, async function* () {
+          yield errorEnd("404 No endpoints found that support image input");
+        })
+      );
+      const profile = {
+        ...route,
+        capabilities: CapabilitiesUI.Chat | CapabilitiesUI.Vision,
+      };
+
+      vi.advanceTimersByTime(IMAGE_REFUSAL_TTL_MS - 1);
+      expect(takesImages(profile)).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(takesImages(profile)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("passes other errors through without retrying", async () => {
