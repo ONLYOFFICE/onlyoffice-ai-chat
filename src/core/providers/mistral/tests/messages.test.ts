@@ -141,6 +141,30 @@ describe("mistral/messages/convertMessages", () => {
       expect(call?.function?.arguments).toBe('{"q":"x"}');
     });
 
+    // The stream keeps a cut-off payload as it arrived; sent back as is, it
+    // would make every later request of the thread invalid.
+    it("sends a call whose stored arguments text is not JSON with its parsed arguments", () => {
+      const out = convertMessages([
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "abcDEF123",
+              toolName: "read",
+              args: {},
+              argsText: '{"path":"a',
+              result: "r",
+            },
+          ],
+        } as ThreadMessageLike,
+      ]);
+      const call = (
+        out[0] as { toolCalls?: Array<{ function: { arguments: string } }> }
+      ).toolCalls?.[0];
+      expect(call?.function.arguments).toBe("{}");
+    });
+
     // Regression: the tool result lives on the assistant message (the
     // engine resumes into it), and dropping it left `assistant` as the last
     // role — Mistral 400 invalid_request_message_order.

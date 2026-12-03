@@ -137,6 +137,26 @@ const toMistralToolCallId = (id: string): string => {
   return out;
 };
 
+/**
+ * The `function.arguments` of a stored call: the text the model wrote,
+ * kept as is so the history repeats it exactly, as long as it is JSON.
+ * The stream keeps a cut-off or malformed payload as it arrived (the call
+ * still runs, on the parsed fallback), and sending that text back would
+ * make every later request of the thread invalid — such a call goes out
+ * with its parsed arguments instead.
+ */
+const toArgumentsText = (argsText: string | undefined, args: unknown) => {
+  if (argsText) {
+    try {
+      JSON.parse(argsText);
+      return argsText;
+    } catch {
+      // fall through to the parsed arguments
+    }
+  }
+  return JSON.stringify(args ?? {});
+};
+
 /** One assistant round: the `assistant` entry and the `tool` entries answering it. */
 interface AssistantRound {
   content: Exclude<AssistantMessage["content"], string | null | undefined>;
@@ -210,7 +230,7 @@ const convertAssistantMessage = (
         id,
         function: {
           name: part.toolName,
-          arguments: part.argsText || JSON.stringify(part.args ?? {}),
+          arguments: toArgumentsText(part.argsText, part.args),
         },
       });
       if (hasToolResult(part.result)) {
