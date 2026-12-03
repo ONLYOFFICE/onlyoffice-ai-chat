@@ -161,6 +161,16 @@ const handleServerToolUseBlockStart = (
   });
 };
 
+/**
+ * Whether a block is a server tool's call that {@link
+ * handleServerToolUseBlockStart} makes no part for. Its input still
+ * streams in, and must not land on the part in front of it.
+ */
+const isUnreadServerToolUse = (block: { type: string; name?: string }) =>
+  block.type === "server_tool_use" &&
+  block.name !== CODE_EXECUTION_TOOL_NAME &&
+  !isToolSearchToolName(block.name ?? "");
+
 /** What a finished program printed, as the card and the model's log show it. */
 const readProgramOutput = (
   result: Anthropic.Messages.CodeExecutionToolResultBlock["content"]
@@ -536,6 +546,9 @@ export async function* readStream(
   let usageFrame: Record<string, unknown> | null = null;
   let model: string | undefined;
   let paused = false;
+  // Whether the block being streamed is one no part was made for. Blocks
+  // come one after another, so the last start says whose deltas these are.
+  let unreadBlock = false;
 
   const end = (): StreamEnd => ({
     message: withStepUsage(
@@ -566,9 +579,13 @@ export async function* readStream(
         responseMessage = withContainer(responseMessage, event.delta.container);
         break;
       case "content_block_start":
+        unreadBlock = isUnreadServerToolUse(event.content_block);
         responseMessage = handleContentBlockStart(event, responseMessage);
         break;
       case "content_block_delta":
+        // Without this the input of a server tool this provider does not
+        // read would be appended to the arguments of the call before it.
+        if (unreadBlock) break;
         responseMessage = handleContentBlockDelta(event, responseMessage);
         break;
       case "message_stop":

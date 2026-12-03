@@ -383,6 +383,8 @@ describe("anthropic/stream — programs", () => {
         name: "web_search",
         input: {},
       }),
+      // the input of the unread server tool is not the call's
+      json('{"query":"x"}'),
       { type: "message_stop" },
     ]);
     expect(message.content).toEqual([
