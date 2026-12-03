@@ -286,7 +286,8 @@ export class AIEngine {
 
   /**
    * Finish a round's tool context once its profile is known: which tools
-   * wait behind `search_tools`, then which ones a program may call.
+   * wait behind the provider's tool search, then which ones a program
+   * may call.
    */
   private settleTools(
     ctx: ToolContext,
@@ -328,9 +329,9 @@ export class AIEngine {
    * given (`send`, `sendCustom`): `{ tools }` when the caller sent tools,
    * nothing otherwise, so an absent list stays absent.
    *
-   * A `deferLoading` mark is dropped here: these one-shot paths have no
-   * tool round in which `search_tools` could answer, so a tool a caller
-   * marked would reach the provider deferred with nothing to find it.
+   * A `deferLoading` mark is dropped here: these one-shot paths do not
+   * settle the marks against the profile, so a tool a caller marked could
+   * reach a provider that has no search to find it with.
    * An `allowedCallers` mark goes the same way: nothing here answers the
    * calls a program would make.
    */

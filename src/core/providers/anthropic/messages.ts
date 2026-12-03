@@ -1,14 +1,16 @@
 import type {
   ContentBlockParam,
   MessageParam,
+  ServerToolUseBlockParam,
   ToolResultBlockParam,
+  ToolSearchToolResultBlockParam,
 } from "@anthropic-ai/sdk/resources/index.mjs";
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import { parseGuardedImageDataUrl } from "../../../shared/image-data-url";
 import { splitToolResultImages } from "../../../shared/mcp-result";
 import {
-  readFoundToolNames,
-  SEARCH_TOOLS_TOOL,
+  readToolSearchData,
+  type ToolSearchData,
 } from "../../../shared/tool-search";
 import {
   readProgramCaller,
@@ -20,6 +22,10 @@ import {
   CODE_EXECUTION_TOOL_TYPE,
 } from "./programmatic-tools";
 import { isThinkingSignature } from "./signature";
+import {
+  ANTHROPIC_TOOL_SEARCH_PROVIDER,
+  TOOL_SEARCH_TOOL_NAME,
+} from "./tool-search";
 
 type ImageMimeType = "image/jpeg" | "image/png" | "image/gif" | "image/webp";
 
@@ -146,29 +152,47 @@ const convertToolResultContent = (
 };
 
 /**
- * The `tool_result` content of a `search_tools` call: one
- * `tool_reference` per found tool, which is what makes the API load a
- * deferred definition into the model's context. Only a tool the request
- * still defers is referenced — the API refuses a reference to a tool
- * missing from `tools`, and one disabled or disconnected since the search
- * would otherwise break every later round of the thread. With nothing to
- * reference the stored text goes back as it is.
+ * The blocks a stored tool search goes back as: the `server_tool_use`
+ * the model issued and the API's result, in the assistant turn they came
+ * in. Only a tool the request still defers is referenced — the API
+ * refuses a reference to a tool missing from `tools`, and one disabled or
+ * disconnected since the search would otherwise break every later round
+ * of the thread.
  */
-const convertToolSearchResult = (
-  result: unknown,
+const convertToolSearch = (
+  part: { toolCallId?: string; args?: unknown },
+  search: ToolSearchData,
   deferred: ReadonlySet<string>
-): ToolResultBlockParam["content"] => {
-  const found = readFoundToolNames(result).filter((name) => deferred.has(name));
-  if (found.length === 0) return convertToolResultContent(result);
-  return found.map((name) => ({ type: "tool_reference", tool_name: name }));
+): ContentBlockParam[] => {
+  const raw = search.raw as ToolSearchToolResultBlockParam["content"];
+  const content =
+    raw.type === "tool_search_tool_search_result"
+      ? {
+          ...raw,
+          tool_references: raw.tool_references.filter((ref) =>
+            deferred.has(ref.tool_name)
+          ),
+        }
+      : raw;
+  const id = part.toolCallId ?? "";
+  return [
+    {
+      type: "server_tool_use",
+      id,
+      name: (search.tool ??
+        TOOL_SEARCH_TOOL_NAME) as ServerToolUseBlockParam["name"],
+      input: part.args || {},
+    } as ServerToolUseBlockParam,
+    { type: "tool_search_tool_result", tool_use_id: id, content },
+  ];
 };
 
 /** Options of {@link convertMessages}. */
 export type ConvertMessagesOptions = {
   /**
    * Names of the tools the request defers (`defer_loading`). With any,
-   * the result of a `search_tools` call is replayed as `tool_reference`
-   * blocks; without, as the plain text it was stored as.
+   * the request carries the tool search tool, and a search the API ran
+   * is sent back as it came; without, stored searches are left out.
    */
   deferredTools?: ReadonlySet<string>;
   /**
@@ -331,6 +355,28 @@ const convertAssistantMessage = (
     }
 
     if (part.type === "tool-call") {
+      const search = readToolSearchData(part);
+      if (search) {
+        closeProgram();
+        // Sent back only to the API that ran it, finished, and while the
+        // request still carries the search tool. Otherwise it is left
+        // out: the calls of the tools it found speak for themselves.
+        if (
+          search.provider !== ANTHROPIC_TOOL_SEARCH_PROVIDER ||
+          search.raw === undefined ||
+          !options.deferredTools?.size
+        ) {
+          continue;
+        }
+        // The API ran the search inside the model's turn: its blocks
+        // open the round after the calls already answered.
+        if (hasToolUse) flush();
+        content.push(
+          ...convertToolSearch(part, search, options.deferredTools)
+        );
+        continue;
+      }
+
       const program = readProgramData(part);
       if (program) {
         closeProgram();
@@ -367,9 +413,7 @@ const convertAssistantMessage = (
           type: "tool_result",
           content: caller
             ? convertProgramToolResult(part.result)
-            : part.toolName === SEARCH_TOOLS_TOOL && options.deferredTools?.size
-              ? convertToolSearchResult(part.result, options.deferredTools)
-              : convertToolResultContent(part.result),
+            : convertToolResultContent(part.result),
           tool_use_id: part.toolCallId ?? "",
         });
       }

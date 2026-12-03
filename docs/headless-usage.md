@@ -342,8 +342,8 @@ back to the program. What to know before switching it on:
   under the user's permission mode: under "auto" the always-allowed ones,
   host tools with `requireApproval: false` and read-only or
   non-destructive MCP tools; under "allow" every tool; under "ask" none,
-  so no program is offered. `search_tools`, `ask_user_question` and image
-  generation are always called directly.
+  so no program is offered. `ask_user_question` and image generation are
+  always called directly.
 - The model's code and the tool results it handles are processed on the
   provider's side. That is why the switch is the host's to turn. On
   Anthropic the feature is not eligible for zero data retention, and the

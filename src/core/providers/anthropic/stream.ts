@@ -13,12 +13,21 @@ import {
   withProgramData,
 } from "../../../shared/programmatic-tools";
 import type { SendMessageResult } from "../../../shared/send-message-args";
+import {
+  SEARCH_TOOLS_TOOL,
+  toToolSearchResult,
+  withToolSearchData,
+} from "../../../shared/tool-search";
 import { toChatError } from "../../services/ai/error";
 import { toStepUsage, withStepUsage } from "../usage";
 import {
   ANTHROPIC_PROGRAM_PROVIDER,
   CODE_EXECUTION_TOOL_NAME,
 } from "./programmatic-tools";
+import {
+  ANTHROPIC_TOOL_SEARCH_PROVIDER,
+  isToolSearchToolName,
+} from "./tool-search";
 
 type ContentArray = (
   TextMessagePart | ToolCallMessagePart | ReasoningMessagePart
@@ -123,14 +132,26 @@ const handleToolUseBlockStart = (
 };
 
 /**
- * A program the model wrote: the code execution tool's `server_tool_use`
- * block. Its code streams in as the block's input, like the arguments of
- * any call. The other server tools are not ones this provider requests.
+ * A tool the API runs itself. A program the model wrote is the code
+ * execution tool's `server_tool_use` block, and a search for deferred
+ * tools the tool search tool's; the input of either streams in like the
+ * arguments of any call. The other server tools are not ones this
+ * provider requests.
  */
 const handleServerToolUseBlockStart = (
   block: Anthropic.Messages.ServerToolUseBlock,
   content: ContentArray
 ): void => {
+  if (isToolSearchToolName(block.name)) {
+    content.push({
+      ...createToolCallPart(block.id, SEARCH_TOOLS_TOOL),
+      artifact: withToolSearchData(undefined, {
+        provider: ANTHROPIC_TOOL_SEARCH_PROVIDER,
+        tool: block.name,
+      }),
+    });
+    return;
+  }
   if (block.name !== CODE_EXECUTION_TOOL_NAME) return;
   content.push({
     ...createToolCallPart(block.id, RUN_PROGRAM_TOOL),
@@ -179,6 +200,41 @@ const handleCodeExecutionResultBlockStart = (
     ...(failed ? { isError: true } : {}),
     artifact: withProgramData(part.artifact, {
       provider: ANTHROPIC_PROGRAM_PROVIDER,
+      raw: block.content,
+    }),
+  };
+};
+
+/**
+ * The result of a tool search the API ran: the tools it loaded, or why
+ * it failed. The part keeps the block's content, which is what a later
+ * request sends back; the names are stored as the part's result for the
+ * row that shows the search.
+ */
+const handleToolSearchResultBlockStart = (
+  block: Anthropic.Messages.ToolSearchToolResultBlock,
+  content: ContentArray
+): void => {
+  const idx = content.findIndex(
+    (part) =>
+      part.type === "tool-call" &&
+      part.toolName === SEARCH_TOOLS_TOOL &&
+      part.toolCallId === block.tool_use_id
+  );
+  if (idx === -1) return;
+  const part = content[idx] as ToolCallMessagePart;
+  const failed = block.content.type === "tool_search_tool_result_error";
+  content[idx] = {
+    ...part,
+    result:
+      block.content.type === "tool_search_tool_result_error"
+        ? JSON.stringify({ error: block.content.error_code })
+        : toToolSearchResult(
+            block.content.tool_references.map((ref) => ref.tool_name)
+          ),
+    ...(failed ? { isError: true } : {}),
+    artifact: withToolSearchData(part.artifact, {
+      provider: ANTHROPIC_TOOL_SEARCH_PROVIDER,
       raw: block.content,
     }),
   };
@@ -288,7 +344,7 @@ export const handleMessageStart = (
 
 /**
  * Dispatch a `content_block_start` event. Each block (text / thinking /
- * tool_use) is appended onto the response. Also closes unclosed
+ * tool_use / a server tool's call and result) is appended onto the response. Also closes unclosed
  * `<think>` tags if the model emitted them inline.
  */
 export const handleContentBlockStart = (
@@ -320,6 +376,8 @@ export const handleContentBlockStart = (
     handleServerToolUseBlockStart(content_block, content);
   } else if (content_block.type === "code_execution_tool_result") {
     handleCodeExecutionResultBlockStart(content_block, content);
+  } else if (content_block.type === "tool_search_tool_result") {
+    handleToolSearchResultBlockStart(content_block, content);
   } else if (content_block.type === "thinking") {
     handleThinkingBlockStart(
       content_block as unknown as { thinking: string },

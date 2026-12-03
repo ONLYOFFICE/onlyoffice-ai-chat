@@ -4,7 +4,6 @@ import { ASK_USER_TOOL } from "../../../../shared/ask-user";
 import type { TMCPItem } from "../../../../shared/mcp-item";
 import { RUN_PROGRAM_TOOL } from "../../../../shared/programmatic-tools";
 import type { SendMessageResult } from "../../../../shared/send-message-args";
-import { SEARCH_TOOLS_TOOL } from "../../../../shared/tool-search";
 import type { StorageAdapter } from "../../../storage";
 import {
   closeUnfinishedPrograms,
@@ -98,9 +97,8 @@ describe("services/ai/tools/withProgrammaticTools", () => {
     expect(await openNames(gpt, { mode: "ask" })).toEqual([]);
   });
 
-  it("keeps the search, the question and picture tools direct", async () => {
+  it("keeps the question and picture tools direct", async () => {
     const list = [
-      tool(SEARCH_TOOLS_TOOL, { requireApproval: false }),
       tool(ASK_USER_TOOL, { serverType: undefined }),
       tool("generate_image", { serverType: "image-generation" }),
       tool("read_issue"),

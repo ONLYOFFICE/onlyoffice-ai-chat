@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { TMCPItem } from "../mcp-item";
 import {
-  callToolSearchTool,
   deferTools,
-  getToolSearchTool,
   readFoundToolNames,
+  readToolSearchData,
   SEARCH_TOOLS_TOOL,
-  searchTools,
-  TOOL_SEARCH_MAX_LIMIT,
   TOOL_SEARCH_THRESHOLD,
+  toToolSearchResult,
+  withToolSearchData,
 } from "../tool-search";
 
 const mcp = (
@@ -89,95 +88,51 @@ describe("shared/tool-search/deferTools", () => {
   });
 });
 
-describe("shared/tool-search/getToolSearchTool", () => {
-  it("is absent when nothing is deferred", () => {
-    expect(getToolSearchTool(many(3))).toBeUndefined();
+describe("shared/tool-search/search data", () => {
+  const part = (artifact?: unknown, toolName = SEARCH_TOOLS_TOOL) => ({
+    type: "tool-call",
+    toolName,
+    toolCallId: "srvtoolu_1",
+    ...(artifact ? { artifact } : {}),
   });
 
-  it("names the deferred groups in a stable order", () => {
-    const tools = deferTools([
-      ...many(TOOL_SEARCH_THRESHOLD),
-      mcp("send", "", "slack"),
-      mcp("alert", "", "alerts"),
-    ]);
-    const tool = getToolSearchTool(tools);
-    expect(tool?.name).toBe(SEARCH_TOOLS_TOOL);
-    expect(tool?.requireApproval).toBe(false);
-    expect(tool?.description).toContain(
-      `alerts (1), github (${TOOL_SEARCH_THRESHOLD}), slack (1)`
-    );
-  });
-});
-
-describe("shared/tool-search/searchTools", () => {
-  const tools = deferTools([
-    mcp("create_issue", "Open a new issue in a repository"),
-    mcp("list_pull_requests", "List pull requests"),
-    mcp("send_message", "Post a message to a channel", "slack"),
-    mcp("getUserProfile", "Read a profile", "slack"),
-    {
-      ...mcp("run_query", "Run a query"),
-      inputSchema: {
-        type: "object",
-        properties: {
-          warehouse: { type: "string", description: "Snowflake warehouse" },
-        },
-      },
-    },
-    ...many(TOOL_SEARCH_THRESHOLD),
-    host("insert_text"),
-  ]);
-
-  it("ranks a name match above a description match", () => {
-    const found = searchTools(tools, "issue").map((t) => t.name);
-    expect(found[0]).toBe("create_issue");
-  });
-
-  it("finds a tool by its group", () => {
-    const found = searchTools(tools, "slack").map((t) => t.name);
-    expect(found).toEqual(["getUserProfile", "send_message"]);
-  });
-
-  it("splits camelCase names into words", () => {
-    expect(searchTools(tools, "profile")[0]?.name).toBe("getUserProfile");
-  });
-
-  it("looks into argument names and descriptions", () => {
-    expect(searchTools(tools, "snowflake")[0]?.name).toBe("run_query");
-  });
-
-  it("never returns a loaded tool", () => {
-    expect(searchTools(tools, "insert text")).toEqual([]);
-  });
-
-  it("caps the limit", () => {
-    const found = searchTools(deferTools(many(40)), "tool", 1000);
-    expect(found).toHaveLength(TOOL_SEARCH_MAX_LIMIT);
-  });
-
-  it("returns nothing for an empty query", () => {
-    expect(searchTools(tools, "  ")).toEqual([]);
-  });
-});
-
-describe("shared/tool-search/callToolSearchTool", () => {
-  const tools = deferTools([
-    mcp("create_issue", "Open a new issue"),
-    ...many(TOOL_SEARCH_THRESHOLD),
-  ]);
-
-  it("lists the found tools by name and description", () => {
-    const result = callToolSearchTool(tools, { query: "issue" });
-    expect(JSON.parse(result)).toEqual({
-      tools: [{ name: "create_issue", description: "Open a new issue" }],
+  it("reads the data a provider stamped on a search part", () => {
+    const artifact = withToolSearchData(undefined, { provider: "anthropic" });
+    expect(readToolSearchData(part(artifact))).toEqual({
+      provider: "anthropic",
     });
-    expect(readFoundToolNames(result)).toEqual(["create_issue"]);
   });
 
-  it("says so when nothing matched", () => {
-    const result = callToolSearchTool(tools, { query: "zzz" });
-    expect(readFoundToolNames(result)).toEqual([]);
-    expect(JSON.parse(result).message).toContain("No tool matched");
+  it("keeps what the artifact and the data already hold", () => {
+    const first = withToolSearchData(
+      { progress: [] },
+      { provider: "openai", id: "ts_1" }
+    );
+    const second = withToolSearchData(first, {
+      provider: "openai",
+      outputId: "tso_1",
+    });
+    expect(second).toEqual({
+      progress: [],
+      toolSearch: { provider: "openai", id: "ts_1", outputId: "tso_1" },
+    });
+  });
+
+  it("reads none off a source's own search_tools call", () => {
+    expect(readToolSearchData(part())).toBeUndefined();
+    expect(readToolSearchData(part({ toolSearch: {} }))).toBeUndefined();
+  });
+
+  it("reads none off a part of another name", () => {
+    const artifact = withToolSearchData(undefined, { provider: "anthropic" });
+    expect(readToolSearchData(part(artifact, "create_issue"))).toBeUndefined();
+  });
+
+  it("stores the found tools the way they are read back", () => {
+    expect(readFoundToolNames(toToolSearchResult(["a", "b"]))).toEqual([
+      "a",
+      "b",
+    ]);
   });
 });
 

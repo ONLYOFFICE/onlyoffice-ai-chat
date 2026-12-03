@@ -7,6 +7,7 @@ import {
   joinProgramParts,
   readProgramData,
 } from "../../../shared/programmatic-tools";
+import { readToolSearchData } from "../../../shared/tool-search";
 import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
 import logger from "../../../shared/logger";
@@ -40,13 +41,14 @@ export function hasSendableContent(message: ThreadMessageLike): boolean {
  * answered call can never read as pending again. Every pending/resolved
  * check goes through here so the helpers cannot disagree.
  *
- * A program (see `shared/programmatic-tools`) is run by the provider and
- * has nothing for the engine to answer, so it always reads as settled:
- * with or without its output it is never surfaced, run or approved, and
- * it stays in the request history the provider resumes it from.
+ * A program (see `shared/programmatic-tools`) and a search for deferred
+ * tools (see `shared/tool-search`) are run by the provider and have
+ * nothing for the engine to answer, so they always read as settled: with
+ * or without a result they are never surfaced, run or approved, and they
+ * stay in the request history the provider replays them from.
  */
 export function isToolCallSettled(part: unknown): boolean {
-  if (readProgramData(part)) return true;
+  if (readProgramData(part) || readToolSearchData(part)) return true;
   const result = (part as { result?: unknown } | null)?.result;
   return result !== undefined && result !== null && result !== "";
 }
@@ -403,16 +405,20 @@ function mergeResume(
 /** What a program that ended without an output is recorded with. */
 export const UNFINISHED_PROGRAM_RESULT = "The program did not finish.";
 
+/** What a tool search that ended without a result is recorded with. */
+export const UNFINISHED_SEARCH_RESULT = "The search did not finish.";
+
 /**
  * Close the programs of a reply that is over. A program whose output
  * never came (the round was stopped, failed, or the model ended on it)
  * would otherwise stay a call without a result: a card that keeps
  * spinning and a reply that never reads as finished. Closed here it
  * carries no output id, so the provider layer does not send it back.
+ * A tool search the provider never answered is closed the same way.
  *
  * @param message - The reply as it is about to be stored.
- * @returns The reply with every such program marked failed, or `message`
- *   itself when there is none.
+ * @returns The reply with every such program and search marked failed,
+ *   or `message` itself when there is none.
  */
 export function closeUnfinishedPrograms(
   message: ThreadMessageLike
@@ -420,8 +426,13 @@ export function closeUnfinishedPrograms(
   if (!Array.isArray(message.content)) return message;
   let changed = false;
   const content = message.content.map((part) => {
-    if (part.type !== "tool-call" || !readProgramData(part)) return part;
+    if (part.type !== "tool-call") return part;
     if (part.result !== undefined && part.result !== null) return part;
+    if (readToolSearchData(part)) {
+      changed = true;
+      return { ...part, result: UNFINISHED_SEARCH_RESULT, isError: true };
+    }
+    if (!readProgramData(part)) return part;
     changed = true;
     return { ...part, result: UNFINISHED_PROGRAM_RESULT, isError: true };
   });

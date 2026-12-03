@@ -12,12 +12,7 @@ import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
 import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
 import type { ToolsAdapter } from "../../tools-adapter";
-import {
-  callToolSearchTool,
-  deferTools,
-  getToolSearchTool,
-  SEARCH_TOOLS_TOOL,
-} from "../../../shared/tool-search";
+import { deferTools } from "../../../shared/tool-search";
 import { supportsToolSearch } from "../../providers/tool-search";
 import { supportsProgrammaticTools } from "../../providers/programmatic-tools";
 import { ASK_USER_TOOL } from "../../../shared/ask-user";
@@ -180,14 +175,13 @@ const ALWAYS_LOADED_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Settle which tools of a round are held back until `search_tools` finds
- * them, now that the profile is known. On a profile whose provider loads
- * a tool on demand, the tools of MCP servers are deferred once the round
- * carries enough tools, and `search_tools` joins the list as an
- * engine-run tool. On any other profile, and when a source already has a
- * tool named `search_tools`, every `deferLoading` mark is cleared, so a
- * source that set one cannot hide a tool from a model that has no way to
- * find it.
+ * Settle which tools of a round are held back until the provider's own
+ * tool search finds them, now that the profile is known. On a profile
+ * whose provider has such a search, the tools of MCP servers are deferred
+ * once the round carries enough tools; the provider layer adds the search
+ * tool of its API to the request. On any other profile every
+ * `deferLoading` mark is cleared, so a source that set one cannot hide a
+ * tool from a model that has no way to find it.
  *
  * @param ctx - The context {@link buildToolContext} built.
  * @param profile - The profile of the round.
@@ -197,25 +191,15 @@ export function withToolSearch(
   ctx: ToolContext,
   profile: Parameters<typeof supportsToolSearch>[0]
 ): ToolContext {
-  // A source's own tool of that name wins: the engine's would shadow it,
-  // and without the engine's search a deferred tool could never be found,
-  // so nothing is deferred at all.
-  const taken = ctx.mergedTools.some((tool) => tool.name === SEARCH_TOOLS_TOOL);
-  if (taken || !supportsToolSearch(profile)) {
+  if (!supportsToolSearch(profile)) {
     const cleared = ctx.mergedTools.map((tool) =>
       tool.deferLoading === undefined ? tool : withoutDefer(tool)
     );
     return { ...ctx, mergedTools: cleared };
   }
-  const marked = deferTools(ctx.mergedTools, ALWAYS_LOADED_TYPES);
-  const searchTool = getToolSearchTool(marked);
-  if (!searchTool) return { ...ctx, mergedTools: marked };
   return {
     ...ctx,
-    adapterTools: [...ctx.adapterTools, searchTool],
-    // Last: every other tool keeps the place the cached prefix has it in.
-    mergedTools: [...marked, searchTool],
-    adapterToolNames: new Set([...ctx.adapterToolNames, searchTool.name]),
+    mergedTools: deferTools(ctx.mergedTools, ALWAYS_LOADED_TYPES),
   };
 }
 
@@ -226,15 +210,10 @@ function withoutDefer(tool: TMCPItem): TMCPItem {
 }
 
 /**
- * Tools no program may call, whatever the permission mode: the search
- * for deferred tools runs between model rounds and cannot be reached from
- * inside a program, and a question to the user would hold the program
- * until somebody answers.
+ * Tools no program may call, whatever the permission mode: a question to
+ * the user would hold the program until somebody answers.
  */
-const DIRECT_ONLY_TOOLS: ReadonlySet<string> = new Set([
-  SEARCH_TOOLS_TOOL,
-  ASK_USER_TOOL,
-]);
+const DIRECT_ONLY_TOOLS: ReadonlySet<string> = new Set([ASK_USER_TOOL]);
 
 /** Groups whose results are pictures; a program reads text only. */
 const DIRECT_ONLY_TYPES: ReadonlySet<string> = new Set([IMAGE_GENERATION_TYPE]);
@@ -471,8 +450,7 @@ export async function* executeAdapterTool(
       ctx.signal,
       ctx.entityMeta?.source,
       ctx.skills,
-      onprogress,
-      ctx.tools
+      onprogress
     );
 
   let result: unknown;
@@ -582,8 +560,7 @@ export async function* executeAdapterTools(
           ctx.signal,
           ctx.entityMeta?.source,
           ctx.skills,
-          onprogress,
-          ctx.tools
+          onprogress
         );
 
   let results: unknown[];
@@ -691,8 +668,7 @@ async function dispatchAdapterTool(
   signal?: AbortSignal,
   source?: SourceMeta,
   skills?: ResolvedRoomSkills,
-  onprogress?: ProgressCallback,
-  tools: TMCPItem[] = []
+  onprogress?: ProgressCallback
 ): Promise<unknown> {
   // Drop the synthetic `aiChatIntent` arg (injected into every tool schema
   // for the UI label) before the real tool ever sees it. Idempotent — the
@@ -711,14 +687,6 @@ async function dispatchAdapterTool(
   }
   if (toolName === READ_SKILL_TOOL) {
     return callSkillsTool(storage, skills, cleanArgs);
-  }
-  // Only while the round defers tools: a source's own `search_tools`
-  // otherwise falls through to the adapter like any other tool.
-  if (
-    toolName === SEARCH_TOOLS_TOOL &&
-    tools.some((tool) => tool.deferLoading === true)
-  ) {
-    return callToolSearchTool(tools, cleanArgs);
   }
   if (toolName === "generate_image") {
     return callImageGenerationTool(

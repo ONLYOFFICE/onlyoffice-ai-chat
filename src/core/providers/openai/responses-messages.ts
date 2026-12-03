@@ -17,8 +17,9 @@ import {
 import {
   isDeferredTool,
   readFoundToolNames,
-  SEARCH_TOOLS_TOOL,
+  readToolSearchData,
 } from "../../../shared/tool-search";
+import { OPENAI_TOOL_SEARCH_PROVIDER } from "./tool-search";
 
 /**
  * Produce a unique fallback tool-call identifier when a tool-call part
@@ -156,6 +157,46 @@ const splitAssistantMessage = (
 
     flushText();
 
+    const search = readToolSearchData(part);
+    if (search) {
+      closeProgram();
+      // Sent back only to the API that ran it, finished, and while the
+      // request still carries the search tool. Otherwise it is left out:
+      // the calls of the tools it found speak for themselves.
+      if (
+        search.provider !== OPENAI_TOOL_SEARCH_PROVIDER ||
+        deferred.size === 0 ||
+        part.result === undefined ||
+        part.result === null ||
+        part.isError
+      ) {
+        continue;
+      }
+      // The API ran the search itself, so neither item has a call id.
+      items.push({
+        type: "tool_search_call",
+        call_id: null,
+        execution: "server",
+        status: "completed",
+        arguments: part.args ?? parseArguments(part.argsText),
+      });
+      items.push({
+        type: "tool_search_output",
+        call_id: null,
+        execution: "server",
+        status: "completed",
+        // Only what the request still defers: a tool disabled or
+        // disconnected since the search must not come back as callable.
+        tools: readFoundToolNames(part.result).flatMap((name) => {
+          const tool = deferred.get(name);
+          if (!tool) return [];
+          loaded.add(name);
+          return [toFunctionTool(tool)];
+        }),
+      });
+      continue;
+    }
+
     const program = readProgramData(part);
     if (program) {
       closeProgram();
@@ -190,49 +231,18 @@ const splitAssistantMessage = (
     if (!caller) closeProgram();
 
     const callId = part.toolCallId ?? generateFallbackCallId();
-
-    // While the request defers tools, `search_tools` is the client-run
-    // `tool_search` tool, and its call and result have item types of
-    // their own: the output is what loads the found definitions.
-    if (part.toolName === SEARCH_TOOLS_TOOL && deferred.size > 0) {
-      items.push({
-        type: "tool_search_call",
-        call_id: callId,
-        execution: "client",
-        status: "completed",
-        arguments: part.args ?? parseArguments(part.argsText),
-      });
-      if (part.result !== undefined && part.result !== null) {
-        items.push({
-          type: "tool_search_output",
-          call_id: callId,
-          execution: "client",
-          status: "completed",
-          // Only what the request still defers: a tool disabled or
-          // disconnected since the search must not come back as callable.
-          tools: readFoundToolNames(part.result).flatMap((name) => {
-            const tool = deferred.get(name);
-            if (!tool) return [];
-            loaded.add(name);
-            return [toFunctionTool(tool)];
-          }),
-        });
-      }
-      continue;
-    }
+    const namespace = readCallNamespace(part);
 
     items.push({
       type: "function_call",
       call_id: callId,
       name: part.toolName,
       arguments: part.argsText ?? "",
-      // The API files a function a search loaded under its own name. A
-      // call made while the tool was still sent up front (the thread had
-      // fewer tools then) was a plain one, and no search output before
-      // it defines that namespace: it goes back the way it came.
-      ...(deferred.has(part.toolName) && loaded.has(part.toolName)
-        ? { namespace: part.toolName }
-        : {}),
+      // The API files a call of a function its search loaded under a
+      // namespace, kept on the part as it came. It goes back only while
+      // a search output of this request loads that function: a call made
+      // while the tool was still sent up front was a plain one.
+      ...(namespace && loaded.has(part.toolName) ? { namespace } : {}),
       ...caller,
     });
 
@@ -333,7 +343,7 @@ const readProgramCode = (args: unknown): string => {
  *   behavior; preserved here for symmetry but unlikely to be needed
  *   against api.openai.com).
  * @param tools - The tools of the request. With deferred ones among
- *   them, `search_tools` calls are replayed as `tool_search_call` /
+ *   them, the searches the API ran are replayed as `tool_search_call` /
  *   `tool_search_output` items; with one a program may call, stored
  *   programs are replayed as `program` / `program_output` items.
  */
@@ -373,6 +383,14 @@ export const convertMessagesToResponses = (
   return result;
 };
 
+/** The namespace the API filed a stored function call under. */
+const readCallNamespace = (part: unknown): string | undefined => {
+  const artifact = (part as { artifact?: unknown }).artifact;
+  const namespace = (artifact as { namespace?: unknown } | null | undefined)
+    ?.namespace;
+  return typeof namespace === "string" && namespace ? namespace : undefined;
+};
+
 /** The arguments of a stored call that carries them as text only. */
 const parseArguments = (argsText: string | undefined): unknown => {
   try {
@@ -399,11 +417,11 @@ const toFunctionTool = (tool: TMCPItem): FunctionTool => ({
  * Convert MCP tool descriptors into Responses API tools. Unlike Chat
  * Completions, Responses tools are flat — no `function:` wrapping.
  *
- * With deferred tools in the list (see `shared/tool-search`), they are
- * left out of the request altogether and `search_tools` goes out as the
- * client-run `tool_search` tool: the model asks for tools through it, the
- * engine runs the search, and the found definitions travel back in a
- * `tool_search_output` item (see {@link convertMessagesToResponses}).
+ * With deferred tools in the list (see `shared/tool-search`), they go
+ * out with `defer_loading: true` and the hosted `tool_search` tool joins
+ * the list: the model searches through it, and the API loads the found
+ * definitions itself (see {@link convertMessagesToResponses} for how a
+ * stored search is sent back).
  *
  * With a tool a program may call (see `shared/programmatic-tools`), the
  * hosted `programmatic_tool_calling` tool joins the list: the model then
@@ -415,22 +433,12 @@ const toFunctionTool = (tool: TMCPItem): FunctionTool => ({
  * @see https://developers.openai.com/api/docs/guides/tools-programmatic-tool-calling
  */
 export const convertToolsToResponses = (tools: TMCPItem[]): Tool[] => {
-  const deferring = tools.some(isDeferredTool);
-  const converted: Tool[] = [];
-  for (const tool of tools) {
-    if (isDeferredTool(tool)) continue;
-    if (deferring && tool.name === SEARCH_TOOLS_TOOL) {
-      converted.push({
-        type: "tool_search",
-        execution: "client",
-        description: tool.description,
-        parameters: { ...tool.inputSchema },
-      });
-      continue;
-    }
-    converted.push(toFunctionTool(tool));
+  const converted: Tool[] = tools.map(toFunctionTool);
+  // Last, with the programs tool: every other tool keeps its place in the
+  // cached prefix.
+  if (tools.some(isDeferredTool)) {
+    converted.push({ type: "tool_search" });
   }
-  // Last: every other tool keeps its place in the cached prefix.
   if (tools.some(allowsProgrammaticCalls)) {
     converted.push({ type: "programmatic_tool_calling" });
   }

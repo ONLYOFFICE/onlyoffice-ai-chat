@@ -10,9 +10,15 @@ import {
   withProgramData,
 } from "../../../shared/programmatic-tools";
 import type { SendMessageResult } from "../../../shared/send-message-args";
-import { SEARCH_TOOLS_TOOL } from "../../../shared/tool-search";
+import {
+  readToolSearchData,
+  SEARCH_TOOLS_TOOL,
+  toToolSearchResult,
+  withToolSearchData,
+} from "../../../shared/tool-search";
 import { toStepUsage, withStepUsage } from "../usage";
 import { OPENAI_PROGRAM_PROVIDER } from "./programmatic-tools";
+import { OPENAI_TOOL_SEARCH_PROVIDER } from "./tool-search";
 import {
   createEmptyResponse,
   createErrorResponse,
@@ -86,7 +92,8 @@ const createToolCallPart = (
   callId: string,
   name: string,
   initialArgs = "",
-  programCaller?: string
+  programCaller?: string,
+  namespace?: string
 ): ToolCallMessagePart =>
   ({
     type: "tool-call",
@@ -95,8 +102,17 @@ const createToolCallPart = (
     toolName: name,
     toolCallId: callId,
     // The program that issued the call; its result goes back under it.
-    ...(programCaller
-      ? { artifact: withProgramCaller(undefined, programCaller) }
+    // The namespace the API filed the call under, when a search loaded
+    // the function: the call goes back with it.
+    ...(programCaller || namespace
+      ? {
+          artifact: {
+            ...(programCaller
+              ? withProgramCaller(undefined, programCaller)
+              : {}),
+            ...(namespace ? { namespace } : {}),
+          },
+        }
       : {}),
   }) as ToolCallMessagePart;
 
@@ -195,43 +211,115 @@ type FunctionCallItem = {
   arguments?: string;
   /** Set to the program's call id on a call a program issued. */
   caller?: { type?: string; caller_id?: string } | null;
+  /** Set on a call of a function the API's tool search loaded. */
+  namespace?: string | null;
 };
 
 const programCallerOf = (item: FunctionCallItem): string | undefined =>
   item.caller?.type === "program" ? item.caller.caller_id : undefined;
 
-/**
- * Read an output item as a call the engine has to answer: a
- * `function_call`, or a `tool_search_call` the client is to run — the
- * model's request for deferred tools, which the engine serves as a call
- * of its own `search_tools`. A search the API ran itself has no call id
- * and nothing to answer.
- */
-const asFunctionCall = (item: unknown): FunctionCallItem | undefined => {
-  const it = item as {
-    type?: unknown;
-    id?: string;
-    call_id?: string | null;
-    execution?: unknown;
-    arguments?: unknown;
-  };
-  if (it.type === "function_call") return item as FunctionCallItem;
-  if (it.type !== "tool_search_call" || it.execution !== "client") {
+/** Read an output item as a call the engine has to answer. */
+const asFunctionCall = (item: unknown): FunctionCallItem | undefined =>
+  (item as { type?: unknown } | null)?.type === "function_call"
+    ? (item as FunctionCallItem)
+    : undefined;
+
+/** A `tool_search_call` or `tool_search_output` item the API ran itself. */
+type ToolSearchItem = {
+  type: "tool_search_call" | "tool_search_output";
+  id?: string;
+  status?: string;
+  arguments?: unknown;
+  tools?: unknown;
+};
+
+const asToolSearchItem = (item: unknown): ToolSearchItem | undefined => {
+  const it = item as { type?: unknown; execution?: unknown } | null;
+  if (it?.type !== "tool_search_call" && it?.type !== "tool_search_output") {
     return undefined;
   }
-  if (!it.call_id) return undefined;
-  return {
-    id: it.id,
-    call_id: it.call_id,
-    name: SEARCH_TOOLS_TOOL,
-    // an object here, where a function call carries a JSON string
-    arguments:
-      it.arguments === undefined || it.arguments === null
-        ? undefined
-        : typeof it.arguments === "string"
-          ? it.arguments
-          : JSON.stringify(it.arguments),
-  };
+  // A search the client is to run is not one this provider asks for.
+  return it.execution === "client" ? undefined : (item as ToolSearchItem);
+};
+
+/** Names of the functions a `tool_search_output` loaded, namespaces opened. */
+const readLoadedToolNames = (tools: unknown): string[] => {
+  if (!Array.isArray(tools)) return [];
+  return tools.flatMap((tool): string[] => {
+    const entry = tool as { type?: unknown; name?: unknown; tools?: unknown };
+    if (entry?.type === "namespace") return readLoadedToolNames(entry.tools);
+    return typeof entry?.name === "string" ? [entry.name] : [];
+  });
+};
+
+/**
+ * Fold a search the API ran into the part that stands for it (see
+ * `shared/tool-search`). Neither item has a call id: the call is known by
+ * its item id, and an output belongs to the last search still open.
+ */
+const applyToolSearchItem = (
+  message: ThreadMessageLike,
+  item: ToolSearchItem
+): ThreadMessageLike => {
+  if (!Array.isArray(message.content)) return message;
+  const content = [...message.content];
+  if (item.type === "tool_search_call") {
+    const args =
+      item.arguments && typeof item.arguments === "object"
+        ? item.arguments
+        : parseArgs(
+            typeof item.arguments === "string" ? item.arguments : "",
+            {}
+          );
+    const idx = content.findIndex(
+      (part) =>
+        part.type === "tool-call" &&
+        readToolSearchData(part)?.id !== undefined &&
+        readToolSearchData(part)?.id === item.id
+    );
+    const part = {
+      ...(idx === -1
+        ? {
+            type: "tool-call",
+            toolName: SEARCH_TOOLS_TOOL,
+            toolCallId: item.id ?? `tool_search_${content.length}`,
+          }
+        : content[idx]),
+      args,
+      argsText: JSON.stringify(args),
+      artifact: withToolSearchData(
+        idx === -1 ? undefined : (content[idx] as ToolCallMessagePart).artifact,
+        {
+          provider: OPENAI_TOOL_SEARCH_PROVIDER,
+          ...(item.id ? { id: item.id } : {}),
+        }
+      ),
+    } as ToolCallMessagePart;
+    if (idx === -1) content.push(part);
+    else content[idx] = part;
+    return { ...message, content };
+  }
+
+  let idx = -1;
+  for (let i = content.length - 1; i >= 0; i--) {
+    const data = readToolSearchData(content[i]);
+    if (!data) continue;
+    // The finished item repeats the output the open one announced.
+    if (data.outputId === undefined || data.outputId === item.id) idx = i;
+    break;
+  }
+  if (idx === -1) return message;
+  const part = content[idx] as ToolCallMessagePart;
+  content[idx] = {
+    ...part,
+    result: toToolSearchResult(readLoadedToolNames(item.tools)),
+    ...(item.status === "incomplete" ? { isError: true } : {}),
+    artifact: withToolSearchData(part.artifact, {
+      provider: OPENAI_TOOL_SEARCH_PROVIDER,
+      ...(item.id ? { outputId: item.id } : {}),
+    }),
+  } as ToolCallMessagePart;
+  return { ...message, content };
 };
 
 /**
@@ -294,11 +382,20 @@ export async function* processResponsesStream(
         item.call_id,
         item.name,
         item.arguments ?? "",
-        programCallerOf(item)
+        programCallerOf(item),
+        item.namespace ?? undefined
       )
     );
     toolCallIndexByItemId.set(item.id ?? "", next.length - 1);
     responseMessage = { ...responseMessage, content: next };
+  };
+
+  const addToolSearchItem = (item: ToolSearchItem): void => {
+    if (hasUnfinalizedReasoning) {
+      responseMessage = finalizeReasoning(responseMessage);
+      hasUnfinalizedReasoning = false;
+    }
+    responseMessage = applyToolSearchItem(responseMessage, item);
   };
 
   const addProgramItem = (item: ProgramItem): void => {
@@ -322,10 +419,13 @@ export async function* processResponsesStream(
       case "response.output_item.added": {
         const call = asFunctionCall(event.item);
         const program = asProgramItem(event.item);
+        const search = asToolSearchItem(event.item);
         if (call) {
           addFunctionCall(call);
         } else if (program) {
           addProgramItem(program);
+        } else if (search) {
+          addToolSearchItem(search);
         } else {
           mutated = false;
         }
@@ -340,7 +440,9 @@ export async function* processResponsesStream(
         if (!item) {
           // The finished item is the one sure to carry the fingerprint.
           const program = asProgramItem(event.item);
+          const search = asToolSearchItem(event.item);
           if (program) addProgramItem(program);
+          else if (search) addToolSearchItem(search);
           else mutated = false;
           break;
         }

@@ -1,3 +1,6 @@
+/** Provider type stamped on the searches the Responses API ran. */
+export const OPENAI_TOOL_SEARCH_PROVIDER = "openai";
+
 /**
  * Whether an OpenAI model takes the Responses API `tool_search` tool:
  * gpt-5.4 and newer, and the gpt-6 family.

@@ -46,11 +46,12 @@ The engine's history compaction measures a thread against it.
 ## Deferred tools
 
 [`tool-search.ts`](./tool-search.ts) answers whether a profile's provider
-can load a tool on demand (`supportsToolSearch`), from the SDK-free
+has a tool search of its own (`supportsToolSearch`), from the SDK-free
 per-model tables in `anthropic/tool-search.ts` and `openai/tool-search.ts`.
-The engine defers tools only where it says yes; the search itself lives
-in `shared/tool-search.ts`, and each provider's converters turn a stored
-`search_tools` result into its own loading mechanism. Details in
+The engine defers tools only where it says yes. The search is run by the
+provider's API: each provider adds its search tool to a request that
+defers tools, stores a search as a `search_tools` part (see
+`shared/tool-search.ts`) and sends it back as its API expects. Details in
 [`docs/core/providers/built-in.md`](../../../docs/core/providers/built-in.md#deferred-tools-and-tool-examples).
 
 ## Programmatic tool calling

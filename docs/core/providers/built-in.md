@@ -370,11 +370,11 @@ them as `input_examples`. Each example must be valid against the tool's
 `inputSchema`: Anthropic refuses the whole request otherwise.
 
 **`deferLoading`** — the tool is held back from the model until the
-built-in `search_tools` tool finds it, so a long tool list stops costing
+provider's own tool search finds it, so a long tool list stops costing
 context on every round. The engine decides per round:
 
-- Only on a profile whose provider loads a tool on demand: Anthropic from
-  the 4.5 models on, and OpenAI over the Responses API from gpt-5.4 on
+- Only on a profile whose provider has a tool search: Anthropic from the
+  4.5 models on, and OpenAI over the Responses API from gpt-5.4 on
   (`supportsToolSearch`). On any other profile, the OpenAI-compatible
   providers included, every mark is cleared.
 - Only once the round carries 10 tools or more (`TOOL_SEARCH_THRESHOLD`).
@@ -383,21 +383,29 @@ context on every round. The engine decides per round:
   generation, skills — stay loaded. A source that sets `deferLoading`
   itself, either way, overrules that for its tool.
 
-`search_tools` is run by the engine, with no approval dialog: it ranks the
-deferred tools by the model's keywords over their names, groups,
-descriptions and arguments, and stores the found names as its result. The
-provider turns that result into what loads a tool on its API:
+The search is the provider's: the engine adds no tool of its own and runs
+nothing. The provider layer adds the search tool of its API to a request
+that defers tools, the API finds and loads them inside the model's turn,
+and the reply stores each search as a `tool-call` part named
+`search_tools` (`SEARCH_TOOLS_TOOL`): the model's query in `args`, the
+found tools as `{ "tools": [{ "name": … }] }` in `result`, and what the
+provider needs to send the search back on the part's `artifact.toolSearch`.
+Like a program, the part is never surfaced as a call to answer.
 
-| Provider | Request | A stored `search_tools` call |
+| Provider | Request | A stored search |
 | --- | --- | --- |
-| Anthropic | every tool is sent, deferred ones with `defer_loading: true` | `tool_result` holding one `tool_reference` per found tool |
-| OpenAI Responses | deferred tools are left out; `search_tools` goes as `{ type: "tool_search", execution: "client" }` | `tool_search_call` + `tool_search_output` carrying the found definitions |
+| Anthropic | every tool is sent, deferred ones with `defer_loading: true`, plus the `tool_search_tool_bm25_20251119` tool | A `server_tool_use` block of the search tool becomes the part, and the content of its `tool_search_tool_result` block is kept on `artifact.toolSearch.raw`. Both blocks go back in the assistant turn they came in. |
+| OpenAI Responses | every function is sent, deferred ones with `defer_loading: true`, plus the hosted `{ type: "tool_search" }` tool | A `tool_search_call` item becomes the part, its `tool_search_output` the result. They go back as server-run items carrying the found definitions. A `function_call` of a loaded function keeps the `namespace` the API filed it under on `artifact.namespace`. |
 
-A found tool that the request no longer defers (disabled or disconnected
-since) is dropped from the replay, so an old search cannot break later
-rounds. The history itself stays provider-neutral — an ordinary tool call
-with a JSON result — so a thread moved to another model replays it as
-plain text.
+A stored search is sent back only to the API that ran it, finished, and
+only while the request still defers tools; otherwise the part is left
+out, and the calls of the tools it found go back as ordinary calls, so a
+thread moved to another model keeps working. A found tool that the
+request no longer defers (disabled or disconnected since) is dropped from
+the replay, so an old search cannot break later rounds.
+
+As with programs, a `StorageAdapter` has to return `artifact` the way it
+was written.
 
 ## Context windows
 
