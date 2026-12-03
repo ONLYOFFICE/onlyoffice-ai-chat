@@ -217,5 +217,6 @@
   "ProgramCalls": "Klici: {{count}}",
   "ProgramNotFinished": "Program se ni dokončal",
   "ProgramOutput": "Izhod",
-  "ShowMoreCalls": "Pokaži še {{count}}"
+  "ShowMoreCalls": "Pokaži še {{count}}",
+  "ToolSearch": "Iskanje orodij"
 }

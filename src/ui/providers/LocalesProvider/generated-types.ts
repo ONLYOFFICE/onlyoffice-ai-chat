@@ -200,6 +200,7 @@ export type TranslationKey =
   | "ToolCallArguments"
   | "ToolCallResult"
   | "ToolCallSource"
+  | "ToolSearch"
   | "Tools"
   | "Translation"
   | "UnknownError"

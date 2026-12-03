@@ -217,5 +217,6 @@
   "ProgramCalls": "Κλήσεις: {{count}}",
   "ProgramNotFinished": "Το πρόγραμμα δεν ολοκληρώθηκε",
   "ProgramOutput": "Έξοδος",
-  "ShowMoreCalls": "Εμφάνιση {{count}} ακόμη"
+  "ShowMoreCalls": "Εμφάνιση {{count}} ακόμη",
+  "ToolSearch": "Αναζήτηση εργαλείων"
 }

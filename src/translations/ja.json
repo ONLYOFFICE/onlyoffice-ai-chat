@@ -217,5 +217,6 @@
   "ProgramCalls": "呼び出し: {{count}}",
   "ProgramNotFinished": "プログラムは完了しませんでした",
   "ProgramOutput": "出力",
-  "ShowMoreCalls": "さらに {{count}} 件を表示"
+  "ShowMoreCalls": "さらに {{count}} 件を表示",
+  "ToolSearch": "ツールを検索中"
 }

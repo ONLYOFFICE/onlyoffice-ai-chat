@@ -4,6 +4,7 @@ import {
   deferTools,
   readFoundToolNames,
   readToolSearchData,
+  readToolSearchQuery,
   SEARCH_TOOLS_TOOL,
   TOOL_SEARCH_THRESHOLD,
   toToolSearchResult,
@@ -141,5 +142,19 @@ describe("shared/tool-search/readFoundToolNames", () => {
     expect(readFoundToolNames("not json")).toEqual([]);
     expect(readFoundToolNames({ tools: "x" })).toEqual([]);
     expect(readFoundToolNames(null)).toEqual([]);
+  });
+});
+
+describe("shared/tool-search/readToolSearchQuery", () => {
+  it("reads the query, the pattern or the paths", () => {
+    expect(readToolSearchQuery({ query: " list files " })).toBe("list files");
+    expect(readToolSearchQuery({ pattern: "get_.*" })).toBe("get_.*");
+    expect(readToolSearchQuery({ paths: ["a", "b", 1] })).toBe("a, b");
+  });
+
+  it("reads nothing off arguments that name none", () => {
+    expect(readToolSearchQuery({})).toBeUndefined();
+    expect(readToolSearchQuery(undefined)).toBeUndefined();
+    expect(readToolSearchQuery({ query: " ", paths: [] })).toBeUndefined();
   });
 });

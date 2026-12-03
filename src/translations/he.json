@@ -217,5 +217,6 @@
   "ProgramCalls": "קריאות: {{count}}",
   "ProgramNotFinished": "התוכנית לא הסתיימה",
   "ProgramOutput": "פלט",
-  "ShowMoreCalls": "הצג עוד {{count}}"
+  "ShowMoreCalls": "הצג עוד {{count}}",
+  "ToolSearch": "חיפוש כלים"
 }

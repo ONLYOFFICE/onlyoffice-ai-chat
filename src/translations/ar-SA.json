@@ -217,5 +217,6 @@
   "ProgramCalls": "الاستدعاءات: {{count}}",
   "ProgramNotFinished": "لم يكتمل البرنامج",
   "ProgramOutput": "المخرجات",
-  "ShowMoreCalls": "عرض {{count}} أخرى"
+  "ShowMoreCalls": "عرض {{count}} أخرى",
+  "ToolSearch": "البحث عن الأدوات"
 }

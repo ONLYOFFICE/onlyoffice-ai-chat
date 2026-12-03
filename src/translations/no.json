@@ -217,5 +217,6 @@
   "ProgramCalls": "Kall: {{count}}",
   "ProgramNotFinished": "Programmet ble ikke fullført",
   "ProgramOutput": "Utdata",
-  "ShowMoreCalls": "Vis {{count}} til"
+  "ShowMoreCalls": "Vis {{count}} til",
+  "ToolSearch": "Søker etter verktøy"
 }

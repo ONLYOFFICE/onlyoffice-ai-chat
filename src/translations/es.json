@@ -217,5 +217,6 @@
   "ProgramCalls": "Llamadas: {{count}}",
   "ProgramNotFinished": "El programa no terminó",
   "ProgramOutput": "Salida",
-  "ShowMoreCalls": "Mostrar {{count}} más"
+  "ShowMoreCalls": "Mostrar {{count}} más",
+  "ToolSearch": "Búsqueda de herramientas"
 }

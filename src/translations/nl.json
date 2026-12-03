@@ -217,5 +217,6 @@
   "ProgramCalls": "Aanroepen: {{count}}",
   "ProgramNotFinished": "Programma is niet voltooid",
   "ProgramOutput": "Uitvoer",
-  "ShowMoreCalls": "Nog {{count}} tonen"
+  "ShowMoreCalls": "Nog {{count}} tonen",
+  "ToolSearch": "Tools zoeken"
 }

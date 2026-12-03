@@ -217,5 +217,6 @@
   "ProgramCalls": "Volání: {{count}}",
   "ProgramNotFinished": "Program nebyl dokončen",
   "ProgramOutput": "Výstup",
-  "ShowMoreCalls": "Zobrazit dalších {{count}}"
+  "ShowMoreCalls": "Zobrazit dalších {{count}}",
+  "ToolSearch": "Hledání nástrojů"
 }

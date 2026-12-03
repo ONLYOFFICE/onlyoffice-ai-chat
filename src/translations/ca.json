@@ -217,5 +217,6 @@
   "ProgramCalls": "Crides: {{count}}",
   "ProgramNotFinished": "El programa no ha acabat",
   "ProgramOutput": "Sortida",
-  "ShowMoreCalls": "Mostra'n {{count}} més"
+  "ShowMoreCalls": "Mostra'n {{count}} més",
+  "ToolSearch": "Cerca d'eines"
 }

@@ -217,5 +217,6 @@
   "ProgramCalls": "Izsaukumi: {{count}}",
   "ProgramNotFinished": "Programma netika pabeigta",
   "ProgramOutput": "Izvade",
-  "ShowMoreCalls": "Rādīt vēl {{count}}"
+  "ShowMoreCalls": "Rādīt vēl {{count}}",
+  "ToolSearch": "Rīku meklēšana"
 }

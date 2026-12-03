@@ -217,5 +217,6 @@
   "ProgramCalls": "Çağrılar: {{count}}",
   "ProgramNotFinished": "Program tamamlanmadı",
   "ProgramOutput": "Çıktı",
-  "ShowMoreCalls": "{{count}} tane daha göster"
+  "ShowMoreCalls": "{{count}} tane daha göster",
+  "ToolSearch": "Araçlar aranıyor"
 }

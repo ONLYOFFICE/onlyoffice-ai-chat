@@ -217,5 +217,6 @@
   "ProgramCalls": "Позиви: {{count}}",
   "ProgramNotFinished": "Програм није завршен",
   "ProgramOutput": "Излаз",
-  "ShowMoreCalls": "Прикажи још {{count}}"
+  "ShowMoreCalls": "Прикажи још {{count}}",
+  "ToolSearch": "Претрага алата"
 }

@@ -217,5 +217,6 @@
   "ProgramCalls": "Викликів: {{count}}",
   "ProgramNotFinished": "Програма не завершилася",
   "ProgramOutput": "Вивід",
-  "ShowMoreCalls": "Показати ще {{count}}"
+  "ShowMoreCalls": "Показати ще {{count}}",
+  "ToolSearch": "Пошук інструментів"
 }

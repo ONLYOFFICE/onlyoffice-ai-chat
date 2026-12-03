@@ -217,5 +217,6 @@
   "ProgramCalls": "Pozivi: {{count}}",
   "ProgramNotFinished": "Program nije završen",
   "ProgramOutput": "Izlaz",
-  "ShowMoreCalls": "Prikaži još {{count}}"
+  "ShowMoreCalls": "Prikaži još {{count}}",
+  "ToolSearch": "Pretraga alata"
 }

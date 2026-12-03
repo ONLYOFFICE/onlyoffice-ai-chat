@@ -217,5 +217,6 @@
   "ProgramCalls": "Anrop: {{count}}",
   "ProgramNotFinished": "Programmet slutfördes inte",
   "ProgramOutput": "Utdata",
-  "ShowMoreCalls": "Visa {{count}} till"
+  "ShowMoreCalls": "Visa {{count}} till",
+  "ToolSearch": "Söker efter verktyg"
 }

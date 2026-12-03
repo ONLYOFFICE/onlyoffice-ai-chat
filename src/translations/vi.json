@@ -217,5 +217,6 @@
   "ProgramCalls": "Lệnh gọi: {{count}}",
   "ProgramNotFinished": "Chương trình chưa hoàn tất",
   "ProgramOutput": "Kết quả",
-  "ShowMoreCalls": "Hiển thị thêm {{count}}"
+  "ShowMoreCalls": "Hiển thị thêm {{count}}",
+  "ToolSearch": "Tìm kiếm công cụ"
 }

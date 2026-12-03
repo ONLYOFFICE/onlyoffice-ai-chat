@@ -72,6 +72,25 @@ export function withToolSearchData(
 }
 
 /**
+ * What the model looked for, as one line: the query or pattern it wrote
+ * (Anthropic), or the paths it asked to load (OpenAI).
+ *
+ * @param args - The arguments of a search part.
+ * @returns The text, or `undefined` while the arguments hold none.
+ */
+export function readToolSearchQuery(args: unknown): string | undefined {
+  const input = (args ?? {}) as Record<string, unknown>;
+  for (const key of ["query", "pattern"]) {
+    const value = input[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  const paths = Array.isArray(input.paths)
+    ? input.paths.filter((path): path is string => typeof path === "string")
+    : [];
+  return paths.length > 0 ? paths.join(", ") : undefined;
+}
+
+/**
  * The result a search part is stored with: the names of the tools found,
  * which is what the row shows and what {@link readFoundToolNames} reads.
  *

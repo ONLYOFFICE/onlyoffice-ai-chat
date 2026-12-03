@@ -217,5 +217,6 @@
   "ProgramCalls": "Apeluri: {{count}}",
   "ProgramNotFinished": "Programul nu s-a încheiat",
   "ProgramOutput": "Rezultat",
-  "ShowMoreCalls": "Afișează încă {{count}}"
+  "ShowMoreCalls": "Afișează încă {{count}}",
+  "ToolSearch": "Căutare de instrumente"
 }

@@ -8,6 +8,10 @@ import {
   readToolIntent,
   stripToolIntent,
 } from "../../../shared/tool-intent";
+import {
+  readToolSearchData,
+  readToolSearchQuery,
+} from "../../../shared/tool-search";
 import { cn } from "../../../shared/utils";
 import { Icon } from "../icon";
 import { LoadingDots } from "../loading-dots";
@@ -196,7 +200,19 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   // name then moves into the expanded body so it stays available (the approval
   // dialog and debugging both need it). A trailing ellipsis the model wrote is
   // dropped: the running dots already carry the "still working" cue.
-  const chipLabel = toolIntent?.replace(/[.…\s]+$/, "") || undefined;
+  //
+  // A search for deferred tools is run by the provider through a tool of its
+  // own, whose schema has no place for the intent: the row says what it is
+  // and what the model looked for.
+  const isToolSearch =
+    readToolSearchData({ type: "tool-call", toolName, artifact }) !== undefined;
+  const searchLabel = isToolSearch
+    ? [t("ToolSearch"), readToolSearchQuery(argsObject)]
+        .filter(Boolean)
+        .join(" · ")
+    : undefined;
+  const chipLabel =
+    searchLabel ?? (toolIntent?.replace(/[.…\s]+$/, "") || undefined);
 
   const imageSlot =
     imageSources.length > 0 ? (

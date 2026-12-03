@@ -217,5 +217,6 @@
   "ProgramCalls": "Kutsuja: {{count}}",
   "ProgramNotFinished": "Ohjelma ei valmistunut",
   "ProgramOutput": "Tuloste",
-  "ShowMoreCalls": "Näytä {{count}} lisää"
+  "ShowMoreCalls": "Näytä {{count}} lisää",
+  "ToolSearch": "Etsitään työkaluja"
 }

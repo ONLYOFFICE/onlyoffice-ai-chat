@@ -217,5 +217,6 @@
   "ProgramCalls": "呼叫：{{count}}",
   "ProgramNotFinished": "程式未完成",
   "ProgramOutput": "輸出",
-  "ShowMoreCalls": "再顯示 {{count}} 項"
+  "ShowMoreCalls": "再顯示 {{count}} 項",
+  "ToolSearch": "搜尋工具"
 }

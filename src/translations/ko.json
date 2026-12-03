@@ -217,5 +217,6 @@
   "ProgramCalls": "호출: {{count}}",
   "ProgramNotFinished": "프로그램이 완료되지 않았습니다",
   "ProgramOutput": "출력",
-  "ShowMoreCalls": "{{count}}개 더 보기"
+  "ShowMoreCalls": "{{count}}개 더 보기",
+  "ToolSearch": "도구 검색 중"
 }
