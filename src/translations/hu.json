@@ -223,5 +223,11 @@
   "ProgramNotFinished": "A program nem fejeződött be",
   "ProgramOutput": "Kimenet",
   "ShowMoreCalls": "További {{count}} megjelenítése",
-  "ToolSearch": "Eszközök keresése"
+  "ToolSearch": "Eszközök keresése",
+  "UsageStats": "Kérés statisztikái",
+  "UsageCacheRead": "gyorsítótár",
+  "UsageCacheWrite": "gyorsítótárba írás",
+  "UsageReasoning": "érvelés",
+  "UsageFirstToken": "első token",
+  "UsageRound": "{{number}}. kör"
 }

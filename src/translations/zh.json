@@ -223,5 +223,11 @@
   "ProgramNotFinished": "程序未完成",
   "ProgramOutput": "输出",
   "ShowMoreCalls": "再显示 {{count}} 项",
-  "ToolSearch": "搜索工具"
+  "ToolSearch": "搜索工具",
+  "UsageStats": "请求统计",
+  "UsageCacheRead": "缓存",
+  "UsageCacheWrite": "缓存写入",
+  "UsageReasoning": "推理",
+  "UsageFirstToken": "首个令牌",
+  "UsageRound": "第 {{number}} 轮"
 }

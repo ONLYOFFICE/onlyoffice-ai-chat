@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Το πρόγραμμα δεν ολοκληρώθηκε",
   "ProgramOutput": "Έξοδος",
   "ShowMoreCalls": "Εμφάνιση {{count}} ακόμη",
-  "ToolSearch": "Αναζήτηση εργαλείων"
+  "ToolSearch": "Αναζήτηση εργαλείων",
+  "UsageStats": "Στατιστικά αιτήματος",
+  "UsageCacheRead": "κρυφή μνήμη",
+  "UsageCacheWrite": "εγγραφή στην κρυφή μνήμη",
+  "UsageReasoning": "συλλογισμός",
+  "UsageFirstToken": "πρώτο token",
+  "UsageRound": "Γύρος {{number}}"
 }

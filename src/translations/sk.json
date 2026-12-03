@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Program sa nedokončil",
   "ProgramOutput": "Výstup",
   "ShowMoreCalls": "Zobraziť ďalších {{count}}",
-  "ToolSearch": "Hľadanie nástrojov"
+  "ToolSearch": "Hľadanie nástrojov",
+  "UsageStats": "Štatistiky požiadavky",
+  "UsageCacheRead": "vyrovnávacia pamäť",
+  "UsageCacheWrite": "zápis do vyrovnávacej pamäte",
+  "UsageReasoning": "uvažovanie",
+  "UsageFirstToken": "prvý token",
+  "UsageRound": "Kolo {{number}}"
 }

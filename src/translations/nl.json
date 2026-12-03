@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Programma is niet voltooid",
   "ProgramOutput": "Uitvoer",
   "ShowMoreCalls": "Nog {{count}} tonen",
-  "ToolSearch": "Tools zoeken"
+  "ToolSearch": "Tools zoeken",
+  "UsageStats": "Aanvraagstatistieken",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "cache-schrijfactie",
+  "UsageReasoning": "redenering",
+  "UsageFirstToken": "eerste token",
+  "UsageRound": "Ronde {{number}}"
 }

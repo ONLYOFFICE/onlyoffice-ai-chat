@@ -18,6 +18,7 @@ from anywhere without creating a cycle, and code in any layer
 | [`image-generation-args.ts`](./image-generation-args.ts) | `ImageGenerationArgs`                | Provider input for `imageGeneration` |
 | [`infer-capabilities.ts`](./infer-capabilities.ts)   | `inferCapabilities`                      | Heuristic mapping `(providerType, modelId) → bitmask` |
 | [`logger.ts`](./logger.ts)                           | `logger` (default)                       | `console.*` wrapper that bypasses the `no-console` lint rule |
+| [`debug-editor.ts`](./debug-editor.ts)               | `isDebugEditor`                          | Whether the editor's User-Agent carries the `DebugMode` token |
 | [`mcp-item.ts`](./mcp-item.ts)                       | `TMCPItem`                               | Descriptor for one MCP tool |
 | [`mcp-sampling.ts`](./mcp-sampling.ts)               | `MCP_SAMPLING_CAPABILITIES`, `readSamplingRequest`, `buildSamplingResult`, `McpSampler` | MCP `sampling/createMessage`: capability, request parsing, result shape |
 | [`model.ts`](./model.ts)                             | `Model`                                  | AI model metadata |

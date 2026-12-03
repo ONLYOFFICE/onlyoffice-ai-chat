@@ -11,6 +11,11 @@ import { readToolSearchData } from "../../../shared/tool-search";
 import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
 import logger from "../../../shared/logger";
+import {
+  getUsageDebug,
+  logStepStats,
+  withStepTiming,
+} from "../../providers/usage";
 import type { Profile } from "../../types";
 import { isAllowAlwaysListed } from "../tools/allow-always";
 import { readToolPermissionMode, resolveAutoAllow } from "../tools/auto-allow";
@@ -557,14 +562,20 @@ export async function* processStream(
     }
   };
 
+  // The round's wall-clock timing, measured here once for every provider:
+  // the generator is lazy, so the request leaves on the loop's first pull.
+  const startedAt = Date.now();
+  let firstTokenMs: number | undefined;
+
   try {
     for await (const result of stream) {
       if ("isEnd" in result) {
-        let final = merge(
-          base
-            ? dropReplayedToolCalls(base, result.responseMessage)
-            : result.responseMessage
-        );
+        const timed = withStepTiming(result.responseMessage, {
+          durationMs: Date.now() - startedAt,
+          firstTokenMs,
+        });
+        if (getUsageDebug()) logStepStats(timed);
+        let final = merge(base ? dropReplayedToolCalls(base, timed) : timed);
 
         if (final.status?.type === "incomplete") {
           // Persist the terminal state (error / cancelled) so it survives a
@@ -614,6 +625,7 @@ export async function* processStream(
         return;
       }
 
+      firstTokenMs ??= Date.now() - startedAt;
       const merged = merge(result);
       lastSnapshot = merged;
       if (!inited) {

@@ -16,7 +16,7 @@ import {
   toToolSearchResult,
   withToolSearchData,
 } from "../../../shared/tool-search";
-import { toStepUsage, withStepUsage } from "../usage";
+import { statsFromResponses, toStepUsage, withStepUsage } from "../usage";
 import { OPENAI_PROGRAM_PROVIDER } from "./programmatic-tools";
 import { OPENAI_TOOL_SEARCH_PROVIDER } from "./tool-search";
 import {
@@ -613,7 +613,8 @@ export async function* processResponsesStream(
           isEnd: true,
           responseMessage: withStepUsage(
             responseMessage,
-            toStepUsage(usage?.input_tokens, usage?.output_tokens)
+            toStepUsage(usage?.input_tokens, usage?.output_tokens),
+            statsFromResponses(usage, event.response.model)
           ),
         };
         return;

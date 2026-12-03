@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Programmet ble ikke fullført",
   "ProgramOutput": "Utdata",
   "ShowMoreCalls": "Vis {{count}} til",
-  "ToolSearch": "Søker etter verktøy"
+  "ToolSearch": "Søker etter verktøy",
+  "UsageStats": "Statistikk for forespørselen",
+  "UsageCacheRead": "hurtigbuffer",
+  "UsageCacheWrite": "skriving til hurtigbuffer",
+  "UsageReasoning": "resonnering",
+  "UsageFirstToken": "første token",
+  "UsageRound": "Runde {{number}}"
 }

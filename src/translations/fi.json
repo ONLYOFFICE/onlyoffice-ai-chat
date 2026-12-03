@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Ohjelma ei valmistunut",
   "ProgramOutput": "Tuloste",
   "ShowMoreCalls": "Näytä {{count}} lisää",
-  "ToolSearch": "Etsitään työkaluja"
+  "ToolSearch": "Etsitään työkaluja",
+  "UsageStats": "Pyynnön tilastot",
+  "UsageCacheRead": "välimuisti",
+  "UsageCacheWrite": "välimuistiin kirjoitus",
+  "UsageReasoning": "päättely",
+  "UsageFirstToken": "ensimmäinen token",
+  "UsageRound": "Kierros {{number}}"
 }

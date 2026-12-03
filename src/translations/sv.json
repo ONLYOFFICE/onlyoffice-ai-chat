@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Programmet slutfördes inte",
   "ProgramOutput": "Utdata",
   "ShowMoreCalls": "Visa {{count}} till",
-  "ToolSearch": "Söker efter verktyg"
+  "ToolSearch": "Söker efter verktyg",
+  "UsageStats": "Statistik för begäran",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "cacheskrivning",
+  "UsageReasoning": "resonemang",
+  "UsageFirstToken": "första token",
+  "UsageRound": "Omgång {{number}}"
 }

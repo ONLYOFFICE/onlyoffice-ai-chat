@@ -271,6 +271,37 @@ const platform: PlatformAdapter = {
 flag to the window and have it ask the opener, which still holds the
 `ImageViewerRequest`, to run the download.
 
+### Request statistics under a reply (`debugUsage`)
+
+A debugging aid for whoever tunes prompts, caching or cost. With
+`debugUsage` on, every assistant reply shows what its requests spent:
+
+```
+↑ 12,480 (cache 11,200) · ↓ 843 (reasoning 512) · $0.012300 · 4.2 s (first token 800 ms) · claude-…
+```
+
+`↑` is the prompt, `↓` the output; the cached and reasoning counts are
+parts of those two, not additions. A reply that took several provider
+rounds (tool calls) shows the totals and unfolds into one line per round.
+The same figures go to the Markdown export after each reply and, one line
+per round with the provider's raw usage object, to the log at `debug`
+level.
+
+```tsx
+<AIChatWidget debugUsage />
+// or, without a widget prop:
+import { setUsageDebug } from "@onlyoffice/ai-chat";
+setUsageDebug(true);
+```
+
+The figures are recorded on every reply whether the flag is on or not
+(see [usage statistics](../core/providers/built-in.md#usage-statistics)),
+so switching it on also shows them for replies already in the thread.
+A reply whose provider reported no usage shows nothing. The desktop
+editor's debug build turns the mode on by itself, as it does for
+`debugExport`. New strings: `UsageStats`, `UsageCacheRead`,
+`UsageCacheWrite`, `UsageReasoning`, `UsageFirstToken`, `UsageRound`.
+
 ## What is exported, and from where
 
 The public surface lives in [`src/index.ts`](../../src/index.ts).

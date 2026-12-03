@@ -223,5 +223,11 @@
   "ProgramNotFinished": "프로그램이 완료되지 않았습니다",
   "ProgramOutput": "출력",
   "ShowMoreCalls": "{{count}}개 더 보기",
-  "ToolSearch": "도구 검색 중"
+  "ToolSearch": "도구 검색 중",
+  "UsageStats": "요청 통계",
+  "UsageCacheRead": "캐시",
+  "UsageCacheWrite": "캐시 쓰기",
+  "UsageReasoning": "추론",
+  "UsageFirstToken": "첫 토큰",
+  "UsageRound": "라운드 {{number}}"
 }

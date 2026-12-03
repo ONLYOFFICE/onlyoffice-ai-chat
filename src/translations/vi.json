@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Chương trình chưa hoàn tất",
   "ProgramOutput": "Kết quả",
   "ShowMoreCalls": "Hiển thị thêm {{count}}",
-  "ToolSearch": "Tìm kiếm công cụ"
+  "ToolSearch": "Tìm kiếm công cụ",
+  "UsageStats": "Thống kê yêu cầu",
+  "UsageCacheRead": "bộ nhớ đệm",
+  "UsageCacheWrite": "ghi vào bộ nhớ đệm",
+  "UsageReasoning": "suy luận",
+  "UsageFirstToken": "token đầu tiên",
+  "UsageRound": "Vòng {{number}}"
 }

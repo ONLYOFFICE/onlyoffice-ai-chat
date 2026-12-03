@@ -417,6 +417,12 @@ export interface AIChatWidgetProps {
    * See {@link WidgetConfig.debugExport}.
    */
   debugExport?: WidgetConfig["debugExport"];
+  /**
+   * Show each reply's request statistics — tokens, cache, reasoning, the
+   * price a provider reported, timing — under the reply, in the debug
+   * export and in the log. See {@link WidgetConfig.debugUsage}.
+   */
+  debugUsage?: WidgetConfig["debugUsage"];
 }
 
 export const AIChatWidget = React.forwardRef<
@@ -497,6 +503,7 @@ export const AIChatWidget = React.forwardRef<
       formatChatError,
       logLevel,
       debugExport,
+      debugUsage,
     },
     ref
   ) => {
@@ -546,6 +553,7 @@ export const AIChatWidget = React.forwardRef<
         formatChatError,
         logLevel,
         debugExport,
+        debugUsage,
       }),
       [
         hideProfilePicker,
@@ -592,6 +600,7 @@ export const AIChatWidget = React.forwardRef<
         formatChatError,
         logLevel,
         debugExport,
+        debugUsage,
       ]
     );
 

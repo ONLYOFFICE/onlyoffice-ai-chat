@@ -19,7 +19,7 @@ import {
   withToolSearchData,
 } from "../../../shared/tool-search";
 import { toChatError } from "../../services/ai/error";
-import { toStepUsage, withStepUsage } from "../usage";
+import { statsFromAnthropic, toStepUsage, withStepUsage } from "../usage";
 import {
   ANTHROPIC_PROGRAM_PROVIDER,
   CODE_EXECUTION_TOOL_NAME,
@@ -453,6 +453,23 @@ const promptTokensOf = (
   );
 };
 
+/**
+ * Lay a usage frame over the one before it. `message_delta` repeats the
+ * prompt-side counters as `null` on an API that reports them once, so a
+ * `null` never replaces a figure `message_start` gave.
+ */
+const overlayUsage = (
+  base: Record<string, unknown> | null,
+  frame: unknown
+): Record<string, unknown> | null => {
+  if (!frame || typeof frame !== "object") return base;
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(frame)) {
+    if (value !== null && value !== undefined) out[key] = value;
+  }
+  return out;
+};
+
 /** How one streamed response ended. */
 export type StreamEnd = {
   /** The whole reply so far, with the round's usage step. */
@@ -513,12 +530,18 @@ export async function* readStream(
   // the cached prefix (see `promptTokensOf`).
   let promptTokens: number | null = null;
   let completionTokens: number | null = null;
+  // The frames as they came, `message_delta` laid over `message_start`,
+  // for the statistics: the cache counters arrive on the first, the
+  // reasoning count on the second.
+  let usageFrame: Record<string, unknown> | null = null;
+  let model: string | undefined;
   let paused = false;
 
   const end = (): StreamEnd => ({
     message: withStepUsage(
       continueTurn(base, responseMessage),
-      toStepUsage(promptTokens, completionTokens)
+      toStepUsage(promptTokens, completionTokens),
+      statsFromAnthropic(usageFrame, model)
     ),
     paused,
     empty:
@@ -532,10 +555,13 @@ export async function* readStream(
       case "message_start":
         responseMessage = handleMessageStart(event);
         promptTokens = promptTokensOf(event.message.usage);
+        usageFrame = overlayUsage(usageFrame, event.message.usage);
+        model = event.message.model;
         break;
       case "message_delta":
         promptTokens = promptTokensOf(event.usage) ?? promptTokens;
         completionTokens = event.usage?.output_tokens ?? completionTokens;
+        usageFrame = overlayUsage(usageFrame, event.usage);
         paused = event.delta.stop_reason === "pause_turn";
         responseMessage = withContainer(responseMessage, event.delta.container);
         break;

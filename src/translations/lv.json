@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Programma netika pabeigta",
   "ProgramOutput": "Izvade",
   "ShowMoreCalls": "Rādīt vēl {{count}}",
-  "ToolSearch": "Rīku meklēšana"
+  "ToolSearch": "Rīku meklēšana",
+  "UsageStats": "Pieprasījuma statistika",
+  "UsageCacheRead": "kešatmiņa",
+  "UsageCacheWrite": "ieraksts kešatmiņā",
+  "UsageReasoning": "spriešana",
+  "UsageFirstToken": "pirmais tokens",
+  "UsageRound": "Kārta {{number}}"
 }

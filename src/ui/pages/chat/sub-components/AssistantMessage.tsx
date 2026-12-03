@@ -43,6 +43,7 @@ import {
   type ChatErrorOverride,
 } from "../../../../widget-config";
 import type { AssistantAction } from "../assistant-actions";
+import { MessageUsage } from "./MessageUsage";
 
 // The reasoning header reads as the same muted aside as a tool call: glyph,
 // label, chevron — no chip background, no status glyph of its own.
@@ -855,6 +856,7 @@ export const AssistantMessage = memo(() => {
             }}
           />
           <MessageError />
+          <MessageUsage />
         </div>
 
         <AssistantActionBar />

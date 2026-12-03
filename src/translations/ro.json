@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Programul nu s-a încheiat",
   "ProgramOutput": "Rezultat",
   "ShowMoreCalls": "Afișează încă {{count}}",
-  "ToolSearch": "Căutare de instrumente"
+  "ToolSearch": "Căutare de instrumente",
+  "UsageStats": "Statistici ale solicitării",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "scriere în cache",
+  "UsageReasoning": "raționament",
+  "UsageFirstToken": "primul token",
+  "UsageRound": "Runda {{number}}"
 }

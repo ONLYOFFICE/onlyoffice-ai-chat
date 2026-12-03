@@ -223,5 +223,11 @@
   "ProgramNotFinished": "El programa no ha acabat",
   "ProgramOutput": "Sortida",
   "ShowMoreCalls": "Mostra'n {{count}} més",
-  "ToolSearch": "Cerca d'eines"
+  "ToolSearch": "Cerca d'eines",
+  "UsageStats": "Estadístiques de la sol·licitud",
+  "UsageCacheRead": "memòria cau",
+  "UsageCacheWrite": "escriptura a la memòria cau",
+  "UsageReasoning": "raonament",
+  "UsageFirstToken": "primer token",
+  "UsageRound": "Ronda {{number}}"
 }

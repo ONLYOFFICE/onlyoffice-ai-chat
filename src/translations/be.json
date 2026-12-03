@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Праграма не завяршылася",
   "ProgramOutput": "Вывад",
   "ShowMoreCalls": "Паказаць яшчэ {{count}}",
-  "ToolSearch": "Пошук інструментаў"
+  "ToolSearch": "Пошук інструментаў",
+  "UsageStats": "Статыстыка запыту",
+  "UsageCacheRead": "кэш",
+  "UsageCacheWrite": "запіс у кэш",
+  "UsageReasoning": "разважанні",
+  "UsageFirstToken": "першы токен",
+  "UsageRound": "Раўнд {{number}}"
 }

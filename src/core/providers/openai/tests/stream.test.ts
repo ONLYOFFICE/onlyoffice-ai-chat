@@ -423,7 +423,7 @@ describe("openai/stream/processStream", () => {
       { type: "text", text: "hi" },
     ]);
     expect(last.responseMessage.metadata?.steps).toEqual([
-      { usage: { inputTokens: 20, outputTokens: 5 } },
+      { usage: { inputTokens: 20, outputTokens: 5 }, stats: { model: "m" } },
     ]);
   });
 
@@ -440,8 +440,45 @@ describe("openai/stream/processStream", () => {
       responseMessage: ThreadMessageLike;
     };
     expect(last.isEnd).toBe(true);
-    expect(last.responseMessage.metadata?.steps).toEqual([
+    expect(last.responseMessage.metadata?.steps).toMatchObject([
       { usage: { inputTokens: 4, outputTokens: 1 } },
+    ]);
+  });
+
+  it("records cache, reasoning and a reported price from a router's last chunk", async () => {
+    // OpenRouter and DeepSeek put usage on the chunk that carries
+    // `finish_reason`, with a non-empty `choices`, not on a chunk of its own.
+    const finishWithUsage = {
+      ...createFinishChunk(),
+      model: "vendor/model",
+      usage: {
+        prompt_tokens: 10339,
+        completion_tokens: 60,
+        total_tokens: 10399,
+        prompt_tokens_details: { cached_tokens: 10318, cache_write_tokens: 0 },
+        completion_tokens_details: { reasoning_tokens: 12 },
+        cost: 0.0042,
+      },
+    } as unknown as ChatCompletionChunk;
+    const out = await collect(
+      processStream(toStream([createTextDeltaChunk("hi"), finishWithUsage]))
+    );
+    const last = out[out.length - 1] as unknown as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.responseMessage.metadata?.steps).toEqual([
+      {
+        usage: { inputTokens: 10339, outputTokens: 60 },
+        stats: {
+          cacheReadTokens: 10318,
+          cacheWriteTokens: 0,
+          reasoningTokens: 12,
+          cost: 0.0042,
+          costUnit: "credits",
+          model: "vendor/model",
+        },
+      },
     ]);
   });
 

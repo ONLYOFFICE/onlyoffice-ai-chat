@@ -9,6 +9,7 @@ import {
   setVerboseExport,
 } from "../../utils";
 import { buildCompactionMessage } from "../../core/actions/compaction/history";
+import { setUsageDebug } from "../../core/providers/usage";
 import {
   cn,
   isDjVu,
@@ -529,5 +530,94 @@ describe("file type detection", () => {
   it("isVisio detects visio type via bitmask 0x4000", () => {
     expect(isVisio(0x4000)).toBe(true);
     expect(isVisio(0x00)).toBe(false);
+  });
+});
+
+describe("usage block in the export", () => {
+  afterEach(() => {
+    setVerboseExport(false);
+    setUsageDebug(false);
+  });
+
+  const user = {
+    role: "user",
+    content: [{ type: "text", text: "Question" }],
+  } as ThreadMessageLike;
+  const reply = {
+    role: "assistant",
+    content: [{ type: "text", text: "Answer" }],
+    metadata: {
+      steps: [
+        { usage: { inputTokens: 100, outputTokens: 10 } },
+        {
+          usage: { inputTokens: 200, outputTokens: 20 },
+          stats: { cacheReadTokens: 150, cost: 0.5, costUnit: "credits" },
+        },
+      ],
+    },
+  } as unknown as ThreadMessageLike;
+
+  it("is left out by default", () => {
+    expect(convertMessagesToMd([user, reply])).toBe(
+      "## Question\n\nAnswer\n\n"
+    );
+    expect(getMessageText(reply)).toBe("Answer");
+  });
+
+  it("follows the reply while the usage debug mode is on", () => {
+    setUsageDebug(true);
+    expect(convertMessagesToMd([user, reply])).toBe(
+      "## Question\n\nAnswer\n\n" +
+        "**Usage:** in 300 (cache read 150) · out 30 · 0.500000 credits\n\n" +
+        "- Round 1: in 100 · out 10\n" +
+        "- Round 2: in 200 (cache read 150) · out 20 · 0.500000 credits\n\n"
+    );
+    expect(getMessageText(reply)).toBe(
+      "Answer\n\n" +
+        "**Usage:** in 300 (cache read 150) · out 30 · 0.500000 credits\n\n" +
+        "- Round 1: in 100 · out 10\n" +
+        "- Round 2: in 200 (cache read 150) · out 20 · 0.500000 credits"
+    );
+  });
+
+  it("is written by a verbose export too", () => {
+    expect(convertMessagesToMd([reply], { verbose: true })).toContain(
+      "**Usage:** in 300"
+    );
+  });
+
+  it("stays out of the prose-only rendering a file title is derived from", () => {
+    setUsageDebug(true);
+    expect(convertMessagesToMd([reply], { verbose: false })).toBe("Answer\n\n");
+    expect(getMessageText(reply, { verbose: false })).toBe("Answer");
+  });
+
+  it("can be asked for, or refused, per call", () => {
+    expect(convertMessagesToMd([reply], { usage: true })).toContain(
+      "**Usage:**"
+    );
+    setUsageDebug(true);
+    expect(convertMessagesToMd([reply], { usage: false })).toBe("Answer\n\n");
+  });
+
+  it("writes a single round without the per-round list", () => {
+    const single = {
+      role: "assistant",
+      content: [{ type: "text", text: "Answer" }],
+      metadata: { steps: [{ usage: { inputTokens: 1, outputTokens: 2 } }] },
+    } as unknown as ThreadMessageLike;
+    expect(convertMessagesToMd([single], { usage: true })).toBe(
+      "Answer\n\n**Usage:** in 1 · out 2\n\n"
+    );
+  });
+
+  it("writes nothing for a reply without usage, and never for a user turn", () => {
+    const bare = {
+      role: "assistant",
+      content: [{ type: "text", text: "Answer" }],
+    } as ThreadMessageLike;
+    expect(convertMessagesToMd([user, bare], { usage: true })).toBe(
+      "## Question\n\nAnswer\n\n"
+    );
   });
 });

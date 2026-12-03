@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Program did not finish",
   "ProgramOutput": "Output",
   "ShowMoreCalls": "Show {{count}} more",
-  "ToolSearch": "Searching for tools"
+  "ToolSearch": "Searching for tools",
+  "UsageStats": "Request statistics",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "cache write",
+  "UsageReasoning": "reasoning",
+  "UsageFirstToken": "first token",
+  "UsageRound": "Round {{number}}"
 }

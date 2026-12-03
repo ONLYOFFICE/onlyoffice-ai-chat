@@ -223,5 +223,11 @@
   "ProgramNotFinished": "程式未完成",
   "ProgramOutput": "輸出",
   "ShowMoreCalls": "再顯示 {{count}} 項",
-  "ToolSearch": "搜尋工具"
+  "ToolSearch": "搜尋工具",
+  "UsageStats": "請求統計",
+  "UsageCacheRead": "快取",
+  "UsageCacheWrite": "快取寫入",
+  "UsageReasoning": "推理",
+  "UsageFirstToken": "第一個權杖",
+  "UsageRound": "第 {{number}} 輪"
 }

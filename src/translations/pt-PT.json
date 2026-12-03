@@ -223,5 +223,11 @@
   "ProgramNotFinished": "O programa não foi concluído",
   "ProgramOutput": "Saída",
   "ShowMoreCalls": "Mostrar mais {{count}}",
-  "ToolSearch": "Pesquisa de ferramentas"
+  "ToolSearch": "Pesquisa de ferramentas",
+  "UsageStats": "Estatísticas do pedido",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "escrita em cache",
+  "UsageReasoning": "raciocínio",
+  "UsageFirstToken": "primeiro token",
+  "UsageRound": "Ronda {{number}}"
 }

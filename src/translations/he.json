@@ -223,5 +223,11 @@
   "ProgramNotFinished": "התוכנית לא הסתיימה",
   "ProgramOutput": "פלט",
   "ShowMoreCalls": "הצג עוד {{count}}",
-  "ToolSearch": "חיפוש כלים"
+  "ToolSearch": "חיפוש כלים",
+  "UsageStats": "סטטיסטיקת הבקשה",
+  "UsageCacheRead": "מטמון",
+  "UsageCacheWrite": "כתיבה למטמון",
+  "UsageReasoning": "היסק",
+  "UsageFirstToken": "אסימון ראשון",
+  "UsageRound": "סבב {{number}}"
 }

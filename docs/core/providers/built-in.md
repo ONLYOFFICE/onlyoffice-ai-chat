@@ -414,6 +414,65 @@ the replay, so an old search cannot break later rounds.
 As with programs, a `StorageAdapter` has to return `artifact` the way it
 was written.
 
+## Usage statistics
+
+Every provider round that reports usage becomes one entry of
+`metadata.steps[]` on the assistant message:
+
+```ts
+{
+  usage: { inputTokens: 12480, outputTokens: 843 },
+  stats: {
+    cacheReadTokens: 11200,  // part of inputTokens
+    cacheWriteTokens: 0,     // part of inputTokens
+    reasoningTokens: 512,    // part of outputTokens
+    cost: 0.0123,            // only when the provider sent a price
+    costUnit: "usd",         // or "credits"
+    model: "…",              // the model that answered
+    durationMs: 4200,        // measured by the engine
+    firstTokenMs: 800,       // measured by the engine
+  },
+}
+```
+
+`usage` is what [compaction](../services/ai-engine.md#automatic-compaction)
+reads and always means the whole prompt and the whole output. `stats`
+(`StepStats`) is optional and holds only what the transport sent — a field
+is absent, never zero, when the provider does not report it:
+
+| Provider | Cache read | Cache write | Reasoning | Price |
+| --- | --- | --- | --- | --- |
+| Anthropic | `cache_read_input_tokens` | `cache_creation_input_tokens` | `output_tokens_details.thinking_tokens` | — |
+| OpenAI (chat completions) | `prompt_tokens_details.cached_tokens` | `prompt_tokens_details.cache_write_tokens` | `completion_tokens_details.reasoning_tokens` | — |
+| OpenAI (Responses API) | `input_tokens_details.cached_tokens` | `input_tokens_details.cache_write_tokens` | `output_tokens_details.reasoning_tokens` | — |
+| Google AI | `cachedContentTokenCount` | — | `thoughtsTokenCount` | — |
+| Mistral | `prompt_tokens_details.cached_tokens` | — | — | — |
+| OpenRouter | as OpenAI | as OpenAI | as OpenAI | `usage.cost`, in credits |
+| xAI | as OpenAI | — | as OpenAI | `usage.cost_in_usd_ticks` (10¹⁰ to the dollar; `cost_in_nano_usd` on the Responses API) |
+| DeepSeek | `prompt_cache_hit_tokens` | — | as OpenAI | — |
+| Groq, Zhipu | as OpenAI | — | as OpenAI | — |
+| Together | as OpenAI, or flat `usage.cached_tokens` on some models | — | as OpenAI | — |
+
+The price is never estimated: it is stored only where the provider's own
+response carries one. The other OpenAI-format backends (ONLYOFFICE,
+OpenAI-compatible, External) go through the same reader, so whichever of
+these fields they send is picked up.
+
+A backend that sends no usage in a stream gets no step at all — Ollama,
+LM Studio, an OpenAI-compatible server and OpenAI behind an edited base
+URL, none of which is asked for `stream_options.include_usage` (see
+`OpenAIProvider.requestsStreamUsage`). The timing is stamped on the
+round's step and so is absent there too.
+
+`readStepRecords(message)` returns the rounds, `sumStepRecords(rounds)`
+adds them up (each round re-sends and is billed for its prompt, so prompt
+counts are summed), and `formatStepRecord(record)` renders one as a line
+of text; all three, with `StepStats`, `StepUsage` and `StepRecord`, are
+exported from the package root. `setUsageDebug(true)` — or the widget's
+[`debugUsage`](../../ui/README.md#request-statistics-under-a-reply-debugusage)
+— shows the figures in the UI, the export and the log, and additionally
+keeps the transport's usage object as `stats.raw`.
+
 ## Context windows
 
 The engine's [automatic compaction](../services/ai-engine.md#automatic-compaction)

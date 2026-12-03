@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Programmet blev ikke færdigt",
   "ProgramOutput": "Output",
   "ShowMoreCalls": "Vis {{count}} mere",
-  "ToolSearch": "Søger efter værktøjer"
+  "ToolSearch": "Søger efter værktøjer",
+  "UsageStats": "Statistik for anmodningen",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "cacheskrivning",
+  "UsageReasoning": "ræsonnement",
+  "UsageFirstToken": "første token",
+  "UsageRound": "Runde {{number}}"
 }

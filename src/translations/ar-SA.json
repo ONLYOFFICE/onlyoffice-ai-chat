@@ -223,5 +223,11 @@
   "ProgramNotFinished": "لم يكتمل البرنامج",
   "ProgramOutput": "المخرجات",
   "ShowMoreCalls": "عرض {{count}} أخرى",
-  "ToolSearch": "البحث عن الأدوات"
+  "ToolSearch": "البحث عن الأدوات",
+  "UsageStats": "إحصاءات الطلب",
+  "UsageCacheRead": "ذاكرة التخزين المؤقت",
+  "UsageCacheWrite": "الكتابة في ذاكرة التخزين المؤقت",
+  "UsageReasoning": "الاستدلال",
+  "UsageFirstToken": "أول رمز",
+  "UsageRound": "الجولة {{number}}"
 }

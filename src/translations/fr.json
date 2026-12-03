@@ -223,5 +223,11 @@
   "ProgramNotFinished": "Le programme ne s'est pas terminé",
   "ProgramOutput": "Sortie",
   "ShowMoreCalls": "Afficher {{count}} de plus",
-  "ToolSearch": "Recherche d'outils"
+  "ToolSearch": "Recherche d'outils",
+  "UsageStats": "Statistiques de la requête",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "écriture en cache",
+  "UsageReasoning": "raisonnement",
+  "UsageFirstToken": "premier jeton",
+  "UsageRound": "Tour {{number}}"
 }

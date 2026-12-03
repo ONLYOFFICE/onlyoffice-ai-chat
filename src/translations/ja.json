@@ -223,5 +223,11 @@
   "ProgramNotFinished": "プログラムは完了しませんでした",
   "ProgramOutput": "出力",
   "ShowMoreCalls": "さらに {{count}} 件を表示",
-  "ToolSearch": "ツールを検索中"
+  "ToolSearch": "ツールを検索中",
+  "UsageStats": "リクエストの統計",
+  "UsageCacheRead": "キャッシュ",
+  "UsageCacheWrite": "キャッシュ書き込み",
+  "UsageReasoning": "推論",
+  "UsageFirstToken": "最初のトークン",
+  "UsageRound": "ラウンド {{number}}"
 }

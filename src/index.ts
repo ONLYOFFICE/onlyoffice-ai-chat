@@ -736,6 +736,23 @@ export {
 } from "./shared/utils";
 
 // ---------------------------------------------------------------------------
+// Usage statistics — what each provider round spent, recorded on
+// `metadata.steps[]` of an assistant message. `setUsageDebug` (or the
+// widget's `debugUsage` config) shows them in the UI, the export and the log.
+// ---------------------------------------------------------------------------
+
+export {
+  formatStepRecord,
+  getUsageDebug,
+  readStepRecords,
+  setUsageDebug,
+  sumStepRecords,
+  type StepRecord,
+  type StepStats,
+  type StepUsage,
+} from "./core/providers/usage";
+
+// ---------------------------------------------------------------------------
 // Logging — module-global level control (also settable via the widget's
 // `logLevel` config). Raise the threshold to quiet the console output.
 // ---------------------------------------------------------------------------
