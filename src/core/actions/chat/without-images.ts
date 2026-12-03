@@ -86,11 +86,12 @@ export function takesImages(
  * "image_url is only supported by certain models", and the
  * "does not support image input" / "not a multimodal model" of
  * OpenAI-compatible servers. Kept narrow: a match strips the images from
- * the route's every later round, so an error about one image (its size,
- * its format) must not count.
+ * the route's later rounds, so an error about one image must not count —
+ * neither its size or count ("supports image input up to 20 MB") nor its
+ * format ("does not support image/webp").
  */
 const IMAGE_INPUT_REFUSAL =
-  /supports? image input|does(?:n't| not) support (?:image|vision)|image input (?:is )?not supported|image_url is only supported|not a multimodal model/i;
+  /no endpoints found that support image input|does(?:n't| not) support (?:images?|image_url|vision)(?: inputs?)?(?![\w/-])|image input (?:is )?not supported|image_url is only supported|not a multimodal model/i;
 
 /** Whether a stream's final message is a refusal of image input. */
 export function isImageInputRefusal(message: ThreadMessageLike): boolean {

@@ -183,6 +183,8 @@ describe("isImageInputRefusal", () => {
       "404 No endpoints found that support image input",
       "Invalid content type. image_url is only supported by certain models.",
       "This model does not support image input",
+      "This model doesn't support images.",
+      "model does not support vision",
       "glm-5 is not a multimodal model",
     ]) {
       expect(isImageInputRefusal(errorEnd(message).responseMessage)).toBe(true);
@@ -193,9 +195,19 @@ describe("isImageInputRefusal", () => {
     expect(
       isImageInputRefusal(errorEnd("429 Rate limit exceeded").responseMessage)
     ).toBe(false);
-    expect(
-      isImageInputRefusal(errorEnd("Image exceeds 20 MB").responseMessage)
-    ).toBe(false);
+    // Errors about one image's size, count or format: the model does take
+    // images, so its later rounds must keep them.
+    for (const message of [
+      "Image exceeds 20 MB",
+      "Model X supports image input of at most 20MB",
+      "This model supports image input up to 5 images per request",
+      "This model supports image input only as base64",
+      "The model does not support image/webp",
+    ]) {
+      expect(isImageInputRefusal(errorEnd(message).responseMessage)).toBe(
+        false
+      );
+    }
     expect(isImageInputRefusal({ role: "assistant", content: "ok" })).toBe(
       false
     );
