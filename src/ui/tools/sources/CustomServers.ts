@@ -319,6 +319,19 @@ class CustomServers {
    * it is listed right away instead of being debounced as a burst.
    */
   private callsInFlight: Record<string, number>;
+  /**
+   * Number of requests a stdio server sent that are not answered yet
+   * (a `sampling/createMessage` waiting for the model). While one is open
+   * the server's `tools/call` requests are not given up as idle, see
+   * `callTimers`.
+   */
+  private serverRequestsOpen: Record<string, number>;
+  /**
+   * Re-arms the timeout of every open `tools/call`, per stdio server.
+   * Called when the server's own requests start and finish: a tool that
+   * waits for the model's answer is busy, not silent.
+   */
+  private callTimers: Record<string, Set<() => void>>;
   /** Callers of `waitForToolsRefresh` parked until the refresh settles. */
   private refreshWaiters: Record<string, Array<() => void>>;
   private requestCounter: number;
@@ -355,6 +368,8 @@ class CustomServers {
     this.stdoutBuffers = {};
     this.toolsRefresh = {};
     this.callsInFlight = {};
+    this.serverRequestsOpen = {};
+    this.callTimers = {};
     this.refreshWaiters = {};
     this.requestCounter = 0;
   }
@@ -858,6 +873,14 @@ class CustomServers {
    * unanswered one can block the server's own loop. The response goes to
    * the process that asked: an answer that arrives after the server was
    * restarted is dropped, the new process never sent that id.
+   *
+   * Only a stdio process is answered. HTTP responses are routed through
+   * the same parser, but a request inside one has no channel to be
+   * answered on and was never offered a capability — it is ignored, so a
+   * remote server cannot start a model call this way.
+   *
+   * While a request is open the server's `tools/call` requests keep
+   * waiting past the idle timeout (see `callTimers`).
    */
   private handleServerRequest = (
     type: string,
@@ -866,7 +889,22 @@ class CustomServers {
     params?: unknown
   ) => {
     const asker = this.customServersProcesses[type];
+    if (!asker) {
+      logger.warn("[mcp] request from a server without a process, ignored", {
+        type,
+        method,
+      });
+      return;
+    }
+    this.countServerRequest(type, 1);
+    let open = true;
+    const settle = () => {
+      if (!open) return;
+      open = false;
+      this.countServerRequest(type, -1);
+    };
     const write = (body: Record<string, unknown>) => {
+      settle();
       if (this.customServersProcesses[type] !== asker) {
         logger.info("[mcp] server request answered after restart, dropped", {
           type,
@@ -895,6 +933,18 @@ class CustomServers {
       return;
     }
     handler(params, reply);
+  };
+
+  /**
+   * Count a server's request in or out, and re-arm the open tool calls of
+   * that server so they pick up the change. The count belongs to the
+   * process, so it may already be gone when a late answer counts out.
+   */
+  private countServerRequest = (type: string, delta: 1 | -1) => {
+    const open = Math.max(0, (this.serverRequestsOpen[type] ?? 0) + delta);
+    if (open > 0) this.serverRequestsOpen[type] = open;
+    else delete this.serverRequestsOpen[type];
+    for (const arm of this.callTimers[type] ?? []) arm();
   };
 
   /**
@@ -1051,6 +1101,9 @@ class CustomServers {
     this.releaseRefreshWaiters(type);
     delete this.listedCustomServers[type];
     delete this.serverCapabilities[type];
+    // Its unanswered requests died with it: open calls wait as idle again.
+    delete this.serverRequestsOpen[type];
+    for (const arm of this.callTimers[type] ?? []) arm();
   };
 
   setCustomServers = (servers: {
@@ -1809,6 +1862,7 @@ class CustomServers {
         // request: the server is told with `notifications/cancelled`, and the
         // caller stops waiting.
         const giveUp = () => {
+          disarm();
           this._pendingRequests.delete(requestId);
           this.progressListeners.delete(requestId);
           this.writeStdio(serverType, {
@@ -1823,7 +1877,19 @@ class CustomServers {
         const arm = () => {
           clearTimeout(timeout);
           const left = STDIO_CALL_MAX_TIMEOUT_MS - (Date.now() - started);
-          timeout = setTimeout(giveUp, Math.min(STDIO_CALL_TIMEOUT_MS, left));
+          // A server waiting on its own request (the model's answer to
+          // `sampling/createMessage`) is not idle: only the hard cap runs.
+          const busy = (this.serverRequestsOpen[serverType] ?? 0) > 0;
+          timeout = setTimeout(
+            giveUp,
+            busy ? left : Math.min(STDIO_CALL_TIMEOUT_MS, left)
+          );
+        };
+        const timers = (this.callTimers[serverType] ??= new Set());
+        timers.add(arm);
+        const disarm = () => {
+          clearTimeout(timeout);
+          timers.delete(arm);
         };
         arm();
 
@@ -1836,12 +1902,12 @@ class CustomServers {
 
         this._pendingRequests.set(requestId, {
           resolve: (value) => {
-            clearTimeout(timeout);
+            disarm();
             this.progressListeners.delete(requestId);
             resolve(value);
           },
           reject: (reason) => {
-            clearTimeout(timeout);
+            disarm();
             this.progressListeners.delete(requestId);
             reject(reason);
           },
@@ -1852,7 +1918,7 @@ class CustomServers {
         } catch (error) {
           // Never sent, so nothing to cancel: just drop the call.
           this._pendingRequests.delete(requestId);
-          clearTimeout(timeout);
+          disarm();
           this.progressListeners.delete(requestId);
           reject(error);
         }

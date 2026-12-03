@@ -244,6 +244,11 @@ states `capabilities: { sampling: {} }` in `initialize` and answers
   request with no text at all is refused with `-32602`.
 - The answer is not shown to the user or approved by them: a server the
   user registered can spend their model quota this way.
+- A `tools/call` to the server is not given up as idle (30 s without an
+  answer or progress) while one of the server's own requests is open: the
+  tool is waiting for the model. The 10 minute cap on a call still applies.
+- A request inside an HTTP server's response is ignored: the capability is
+  not offered there and there is no channel to answer on.
 - `<AIChatWidget>` wires this itself (`createMcpSampler` in
   [`ui/tools/sampling.ts`](../../src/ui/tools/sampling.ts)). A headless host
   that builds `Servers` on its own calls `servers.setSampler(fn)` before

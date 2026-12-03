@@ -2313,6 +2313,91 @@ describe("CustomServers", () => {
       ]);
     });
 
+    it("should keep a tool call waiting while its sampling request runs", async () => {
+      let finish: (value: { text: string }) => void = () => undefined;
+      customServers.setSampler(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          })
+      );
+      startStdio();
+      customServers.tools["test"] = [
+        { name: "translate" },
+      ] as unknown as (typeof customServers.tools)[string];
+
+      let outcome = "pending";
+      customServers.callToolFromStdioMCP("test", "translate", {}).then(
+        () => (outcome = "resolved"),
+        (error: Error) => (outcome = error.message)
+      );
+      customServers.onProcess("test", 0, samplingRequest(1, translation));
+
+      // Well past the 30 s idle timeout: the model is still answering.
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(outcome).toBe("pending");
+
+      // Answered: the idle timeout runs again from here.
+      finish({ text: "done" });
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(outcome).toBe("pending");
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(outcome).toBe("Timeout waiting for tool response from test");
+    });
+
+    it("should still give a tool call up at the hard cap during sampling", async () => {
+      customServers.setSampler(() => new Promise(() => undefined));
+      startStdio();
+      customServers.tools["test"] = [
+        { name: "translate" },
+      ] as unknown as (typeof customServers.tools)[string];
+
+      let outcome = "pending";
+      customServers.callToolFromStdioMCP("test", "translate", {}).then(
+        () => (outcome = "resolved"),
+        (error: Error) => (outcome = error.message)
+      );
+      customServers.onProcess("test", 0, samplingRequest(1, translation));
+
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000 + 1000);
+      expect(outcome).toBe("Timeout waiting for tool response from test");
+    });
+
+    it("should not run the sampler for a request inside an HTTP response", async () => {
+      const sampler = vi.fn().mockResolvedValue({ text: "x" });
+      customServers.setSampler(sampler);
+      const body = [
+        {
+          jsonrpc: "2.0",
+          id: "s-1",
+          method: "sampling/createMessage",
+          params: translation,
+        },
+        {
+          jsonrpc: "2.0",
+          id: "init-remote",
+          result: { protocolVersion: "2025-06-18", capabilities: {} },
+        },
+      ]
+        .map((m) => `event: message\ndata: ${JSON.stringify(m)}\n\n`)
+        .join("");
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        text: () => Promise.resolve(body),
+      });
+
+      customServers.setCustomServers({
+        mcpServers: { remote: { url: "https://example.com/mcp" } },
+      });
+      customServers.startCustomServers();
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(mockFetch).toHaveBeenCalled();
+      expect(sampler).not.toHaveBeenCalled();
+    });
+
     it("should drop an answer that arrives after the server was restarted", async () => {
       let finish: (value: { text: string }) => void = () => undefined;
       customServers.setSampler(
