@@ -26,6 +26,7 @@ import { ToolFallback } from "../../../components/tool-fallback";
 import { GeneratedImagePart } from "../../../components/generated-image";
 import { AskUserQuestionCall } from "../../../components/ask-user-question";
 import { ASK_USER_TOOL } from "../../../../shared/ask-user";
+import { ToolGroup } from "../../../components/tool-fallback/tool-group";
 import {
   cn,
   convertMessagesToMd,
@@ -845,6 +846,8 @@ export const AssistantMessage = memo(() => {
                 by_name: { [ASK_USER_TOOL]: AskUserQuestionCall },
                 Fallback: ToolFallback,
               },
+              // Consecutive tool calls collapse into one "N actions" block.
+              ToolGroup,
               Reasoning: ThinkingMarkdownText,
               // Normal streaming text uses the block-memoized markdown
               // primitive (same one the static user message uses) so only the
