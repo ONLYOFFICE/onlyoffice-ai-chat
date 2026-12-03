@@ -1,5 +1,6 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { TMCPItem } from "./mcp-item";
+import { readToolSearchData } from "./tool-search";
 
 /**
  * Tool name of the stored part that stands for a program: code the model
@@ -189,3 +190,41 @@ export function joinProgramParts(
  */
 export const allowsProgrammaticCalls = (tool: TMCPItem): boolean =>
   tool.allowedCallers?.includes("programmatic") === true;
+
+/**
+ * The history without the parts only their own provider can send back: a
+ * program and a search for deferred tools (see `shared/tool-search`).
+ * Both are stored as a `tool-call` but were run by the provider that
+ * issued them, so a provider with no such tool has nothing to send them
+ * as: left in, they would go out as a function call nobody answered and
+ * the request would be refused. The calls a program made stay; they read
+ * as calls the model made itself.
+ *
+ * @param messages - The request history.
+ * @returns The history without those parts and without an assistant
+ *   message they were the whole of; `messages` itself when there is none.
+ */
+export function withoutProviderRunParts(
+  messages: ThreadMessageLike[]
+): ThreadMessageLike[] {
+  let changed = false;
+  const result: ThreadMessageLike[] = [];
+  for (const message of messages) {
+    if (message.role !== "assistant" || !Array.isArray(message.content)) {
+      result.push(message);
+      continue;
+    }
+    const content = message.content.filter(
+      (part) => !readProgramData(part) && !readToolSearchData(part)
+    );
+    if (content.length === message.content.length) {
+      result.push(message);
+      continue;
+    }
+    changed = true;
+    if (content.length > 0) {
+      result.push({ ...message, content } as ThreadMessageLike);
+    }
+  }
+  return changed ? result : messages;
+}

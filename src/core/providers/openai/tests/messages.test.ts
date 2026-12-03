@@ -3,6 +3,40 @@ import { describe, expect, it } from "vitest";
 import { convertMessages } from "../messages";
 
 describe("openai/messages/convertMessages", () => {
+  it("sends no call for a program or a tool search another API ran", () => {
+    const out = convertMessages([
+      { role: "user", content: "go" },
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "tool-call",
+            toolCallId: "call_prog",
+            toolName: "run_program",
+            args: { code: "1" },
+            argsText: '{"code":"1"}',
+            result: "",
+            artifact: { program: { provider: "openai" } },
+          },
+          {
+            type: "tool-call",
+            toolCallId: "srv_1",
+            toolName: "search_tools",
+            args: {},
+            argsText: "{}",
+            artifact: { toolSearch: { provider: "anthropic" } },
+          },
+          { type: "text", text: "done" },
+        ],
+      },
+    ] as unknown as ThreadMessageLike[]);
+    expect(out).toEqual([
+      { role: "user", content: "go" },
+      expect.objectContaining({ role: "assistant" }),
+    ]);
+    expect(JSON.stringify(out)).not.toContain("tool_calls");
+  });
+
   describe("user role", () => {
     it("passes a plain-string content through", () => {
       const out = convertMessages([{ role: "user", content: "hello" }]);

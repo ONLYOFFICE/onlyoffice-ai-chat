@@ -5,9 +5,11 @@ import {
   readProgramCaller,
   readProgramData,
   RUN_PROGRAM_TOOL,
+  withoutProviderRunParts,
   withProgramCaller,
   withProgramData,
 } from "../programmatic-tools";
+import { SEARCH_TOOLS_TOOL, withToolSearchData } from "../tool-search";
 
 const call = (extra: Record<string, unknown>) => ({
   type: "tool-call",
@@ -77,5 +79,57 @@ describe("shared/programmatic-tools", () => {
         allowedCallers: ["direct", "programmatic"],
       })
     ).toBe(true);
+  });
+});
+
+describe("shared/programmatic-tools — withoutProviderRunParts", () => {
+  type Messages = Parameters<typeof withoutProviderRunParts>[0];
+  const program = call({
+    result: "",
+    artifact: withProgramData(undefined, { provider: "openai" }),
+  });
+  const search = {
+    type: "tool-call",
+    toolCallId: "srv_1",
+    toolName: SEARCH_TOOLS_TOOL,
+    args: {},
+    artifact: withToolSearchData(undefined, { provider: "anthropic" }),
+  };
+  const nested = {
+    type: "tool-call",
+    toolCallId: "call_2",
+    toolName: "get_demand",
+    args: {},
+    result: "42",
+    artifact: withProgramCaller(undefined, "call_1"),
+  };
+  const text = { type: "text", text: "done" };
+
+  it("drops programs and searches and keeps the calls a program made", () => {
+    const messages = [
+      { role: "user", content: "go" },
+      { role: "assistant", content: [search, program, nested, text] },
+    ] as unknown as Messages;
+    expect(withoutProviderRunParts(messages)).toEqual([
+      { role: "user", content: "go" },
+      { role: "assistant", content: [nested, text] },
+    ]);
+  });
+
+  it("drops an assistant message that was a program and nothing else", () => {
+    const messages = [
+      { role: "user", content: "go" },
+      { role: "assistant", content: [program] },
+    ] as unknown as Messages;
+    expect(withoutProviderRunParts(messages)).toEqual([
+      { role: "user", content: "go" },
+    ]);
+  });
+
+  it("returns the same history when there is nothing to drop", () => {
+    const messages = [
+      { role: "assistant", content: [call({ result: "ok" }), text] },
+    ] as unknown as Messages;
+    expect(withoutProviderRunParts(messages)).toBe(messages);
   });
 });
