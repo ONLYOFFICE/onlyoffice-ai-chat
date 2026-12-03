@@ -63,10 +63,14 @@ const isEditable = (target: EventTarget | null) =>
  * document because after a click on message text focus stays on the body,
  * and PageUp or the arrows still scroll the thread.
  * A scroll with no input before it is undone in the same frame only when
- * it looks like a clamp: the viewport or its content changed size since the
- * last scroll, or the window was just resized. Otherwise it came from
- * something that sends no input to the page — find-in-page, a screen
- * reader — and it is the reader's as well.
+ * it looks like a clamp: the viewport changed height since the last
+ * scroll, or the window was just resized. Otherwise it came from something
+ * that sends no input to the page — find-in-page, a screen reader — and it
+ * is the reader's as well. The content's height is no sign of a clamp:
+ * content growing never moves the offset, and content shrinking clamps it
+ * to the new end, where the reader stays followed anyway. While a reply
+ * streams it changes all the time, and taking it as a clamp would undo a
+ * find-in-page jump whose scroll event shares a frame with a new token.
  * Writing the offset back to the end is also what puts the runtime back on
  * track: its next scroll event reads "at bottom" and it resumes following.
  *
@@ -91,7 +95,6 @@ const FollowThreadEnd = ({ viewportRef }: FollowThreadEndProps) => {
     let touching = false;
     let lastGestureAt = Number.NEGATIVE_INFINITY;
     let lastResizeAt = Number.NEGATIVE_INFINITY;
-    let seenScrollHeight = scroller.scrollHeight;
     let seenClientHeight = scroller.clientHeight;
 
     const noteGesture = () => {
@@ -103,13 +106,11 @@ const FollowThreadEnd = ({ viewportRef }: FollowThreadEndProps) => {
     const noteResize = () => {
       lastResizeAt = Date.now();
     };
-    /** Whether the layout moved since the last scroll, which a clamp needs. */
+    /** Whether the viewport was resized since the last scroll, which a clamp needs. */
     const takeRelayout = () => {
       const changed =
-        scroller.scrollHeight !== seenScrollHeight ||
         scroller.clientHeight !== seenClientHeight ||
         Date.now() - lastResizeAt < RESIZE_WINDOW_MS;
-      seenScrollHeight = scroller.scrollHeight;
       seenClientHeight = scroller.clientHeight;
       return changed;
     };

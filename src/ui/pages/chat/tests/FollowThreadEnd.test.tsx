@@ -165,9 +165,9 @@ describe("FollowThreadEnd", () => {
     mount(v.el);
     press(v.el, 0);
     vi.advanceTimersByTime(2000);
-    // The reply grows while the thumb is dragged, so only the held button
-    // tells this scroll from a clamp.
-    v.grow(100);
+    // The panel is resized while the thumb is dragged, so only the held
+    // button tells this scroll from a clamp.
+    v.resize(380);
     scroll(v.el, 200);
     act(() => {
       window.dispatchEvent(new MouseEvent("pointerup"));
@@ -234,10 +234,25 @@ describe("FollowThreadEnd", () => {
       window.dispatchEvent(new MouseEvent("pointermove", { buttons: 1 }));
     });
     vi.advanceTimersByTime(2000);
-    v.grow(100);
+    v.resize(380);
     scroll(v.el, 200);
 
     expect(v.el.scrollTop).toBe(200);
+  });
+
+  it("leaves a find-in-page jump that shares a frame with a streamed token", () => {
+    // One coalesced scroll event sees both the jump and the grown content.
+    const v = makeViewport({
+      scrollHeight: 2000,
+      clientHeight: 600,
+      scrollTop: 1400,
+    });
+    mount(v.el);
+
+    v.grow(40);
+    scroll(v.el, 300);
+
+    expect(v.el.scrollTop).toBe(300);
   });
 
   it("puts a following reader back at the end when a resize clamps the offset", () => {
