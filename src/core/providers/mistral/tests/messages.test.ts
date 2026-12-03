@@ -74,6 +74,32 @@ describe("mistral/messages/convertMessages", () => {
       expect(out[1].role).toBe("tool");
       expect((out[1] as { content: string | null }).content).toBe("ok");
     });
+
+    it("shapes a tool result like an assistant round's: text body, mapped id", () => {
+      const call = {
+        type: "tool-call",
+        toolCallId: "call_abc123XYZ-long",
+        toolName: "search",
+        args: {},
+        argsText: "{}",
+      } as const;
+      const out = convertMessages([
+        {
+          role: "assistant",
+          content: [{ ...call, result: "r" }],
+        } as ThreadMessageLike,
+        {
+          role: "user",
+          content: [{ ...call, result: { hits: 2 } }],
+        } as ThreadMessageLike,
+      ]);
+
+      const callId = (out[0] as { toolCalls?: Array<{ id: string }> })
+        .toolCalls?.[0]?.id;
+      const tool = out.at(-1) as { content: unknown; toolCallId?: string };
+      expect(tool.toolCallId).toBe(callId);
+      expect(tool.content).toBe(JSON.stringify({ hits: 2 }));
+    });
   });
 
   describe("assistant role", () => {

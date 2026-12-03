@@ -39,6 +39,13 @@ const toToolResultText = (result: unknown): string => {
 };
 
 /**
+ * Whether a tool-call part carries an answer. `""` is how this provider's
+ * stream opens a call that is still pending, not an answer.
+ */
+const hasToolResult = (result: unknown): boolean =>
+  result !== undefined && result !== null && result !== "";
+
+/**
  * Translate one user-role `ThreadMessageLike` into Mistral's wire format.
  *
  * A user message may produce:
@@ -78,9 +85,15 @@ const convertUserMessage = (
       if (part.type === "text") {
         content.push({ type: "text", text: part.text });
       } else if (part.type === "tool-call") {
-        toolContent.content = part.result || null;
+        // Shaped as an assistant round's `tool` entry is: a text body, and
+        // an id mapped the way its call's id is, so the two still pair up.
+        toolContent.content = hasToolResult(part.result)
+          ? toToolResultText(part.result)
+          : null;
         toolContent.name = part.toolName;
-        toolContent.toolCallId = part.toolCallId;
+        toolContent.toolCallId = part.toolCallId
+          ? toMistralToolCallId(part.toolCallId)
+          : undefined;
       } else if (part.type === "image") {
         // This SDK path folds images into text; only embed an inlined
         // base64 data URL. A leftover ref or http(s) URL must not be
@@ -214,13 +227,7 @@ const convertAssistantMessage = (
           arguments: part.argsText || JSON.stringify(part.args ?? {}),
         },
       });
-      // `""` is how this provider's stream opens a call that is still
-      // pending, not an answer.
-      if (
-        part.result !== undefined &&
-        part.result !== null &&
-        part.result !== ""
-      ) {
+      if (hasToolResult(part.result)) {
         round.toolResults.push({
           role: "tool",
           content: toToolResultText(part.result),
