@@ -78,6 +78,9 @@
   "ToolCallArguments": "Rīka izsaukuma argumenti",
   "ToolCallResult": "Rīka izsaukuma rezultāts",
   "ToolCallSource": "Avots",
+  "ToolGroupActions": "Darbības: {{count}}",
+  "ToolGroupArguments": "Argumenti",
+  "ToolGroupResult": "Rezultāts",
   "Confirmation": "Apstiprinājums",
   "DialogContent": "Dialoga saturs",
   "Model": "Modelis",
@@ -217,5 +220,17 @@
   "PreviousResponse": "Iepriekšējā atbilde",
   "NextResponse": "Nākamā atbilde",
   "KnowledgeBasesHint": "Asistents meklē atbildes pievienotajās zināšanu bāzēs.",
-  "DataSourcesHint": "Asistents strādā ar failiem pievienotajās mapēs un istabās."
+  "DataSourcesHint": "Asistents strādā ar failiem pievienotajās mapēs un istabās.",
+  "Program": "Programma",
+  "ProgramCalls": "Izsaukumi: {{count}}",
+  "ProgramNotFinished": "Programma netika pabeigta",
+  "ProgramOutput": "Izvade",
+  "ShowMoreCalls": "Rādīt vēl {{count}}",
+  "ToolSearch": "Rīku meklēšana",
+  "UsageStats": "Pieprasījuma statistika",
+  "UsageCacheRead": "kešatmiņa",
+  "UsageCacheWrite": "ieraksts kešatmiņā",
+  "UsageReasoning": "spriešana",
+  "UsageFirstToken": "pirmais tokens",
+  "UsageRound": "Kārta {{number}}"
 }

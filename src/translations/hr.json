@@ -78,6 +78,9 @@
   "ToolCallArguments": "Argumenti poziva alata",
   "ToolCallResult": "Rezultat poziva alata",
   "ToolCallSource": "Izvor",
+  "ToolGroupActions": "Radnji: {{count}}",
+  "ToolGroupArguments": "Argumenti",
+  "ToolGroupResult": "Rezultat",
   "Confirmation": "Potvrda",
   "DialogContent": "Sadržaj dijaloga",
   "Model": "Model",
@@ -217,5 +220,17 @@
   "PreviousResponse": "Prethodni odgovor",
   "NextResponse": "Sljedeći odgovor",
   "KnowledgeBasesHint": "Asistent traži odgovore u povezanim bazama znanja.",
-  "DataSourcesHint": "Asistent radi s datotekama u povezanim mapama i sobama."
+  "DataSourcesHint": "Asistent radi s datotekama u povezanim mapama i sobama.",
+  "Program": "Program",
+  "ProgramCalls": "Pozivi: {{count}}",
+  "ProgramNotFinished": "Program nije dovršen",
+  "ProgramOutput": "Izlaz",
+  "ShowMoreCalls": "Prikaži još {{count}}",
+  "ToolSearch": "Pretraživanje alata",
+  "UsageStats": "Statistika zahtjeva",
+  "UsageCacheRead": "predmemorija",
+  "UsageCacheWrite": "zapis u predmemoriju",
+  "UsageReasoning": "zaključivanje",
+  "UsageFirstToken": "prvi token",
+  "UsageRound": "Krug {{number}}"
 }

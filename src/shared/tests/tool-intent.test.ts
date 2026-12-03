@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { TMCPItem } from "../mcp-item";
-import { augmentToolWithIntent, readPartialToolIntent } from "../tool-intent";
+import {
+  augmentToolWithIntent,
+  readPartialToolIntent,
+  TOOL_INTENT_FIELD,
+} from "../tool-intent";
 
 describe("augmentToolWithIntent", () => {
   it("lists the intent first so models emit it before the real arguments", () => {
@@ -35,5 +39,28 @@ describe("readPartialToolIntent", () => {
 
   it("ignores an empty intent", () => {
     expect(readPartialToolIntent('{"aiChatIntent":"  "')).toBeUndefined();
+  });
+});
+
+describe("augmentToolWithIntent — inputExamples", () => {
+  it("adds the intent to every example, so it still fits the schema", () => {
+    const out = augmentToolWithIntent({
+      name: "get_weather",
+      description: "",
+      inputSchema: { type: "object", properties: {} },
+      inputExamples: [{ city: "Riga" }],
+    });
+    expect(out.inputExamples).toEqual([
+      { [TOOL_INTENT_FIELD]: "Calling get_weather…", city: "Riga" },
+    ]);
+  });
+
+  it("adds no examples to a tool that has none", () => {
+    const out = augmentToolWithIntent({
+      name: "a",
+      description: "",
+      inputSchema: {},
+    });
+    expect(out).not.toHaveProperty("inputExamples");
   });
 });

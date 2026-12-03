@@ -78,6 +78,9 @@
   "ToolCallArguments": "Аргументи позива алата",
   "ToolCallResult": "Резултат позива алата",
   "ToolCallSource": "Извор",
+  "ToolGroupActions": "Радњи: {{count}}",
+  "ToolGroupArguments": "Аргументи",
+  "ToolGroupResult": "Резултат",
   "Confirmation": "Потврда",
   "DialogContent": "Садржај дијалога",
   "Model": "Модел",
@@ -217,5 +220,17 @@
   "PreviousResponse": "Претходни одговор",
   "NextResponse": "Следећи одговор",
   "KnowledgeBasesHint": "Асистент тражи одговоре у повезаним базама знања.",
-  "DataSourcesHint": "Асистент ради са датотекама у повезаним фасциклама и собама."
+  "DataSourcesHint": "Асистент ради са датотекама у повезаним фасциклама и собама.",
+  "Program": "Програм",
+  "ProgramCalls": "Позиви: {{count}}",
+  "ProgramNotFinished": "Програм није завршен",
+  "ProgramOutput": "Излаз",
+  "ShowMoreCalls": "Прикажи још {{count}}",
+  "ToolSearch": "Претрага алата",
+  "UsageStats": "Статистика захтева",
+  "UsageCacheRead": "кеш",
+  "UsageCacheWrite": "упис у кеш",
+  "UsageReasoning": "закључивање",
+  "UsageFirstToken": "први токен",
+  "UsageRound": "Рунда {{number}}"
 }

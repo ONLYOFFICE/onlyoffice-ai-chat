@@ -78,6 +78,9 @@
   "ToolCallArguments": "Argumente apelate de instrument",
   "ToolCallResult": "Rezultatele apelului de instrument",
   "ToolCallSource": "Sursă",
+  "ToolGroupActions": "Acțiuni: {{count}}",
+  "ToolGroupArguments": "Argumente",
+  "ToolGroupResult": "Rezultat",
   "Confirmation": "Confirmare",
   "DialogContent": "Conținutul dialogului",
   "Model": "Model",
@@ -217,5 +220,17 @@
   "PreviousResponse": "Răspunsul anterior",
   "NextResponse": "Răspunsul următor",
   "KnowledgeBasesHint": "Asistentul caută răspunsuri în bazele de cunoștințe conectate.",
-  "DataSourcesHint": "Asistentul lucrează cu fișierele din folderele și camerele conectate."
+  "DataSourcesHint": "Asistentul lucrează cu fișierele din folderele și camerele conectate.",
+  "Program": "Program",
+  "ProgramCalls": "Apeluri: {{count}}",
+  "ProgramNotFinished": "Programul nu s-a încheiat",
+  "ProgramOutput": "Rezultat",
+  "ShowMoreCalls": "Afișează încă {{count}}",
+  "ToolSearch": "Căutare de instrumente",
+  "UsageStats": "Statistici ale solicitării",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "scriere în cache",
+  "UsageReasoning": "raționament",
+  "UsageFirstToken": "primul token",
+  "UsageRound": "Runda {{number}}"
 }

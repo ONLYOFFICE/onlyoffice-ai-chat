@@ -5,6 +5,7 @@ import {
   parseImageDataUrl,
 } from "../../../shared/image-data-url";
 import { splitToolResultImages } from "../../../shared/mcp-result";
+import { withoutProviderRunParts } from "../../../shared/programmatic-tools";
 
 /** Extract the filename from a Unix- or Windows-style path. */
 const extractFilename = (path: string): string => {
@@ -144,7 +145,8 @@ const convertAssistantMessage = (message: ThreadMessageLike): Content[] => {
 export const convertMessages = (messages: ThreadMessageLike[]): Content[] => {
   const result: Content[] = [];
 
-  for (const message of messages) {
+  // GenAI has no program or tool search to send back.
+  for (const message of withoutProviderRunParts(messages)) {
     if (message.role === "user" || message.role === "system") {
       result.push({ role: "user", parts: convertUserContent(message) });
     } else {

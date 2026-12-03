@@ -78,6 +78,9 @@
   "ToolCallArguments": "Työkalukutsuargumentit",
   "ToolCallResult": "Työkalukutsutulos",
   "ToolCallSource": "Lähde",
+  "ToolGroupActions": "Toimintoja: {{count}}",
+  "ToolGroupArguments": "Argumentit",
+  "ToolGroupResult": "Tulos",
   "Confirmation": "Vahvistus",
   "DialogContent": "Valintaikkunan sisältö",
   "Model": "Malli",
@@ -217,5 +220,17 @@
   "PreviousResponse": "Edellinen vastaus",
   "NextResponse": "Seuraava vastaus",
   "KnowledgeBasesHint": "Avustaja etsii vastauksia yhdistetyistä tietopankeista.",
-  "DataSourcesHint": "Avustaja työskentelee yhdistettyjen kansioiden ja huoneiden tiedostojen kanssa."
+  "DataSourcesHint": "Avustaja työskentelee yhdistettyjen kansioiden ja huoneiden tiedostojen kanssa.",
+  "Program": "Ohjelma",
+  "ProgramCalls": "Kutsuja: {{count}}",
+  "ProgramNotFinished": "Ohjelma ei valmistunut",
+  "ProgramOutput": "Tuloste",
+  "ShowMoreCalls": "Näytä {{count}} lisää",
+  "ToolSearch": "Etsitään työkaluja",
+  "UsageStats": "Pyynnön tilastot",
+  "UsageCacheRead": "välimuisti",
+  "UsageCacheWrite": "välimuistiin kirjoitus",
+  "UsageReasoning": "päättely",
+  "UsageFirstToken": "ensimmäinen token",
+  "UsageRound": "Kierros {{number}}"
 }

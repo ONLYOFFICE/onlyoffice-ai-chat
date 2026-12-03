@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { render, renderHook } from "@testing-library/react";
 import { WidgetConfigProvider, useWidgetConfig } from "../widget-config";
+import { getUsageDebug, setUsageDebug } from "../core/providers/usage";
 
 describe("WidgetConfigProvider", () => {
   it("returns empty config when no provider is wrapping the tree", () => {
@@ -69,5 +70,29 @@ describe("WidgetConfigProvider", () => {
     expect(result.current.composerActions).toHaveLength(1);
     expect(result.current.composerActions?.[0].id).toBe("snippets");
     expect(result.current.composerActions?.[0].onClick).toBe(onClick);
+  });
+
+  it("applies debugUsage to the module-global switch, and leaves it alone when omitted", () => {
+    render(
+      <WidgetConfigProvider config={{ debugUsage: true }}>
+        <span />
+      </WidgetConfigProvider>
+    );
+    expect(getUsageDebug()).toBe(true);
+
+    render(
+      <WidgetConfigProvider config={{}}>
+        <span />
+      </WidgetConfigProvider>
+    );
+    expect(getUsageDebug()).toBe(true);
+
+    render(
+      <WidgetConfigProvider config={{ debugUsage: false }}>
+        <span />
+      </WidgetConfigProvider>
+    );
+    expect(getUsageDebug()).toBe(false);
+    setUsageDebug(false);
   });
 });

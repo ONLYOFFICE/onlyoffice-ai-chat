@@ -6,8 +6,8 @@ import type {
 import type { ChatCompletionChunk } from "openai/resources/chat/completions";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { toChatError } from "../../services/ai/error";
-import { toStepUsage, withStepUsage } from "../usage";
-import type { StepUsage } from "../usage";
+import { statsFromChatCompletions, toStepUsage, withStepUsage } from "../usage";
+import type { StepStats, StepUsage } from "../usage";
 import { InlineReasoningSplitter } from "./inline-reasoning";
 
 /**
@@ -497,6 +497,7 @@ export async function* processStream(
   // chunk with no choices, after the `finish_reason` chunk, so the terminal
   // snapshot is held back until that chunk (or the end of the stream).
   let usage: StepUsage | null = null;
+  let stats: StepStats | null = null;
 
   for await (const streamEvent of stream) {
     if (streamEvent.usage) {
@@ -504,6 +505,7 @@ export async function* processStream(
         streamEvent.usage.prompt_tokens,
         streamEvent.usage.completion_tokens
       );
+      stats = statsFromChatCompletions(streamEvent.usage, streamEvent.model);
     }
     // The caller hung up mid-reply. The SDK may keep the iterator alive for
     // a moment (or close it without throwing) — stop here and report a
@@ -624,7 +626,7 @@ export async function* processStream(
   if (isStreamComplete) {
     yield {
       isEnd: true,
-      responseMessage: withStepUsage(responseMessage, usage),
+      responseMessage: withStepUsage(responseMessage, usage, stats),
     };
     return;
   }

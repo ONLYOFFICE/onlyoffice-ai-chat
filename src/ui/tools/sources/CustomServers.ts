@@ -10,6 +10,13 @@ import {
   negotiatedProtocolVersion,
 } from "../../../shared/mcp-protocol";
 import {
+  MCP_INVALID_PARAMS,
+  MCP_SAMPLING_CAPABILITIES,
+  buildSamplingResult,
+  readSamplingRequest,
+  type McpSampler,
+} from "../../../shared/mcp-sampling";
+import {
   parseJsonRpcText,
   readJsonRpcResponse,
 } from "../../../shared/mcp-stream";
@@ -112,7 +119,9 @@ class McpToolError extends Error {}
  */
 const commandForLog = (config: Record<string, unknown>) => {
   const words =
-    typeof config.command === "string" ? config.command.trim().split(/\s+/) : [];
+    typeof config.command === "string"
+      ? config.command.trim().split(/\s+/)
+      : [];
   const executable = words[0]?.split(/[\\/]/).pop() || null;
   return {
     command: executable,
@@ -225,6 +234,12 @@ type JsonRpcMessage = {
   error?: { code: number; message: string };
 };
 
+/** Answers one request a server sent to the client, under the request's id. */
+type ServerRequestReply = {
+  result(value: unknown): void;
+  error(reason: unknown, code?: number): void;
+};
+
 /**
  * Per-server bookkeeping for `tools/list` refreshes requested by
  * `notifications/tools/list_changed`: a pending debounce timer, whether a
@@ -304,15 +319,39 @@ class CustomServers {
    * it is listed right away instead of being debounced as a burst.
    */
   private callsInFlight: Record<string, number>;
+  /**
+   * Number of requests a stdio server sent that are not answered yet
+   * (a `sampling/createMessage` waiting for the model). While one is open
+   * the server's `tools/call` requests are not given up as idle, see
+   * `callTimers`.
+   */
+  private serverRequestsOpen: Record<string, number>;
+  /**
+   * Re-arms the timeout of every open `tools/call`, per stdio server.
+   * Called when the server's own requests start and finish: a tool that
+   * waits for the model's answer is busy, not silent.
+   */
+  private callTimers: Record<string, Set<() => void>>;
   /** Callers of `waitForToolsRefresh` parked until the refresh settles. */
   private refreshWaiters: Record<string, Array<() => void>>;
   private requestCounter: number;
   private platform: PlatformAdapter;
   private eventBus: ChatEventBus;
+  /**
+   * Runs the model requests stdio servers ask for with
+   * `sampling/createMessage`. Unset, the client neither advertises the
+   * `sampling` capability nor answers the request.
+   */
+  private sampler?: McpSampler;
 
-  constructor(platform: PlatformAdapter, eventBus: ChatEventBus) {
+  constructor(
+    platform: PlatformAdapter,
+    eventBus: ChatEventBus,
+    sampler?: McpSampler
+  ) {
     this.platform = platform;
     this.eventBus = eventBus;
+    this.sampler = sampler;
     this.customServers = {};
     this.startedCustomServers = {};
     this.initedCustomServers = {};
@@ -329,9 +368,29 @@ class CustomServers {
     this.stdoutBuffers = {};
     this.toolsRefresh = {};
     this.callsInFlight = {};
+    this.serverRequestsOpen = {};
+    this.callTimers = {};
     this.refreshWaiters = {};
     this.requestCounter = 0;
   }
+
+  /**
+   * Set or clear the {@link McpSampler}. The capability is stated at
+   * `initialize`, so this takes effect for servers started afterwards —
+   * call it before `startCustomServers`.
+   */
+  setSampler = (sampler: McpSampler | undefined) => {
+    this.sampler = sampler;
+  };
+
+  /**
+   * Capabilities for a stdio `initialize`. `sampling` is offered only
+   * here: a stdio server's requests arrive on the stdout the client
+   * already reads, while over Streamable HTTP they travel on a stream
+   * this client does not open.
+   */
+  private stdioCapabilities = () =>
+    this.sampler ? MCP_SAMPLING_CAPABILITIES : MCP_CLIENT_CAPABILITIES;
 
   /**
    * Monotonic per-instance suffix for request ids. `Date.now()` collided
@@ -470,18 +529,37 @@ class CustomServers {
     }
   }
 
+  /** Output of a stdio process, as the host delivers it. */
   onProcess = (type: string, t: number, message: string) => {
+    this.receive(type, t, message, false);
+  };
+
+  /**
+   * One chunk of a server's output. `viaHttp` marks the body of an HTTP
+   * response fed through the same parser: the transport is told by where
+   * the message came from, not by what is registered under the name — a
+   * stdio process may still sit there after the server was re-registered
+   * with a `url`.
+   */
+  private receive = (
+    type: string,
+    t: number,
+    message: string,
+    viaHttp: boolean
+  ) => {
     logger.info("[mcp] onProcess", {
       type,
       stream: t === 0 ? "stdout" : t === 1 ? "stderr" : "exit",
       length: message?.length ?? 0,
       // The exit line carries an error, which may name the server's URL.
       preview:
-        typeof message === "string" ? redactUrls(message.slice(0, 200)) : message,
+        typeof message === "string"
+          ? redactUrls(message.slice(0, 200))
+          : message,
     });
     if (t === 0) {
       for (const msg of this.consumeStdout(type, message)) {
-        this.handleJsonRpcMessage(type, msg);
+        this.handleJsonRpcMessage(type, msg, viaHttp);
       }
     }
 
@@ -587,7 +665,11 @@ class CustomServers {
    * server expects us to answer, anything else with an `id` is a response
    * to something we sent.
    */
-  private handleJsonRpcMessage = (type: string, msg: JsonRpcMessage) => {
+  private handleJsonRpcMessage = (
+    type: string,
+    msg: JsonRpcMessage,
+    viaHttp = false
+  ) => {
     const hasId = msg.id !== null && msg.id !== undefined;
     const method = typeof msg.method === "string" ? msg.method : null;
 
@@ -596,7 +678,13 @@ class CustomServers {
       return;
     }
     if (method && hasId) {
-      this.handleServerRequest(type, msg.id as string | number, method);
+      this.handleServerRequest(
+        type,
+        msg.id as string | number,
+        method,
+        msg.params,
+        viaHttp
+      );
       return;
     }
     if (!hasId || msg.jsonrpc !== "2.0") return;
@@ -763,26 +851,125 @@ class CustomServers {
   };
 
   /**
-   * Requests the server sends *to* the client. `ping` gets its empty
-   * result so a server that health-checks its client keeps the pipe open;
-   * everything else (sampling, roots, elicitation) is unsupported here and
-   * is answered with JSON-RPC "method not found" rather than left hanging,
-   * since an unanswered request can block the server's own loop.
+   * Requests the server sends *to* the client, by method; a new kind of
+   * request is a new entry. Anything not listed (roots, elicitation) is
+   * answered with JSON-RPC "method not found" by `handleServerRequest`.
+   */
+  private serverRequests: Record<
+    string,
+    (params: unknown, reply: ServerRequestReply) => void
+  > = {
+    // A server that health-checks its client keeps the pipe open on this.
+    ping: (_params, reply) => reply.result({}),
+
+    "sampling/createMessage": (params, reply) => {
+      const sampler = this.sampler;
+      if (!sampler) {
+        // Never advertised, so a compliant server does not get here.
+        reply.error("Method not found: sampling/createMessage", -32601);
+        return;
+      }
+      const request = readSamplingRequest(params);
+      if (!request) {
+        reply.error(
+          "sampling/createMessage: no text in messages",
+          MCP_INVALID_PARAMS
+        );
+        return;
+      }
+      // `Promise.resolve().then` so a sampler that throws synchronously is
+      // answered with an error too, not left as an unanswered request.
+      Promise.resolve()
+        .then(() => sampler(request))
+        .then(
+          (answer) => reply.result(buildSamplingResult(answer)),
+          (error: unknown) =>
+            reply.error(error instanceof Error ? error.message : error)
+        );
+    },
+  };
+
+  /**
+   * Answer a request from the server. Every request gets a response —
+   * a result, the handler's error, or "method not found" — since an
+   * unanswered one can block the server's own loop. The response goes to
+   * the process that asked: an answer that arrives after the server was
+   * restarted is dropped, the new process never sent that id.
+   *
+   * Only a stdio process is answered. HTTP responses are routed through
+   * the same parser, but a request inside one has no channel to be
+   * answered on and was never offered a capability — it is ignored, so a
+   * remote server cannot start a model call this way. That holds even
+   * when a stdio process is still registered under the server's name.
+   *
+   * While a request is open the server's `tools/call` requests keep
+   * waiting past the idle timeout (see `callTimers`).
    */
   private handleServerRequest = (
     type: string,
     id: string | number,
-    method: string
+    method: string,
+    params?: unknown,
+    viaHttp = false
   ) => {
-    const reply =
-      method === "ping"
-        ? { jsonrpc: "2.0", id, result: {} }
-        : {
-            jsonrpc: "2.0",
-            id,
-            error: { code: -32601, message: `Method not found: ${method}` },
-          };
-    this.writeStdio(type, reply);
+    const asker = this.customServersProcesses[type];
+    if (viaHttp || !asker) {
+      logger.warn("[mcp] request from a server without a process, ignored", {
+        type,
+        method,
+        viaHttp,
+      });
+      return;
+    }
+    this.countServerRequest(type, 1);
+    let open = true;
+    const settle = () => {
+      if (!open) return;
+      open = false;
+      this.countServerRequest(type, -1);
+    };
+    const write = (body: Record<string, unknown>) => {
+      settle();
+      if (this.customServersProcesses[type] !== asker) {
+        logger.info("[mcp] server request answered after restart, dropped", {
+          type,
+          method,
+        });
+        return;
+      }
+      this.writeStdio(type, { jsonrpc: "2.0", id, ...body });
+    };
+    const reply: ServerRequestReply = {
+      result: (value) => write({ result: value }),
+      error: (reason, code = -32603) => {
+        logger.warn("[mcp] server request failed", {
+          type,
+          method,
+          code,
+          error: String(reason),
+        });
+        write({ error: { code, message: String(reason) } });
+      },
+    };
+
+    const handler = this.serverRequests[method];
+    if (!handler) {
+      reply.error(`Method not found: ${method}`, -32601);
+      return;
+    }
+    handler(params, reply);
+  };
+
+  /**
+   * Count a server's request in or out, and re-arm the open tool calls of
+   * that server so they pick up the change. The count belongs to the
+   * process, so it may already be gone when a late answer counts out.
+   */
+  private countServerRequest = (type: string, delta: 1 | -1) => {
+    const open = Math.max(0, (this.serverRequestsOpen[type] ?? 0) + delta);
+    if (open > 0) this.serverRequestsOpen[type] = open;
+    else delete this.serverRequestsOpen[type];
+    for (const arm of this.callTimers[type] ?? []) arm();
   };
 
   /**
@@ -939,6 +1126,9 @@ class CustomServers {
     this.releaseRefreshWaiters(type);
     delete this.listedCustomServers[type];
     delete this.serverCapabilities[type];
+    // Its unanswered requests died with it: open calls wait as idle again.
+    delete this.serverRequestsOpen[type];
+    for (const arm of this.callTimers[type] ?? []) arm();
   };
 
   setCustomServers = (servers: {
@@ -1338,7 +1528,7 @@ class CustomServers {
       const results = parseJsonRpcText(text);
 
       for (const result of results) {
-        this.onProcess(type, 0, JSON.stringify(result));
+        this.receive(type, 0, JSON.stringify(result), true);
 
         const msg = result as {
           jsonrpc?: string;
@@ -1366,7 +1556,10 @@ class CustomServers {
         }
       }
     } catch (error) {
-      logger.error(`Error initializing HTTP MCP server ${type}:`, errorForLog(error));
+      logger.error(
+        `Error initializing HTTP MCP server ${type}:`,
+        errorForLog(error)
+      );
       this.onProcess(type, 2, `Connection failed: ${errorForLog(error)}`);
     }
   };
@@ -1401,7 +1594,7 @@ class CustomServers {
           method: "initialize",
           params: {
             protocolVersion: MCP_PROTOCOL_VERSION,
-            capabilities: MCP_CLIENT_CAPABILITIES,
+            capabilities: this.stdioCapabilities(),
             clientInfo,
           },
         };
@@ -1489,10 +1682,13 @@ class CustomServers {
       const results = parseJsonRpcText(text);
 
       for (const result of results) {
-        this.onProcess(type, 0, JSON.stringify(result));
+        this.receive(type, 0, JSON.stringify(result), true);
       }
     } catch (error) {
-      logger.error(`Error getting tools from HTTP MCP server ${type}:`, errorForLog(error));
+      logger.error(
+        `Error getting tools from HTTP MCP server ${type}:`,
+        errorForLog(error)
+      );
     }
   };
 
@@ -1608,7 +1804,7 @@ class CustomServers {
       );
 
       for (const result of results) {
-        this.onProcess(serverType, 0, JSON.stringify(result));
+        this.receive(serverType, 0, JSON.stringify(result), true);
 
         const msg = result as {
           error?: { code: number; message: string };
@@ -1691,6 +1887,7 @@ class CustomServers {
         // request: the server is told with `notifications/cancelled`, and the
         // caller stops waiting.
         const giveUp = () => {
+          disarm();
           this._pendingRequests.delete(requestId);
           this.progressListeners.delete(requestId);
           this.writeStdio(serverType, {
@@ -1705,7 +1902,19 @@ class CustomServers {
         const arm = () => {
           clearTimeout(timeout);
           const left = STDIO_CALL_MAX_TIMEOUT_MS - (Date.now() - started);
-          timeout = setTimeout(giveUp, Math.min(STDIO_CALL_TIMEOUT_MS, left));
+          // A server waiting on its own request (the model's answer to
+          // `sampling/createMessage`) is not idle: only the hard cap runs.
+          const busy = (this.serverRequestsOpen[serverType] ?? 0) > 0;
+          timeout = setTimeout(
+            giveUp,
+            busy ? left : Math.min(STDIO_CALL_TIMEOUT_MS, left)
+          );
+        };
+        const timers = (this.callTimers[serverType] ??= new Set());
+        timers.add(arm);
+        const disarm = () => {
+          clearTimeout(timeout);
+          timers.delete(arm);
         };
         arm();
 
@@ -1718,12 +1927,12 @@ class CustomServers {
 
         this._pendingRequests.set(requestId, {
           resolve: (value) => {
-            clearTimeout(timeout);
+            disarm();
             this.progressListeners.delete(requestId);
             resolve(value);
           },
           reject: (reason) => {
-            clearTimeout(timeout);
+            disarm();
             this.progressListeners.delete(requestId);
             reject(reason);
           },
@@ -1734,7 +1943,7 @@ class CustomServers {
         } catch (error) {
           // Never sent, so nothing to cancel: just drop the call.
           this._pendingRequests.delete(requestId);
-          clearTimeout(timeout);
+          disarm();
           this.progressListeners.delete(requestId);
           reject(error);
         }

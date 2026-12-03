@@ -78,6 +78,9 @@
   "ToolCallArguments": "Parametry wywołania narzędzia",
   "ToolCallResult": "Rezultat wywołania narzędzia",
   "ToolCallSource": "Źródło",
+  "ToolGroupActions": "Działania: {{count}}",
+  "ToolGroupArguments": "Argumenty",
+  "ToolGroupResult": "Wynik",
   "Confirmation": "Potwierdzenie",
   "DialogContent": "Zawartość okna dialogowego",
   "Model": "Model",
@@ -217,5 +220,17 @@
   "PreviousResponse": "Poprzednia odpowiedź",
   "NextResponse": "Następna odpowiedź",
   "KnowledgeBasesHint": "Asystent szuka odpowiedzi w podłączonych bazach wiedzy.",
-  "DataSourcesHint": "Asystent pracuje z plikami w podłączonych folderach i pokojach."
+  "DataSourcesHint": "Asystent pracuje z plikami w podłączonych folderach i pokojach.",
+  "Program": "Program",
+  "ProgramCalls": "Wywołania: {{count}}",
+  "ProgramNotFinished": "Program nie zakończył działania",
+  "ProgramOutput": "Wynik",
+  "ShowMoreCalls": "Pokaż jeszcze {{count}}",
+  "ToolSearch": "Wyszukiwanie narzędzi",
+  "UsageStats": "Statystyki żądania",
+  "UsageCacheRead": "pamięć podręczna",
+  "UsageCacheWrite": "zapis do pamięci podręcznej",
+  "UsageReasoning": "rozumowanie",
+  "UsageFirstToken": "pierwszy token",
+  "UsageRound": "Runda {{number}}"
 }

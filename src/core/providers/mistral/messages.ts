@@ -6,6 +6,7 @@ import type {
   UserMessage,
 } from "@mistralai/mistralai/models/components";
 import { parseGuardedImageDataUrl } from "../../../shared/image-data-url";
+import { withoutProviderRunParts } from "../../../shared/programmatic-tools";
 
 /**
  * Translate one user-role `ThreadMessageLike` into Mistral's wire format.
@@ -134,7 +135,8 @@ export const convertMessages = (
   messages: ThreadMessageLike[]
 ): ChatCompletionRequestMessage[] => {
   const result: ChatCompletionRequestMessage[] = [];
-  for (const msg of messages) {
+  // Mistral has no program or tool search to send back.
+  for (const msg of withoutProviderRunParts(messages)) {
     if (msg.role === "user") {
       result.push(...convertUserMessage(msg));
     } else if (msg.role === "assistant") {

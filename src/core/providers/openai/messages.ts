@@ -9,6 +9,7 @@ import type {
 } from "openai/resources/chat/completions";
 import { parseGuardedImageDataUrl } from "../../../shared/image-data-url";
 import { splitToolResultImages } from "../../../shared/mcp-result";
+import { withoutProviderRunParts } from "../../../shared/programmatic-tools";
 
 /**
  * Produce a unique fallback tool-call identifier when the SDK chunk
@@ -286,7 +287,8 @@ export const convertMessages = (
     typeof options === "boolean" ? { downgradeSystem: options } : options;
   const result: ChatCompletionMessageParam[] = [];
 
-  for (const message of messages) {
+  // Chat Completions has no program or tool search to send back.
+  for (const message of withoutProviderRunParts(messages)) {
     if (message.role === "user" || message.role === "system") {
       const role =
         message.role === "system" && downgradeSystem ? "user" : message.role;

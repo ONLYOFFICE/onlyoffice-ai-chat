@@ -124,12 +124,18 @@ const propertyCount = (tool: TMCPItem): number =>
  * Non-mutating: the tool list is shared and cached.
  *
  * @param tools - The tools of one request.
+ * @param eligible - Which tools may be chosen at all; every one by
+ *   default. A provider that cannot send `strict` on some of them passes
+ *   it so they do not take the places of tools that can.
  * @returns The same list, in the same order, with the chosen tools marked.
  */
-export const markStrictTools = (tools: TMCPItem[]): TMCPItem[] => {
+export const markStrictTools = (
+  tools: TMCPItem[],
+  eligible: (tool: TMCPItem) => boolean = () => true
+): TMCPItem[] => {
   const candidates = tools
     .map((tool, index) => ({ index, size: propertyCount(tool), tool }))
-    .filter(({ tool }) => isStrictSchema(tool.inputSchema))
+    .filter(({ tool }) => eligible(tool) && isStrictSchema(tool.inputSchema))
     // by size, then by place in the list: `sort` is stable
     .sort((a, b) => a.size - b.size);
 

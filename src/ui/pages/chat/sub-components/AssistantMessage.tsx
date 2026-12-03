@@ -22,10 +22,11 @@ import { useComponents } from "../../../providers/ComponentsProvider";
 import { Icon } from "../../../components/icon";
 import { LoadingDots } from "../../../components/loading-dots";
 import { MarkdownContent, MarkdownText } from "../../../components/markdown";
-import { ToolFallback } from "../../../components/tool-fallback";
+import { ToolCall } from "../../../components/tool-fallback/tool-call";
 import { GeneratedImagePart } from "../../../components/generated-image";
 import { AskUserQuestionCall } from "../../../components/ask-user-question";
 import { ASK_USER_TOOL } from "../../../../shared/ask-user";
+import { ToolGroup } from "../../../components/tool-fallback/tool-group";
 import {
   cn,
   convertMessagesToMd,
@@ -43,6 +44,7 @@ import {
   type ChatErrorOverride,
 } from "../../../../widget-config";
 import type { AssistantAction } from "../assistant-actions";
+import { MessageUsage } from "./MessageUsage";
 
 // The reasoning header reads as the same muted aside as a tool call: glyph,
 // label, chevron — no chip background, no status glyph of its own.
@@ -803,8 +805,7 @@ function hasRenderableContent(content: unknown): boolean {
 export const AssistantMessage = memo(() => {
   const message = useAuiState((s) => s.message);
   const status = message.status as
-    | { type?: string; reason?: string }
-    | undefined;
+    { type?: string; reason?: string } | undefined;
 
   // Don't render an empty assistant shell. Two cases produce one:
   //   • a user-cancelled turn (stop pressed before any content streamed)
@@ -843,8 +844,14 @@ export const AssistantMessage = memo(() => {
             components={{
               tools: {
                 by_name: { [ASK_USER_TOOL]: AskUserQuestionCall },
-                Fallback: ToolFallback,
+                Fallback: ToolCall,
               },
+              // Consecutive tool calls collapse into one "N actions" block.
+              // assistant-ui marks this slot deprecated in favour of
+              // `MessagePrimitive.GroupedParts` with a `groupBy`; it still
+              // works in the version pinned here. Move the grouping there
+              // before an upgrade that drops the slot.
+              ToolGroup,
               Reasoning: ThinkingMarkdownText,
               // Normal streaming text uses the block-memoized markdown
               // primitive (same one the static user message uses) so only the
@@ -855,6 +862,7 @@ export const AssistantMessage = memo(() => {
             }}
           />
           <MessageError />
+          <MessageUsage />
         </div>
 
         <AssistantActionBar />

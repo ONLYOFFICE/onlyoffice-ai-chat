@@ -207,6 +207,31 @@ describe("mistral/stream/processStream", () => {
     ]);
   });
 
+  it("records the cached count the SDK passes through under its wire name", async () => {
+    const finish = makeEvent({}, "stop") as unknown as {
+      data: { usage?: Record<string, unknown> };
+    };
+    finish.data.usage = {
+      promptTokens: 1029,
+      completionTokens: 30,
+      totalTokens: 1059,
+      prompt_tokens_details: { cached_tokens: 1024 },
+    };
+    const out = await drain(
+      processStream(iter([finish as unknown as CompletionEvent]))
+    );
+    const last = out[out.length - 1] as {
+      isEnd: true;
+      responseMessage: ThreadMessageLike;
+    };
+    expect(last.responseMessage.metadata?.steps).toMatchObject([
+      {
+        usage: { inputTokens: 1029, outputTokens: 30 },
+        stats: { cacheReadTokens: 1024 },
+      },
+    ]);
+  });
+
   it("yields snapshots and isEnd on finishReason", async () => {
     const out = await drain(
       processStream(iter([makeEvent({ content: "hi" }), makeEvent({}, "stop")]))

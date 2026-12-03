@@ -78,6 +78,9 @@
   "ToolCallArguments": "Argomenti della chiamata dello strumento",
   "ToolCallResult": "Risultato della chiamata dello strumento",
   "ToolCallSource": "Origine",
+  "ToolGroupActions": "Azioni: {{count}}",
+  "ToolGroupArguments": "Argomenti",
+  "ToolGroupResult": "Risultato",
   "Confirmation": "Conferma",
   "DialogContent": "Contenuto della finestra di dialogo",
   "Model": "Modello",
@@ -217,5 +220,17 @@
   "PreviousResponse": "Risposta precedente",
   "NextResponse": "Risposta successiva",
   "KnowledgeBasesHint": "L'assistente cerca le risposte nelle basi di conoscenza collegate.",
-  "DataSourcesHint": "L'assistente lavora con i file delle cartelle e delle stanze collegate."
+  "DataSourcesHint": "L'assistente lavora con i file delle cartelle e delle stanze collegate.",
+  "Program": "Programma",
+  "ProgramCalls": "Chiamate: {{count}}",
+  "ProgramNotFinished": "Il programma non è terminato",
+  "ProgramOutput": "Output",
+  "ShowMoreCalls": "Mostra altri {{count}}",
+  "ToolSearch": "Ricerca degli strumenti",
+  "UsageStats": "Statistiche della richiesta",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "scrittura in cache",
+  "UsageReasoning": "ragionamento",
+  "UsageFirstToken": "primo token",
+  "UsageRound": "Round {{number}}"
 }
