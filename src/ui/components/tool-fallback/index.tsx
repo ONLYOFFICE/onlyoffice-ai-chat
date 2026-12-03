@@ -529,7 +529,15 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
                     data-testid="tool-call-result"
                     className={inGroup ? GROUP_PRE_CLASS : PRE_CLASS}
                   >
-                    {inGroup ? prettyJson(displayResult) : displayResult}
+                    {/* A group's row shows the result indented. It is
+                        built from the result parsed above; `displayResult`
+                        is that already whenever it was re-serialized. */}
+                    {inGroup &&
+                    typeof result === "string" &&
+                    displayResult === result &&
+                    parsedResult !== result
+                      ? JSON.stringify(parsedResult, null, 2)
+                      : displayResult}
                   </pre>
                 </>
               )}

@@ -848,6 +848,10 @@ export const AssistantMessage = memo(() => {
                 Fallback: ToolCall,
               },
               // Consecutive tool calls collapse into one "N actions" block.
+              // assistant-ui marks this slot deprecated in favour of
+              // `MessagePrimitive.GroupedParts` with a `groupBy`; it still
+              // works in the version pinned here. Move the grouping there
+              // before an upgrade that drops the slot.
               ToolGroup,
               Reasoning: ThinkingMarkdownText,
               // Normal streaming text uses the block-memoized markdown
