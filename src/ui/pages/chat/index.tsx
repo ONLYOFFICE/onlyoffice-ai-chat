@@ -31,6 +31,7 @@ import { OlderMessages } from "./sub-components/OlderMessages";
 import { PreserveScrollOnHide } from "./sub-components/PreserveScrollOnHide";
 import { FollowImageLoads } from "./sub-components/FollowImageLoads";
 import { ScrollToBottomButton } from "./sub-components/ScrollToBottomButton";
+import { TrackScrollbarWidth } from "./sub-components/TrackScrollbarWidth";
 import { UserMessage } from "./sub-components/UserMessage";
 import { useChatDropAttachments } from "./useChatDropAttachments";
 
@@ -63,6 +64,8 @@ const ThreadInner = memo(() => {
   // The scrolling message area: `OlderMessages` observes the top of it
   // and keeps the reading position steady when a page is prepended.
   const viewportRef = useRef<HTMLDivElement>(null);
+  // The welcome screen scrolls on its own when the suggestions overflow.
+  const emptyViewportRef = useRef<HTMLDivElement>(null);
 
   // Derive "something already shows its own loader" from the last
   // assistant message:
@@ -146,9 +149,11 @@ const ThreadInner = memo(() => {
       >
         <ThreadPrimitive.If empty>
           <div
+            ref={emptyViewportRef}
             data-testid="chat-empty-state"
             className="chat-viewport--empty relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
           >
+            <TrackScrollbarWidth viewportRef={emptyViewportRef} />
             <div className="shrink-0">
               <SuggestionsHeader />
             </div>
@@ -185,6 +190,10 @@ const ThreadInner = memo(() => {
               {/* Keeps a following reader at the end when a picture loads
                   and grows the thread — see `FollowImageLoads`. */}
               <FollowImageLoads viewportRef={viewportRef} />
+
+              {/* Keeps the messages lined up with the composer when the
+                  scrollbar appears — see `TrackScrollbarWidth`. */}
+              <TrackScrollbarWidth viewportRef={viewportRef} />
 
               <ThreadPrimitive.Messages
                 components={{
