@@ -54,31 +54,12 @@ describe("mistral/messages/convertMessages", () => {
       ]);
     });
 
-    it("appends a trailing tool message when a tool-call carries a result", () => {
-      const out = convertMessages([
-        {
-          role: "user",
-          content: [
-            {
-              type: "tool-call",
-              toolCallId: "t1",
-              toolName: "search",
-              result: "ok",
-              args: {},
-              argsText: "",
-            },
-          ],
-        } as ThreadMessageLike,
-      ]);
-      expect(out).toHaveLength(2);
-      expect(out[1].role).toBe("tool");
-      expect((out[1] as { content: string | null }).content).toBe("ok");
-    });
-
-    it("shapes a tool result like an assistant round's: text body, mapped id", () => {
+    // Mistral takes a `tool` entry only right after the `assistant` entry
+    // that called it; one after a `user` entry fails the whole request.
+    it("leaves a tool call out of a user message", () => {
       const call = {
         type: "tool-call",
-        toolCallId: "call_abc123XYZ-long",
+        toolCallId: "t1",
         toolName: "search",
         args: {},
         argsText: "{}",
@@ -90,15 +71,23 @@ describe("mistral/messages/convertMessages", () => {
         } as ThreadMessageLike,
         {
           role: "user",
-          content: [{ ...call, result: { hits: 2 } }],
+          content: [
+            { ...call, result: { hits: 2 } },
+            { type: "text", text: "next" },
+          ],
         } as ThreadMessageLike,
       ]);
 
-      const callId = (out[0] as { toolCalls?: Array<{ id: string }> })
-        .toolCalls?.[0]?.id;
-      const tool = out.at(-1) as { content: unknown; toolCallId?: string };
-      expect(tool.toolCallId).toBe(callId);
-      expect(tool.content).toBe(JSON.stringify({ hits: 2 }));
+      expect(out.map((entry) => entry.role)).toEqual([
+        "assistant",
+        "tool",
+        "assistant",
+        "user",
+      ]);
+      expect(out.at(-1)).toEqual({
+        role: "user",
+        content: [{ type: "text", text: "next" }],
+      });
     });
   });
 

@@ -46,21 +46,21 @@ const hasToolResult = (result: unknown): boolean =>
   result !== undefined && result !== null && result !== "";
 
 /**
- * Translate one user-role `ThreadMessageLike` into Mistral's wire format.
- *
- * A user message may produce:
- *  - a single `user` entry (text, attachments flattened into text),
- *  - plus optionally a following `tool` entry if any `tool-call` part
- *    inside it carries a non-empty `result`.
+ * Translate one user-role `ThreadMessageLike` into a single `user` entry,
+ * attachments flattened into text.
  *
  * Images and files are folded into text — the Mistral SDK in use here
  * doesn't expose a binary content channel through this library yet.
+ *
+ * Tool calls are left out, as every other provider leaves them: tool
+ * results live in the assistant message whose round asked for them, and
+ * a `tool` entry after a `user` one is a request Mistral rejects
+ * (`invalid_request_message_order`).
  */
 const convertUserMessage = (
   msg: ThreadMessageLike
 ): ChatCompletionRequestMessage[] => {
   const content: UserMessage["content"] = [];
-  const toolContent: ToolMessage = { role: "tool", content: null };
 
   if (msg.attachments && msg.attachments.length > 0) {
     for (const attachment of msg.attachments) {
@@ -84,16 +84,6 @@ const convertUserMessage = (
     for (const part of msg.content) {
       if (part.type === "text") {
         content.push({ type: "text", text: part.text });
-      } else if (part.type === "tool-call") {
-        // Shaped as an assistant round's `tool` entry is: a text body, and
-        // an id mapped the way its call's id is, so the two still pair up.
-        toolContent.content = hasToolResult(part.result)
-          ? toToolResultText(part.result)
-          : null;
-        toolContent.name = part.toolName;
-        toolContent.toolCallId = part.toolCallId
-          ? toMistralToolCallId(part.toolCallId)
-          : undefined;
       } else if (part.type === "image") {
         // This SDK path folds images into text; only embed an inlined
         // base64 data URL. A leftover ref or http(s) URL must not be
@@ -113,11 +103,7 @@ const convertUserMessage = (
     }
   }
 
-  const out: ChatCompletionRequestMessage[] = [{ role: "user", content }];
-  if (toolContent.content) {
-    out.push(toolContent);
-  }
-  return out;
+  return [{ role: "user", content }];
 };
 
 const MISTRAL_TOOL_CALL_ID = /^[a-zA-Z0-9]{9}$/;
