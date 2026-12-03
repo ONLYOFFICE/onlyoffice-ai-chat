@@ -104,22 +104,139 @@ describe("mistral/messages/convertMessages", () => {
           content: [
             {
               type: "tool-call",
-              toolCallId: "t",
-              parentId: "p",
+              toolCallId: "abcDEF123",
+              parentId: "abcDEF123",
               toolName: "search",
               args: { q: "x" },
-              argsText: "{}",
+              argsText: '{"q":"x"}',
             },
           ],
         } as ThreadMessageLike,
       ]);
       const call = (
         out[0] as {
-          toolCalls?: Array<{ id: string; function: { name: string } }>;
+          toolCalls?: Array<{
+            id: string;
+            function: { name: string; arguments: string };
+          }>;
         }
       ).toolCalls?.[0];
-      expect(call?.id).toBe("p");
+      expect(call?.id).toBe("abcDEF123");
       expect(call?.function?.name).toBe("search");
+      expect(call?.function?.arguments).toBe('{"q":"x"}');
+    });
+
+    // Regression: the tool result lives on the assistant message (the
+    // engine resumes into it), and dropping it left `assistant` as the last
+    // role — Mistral 400 invalid_request_message_order.
+    it("follows a resolved tool call with its tool entry so the request never ends on assistant", () => {
+      const out = convertMessages([
+        { role: "user", content: "Check the document" },
+        {
+          role: "assistant",
+          content: [
+            { type: "text", text: "Reading the entire document..." },
+            {
+              type: "tool-call",
+              toolCallId: "Ab12Cd34E",
+              parentId: "Ab12Cd34E",
+              toolName: "readDocument",
+              args: {},
+              argsText: "{}",
+              result: "Paragraph text",
+            },
+          ],
+        } as ThreadMessageLike,
+      ]);
+      expect(out.map((m) => m.role)).toEqual(["user", "assistant", "tool"]);
+      expect(out[2]).toEqual({
+        role: "tool",
+        content: "Paragraph text",
+        name: "readDocument",
+        toolCallId: "Ab12Cd34E",
+      });
+    });
+
+    it("splits a multi-round tool loop into assistant/tool pairs", () => {
+      const out = convertMessages([
+        { role: "user", content: "go" },
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "aaaaaaaa1",
+              toolName: "read",
+              args: {},
+              argsText: "{}",
+              result: "r1",
+            },
+            { type: "text", text: "found typos" },
+            {
+              type: "tool-call",
+              toolCallId: "aaaaaaaa2",
+              toolName: "edit",
+              args: {},
+              argsText: "{}",
+              result: { ok: true },
+            },
+            { type: "text", text: "done" },
+          ],
+        } as ThreadMessageLike,
+      ]);
+      expect(out.map((m) => m.role)).toEqual([
+        "user",
+        "assistant",
+        "tool",
+        "assistant",
+        "tool",
+        "assistant",
+      ]);
+      expect((out[1] as { content: unknown }).content).toBe("");
+      expect((out[4] as { content: unknown }).content).toBe('{"ok":true}');
+    });
+
+    it("leaves a pending call (empty result) without a tool entry", () => {
+      const out = convertMessages([
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "aaaaaaaa1",
+              toolName: "read",
+              args: {},
+              argsText: "{}",
+              result: "",
+            },
+          ],
+        } as ThreadMessageLike,
+      ]);
+      expect(out.map((m) => m.role)).toEqual(["assistant"]);
+    });
+
+    it("rewrites a foreign tool-call id to a stable 9-char id on both sides", () => {
+      const history = [
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "call_abc123XYZ-long",
+              toolName: "read",
+              args: {},
+              argsText: "{}",
+              result: "r",
+            },
+          ],
+        } as ThreadMessageLike,
+      ];
+      const out = convertMessages(history);
+      const id = (out[0] as { toolCalls?: Array<{ id: string }> })
+        .toolCalls?.[0]?.id;
+      expect(id).toMatch(/^[a-zA-Z0-9]{9}$/);
+      expect((out[1] as { toolCallId?: string }).toolCallId).toBe(id);
+      expect(convertMessages(history)).toEqual(out);
     });
   });
 });

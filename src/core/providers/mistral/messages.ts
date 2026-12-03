@@ -6,6 +6,7 @@ import type {
   UserMessage,
 } from "@mistralai/mistralai/models/components";
 import { parseGuardedImageDataUrl } from "../../../shared/image-data-url";
+import { splitToolResultImages } from "../../../shared/mcp-result";
 
 /**
  * Translate one user-role `ThreadMessageLike` into Mistral's wire format.
@@ -76,49 +77,137 @@ const convertUserMessage = (
   return out;
 };
 
+const MISTRAL_TOOL_CALL_ID = /^[a-zA-Z0-9]{9}$/;
+const BASE62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
 /**
- * Translate one assistant-role `ThreadMessageLike` into a Mistral
- * `assistant` entry, folding reasoning and tool-calls into the SDK's
- * nested shapes.
+ * Map a tool-call id onto the shape Mistral accepts: exactly nine
+ * alphanumeric characters. Ids Mistral issued pass through untouched; an
+ * id another provider wrote (`call_…`, `toolu_…`, a UUID) — a thread whose
+ * earlier turns ran on a different model — is hashed into a stable
+ * nine-character id, so the call and its `tool` answer still pair up and
+ * the same history always produces the same request.
+ */
+const toMistralToolCallId = (id: string): string => {
+  if (MISTRAL_TOOL_CALL_ID.test(id)) return id;
+  // Two independent FNV-1a passes give enough bits for nine base62 chars.
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < id.length; i++) {
+    const c = id.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ c, 0x811c9dc5) >>> 0;
+  }
+  let out = "";
+  for (let i = 0; i < 9; i++) {
+    const src = i < 5 ? h1 : h2;
+    out += BASE62[src % 62];
+    if (i < 5) h1 = Math.floor(h1 / 62);
+    else h2 = Math.floor(h2 / 62);
+  }
+  return out;
+};
+
+/** One assistant round: the `assistant` entry and the `tool` entries answering it. */
+interface AssistantRound {
+  content: Exclude<AssistantMessage["content"], string | null | undefined>;
+  toolCalls: NonNullable<AssistantMessage["toolCalls"]>;
+  toolResults: ToolMessage[];
+}
+
+const createRound = (): AssistantRound => ({
+  content: [],
+  toolCalls: [],
+  toolResults: [],
+});
+
+/**
+ * Translate one assistant-role `ThreadMessageLike` into Mistral entries.
+ *
+ * The engine resumes a chat after a tool result *into the same* assistant
+ * message, so one stored message holds every round of a tool loop:
+ * `[text, tool-call+result, text, tool-call+result, text]`. Each tool call
+ * ends its round, and the round goes out as an `assistant` entry carrying
+ * `toolCalls`, followed by a `tool` entry per answered call. Dropping the
+ * results instead leaves the `assistant` entry last in the request, which
+ * Mistral rejects with `400 invalid_request_message_order` ("Expected last
+ * role User or Tool … but got assistant").
+ *
+ * Tool-returned images are reduced to their text placeholder: Mistral
+ * rejects a `user` entry right after a `tool` one, so there is no place
+ * in the request to carry them.
  */
 const convertAssistantMessage = (
   msg: ThreadMessageLike
 ): ChatCompletionRequestMessage[] => {
-  const content: AssistantMessage["content"] = [];
-  const toolCalls: AssistantMessage["toolCalls"] = [];
-
   if (typeof msg.content === "string") {
-    content.push({ type: "text", text: msg.content });
-  } else {
-    for (const part of msg.content) {
-      if (part.type === "text") {
-        content.push({ type: "text", text: part.text });
-      } else if (part.type === "reasoning") {
-        content.push({
-          type: "thinking",
-          thinking: [{ type: "text", text: part.text }],
-        });
-      } else if (part.type === "tool-call") {
-        toolCalls.push({
-          type: "function",
-          id: part.parentId,
-          function: {
-            name: part.toolName,
-            arguments:
-              part.argsText || part.args ? JSON.stringify(part.args) : "",
-          },
+    return [
+      { role: "assistant", content: [{ type: "text", text: msg.content }] },
+    ];
+  }
+
+  const rounds: AssistantRound[] = [];
+  let round = createRound();
+
+  for (const part of msg.content) {
+    if (round.toolCalls.length > 0) {
+      rounds.push(round);
+      round = createRound();
+    }
+
+    if (part.type === "text") {
+      round.content.push({ type: "text", text: part.text });
+    } else if (part.type === "reasoning") {
+      round.content.push({
+        type: "thinking",
+        thinking: [{ type: "text", text: part.text }],
+      });
+    } else if (part.type === "tool-call") {
+      const id = toMistralToolCallId(
+        part.toolCallId ?? part.parentId ?? part.toolName
+      );
+      round.toolCalls.push({
+        type: "function",
+        id,
+        function: {
+          name: part.toolName,
+          arguments: part.argsText || JSON.stringify(part.args ?? {}),
+        },
+      });
+      // `""` is how this provider's stream opens a call that is still
+      // pending, not an answer.
+      if (
+        part.result !== undefined &&
+        part.result !== null &&
+        part.result !== ""
+      ) {
+        const raw =
+          typeof part.result === "string"
+            ? part.result
+            : JSON.stringify(part.result);
+        round.toolResults.push({
+          role: "tool",
+          content: splitToolResultImages(raw).text,
+          name: part.toolName,
+          toolCallId: id,
         });
       }
     }
   }
+  rounds.push(round);
 
-  return [
-    {
+  const out: ChatCompletionRequestMessage[] = [];
+  for (const r of rounds) {
+    out.push({
       role: "assistant",
-      content,
-      toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
-    },
-  ];
+      // Mistral wants either content or tool calls; a pure tool-call
+      // round carries an empty string, as its own responses do.
+      content: r.content.length > 0 ? r.content : "",
+      toolCalls: r.toolCalls.length > 0 ? r.toolCalls : undefined,
+    });
+    out.push(...r.toolResults);
+  }
+  return out;
 };
 
 /**
