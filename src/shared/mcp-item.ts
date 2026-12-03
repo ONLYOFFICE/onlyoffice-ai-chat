@@ -80,6 +80,15 @@ export type TMCPItem = {
    * a tool on demand.
    */
   deferLoading?: boolean;
+
+  /**
+   * Who may call the tool: the model itself (`"direct"`), code it wrote
+   * and the provider runs (`"programmatic"`), or both. Set by the engine
+   * when the host switched programmatic tool calling on, for the tools
+   * that run without an approval dialog; cleared on a profile whose
+   * provider runs no programs. Absent means direct calls only.
+   */
+  allowedCallers?: Array<"direct" | "programmatic">;
 };
 
 /**

@@ -342,6 +342,24 @@ the caller's tools as given.
 
 ---
 
+## Programmatic tool calling
+
+With `AIEngineDeps.programmaticToolCalling` on, the engine marks the
+tools a program may call with `TMCPItem.allowedCallers` (see
+"Programmatic tool calling" in the headless guide for which ones), and
+the provider turns the marks into its API's fields:
+
+| Provider | Request | Stored in the reply |
+| --- | --- | --- |
+| Anthropic, Opus 4.5 and the 4.6 models and newer | `allowed_callers: ["direct", "code_execution_20260120"]` on each marked tool that is not `strict`, plus the `code_execution_20260120` tool; `disable_parallel_tool_use` is off; `container` is sent while a program waits for a call's result | A `server_tool_use` block of `code_execution` becomes a `run_program` tool-call part, with the container id on `artifact.program`. A `tool_use` the program issued keeps the block's id in `artifact.caller`; its `tool_result` goes back as text, alone in its user message. `code_execution_tool_result` becomes the part's `result` (stdout, then stderr), and the block itself is kept to be sent back. |
+| OpenAI, Responses API, gpt-5.6 and newer | `allowed_callers: ["direct", "programmatic"]` on each marked function, plus the hosted `programmatic_tool_calling` tool | A `program` item becomes a `run_program` tool-call part; its `id` and `fingerprint` are kept on the part's `artifact.program`. A `function_call` the program issued keeps the program's call id in `artifact.caller`, and its result goes back with the same `caller`. `program_output` becomes the part's `result`. |
+| Every other provider | Marks are cleared before the request | — |
+
+A stored program is sent back only to the API that ran it and only while
+the request still carries the hosted tool. Otherwise the program part is
+left out and its calls are replayed as calls the model made itself, so a
+thread moved to another model keeps working.
+
 ## Deferred tools and tool examples
 
 Two optional fields of a tool descriptor (`TMCPItem`) reach the providers

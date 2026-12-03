@@ -56,6 +56,7 @@ import {
   type AdapterBatchItem,
   type AdapterRunContext,
   buildToolContext,
+  withProgrammaticTools,
   withToolSearch,
   executeAdapterTool,
   executeAdapterTools,
@@ -283,6 +284,23 @@ export class AIEngine {
     return resolveFlag(this.deps.parallelToolCalls);
   }
 
+  /**
+   * Finish a round's tool context once its profile is known: which tools
+   * wait behind `search_tools`, then which ones a program may call.
+   */
+  private settleTools(
+    ctx: ToolContext,
+    profile: Parameters<typeof withProgrammaticTools>[1],
+    entityId: string | undefined
+  ): Promise<ToolContext> {
+    return withProgrammaticTools(withToolSearch(ctx, profile), profile, {
+      enabled: resolveFlag(this.deps.programmaticToolCalling),
+      storage: this.deps.storage,
+      entityId,
+      defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
+    });
+  }
+
   /** Resolve the `disableBuiltinImageTool` switch (lazy or static). */
   private isBuiltinImageToolDisabled(): boolean {
     return resolveFlag(this.deps.disableBuiltinImageTool);
@@ -313,6 +331,8 @@ export class AIEngine {
    * A `deferLoading` mark is dropped here: these one-shot paths have no
    * tool round in which `search_tools` could answer, so a tool a caller
    * marked would reach the provider deferred with nothing to find it.
+   * An `allowedCallers` mark goes the same way: nothing here answers the
+   * calls a program would make.
    */
   private callerToolsArg(
     tools: TMCPItem[] | undefined
@@ -320,9 +340,15 @@ export class AIEngine {
     if (!tools) return {};
     return {
       tools: this.callerTools(tools).map((tool) => {
-        if (tool.deferLoading === undefined) return tool;
-        const { deferLoading, ...rest } = tool;
+        if (
+          tool.deferLoading === undefined &&
+          tool.allowedCallers === undefined
+        ) {
+          return tool;
+        }
+        const { deferLoading, allowedCallers, ...rest } = tool;
         void deferLoading;
+        void allowedCallers;
         return rest;
       }),
     };
@@ -565,7 +591,7 @@ export class AIEngine {
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
-    const toolCtx = withToolSearch(
+    const toolCtx = await this.settleTools(
       await buildToolContext(
         this.deps.storage,
         this.deps.toolsAdapter,
@@ -578,7 +604,8 @@ export class AIEngine {
         this.isBuiltinImageToolDisabled(),
         skills
       ),
-      profile
+      profile,
+      contextScope
     );
 
     const proxiedFetch = this.pickFetch(profile);
@@ -988,7 +1015,7 @@ export class AIEngine {
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
-    const toolCtx = withToolSearch(
+    const toolCtx = await this.settleTools(
       await buildToolContext(
         this.deps.storage,
         this.deps.toolsAdapter,
@@ -999,7 +1026,8 @@ export class AIEngine {
         this.isBuiltinImageToolDisabled(),
         skills
       ),
-      profile
+      profile,
+      contextScope
     );
 
     const proxiedFetch = this.pickFetch(profile);
@@ -1153,7 +1181,11 @@ export class AIEngine {
       if (toolCtx.systemToolNames.has(toolCall.toolName)) {
         const proxiedFetch = this.pickFetch(profile);
         // The context above was built before the profile was known.
-        const searchCtx = withToolSearch(toolCtx, profile);
+        const searchCtx = await this.settleTools(
+          toolCtx,
+          profile,
+          contextScope
+        );
         const runCtx: AdapterRunContext = {
           profile,
           profileId,
@@ -1251,7 +1283,7 @@ export class AIEngine {
 
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
-    const toolCtx = withToolSearch(
+    const toolCtx = await this.settleTools(
       await buildToolContext(
         this.deps.storage,
         this.deps.toolsAdapter,
@@ -1262,7 +1294,8 @@ export class AIEngine {
         this.isBuiltinImageToolDisabled(),
         skills
       ),
-      profile
+      profile,
+      contextScope
     );
     const proxiedFetch = this.pickFetch(profile);
     const runCtx: AdapterRunContext = {

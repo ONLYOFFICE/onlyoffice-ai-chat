@@ -255,6 +255,14 @@ export interface AIChatWidgetProps {
    */
   parallelToolCalls?: boolean;
   /**
+   * Let the model write a program that calls the round's tools (default
+   * false). Switches `AIEngineDeps.programmaticToolCalling` on for the
+   * in-process engine; a remote engine is switched on by its own host.
+   * Only the tools that run without an approval dialog are opened to
+   * programs, and only on a profile whose provider runs them.
+   */
+  programmaticToolCalling?: boolean;
+  /**
    * Fold a thread that nears its model's context window into a summary
    * before the round (default on). `false` switches
    * `AIEngineDeps.compaction` off for the in-process engine; an object sets
@@ -454,6 +462,7 @@ export const AIChatWidget = React.forwardRef<
       persistThreadSources,
       toolProgress,
       parallelToolCalls,
+      programmaticToolCalling,
       compaction,
       apiConfig,
       assistantActions,
@@ -670,6 +679,7 @@ export const AIChatWidget = React.forwardRef<
         ...(enablePagination ? { pagination: true } : {}),
         ...(toolProgress ? { toolProgress: true } : {}),
         ...(parallelToolCalls ? { parallelToolCalls: true } : {}),
+        ...(programmaticToolCalling ? { programmaticToolCalling: true } : {}),
         ...(compactionKey !== undefined
           ? { compaction: JSON.parse(compactionKey) as CompactionOptions }
           : {}),
@@ -747,6 +757,7 @@ export const AIChatWidget = React.forwardRef<
       threadSourcesScope,
       toolProgress,
       parallelToolCalls,
+      programmaticToolCalling,
       compactionKey,
     ]);
 

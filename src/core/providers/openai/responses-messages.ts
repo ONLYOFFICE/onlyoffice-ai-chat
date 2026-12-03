@@ -8,6 +8,12 @@ import type {
 import { parseGuardedImageDataUrl } from "../../../shared/image-data-url";
 import type { TMCPItem } from "../../../shared/mcp-item";
 import { splitToolResultImages } from "../../../shared/mcp-result";
+import { OPENAI_PROGRAM_PROVIDER } from "./programmatic-tools";
+import {
+  allowsProgrammaticCalls,
+  readProgramCaller,
+  readProgramData,
+} from "../../../shared/programmatic-tools";
 import {
   isDeferredTool,
   readFoundToolNames,
@@ -87,7 +93,8 @@ const convertUserContent = (
  */
 const splitAssistantMessage = (
   message: ThreadMessageLike,
-  deferred: ReadonlyMap<string, TMCPItem>
+  deferred: ReadonlyMap<string, TMCPItem>,
+  programsEnabled: boolean
 ): ResponseInputItem[] => {
   const items: ResponseInputItem[] = [];
 
@@ -110,8 +117,18 @@ const splitAssistantMessage = (
     assistantText = "";
   };
 
+  const programs = replayablePrograms(message.content, programsEnabled);
+  // The output of the program whose calls are being replayed. It goes out
+  // after the last of them, where the API put it.
+  let programOutput: ResponseInputItem | undefined;
+  const closeProgram = () => {
+    if (programOutput) items.push(programOutput);
+    programOutput = undefined;
+  };
+
   for (const part of message.content) {
     if (part.type === "text") {
+      if (part.text.length > 0) closeProgram();
       assistantText += part.text;
       continue;
     }
@@ -124,6 +141,40 @@ const splitAssistantMessage = (
     if (part.type !== "tool-call") continue;
 
     flushText();
+
+    const program = readProgramData(part);
+    if (program) {
+      closeProgram();
+      // A program this request cannot replay is left out; its calls
+      // below then go back as calls the model made itself.
+      if (!part.toolCallId || !programs.has(part.toolCallId)) continue;
+      items.push({
+        type: "program",
+        id: program.id ?? "",
+        call_id: part.toolCallId,
+        code: readProgramCode(part.args),
+        fingerprint: program.fingerprint ?? "",
+      });
+      if (program.outputId) {
+        programOutput = {
+          type: "program_output",
+          id: program.outputId,
+          call_id: part.toolCallId,
+          result: typeof part.result === "string" ? part.result : "",
+          status: part.isError ? "incomplete" : "completed",
+        };
+      }
+      continue;
+    }
+
+    const programCaller = readProgramCaller(part);
+    // The service resumes a program by the caller its calls carry back.
+    const caller =
+      programCaller !== undefined && programs.has(programCaller)
+        ? { caller: { type: "program" as const, caller_id: programCaller } }
+        : undefined;
+    if (!caller) closeProgram();
+
     const callId = part.toolCallId ?? generateFallbackCallId();
 
     // While the request defers tools, `search_tools` is the client-run
@@ -161,6 +212,7 @@ const splitAssistantMessage = (
       arguments: part.argsText ?? "",
       // the API files a loaded top-level function under its own name
       ...(deferred.has(part.toolName) ? { namespace: part.toolName } : {}),
+      ...caller,
     });
 
     if (part.result !== undefined && part.result !== null) {
@@ -173,9 +225,12 @@ const splitAssistantMessage = (
         type: "function_call_output",
         call_id: callId,
         output,
+        ...caller,
       });
-      // output is a string in this SDK: images follow as a user item
-      if (images.length > 0) {
+      // output is a string in this SDK: images follow as a user item.
+      // Not inside a program: it reads text only, and a user item would
+      // split its calls from its output.
+      if (images.length > 0 && !caller) {
         items.push({
           role: "user",
           content: [
@@ -195,9 +250,50 @@ const splitAssistantMessage = (
       }
     }
   }
+  closeProgram();
   flushText();
 
   return items;
+};
+
+type AssistantParts = Exclude<ThreadMessageLike["content"], string>;
+
+/**
+ * Call ids of the programs of one message this request can send back:
+ * run by this API, with the hosted tool still in the request, and either
+ * finished or still running with at least one call answered — the state
+ * the service resumes it from. A program the engine closed without an
+ * output (`closeUnfinishedPrograms`) is left out: its item would go back
+ * with nothing after it.
+ */
+const replayablePrograms = (
+  content: AssistantParts,
+  enabled: boolean
+): ReadonlySet<string> => {
+  const ids = new Set<string>();
+  if (!enabled) return ids;
+  const answered = new Set<string>();
+  for (const part of content) {
+    if (part.type !== "tool-call") continue;
+    const caller = readProgramCaller(part);
+    if (caller && part.result !== undefined && part.result !== null) {
+      answered.add(caller);
+    }
+  }
+  for (const part of content) {
+    const program = readProgramData(part);
+    if (program?.provider !== OPENAI_PROGRAM_PROVIDER) continue;
+    const callId = (part as { toolCallId?: string }).toolCallId;
+    if (!callId || !program.id || !program.fingerprint) continue;
+    const running = (part as { result?: unknown }).result === undefined;
+    if (program.outputId || (running && answered.has(callId))) ids.add(callId);
+  }
+  return ids;
+};
+
+const readProgramCode = (args: unknown): string => {
+  const code = (args as { code?: unknown } | null | undefined)?.code;
+  return typeof code === "string" ? code : "";
 };
 
 /**
@@ -213,7 +309,8 @@ const splitAssistantMessage = (
  *   against api.openai.com).
  * @param tools - The tools of the request. With deferred ones among
  *   them, `search_tools` calls are replayed as `tool_search_call` /
- *   `tool_search_output` items.
+ *   `tool_search_output` items; with one a program may call, stored
+ *   programs are replayed as `program` / `program_output` items.
  */
 export const convertMessagesToResponses = (
   messages: ThreadMessageLike[],
@@ -224,6 +321,7 @@ export const convertMessagesToResponses = (
   const deferred = new Map(
     tools.filter(isDeferredTool).map((tool) => [tool.name, tool])
   );
+  const programsEnabled = tools.some(allowsProgrammaticCalls);
 
   for (const message of messages) {
     if (message.role === "user" || message.role === "system") {
@@ -236,7 +334,7 @@ export const convertMessagesToResponses = (
       continue;
     }
 
-    result.push(...splitAssistantMessage(message, deferred));
+    result.push(...splitAssistantMessage(message, deferred, programsEnabled));
   }
 
   return result;
@@ -259,6 +357,9 @@ const toFunctionTool = (tool: TMCPItem): FunctionTool => ({
   // Responses tools default to strict, which most MCP schemas can't meet
   strict: tool.strict === true,
   ...(tool.deferLoading ? { defer_loading: true } : {}),
+  ...(allowsProgrammaticCalls(tool)
+    ? { allowed_callers: ["direct", "programmatic"] as const }
+    : {}),
 });
 
 /**
@@ -271,16 +372,21 @@ const toFunctionTool = (tool: TMCPItem): FunctionTool => ({
  * engine runs the search, and the found definitions travel back in a
  * `tool_search_output` item (see {@link convertMessagesToResponses}).
  *
+ * With a tool a program may call (see `shared/programmatic-tools`), the
+ * hosted `programmatic_tool_calling` tool joins the list: the model then
+ * writes JavaScript the API runs, and that code calls those tools.
+ *
  * @param tools - The tools of the request.
  * @returns The `tools` of a `responses.create` call.
  * @see https://developers.openai.com/api/docs/guides/tools-tool-search
+ * @see https://developers.openai.com/api/docs/guides/tools-programmatic-tool-calling
  */
 export const convertToolsToResponses = (tools: TMCPItem[]): Tool[] => {
-  if (!tools.some(isDeferredTool)) return tools.map(toFunctionTool);
+  const deferring = tools.some(isDeferredTool);
   const converted: Tool[] = [];
   for (const tool of tools) {
     if (isDeferredTool(tool)) continue;
-    if (tool.name === SEARCH_TOOLS_TOOL) {
+    if (deferring && tool.name === SEARCH_TOOLS_TOOL) {
       converted.push({
         type: "tool_search",
         execution: "client",
@@ -290,6 +396,10 @@ export const convertToolsToResponses = (tools: TMCPItem[]): Tool[] => {
       continue;
     }
     converted.push(toFunctionTool(tool));
+  }
+  // Last: every other tool keeps its place in the cached prefix.
+  if (tools.some(allowsProgrammaticCalls)) {
+    converted.push({ type: "programmatic_tool_calling" });
   }
   return converted;
 };

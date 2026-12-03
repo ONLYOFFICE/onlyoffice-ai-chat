@@ -21,7 +21,10 @@ import type {
   FolderContextRef,
   KnowledgeRoomRef,
 } from "../../core/storage";
-import { isToolCallSettled } from "../../core/services/ai/stream";
+import {
+  closeUnfinishedPrograms,
+  isToolCallSettled,
+} from "../../core/services/ai/stream";
 import {
   normalizeToolResult,
   patchToolCallArgs,
@@ -986,10 +989,10 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           lastDisplayedMessage &&
           lastDisplayedMessage.status?.type !== "incomplete"
         ) {
-          lastDisplayedMessage = {
+          lastDisplayedMessage = closeUnfinishedPrograms({
             ...lastDisplayedMessage,
             status: { type: "incomplete", reason: "cancelled" },
-          } as ThreadMessageLike;
+          } as ThreadMessageLike);
           updateLastMessage(lastDisplayedMessage);
         }
 

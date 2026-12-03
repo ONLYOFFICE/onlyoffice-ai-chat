@@ -1,5 +1,10 @@
 import type { ToolUnion } from "@anthropic-ai/sdk/resources/index.mjs";
 import type { TMCPItem } from "../../../shared/mcp-item";
+import {
+  CODE_EXECUTION_TOOL_NAME,
+  CODE_EXECUTION_TOOL_TYPE,
+  isOpenToPrograms,
+} from "./programmatic-tools";
 
 /**
  * Convert MCP tool descriptors into Anthropic's `ToolUnion` shape.
@@ -11,11 +16,16 @@ import type { TMCPItem } from "../../../shared/mcp-item";
  * A tool's `inputExamples` go out as `input_examples`, and a deferred
  * tool as `defer_loading: true` (see `shared/tool-search`).
  *
+ * A tool a program may call (see `shared/programmatic-tools`) lists the
+ * code execution tool among its `allowed_callers`, and that tool joins
+ * the list: the model then writes Python the API runs, and the code
+ * calls those tools.
+ *
  * @param tools - Tool descriptors from the MCP layer.
  * @returns Tools in the Anthropic `ToolUnion` shape.
  */
-export const convertTools = (tools: TMCPItem[]): ToolUnion[] =>
-  tools.map((tool) => {
+export const convertTools = (tools: TMCPItem[]): ToolUnion[] => {
+  const converted: ToolUnion[] = tools.map((tool) => {
     // strict tool use is in the API but not yet in this SDK's types
     const converted: ToolUnion & { strict?: boolean } = {
       name: tool.name,
@@ -31,6 +41,18 @@ export const convertTools = (tools: TMCPItem[]): ToolUnion[] =>
       // The full definition still travels: the API keeps it out of the
       // model's context until a `tool_reference` names the tool.
       ...(tool.deferLoading ? { defer_loading: true } : {}),
+      ...(isOpenToPrograms(tool)
+        ? { allowed_callers: ["direct", CODE_EXECUTION_TOOL_TYPE] }
+        : {}),
     };
     return converted;
   });
+  // Last: every other tool keeps its place in the cached prefix.
+  if (tools.some(isOpenToPrograms)) {
+    converted.push({
+      type: CODE_EXECUTION_TOOL_TYPE,
+      name: CODE_EXECUTION_TOOL_NAME,
+    });
+  }
+  return converted;
+};

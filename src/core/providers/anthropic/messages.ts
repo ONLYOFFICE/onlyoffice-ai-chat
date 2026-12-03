@@ -10,6 +10,15 @@ import {
   readFoundToolNames,
   SEARCH_TOOLS_TOOL,
 } from "../../../shared/tool-search";
+import {
+  readProgramCaller,
+  readProgramData,
+} from "../../../shared/programmatic-tools";
+import {
+  ANTHROPIC_PROGRAM_PROVIDER,
+  CODE_EXECUTION_TOOL_NAME,
+  CODE_EXECUTION_TOOL_TYPE,
+} from "./programmatic-tools";
 import { isThinkingSignature } from "./signature";
 
 type ImageMimeType = "image/jpeg" | "image/png" | "image/gif" | "image/webp";
@@ -168,6 +177,58 @@ export type ConvertMessagesOptions = {
    * calls of a stored message be one round; see `convertAssistantMessage`.
    */
   parallelToolCalls?: boolean;
+  /**
+   * Whether the request carries the code execution tool. Only then are
+   * stored programs sent back as `server_tool_use` blocks; without it
+   * they are left out and their calls go back as the model's own.
+   */
+  programs?: boolean;
+};
+
+/**
+ * Ids of the programs of one message this request can send back: run by
+ * this API, with the code execution tool still in the request, and either
+ * finished (the API's result block is stored) or still running with at
+ * least one call answered. A program the engine closed without a result
+ * is left out: its block would go back with nothing to pair it with.
+ */
+const replayablePrograms = (
+  content: readonly ContentPart[],
+  enabled: boolean | undefined
+): ReadonlySet<string> => {
+  const ids = new Set<string>();
+  if (!enabled) return ids;
+  const answered = new Set<string>();
+  for (const part of content) {
+    if (part.type !== "tool-call") continue;
+    const caller = readProgramCaller(part);
+    if (caller && part.result !== undefined && part.result !== null) {
+      answered.add(caller);
+    }
+  }
+  for (const part of content) {
+    const program = readProgramData(part);
+    if (program?.provider !== ANTHROPIC_PROGRAM_PROVIDER) continue;
+    if (part.type !== "tool-call" || !part.toolCallId) continue;
+    const running = part.result === undefined;
+    if (
+      program.raw !== undefined ||
+      (running && answered.has(part.toolCallId))
+    ) {
+      ids.add(part.toolCallId);
+    }
+  }
+  return ids;
+};
+
+/**
+ * The `tool_result` content of a call a program made: text only. The API
+ * rejects an image or any other block there, so a picture the tool
+ * returned stays behind as its `[image attached]` placeholder.
+ */
+const convertProgramToolResult = (result: unknown): string => {
+  const text = typeof result === "string" ? result : JSON.stringify(result);
+  return splitToolResultImages(text).text;
 };
 
 /**
@@ -207,7 +268,19 @@ const convertAssistantMessage = (
     hasToolUse = false;
   };
 
+  const programs = replayablePrograms(message.content, options.programs);
+  // The result block of the program whose calls are being replayed. It
+  // opens the round after the last of them, where the API put it.
+  let programResult: ContentBlockParam | undefined;
+  const closeProgram = () => {
+    if (!programResult) return;
+    if (hasToolUse) flush();
+    content.push(programResult);
+    programResult = undefined;
+  };
+
   for (const part of message.content) {
+    if (part.type !== "tool-call") closeProgram();
     // Anything streamed after a tool result belongs to the next round.
     if (part.type !== "tool-call" && hasToolUse) flush();
 
@@ -242,12 +315,43 @@ const convertAssistantMessage = (
     }
 
     if (part.type === "tool-call") {
+      const program = readProgramData(part);
+      if (program) {
+        closeProgram();
+        // A program this request cannot replay is left out; its calls
+        // below then go back as calls the model made itself.
+        if (!part.toolCallId || !programs.has(part.toolCallId)) continue;
+        if (hasToolUse) flush();
+        content.push({
+          type: "server_tool_use",
+          id: part.toolCallId,
+          name: CODE_EXECUTION_TOOL_NAME,
+          input: part.args || {},
+        });
+        if (program.raw !== undefined) {
+          programResult = {
+            type: "code_execution_tool_result",
+            tool_use_id: part.toolCallId,
+            content: program.raw,
+          } as ContentBlockParam;
+        }
+        continue;
+      }
+
+      const programCaller = readProgramCaller(part);
+      const caller =
+        programCaller !== undefined && programs.has(programCaller)
+          ? programCaller
+          : undefined;
+      if (!caller) closeProgram();
+
       if (hasToolUse && !options.parallelToolCalls) flush();
       if (part.result) {
         toolResults.push({
           type: "tool_result",
-          content:
-            part.toolName === SEARCH_TOOLS_TOOL && options.deferredTools?.size
+          content: caller
+            ? convertProgramToolResult(part.result)
+            : part.toolName === SEARCH_TOOLS_TOOL && options.deferredTools?.size
               ? convertToolSearchResult(part.result, options.deferredTools)
               : convertToolResultContent(part.result),
           tool_use_id: part.toolCallId ?? "",
@@ -259,11 +363,16 @@ const convertAssistantMessage = (
         id: part.toolCallId ?? "",
         name: part.toolName,
         input: part.args || {},
+        // The API resumes a program by the caller its calls carry back.
+        ...(caller
+          ? { caller: { type: CODE_EXECUTION_TOOL_TYPE, tool_id: caller } }
+          : {}),
       });
       hasToolUse = true;
     }
   }
 
+  closeProgram();
   flush();
 
   return result;

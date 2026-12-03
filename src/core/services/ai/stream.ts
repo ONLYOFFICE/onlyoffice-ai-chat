@@ -3,6 +3,10 @@ import type { SendMessageResult } from "../../../shared/send-message-args";
 import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
 import { stripToolIntent } from "../../../shared/tool-intent";
+import {
+  readProgramData,
+  withProgramData,
+} from "../../../shared/programmatic-tools";
 import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
 import logger from "../../../shared/logger";
@@ -35,8 +39,14 @@ export function hasSendableContent(message: ThreadMessageLike): boolean {
  * engine never persists an empty result (see `normalizeToolResult`), so an
  * answered call can never read as pending again. Every pending/resolved
  * check goes through here so the helpers cannot disagree.
+ *
+ * A program (see `shared/programmatic-tools`) is run by the provider and
+ * has nothing for the engine to answer, so it always reads as settled:
+ * with or without its output it is never surfaced, run or approved, and
+ * it stays in the request history the provider resumes it from.
  */
 export function isToolCallSettled(part: unknown): boolean {
+  if (readProgramData(part)) return true;
   const result = (part as { result?: unknown } | null)?.result;
   return result !== undefined && result !== null && result !== "";
 }
@@ -389,9 +399,79 @@ function mergeResume(
   return {
     ...fresh,
     role: fresh.role ?? base.role,
-    content: [...baseContent, ...freshContent],
+    content: joinPrograms(baseContent, freshContent),
     ...(metadata ? { metadata } : {}),
   } as ThreadMessageLike;
+}
+
+/** What a program that ended without an output is recorded with. */
+export const UNFINISHED_PROGRAM_RESULT = "The program did not finish.";
+
+/**
+ * Close the programs of a reply that is over. A program whose output
+ * never came (the round was stopped, failed, or the model ended on it)
+ * would otherwise stay a call without a result: a card that keeps
+ * spinning and a reply that never reads as finished. Closed here it
+ * carries no output id, so the provider layer does not send it back.
+ *
+ * @param message - The reply as it is about to be stored.
+ * @returns The reply with every such program marked failed, or `message`
+ *   itself when there is none.
+ */
+export function closeUnfinishedPrograms(
+  message: ThreadMessageLike
+): ThreadMessageLike {
+  if (!Array.isArray(message.content)) return message;
+  let changed = false;
+  const content = message.content.map((part) => {
+    if (part.type !== "tool-call" || !readProgramData(part)) return part;
+    if (part.result !== undefined && part.result !== null) return part;
+    changed = true;
+    return { ...part, result: UNFINISHED_PROGRAM_RESULT, isError: true };
+  });
+  return changed ? ({ ...message, content } as ThreadMessageLike) : message;
+}
+
+type ContentParts = Exclude<ThreadMessageLike["content"], string>;
+
+/**
+ * Append a resumed round to the stored content, folding what it says
+ * about a program the base already holds into that program's part. A
+ * program paused on a tool call finishes in a later round, and the
+ * provider stream of that round only knows the program by its call id:
+ * left as a part of its own, the output would show as a second program
+ * and the first would never get one.
+ */
+function joinPrograms(base: ContentParts, fresh: ContentParts): ContentParts {
+  const stored = new Map<string, number>();
+  base.forEach((part, idx) => {
+    if (part.type === "tool-call" && part.toolCallId && readProgramData(part)) {
+      stored.set(part.toolCallId, idx);
+    }
+  });
+  if (stored.size === 0) return [...base, ...fresh];
+  const content = [...base];
+  for (const part of fresh) {
+    const update = readProgramData(part);
+    const idx =
+      update && part.type === "tool-call" && part.toolCallId
+        ? stored.get(part.toolCallId)
+        : undefined;
+    if (!update || part.type !== "tool-call" || idx === undefined) {
+      content.push(part);
+      continue;
+    }
+    const target = content[idx] as typeof part;
+    content[idx] = {
+      ...target,
+      // The round that only reports the output carries no code.
+      ...(part.argsText ? { args: part.args, argsText: part.argsText } : {}),
+      ...(part.result !== undefined ? { result: part.result } : {}),
+      ...(part.isError ? { isError: true } : {}),
+      artifact: withProgramData(target.artifact, update),
+    } as typeof part;
+  }
+  return content as ContentParts;
 }
 
 /** Default {@link ProcessStreamContext.persistIntervalMs}. */
@@ -529,10 +609,10 @@ export async function* processStream(
           // prior delta there is nothing to preserve — save the empty shell
           // plus status; `hasSendableContent` keeps it out of future
           // request history.
-          const persisted = {
+          const persisted = closeUnfinishedPrograms({
             ...(lastSnapshot ?? final),
             status: final.status,
-          } as ThreadMessageLike;
+          } as ThreadMessageLike);
           await persistFinal(persisted);
           yield {
             type: "message-incomplete",
@@ -562,6 +642,7 @@ export async function* processStream(
           }
         }
 
+        final = closeUnfinishedPrograms(final);
         await persistFinal(final);
 
         yield { type: "message-end", message: withId(final), messageId };

@@ -5,9 +5,19 @@ import type {
   ThreadMessageLike,
   ToolCallMessagePart,
 } from "@assistant-ui/react";
+import {
+  readProgramData,
+  RUN_PROGRAM_TOOL,
+  withProgramCaller,
+  withProgramData,
+} from "../../../shared/programmatic-tools";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { toChatError } from "../../services/ai/error";
 import { toStepUsage, withStepUsage } from "../usage";
+import {
+  ANTHROPIC_PROGRAM_PROVIDER,
+  CODE_EXECUTION_TOOL_NAME,
+} from "./programmatic-tools";
 
 type ContentArray = (
   | TextMessagePart
@@ -102,7 +112,102 @@ const handleToolUseBlockStart = (
   block: Anthropic.Messages.ToolUseBlock,
   content: ContentArray
 ): void => {
-  content.push(createToolCallPart(block.id, block.name));
+  const part = createToolCallPart(block.id, block.name);
+  // A call a program made names the program's block; its result goes
+  // back under it (see `shared/programmatic-tools`).
+  const caller = block.caller as { type?: string; tool_id?: string } | null;
+  content.push(
+    caller?.type?.startsWith(CODE_EXECUTION_TOOL_NAME) && caller.tool_id
+      ? { ...part, artifact: withProgramCaller(undefined, caller.tool_id) }
+      : part
+  );
+};
+
+/**
+ * A program the model wrote: the code execution tool's `server_tool_use`
+ * block. Its code streams in as the block's input, like the arguments of
+ * any call. The other server tools are not ones this provider requests.
+ */
+const handleServerToolUseBlockStart = (
+  block: Anthropic.Messages.ServerToolUseBlock,
+  content: ContentArray
+): void => {
+  if (block.name !== CODE_EXECUTION_TOOL_NAME) return;
+  content.push({
+    ...createToolCallPart(block.id, RUN_PROGRAM_TOOL),
+    artifact: withProgramData(undefined, {
+      provider: ANTHROPIC_PROGRAM_PROVIDER,
+    }),
+  });
+};
+
+/** What a finished program printed, as the card and the model's log show it. */
+const readProgramOutput = (
+  result: Anthropic.Messages.CodeExecutionToolResultBlock["content"]
+): { text: string; failed: boolean } => {
+  if (result.type === "code_execution_tool_result_error") {
+    return { text: result.error_code, failed: true };
+  }
+  const stdout = result.type === "code_execution_result" ? result.stdout : "";
+  const text = [stdout, result.stderr].filter(Boolean).join("\n");
+  return { text, failed: result.return_code !== 0 };
+};
+
+/**
+ * The result of a program. One paused in an earlier round is not in this
+ * response: the part made for it then carries the result alone, and the
+ * engine joins it to the stored program by its id.
+ */
+const handleCodeExecutionResultBlockStart = (
+  block: Anthropic.Messages.CodeExecutionToolResultBlock,
+  content: ContentArray
+): void => {
+  let idx = content.findIndex(
+    (part) =>
+      part.type === "tool-call" &&
+      part.toolName === RUN_PROGRAM_TOOL &&
+      part.toolCallId === block.tool_use_id
+  );
+  if (idx === -1) {
+    content.push(createToolCallPart(block.tool_use_id, RUN_PROGRAM_TOOL));
+    idx = content.length - 1;
+  }
+  const part = content[idx] as ToolCallMessagePart;
+  const { text, failed } = readProgramOutput(block.content);
+  content[idx] = {
+    ...part,
+    result: text,
+    ...(failed ? { isError: true } : {}),
+    artifact: withProgramData(part.artifact, {
+      provider: ANTHROPIC_PROGRAM_PROVIDER,
+      raw: block.content,
+    }),
+  };
+};
+
+/**
+ * Note the container on the programs of the response: a program paused
+ * on a tool call is resumed only by a request that names it.
+ */
+const withContainer = (
+  message: ThreadMessageLike,
+  container: { id?: string } | null | undefined
+): ThreadMessageLike => {
+  if (!container?.id || !Array.isArray(message.content)) return message;
+  let changed = false;
+  const content = message.content.map((part) => {
+    const program = readProgramData(part);
+    if (!program || program.container === container.id) return part;
+    changed = true;
+    return {
+      ...part,
+      artifact: withProgramData((part as ToolCallMessagePart).artifact, {
+        provider: program.provider,
+        container: container.id,
+      }),
+    };
+  });
+  return changed ? ({ ...message, content } as ThreadMessageLike) : message;
 };
 
 // ---------------------------------------------------------------------------
@@ -212,6 +317,10 @@ export const handleContentBlockStart = (
     handleTextBlockStart(content_block, content);
   } else if (content_block.type === "tool_use") {
     handleToolUseBlockStart(content_block, content);
+  } else if (content_block.type === "server_tool_use") {
+    handleServerToolUseBlockStart(content_block, content);
+  } else if (content_block.type === "code_execution_tool_result") {
+    handleCodeExecutionResultBlockStart(content_block, content);
   } else if (content_block.type === "thinking") {
     handleThinkingBlockStart(
       content_block as unknown as { thinking: string },
@@ -317,6 +426,7 @@ export async function* processStream(
       case "message_delta":
         promptTokens = promptTokensOf(event.usage) ?? promptTokens;
         completionTokens = event.usage?.output_tokens ?? completionTokens;
+        responseMessage = withContainer(responseMessage, event.delta.container);
         break;
       case "content_block_start":
         responseMessage = handleContentBlockStart(event, responseMessage);

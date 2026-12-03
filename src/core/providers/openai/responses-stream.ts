@@ -4,9 +4,15 @@ import type {
   ToolCallMessagePart,
 } from "@assistant-ui/react";
 import type { ResponseStreamEvent } from "openai/resources/responses/responses";
+import {
+  RUN_PROGRAM_TOOL,
+  withProgramCaller,
+  withProgramData,
+} from "../../../shared/programmatic-tools";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { SEARCH_TOOLS_TOOL } from "../../../shared/tool-search";
 import { toStepUsage, withStepUsage } from "../usage";
+import { OPENAI_PROGRAM_PROVIDER } from "./programmatic-tools";
 import {
   createEmptyResponse,
   createErrorResponse,
@@ -79,7 +85,8 @@ const appendText = (
 const createToolCallPart = (
   callId: string,
   name: string,
-  initialArgs = ""
+  initialArgs = "",
+  programCaller?: string
 ): ToolCallMessagePart =>
   ({
     type: "tool-call",
@@ -87,7 +94,88 @@ const createToolCallPart = (
     argsText: initialArgs,
     toolName: name,
     toolCallId: callId,
+    // The program that issued the call; its result goes back under it.
+    ...(programCaller
+      ? { artifact: withProgramCaller(undefined, programCaller) }
+      : {}),
   }) as ToolCallMessagePart;
+
+/** A `program` or `program_output` output item, as far as it is read here. */
+type ProgramItem = {
+  type: "program" | "program_output";
+  id?: string;
+  call_id: string;
+  code?: string;
+  fingerprint?: string;
+  result?: string;
+  status?: string;
+};
+
+const asProgramItem = (item: unknown): ProgramItem | undefined => {
+  const it = item as { type?: unknown; call_id?: unknown } | null;
+  if (it?.type !== "program" && it?.type !== "program_output") return undefined;
+  return typeof it.call_id === "string" && it.call_id
+    ? (item as ProgramItem)
+    : undefined;
+};
+
+/**
+ * Fold a `program` / `program_output` item into the part that stands for
+ * the program (see `shared/programmatic-tools`). The output of a program
+ * paused in an earlier round arrives with no `program` item before it:
+ * the part made for it then carries the output alone, and the engine
+ * joins it to the stored program by its call id.
+ */
+const applyProgramItem = (
+  message: ThreadMessageLike,
+  item: ProgramItem
+): ThreadMessageLike => {
+  if (!Array.isArray(message.content)) return message;
+  const content = [...message.content];
+  let idx = content.findIndex(
+    (part) =>
+      part.type === "tool-call" &&
+      part.toolName === RUN_PROGRAM_TOOL &&
+      part.toolCallId === item.call_id
+  );
+  if (idx === -1) {
+    content.push({
+      type: "tool-call",
+      toolName: RUN_PROGRAM_TOOL,
+      toolCallId: item.call_id,
+      args: {},
+      argsText: "",
+      artifact: withProgramData(undefined, {
+        provider: OPENAI_PROGRAM_PROVIDER,
+      }),
+    } as ToolCallMessagePart);
+    idx = content.length - 1;
+  }
+  const part = content[idx] as ToolCallMessagePart;
+  if (item.type === "program") {
+    const args = { code: item.code ?? "" };
+    content[idx] = {
+      ...part,
+      ...(item.code ? { args, argsText: JSON.stringify(args) } : {}),
+      artifact: withProgramData(part.artifact, {
+        provider: OPENAI_PROGRAM_PROVIDER,
+        ...(item.id ? { id: item.id } : {}),
+        ...(item.fingerprint ? { fingerprint: item.fingerprint } : {}),
+      }),
+    } as ToolCallMessagePart;
+  } else {
+    content[idx] = {
+      ...part,
+      result: item.result ?? "",
+      ...(item.status === "incomplete" ? { isError: true } : {}),
+      artifact: withProgramData(part.artifact, {
+        provider: OPENAI_PROGRAM_PROVIDER,
+        ...(item.id ? { outputId: item.id } : {}),
+      }),
+    } as ToolCallMessagePart;
+  }
+  return { ...message, content };
+};
 
 /** Parse accumulated arguments, keeping `fallback` while they are partial. */
 const parseArgs = (argsText: string, fallback: unknown): unknown => {
@@ -105,7 +193,12 @@ type FunctionCallItem = {
   call_id: string;
   name: string;
   arguments?: string;
+  /** Set to the program's call id on a call a program issued. */
+  caller?: { type?: string; caller_id?: string } | null;
 };
+
+const programCallerOf = (item: FunctionCallItem): string | undefined =>
+  item.caller?.type === "program" ? item.caller.caller_id : undefined;
 
 /**
  * Read an output item as a call the engine has to answer: a
@@ -197,10 +290,23 @@ export async function* processResponsesStream(
     if (!Array.isArray(responseMessage.content)) return;
     const next = [...responseMessage.content];
     next.push(
-      createToolCallPart(item.call_id, item.name, item.arguments ?? "")
+      createToolCallPart(
+        item.call_id,
+        item.name,
+        item.arguments ?? "",
+        programCallerOf(item)
+      )
     );
     toolCallIndexByItemId.set(item.id ?? "", next.length - 1);
     responseMessage = { ...responseMessage, content: next };
+  };
+
+  const addProgramItem = (item: ProgramItem): void => {
+    if (hasUnfinalizedReasoning) {
+      responseMessage = finalizeReasoning(responseMessage);
+      hasUnfinalizedReasoning = false;
+    }
+    responseMessage = applyProgramItem(responseMessage, item);
   };
 
   for await (const event of stream) {
@@ -215,8 +321,11 @@ export async function* processResponsesStream(
     switch (event.type) {
       case "response.output_item.added": {
         const call = asFunctionCall(event.item);
+        const program = asProgramItem(event.item);
         if (call) {
           addFunctionCall(call);
+        } else if (program) {
+          addProgramItem(program);
         } else {
           mutated = false;
         }
@@ -229,7 +338,10 @@ export async function* processResponsesStream(
       case "response.output_item.done": {
         const item = asFunctionCall(event.item);
         if (!item) {
-          mutated = false;
+          // The finished item is the one sure to carry the fingerprint.
+          const program = asProgramItem(event.item);
+          if (program) addProgramItem(program);
+          else mutated = false;
           break;
         }
         const before = responseMessage;
@@ -332,8 +444,11 @@ export async function* processResponsesStream(
         // text of a gateway that sends no `output_text.delta`.
         for (const item of event.response.output ?? []) {
           const call = asFunctionCall(item);
+          const program = asProgramItem(item);
           if (call) {
             addFunctionCall(call);
+          } else if (program) {
+            addProgramItem(program);
           } else if (item.type === "message" && !sawTextDelta) {
             const text = readMessageText(item);
             if (text) {

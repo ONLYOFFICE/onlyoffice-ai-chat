@@ -1,0 +1,120 @@
+import type { TMCPItem } from "./mcp-item";
+
+/**
+ * Tool name of the stored part that stands for a program: code the model
+ * wrote and the provider ran in its own sandbox, calling the request's
+ * tools from inside. The part is a `tool-call` so it travels through
+ * storage and the UI like any other call, but nothing ever runs it here.
+ */
+export const RUN_PROGRAM_TOOL = "run_program";
+
+/** What a provider needs back to resume or replay a program it ran. */
+export type ProgramData = {
+  /** Provider type whose API issued the program; no other can replay it. */
+  provider: string;
+  /** The provider's id of the program item. */
+  id?: string;
+  /** Opaque replay token, sent back unchanged. */
+  fingerprint?: string;
+  /** The provider's id of the program's output item. */
+  outputId?: string;
+  /** The provider's container the program runs in. */
+  container?: string;
+  /** The provider's own result block, sent back as it came. */
+  raw?: unknown;
+};
+
+/** The fields this module keeps on a tool-call part's `artifact`. */
+type ProgramArtifact = {
+  program?: ProgramData;
+  caller?: string;
+};
+
+const readArtifact = (part: unknown): ProgramArtifact | undefined => {
+  const artifact = (part as { artifact?: unknown } | null)?.artifact;
+  return artifact && typeof artifact === "object"
+    ? (artifact as ProgramArtifact)
+    : undefined;
+};
+
+/**
+ * The provider data of a program part.
+ *
+ * @param part - A content part of an assistant message.
+ * @returns The data, or `undefined` for any other part. A source's own
+ *   tool that happens to be named {@link RUN_PROGRAM_TOOL} carries none
+ *   and stays an ordinary call.
+ */
+export function readProgramData(part: unknown): ProgramData | undefined {
+  const call = part as { type?: unknown; toolName?: unknown } | null;
+  if (call?.type !== "tool-call" || call.toolName !== RUN_PROGRAM_TOOL) {
+    return undefined;
+  }
+  const program = readArtifact(part)?.program;
+  return program &&
+    typeof program === "object" &&
+    typeof program.provider === "string"
+    ? program
+    : undefined;
+}
+
+/**
+ * Whether a content part stands for a program the provider ran.
+ *
+ * @param part - A content part of an assistant message.
+ * @returns `true` for a part written by {@link withProgramData}.
+ */
+export const isProgramPart = (part: unknown): boolean =>
+  readProgramData(part) !== undefined;
+
+/**
+ * The call id of the program that issued a tool call.
+ *
+ * @param part - A tool-call part.
+ * @returns The id, or `undefined` for a call the model made directly.
+ */
+export function readProgramCaller(part: unknown): string | undefined {
+  const caller = readArtifact(part)?.caller;
+  return typeof caller === "string" && caller ? caller : undefined;
+}
+
+/**
+ * Put program data on a part's `artifact`, next to whatever it holds.
+ *
+ * @param artifact - The part's current `artifact`.
+ * @param program - The fields to set; the ones already stored stay.
+ * @returns The new `artifact`.
+ */
+export function withProgramData(
+  artifact: unknown,
+  program: ProgramData
+): Record<string, unknown> {
+  const current = (
+    artifact && typeof artifact === "object" ? artifact : {}
+  ) as ProgramArtifact;
+  return { ...current, program: { ...current.program, ...program } };
+}
+
+/**
+ * Mark a tool call as issued by a program.
+ *
+ * @param artifact - The part's current `artifact`.
+ * @param caller - The program's call id.
+ * @returns The new `artifact`.
+ */
+export function withProgramCaller(
+  artifact: unknown,
+  caller: string
+): Record<string, unknown> {
+  const current = artifact && typeof artifact === "object" ? artifact : {};
+  return { ...current, caller };
+}
+
+/**
+ * Whether a program may call the tool.
+ *
+ * @param tool - A tool of the request.
+ * @returns `true` when {@link TMCPItem.allowedCallers} names `"programmatic"`.
+ */
+export const allowsProgrammaticCalls = (tool: TMCPItem): boolean =>
+  tool.allowedCallers?.includes("programmatic") === true;

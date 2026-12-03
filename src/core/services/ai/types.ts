@@ -166,6 +166,19 @@ export type AIEngineDeps = {
   parallelToolCalls?: boolean | (() => boolean);
 
   /**
+   * Let the model write a program that calls the round's tools (default
+   * false): the provider runs the code in its own sandbox, the engine
+   * answers the calls it makes, and only the program's output reaches the
+   * model's context. Applies to a profile whose provider runs programs
+   * (Anthropic, OpenAI through the Responses API) and to the tools that
+   * run without an approval dialog under the user's permission mode;
+   * elsewhere it changes nothing. Off by default because the model's code
+   * and the tool results it handles are processed on the provider's
+   * side. Pass a function to resolve lazily.
+   */
+  programmaticToolCalling?: boolean | (() => boolean);
+
+  /**
    * Global cursor-pagination switch. When enabled, every full-history
    * read the engine performs (`sendWithStream` / `regenerateStream` /
    * tool-call resume) fetches `storage.messages.readByThread` in pages

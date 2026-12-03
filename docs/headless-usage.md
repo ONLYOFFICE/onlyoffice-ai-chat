@@ -312,6 +312,53 @@ or, once every call has a result, resumes the model. Nothing changes in
 how you handle the events. OpenAI (both APIs), Anthropic and Mistral
 honour the switch; Gemini always allows parallel calls.
 
+### Programmatic tool calling
+
+Off by default. `programmaticToolCalling` lets the model write a program
+that calls the round's tools itself — a loop over many lookups, a few
+calls joined and filtered — instead of making every call a round of its
+own. The provider runs the code in its sandbox, and only the program's
+output reaches the model's context:
+
+```ts
+const ai = new AIEngine({
+  storage,
+  toolsAdapter,
+  programmaticToolCalling: true,
+});
+
+<AIChatWidget programmaticToolCalling /* … */ />
+```
+
+Nothing changes in how you handle the events: the calls a program makes
+arrive like any other, run where they always ran, and their results go
+back to the program. What to know before switching it on:
+
+- It applies to Anthropic (Opus 4.5, the 4.6 models and newer) and to
+  OpenAI over the Responses API from gpt-5.6 on
+  (`supportsProgrammaticTools`). On every other profile the switch
+  changes nothing.
+- A program can only call the tools that run without the approval dialog
+  under the user's permission mode: under "auto" the always-allowed ones,
+  host tools with `requireApproval: false` and read-only or
+  non-destructive MCP tools; under "allow" every tool; under "ask" none,
+  so no program is offered. `search_tools`, `ask_user_question` and image
+  generation are always called directly.
+- The model's code and the tool results it handles are processed on the
+  provider's side. That is why the switch is the host's to turn. On
+  Anthropic the feature is not eligible for zero data retention, and the
+  container keeps its data for up to 30 days.
+- On Anthropic a program waits about 4 minutes for the result of a call
+  and then fails with a timeout, a tool with `strict: true` is never
+  opened to programs, a program gets the text of a tool result but not
+  its pictures, and parallel tool calls are allowed for the round
+  whatever `parallelToolCalls` says: the API refuses the combination
+  otherwise.
+- The reply stores the program as a `tool-call` part named `run_program`
+  (`RUN_PROGRAM_TOOL`): the code in `args.code`, the output in `result`.
+  The calls it made follow it as ordinary parts. A program that ended
+  without an output is stored as failed.
+
 ### System (server-side) MCP tools
 
 `SystemToolsSource` is a built-in `ToolsAdapter` that connects to

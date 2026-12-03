@@ -53,6 +53,16 @@ in `shared/tool-search.ts`, and each provider's converters turn a stored
 `search_tools` result into its own loading mechanism. Details in
 [`docs/core/providers/built-in.md`](../../../docs/core/providers/built-in.md#deferred-tools-and-tool-examples).
 
+## Programmatic tool calling
+
+[`programmatic-tools.ts`](./programmatic-tools.ts) answers whether a
+profile's provider can run a program that calls the request's tools
+(`supportsProgrammaticTools`). The engine opens tools to programs only
+where it says yes (`withProgrammaticTools` in `services/ai/tools.ts`);
+the part a program is stored as is described in
+`shared/programmatic-tools.ts`. Details in
+[`docs/core/providers/built-in.md`](../../../docs/core/providers/built-in.md#programmatic-tool-calling).
+
 ## Full documentation
 
 See [`docs/core/providers/`](../../../docs/core/providers/README.md):

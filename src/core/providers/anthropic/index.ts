@@ -40,6 +40,7 @@ import {
   THINKING_MAX_TOKENS,
 } from "./thinking";
 import { convertTools } from "./tools";
+import { findRunningContainer, isOpenToPrograms } from "./programmatic-tools";
 import { isDeferredTool } from "../../../shared/tool-search";
 
 /**
@@ -104,6 +105,11 @@ class AnthropicProvider extends AbstractBaseProvider {
       const deferredTools = new Set(
         (tools ?? []).filter(isDeferredTool).map((tool) => tool.name)
       );
+      // The API refuses a request that opens tools to programs and
+      // forbids parallel calls: a program issues its calls as it likes.
+      const programs = (tools ?? []).some(isOpenToPrograms);
+      const parallel = parallelToolCalls === true || programs;
+      const container = programs ? findRunningContainer(messages) : undefined;
 
       const stream = await createWithThinking(
         model,
@@ -113,7 +119,11 @@ class AnthropicProvider extends AbstractBaseProvider {
           this.client.messages.create(
             {
               messages: withMessagesCacheControl(
-                convertMessages(messages, { parallelToolCalls, deferredTools })
+                convertMessages(messages, {
+                  parallelToolCalls: parallel,
+                  deferredTools,
+                  programs,
+                })
               ),
               model,
               system: withSystemCacheControl(systemPrompt),
@@ -122,10 +132,11 @@ class AnthropicProvider extends AbstractBaseProvider {
               max_tokens: level !== "off" ? THINKING_MAX_TOKENS : 30000,
               ...(convertedTools.length > 0 && {
                 tool_choice: {
-                  disable_parallel_tool_use: parallelToolCalls !== true,
+                  disable_parallel_tool_use: !parallel,
                   type: "auto",
                 },
               }),
+              ...(container ? { container } : {}),
               ...thinking,
             },
             { signal }
