@@ -1,5 +1,5 @@
 import type { Model as OpenAIModel } from "openai/resources/models";
-import { CapabilitiesUI } from "../../../shared/capabilities-ui";
+import { inferCapabilities as inferSharedCapabilities } from "../../../shared/infer-capabilities";
 import type { Model } from "../../../shared/model";
 import type { ProviderCredentials } from "../../../shared/provider-credentials";
 import { createOpenAIClient } from "./client";
@@ -9,34 +9,16 @@ import { openaiInfo } from "./info";
  * Infer capabilities from an OpenAI model id.
  *
  * OpenAI's `/v1/models` endpoint returns ids but no capability metadata,
- * so we classify by known substrings:
- *
- * | id contains                              | capabilities     |
- * |-----------------------------------------|------------------|
- * | `whisper`, `tts-1`                      | Audio            |
- * | `embedding`                             | Embeddings       |
- * | `dall-e-2`, `dall-e-3`, `-image-`       | Image            |
- * | `gpt-3.5-turbo-instruct`                | Chat only        |
- * | everything else                         | Chat + Vision    |
+ * so the id is classified by substring. The rules are the `openai` branch
+ * of the shared table: this module kept its own copy once, and the two
+ * drifted apart on which image ids they recognised.
  *
  * @param id - Model id as returned by the OpenAI API.
- * @returns A bitmask from {@link CapabilitiesUI}.
+ * @returns A `CapabilitiesUI` bitmask.
+ * @see inferSharedCapabilities
  */
-export const inferCapabilities = (id: string): number => {
-  if (id.includes("whisper") || id.includes("tts-1")) {
-    return CapabilitiesUI.Audio;
-  }
-  if (id.includes("embedding")) {
-    return CapabilitiesUI.Embeddings;
-  }
-  if (id === "dall-e-2" || id === "dall-e-3" || id.includes("-image")) {
-    return CapabilitiesUI.Image;
-  }
-  if (id.includes("gpt-3.5-turbo-instruct")) {
-    return CapabilitiesUI.Chat;
-  }
-  return CapabilitiesUI.Chat | CapabilitiesUI.Vision;
-};
+export const inferCapabilities = (id: string): number =>
+  inferSharedCapabilities("openai", id);
 
 /**
  * Fetch the full model list for an OpenAI endpoint and decorate each

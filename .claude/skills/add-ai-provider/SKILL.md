@@ -82,18 +82,15 @@ unmapped provider falls back to the `custom_provider` logo.
 Add the SDK to `peerDependencies` **and** mark it `optional: true` in
 `peerDependenciesMeta` (see the packaging rules in `CLAUDE.md`).
 
-## Model capabilities — two heuristics, nothing ties them
+## Model capabilities — where the rules live
 
-A model's `CapabilitiesUI` bitmask is decided in two unrelated places:
+A model's `CapabilitiesUI` bitmask is decided in two places:
 
 1. **`<type>/models.ts`** — `listModels` sets `capabilities` on every
    model it returns, and `reasoning: true` for reasoning models (usually
-   an id substring test — DeepSeek keys off `reasoner`). A provider with
-   id-based rules keeps them in a module-local `inferCapabilities(id)` in
-   that same file (Anthropic, Gemini, Groq, Mistral, OpenAI, OpenRouter,
-   Together, xAI, Zhipu do); one that can't tell models apart returns the
-   broad default, as `deepseek/models.ts` does. This is what a newly added
-   profile gets.
+   an id substring test — DeepSeek keys off `reasoner`). This is what a
+   newly added profile gets. One that can't tell models apart returns the
+   broad default, as `deepseek/models.ts` does.
 2. **`src/shared/infer-capabilities.ts`** — `inferCapabilities(providerType,
    modelId)`, a single `if (providerType === …)` chain that backfills
    profiles stored before capabilities were tracked
@@ -102,12 +99,14 @@ A model's `CapabilitiesUI` bitmask is decided in two unrelated places:
    `src/capabilities.ts` and `src/core/capabilities.ts` only re-export it —
    never edit those two.
 
-No test compares the two, and they have already drifted (OpenAI's image
-rule is `-image` in `openai/models.ts`, `-image-` in the shared copy). A
+Rules that read only the model id belong in the shared chain, and
+`models.ts` calls it — OpenAI, Groq and xAI do, after their separate
+copies drifted apart. Anthropic, Together and Zhipu still keep a copy in
+`models.ts` that matches their shared branch; change both, or move them
+over. Rules that read catalogue metadata (Gemini, Mistral, OpenRouter)
+stay in `models.ts`, with the shared branch as the id-only fallback. A
 new provider has no profiles stored before capabilities existed, so its
-rules go in its own `models.ts` only. When you change an **existing**
-provider's rules in `models.ts`, mirror the change in its branch of the
-shared chain, and the reverse.
+rules can live in its own `models.ts` alone.
 
 ## Verify
 
