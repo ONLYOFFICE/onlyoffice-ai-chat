@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render } from "@testing-library/react";
 import { createRef } from "react";
 
-import { FollowImageLoads } from "../sub-components/FollowImageLoads";
+import { FollowThreadEnd } from "../sub-components/FollowThreadEnd";
 
 /**
  * A scroll container with settable metrics: jsdom has no layout, and it
@@ -23,6 +23,9 @@ const makeViewport = ({
   let height = scrollHeight;
   let client = clientHeight;
   let top = 0;
+  const clamp = () => {
+    top = Math.min(Math.max(0, top), Math.max(0, height - client));
+  };
   Object.defineProperty(el, "scrollHeight", {
     get: () => height,
     configurable: true,
@@ -34,7 +37,8 @@ const makeViewport = ({
   Object.defineProperty(el, "scrollTop", {
     get: () => top,
     set: (value: number) => {
-      top = Math.min(Math.max(0, value), Math.max(0, height - client));
+      top = value;
+      clamp();
     },
     configurable: true,
   });
@@ -49,6 +53,11 @@ const makeViewport = ({
     grow: (by: number) => {
       height += by;
     },
+    /** The viewport is laid out at a new height; the offset is clamped. */
+    resize: (to: number) => {
+      client = to;
+      clamp();
+    },
     collapse: () => {
       height = 0;
       client = 0;
@@ -59,7 +68,7 @@ const makeViewport = ({
 const mount = (viewport: HTMLDivElement) => {
   const ref = createRef<HTMLDivElement>();
   (ref as { current: HTMLDivElement | null }).current = viewport;
-  return render(<FollowImageLoads viewportRef={ref} />);
+  return render(<FollowThreadEnd viewportRef={ref} />);
 };
 
 /** `load` does not bubble: dispatched on the image as the browser does. */
@@ -68,17 +77,31 @@ const load = (img: HTMLImageElement) =>
     img.dispatchEvent(new Event("load"));
   });
 
-const scroll = (el: HTMLDivElement, top: number) =>
+/** A scroll nobody asked for: the runtime, a clamp, the host's layout. */
+const scroll = (el: HTMLDivElement, top?: number) =>
   act(() => {
-    el.scrollTop = top;
+    if (top !== undefined) el.scrollTop = top;
     el.dispatchEvent(new Event("scroll"));
   });
 
+/** The reader turning the wheel, and the scroll it causes. */
+const wheel = (el: HTMLDivElement, top: number) => {
+  act(() => {
+    el.dispatchEvent(new Event("wheel"));
+  });
+  scroll(el, top);
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   document.body.innerHTML = "";
 });
 
-describe("FollowImageLoads", () => {
+describe("FollowThreadEnd", () => {
   it("keeps a reader at the end when a picture loads and grows the thread", () => {
     const v = makeViewport({
       scrollHeight: 1000,
@@ -100,6 +123,8 @@ describe("FollowImageLoads", () => {
       scrollTop: 0,
     });
     mount(v.el);
+    wheel(v.el, 100);
+    vi.advanceTimersByTime(1000);
     scroll(v.el, 600);
 
     v.grow(300);
@@ -115,12 +140,82 @@ describe("FollowImageLoads", () => {
       scrollTop: 600,
     });
     mount(v.el);
-    scroll(v.el, 200);
+    wheel(v.el, 200);
 
     v.grow(680);
     load(v.img);
 
     expect(v.el.scrollTop).toBe(200);
+  });
+
+  it("takes a scrollbar drag released outside the viewport as the reader's", () => {
+    const v = makeViewport({
+      scrollHeight: 1000,
+      clientHeight: 400,
+      scrollTop: 600,
+    });
+    mount(v.el);
+    act(() => {
+      v.el.dispatchEvent(new Event("pointerdown"));
+    });
+    vi.advanceTimersByTime(2000);
+    scroll(v.el, 200);
+    act(() => {
+      window.dispatchEvent(new Event("pointerup"));
+    });
+
+    expect(v.el.scrollTop).toBe(200);
+  });
+
+  it("puts a following reader back at the end when a resize clamps the offset", () => {
+    // Laid out taller for a moment and then back shorter within one frame:
+    // the clamp to the taller box survives, and it reads as a scroll up.
+    const v = makeViewport({
+      scrollHeight: 2000,
+      clientHeight: 600,
+      scrollTop: 1400,
+    });
+    mount(v.el);
+
+    v.resize(800);
+    v.resize(400);
+    scroll(v.el);
+
+    expect(v.el.scrollTop).toBe(2000 - 400);
+  });
+
+  it("does not pull back a reader who scrolled away before the resize", () => {
+    const v = makeViewport({
+      scrollHeight: 2000,
+      clientHeight: 600,
+      scrollTop: 1400,
+    });
+    mount(v.el);
+    wheel(v.el, 300);
+    vi.advanceTimersByTime(1000);
+
+    v.resize(400);
+    scroll(v.el, 250);
+
+    expect(v.el.scrollTop).toBe(250);
+  });
+
+  it("follows again once the reader is back at the end", () => {
+    const v = makeViewport({
+      scrollHeight: 2000,
+      clientHeight: 600,
+      scrollTop: 1400,
+    });
+    mount(v.el);
+    wheel(v.el, 300);
+    wheel(v.el, 1400);
+    vi.advanceTimersByTime(1000);
+
+    v.resize(800);
+    v.resize(400);
+    scroll(v.el);
+
+    expect(v.el.scrollTop).toBe(2000 - 400);
   });
 
   it("ignores loads of anything but an image", () => {
@@ -168,7 +263,11 @@ describe("FollowImageLoads", () => {
 
     v.grow(300);
     load(v.img);
+    v.resize(800);
+    v.resize(400);
+    scroll(v.el);
 
-    expect(v.el.scrollTop).toBe(600);
+    // Only the clamp to the taller box: nothing put it back at the end.
+    expect(v.el.scrollTop).toBe(500);
   });
 });

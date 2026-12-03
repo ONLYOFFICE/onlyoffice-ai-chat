@@ -29,7 +29,7 @@ import { Suggestions } from "./sub-components/Suggestions";
 import { SuggestionsHeader } from "./sub-components/SuggestionsHeader";
 import { OlderMessages } from "./sub-components/OlderMessages";
 import { PreserveScrollOnHide } from "./sub-components/PreserveScrollOnHide";
-import { FollowImageLoads } from "./sub-components/FollowImageLoads";
+import { FollowThreadEnd } from "./sub-components/FollowThreadEnd";
 import { ScrollToBottomButton } from "./sub-components/ScrollToBottomButton";
 import { TrackScrollbarWidth } from "./sub-components/TrackScrollbarWidth";
 import { UserMessage } from "./sub-components/UserMessage";
@@ -187,9 +187,10 @@ const ThreadInner = memo(() => {
                   with `display: none` — see `PreserveScrollOnHide`. */}
               <PreserveScrollOnHide viewportRef={viewportRef} />
 
-              {/* Keeps a following reader at the end when a picture loads
-                  and grows the thread — see `FollowImageLoads`. */}
-              <FollowImageLoads viewportRef={viewportRef} />
+              {/* Keeps a following reader at the end until they scroll
+                  away themselves: through a host resize, a picture
+                  loading — see `FollowThreadEnd`. */}
+              <FollowThreadEnd viewportRef={viewportRef} />
 
               {/* Keeps the messages lined up with the composer when the
                   scrollbar appears — see `TrackScrollbarWidth`. */}
