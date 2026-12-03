@@ -136,6 +136,7 @@ export interface ThemeTokens {
   "--checkbox-check-mark-background"?: string;
   "--checkbox-color"?: string;
   "--combo-box-height"?: string;
+  "--combo-box-value-prefix-gap"?: string;
   "--combo-box-value-suffix-gap"?: string;
   "--drop-down-menu-background-color"?: string;
   "--drop-down-menu-border-color"?: string;

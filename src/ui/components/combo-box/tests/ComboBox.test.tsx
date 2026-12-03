@@ -126,6 +126,34 @@ describe("ComboBox", () => {
     expect(screen.getByText("Option 1")).not.toHaveClass("shrink-[9999]");
   });
 
+  it("renders a caption before the value, which keeps its width", () => {
+    render(
+      <ComboBox
+        value="Date added"
+        valuePrefix="Sort:"
+        items={[{ text: "Date added", onClick: vi.fn() }]}
+      />
+    );
+    const prefix = screen.getByTestId("combo-box-value-prefix");
+    expect(prefix).toHaveTextContent("Sort:");
+    expect(prefix).toHaveClass("shrink-0", "whitespace-nowrap");
+    // The value sits by the caption rather than mid-trigger.
+    const valueSpan = prefix.nextElementSibling;
+    expect(valueSpan).toHaveTextContent("Date added");
+    expect(valueSpan).toHaveClass("me-auto");
+  });
+
+  it("renders no caption without valuePrefix", () => {
+    render(
+      <ComboBox
+        value="Option 1"
+        items={[{ text: "Option 1", onClick: vi.fn() }]}
+      />
+    );
+    expect(screen.queryByTestId("combo-box-value-prefix")).toBeNull();
+    expect(screen.getByText("Option 1")).not.toHaveClass("me-auto");
+  });
+
   it("omits the suffix while showing the placeholder", () => {
     render(
       <ComboBox

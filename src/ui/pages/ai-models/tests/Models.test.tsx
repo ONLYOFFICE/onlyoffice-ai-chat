@@ -1,14 +1,36 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
-const profiles = [
-  { id: "p1", name: "First" },
-  { id: "p2", name: "Second" },
+const DAY = 86_400_000;
+const allProfiles = [
+  { id: "p1", name: "First", providerType: "openai", createdAt: 1 * DAY },
+  { id: "p2", name: "Second", providerType: "anthropic", createdAt: 3 * DAY },
 ];
 
+const store = vi.hoisted(() => ({
+  state: {} as {
+    profiles: unknown[];
+    modelsSort: string;
+    setModelsSort: (sort: string) => void;
+  },
+}));
+
+const resetStore = (profiles: unknown[] = allProfiles) => {
+  store.state = {
+    profiles,
+    modelsSort: "date-added",
+    setModelsSort: vi.fn(),
+  };
+};
+resetStore();
+
 vi.mock("../../../providers/LocalesProvider", () => ({
-  useI18n: () => ({ t: (k: string) => k }),
+  useI18n: () => ({ t: (k: string) => k, locale: "en" }),
+}));
+
+vi.mock("../../../../core/providers", () => ({
+  getProviderName: (type: string) => type,
 }));
 
 vi.mock("../../../providers/ComponentsProvider", () => ({
@@ -26,15 +48,45 @@ vi.mock("../../../providers/ComponentsProvider", () => ({
         {children}
       </button>
     ),
+    ComboBox: ({
+      value,
+      valuePrefix,
+      items,
+      "data-testid": testId,
+    }: {
+      value?: string;
+      valuePrefix?: string;
+      items: {
+        text: string;
+        checked?: boolean;
+        onClick: () => void;
+        "data-testid"?: string;
+      }[];
+      "data-testid"?: string;
+    }) => (
+      <div data-testid={testId}>
+        <span data-testid={`${testId}-trigger`}>
+          {valuePrefix} {value}
+        </span>
+        {items.map((item) => (
+          <button
+            key={item["data-testid"]}
+            data-testid={item["data-testid"]}
+            data-checked={String(Boolean(item.checked))}
+            onClick={item.onClick}
+          >
+            {item.text}
+          </button>
+        ))}
+      </div>
+    ),
   }),
 }));
 
 vi.mock("../../../store/context", () => ({
   useStores: () => ({
-    useProfilesStore: (selector?: (s: unknown) => unknown) => {
-      const state = { profiles };
-      return typeof selector === "function" ? selector(state) : state;
-    },
+    useProfilesStore: (selector?: (s: unknown) => unknown) =>
+      typeof selector === "function" ? selector(store.state) : store.state,
   }),
 }));
 
@@ -74,7 +126,14 @@ vi.mock("../../../components/model-config-cards", () => ({
 
 import { Models } from "../sub-components";
 
+const renderedIds = () =>
+  screen
+    .getAllByTestId(/^model-p/)
+    .map((el) => el.getAttribute("data-testid"));
+
 describe("Models", () => {
+  beforeEach(() => resetStore());
+
   it("renders add button and existing profiles", () => {
     render(<Models />);
     expect(screen.getByTestId("add-btn")).toHaveTextContent("AddModel");
@@ -107,5 +166,48 @@ describe("Models", () => {
     fireEvent.click(screen.getByTestId("edit-p1"));
     fireEvent.click(screen.getByTestId("close-p1"));
     expect(screen.getByTestId("model-p1").dataset.editing).toBe("false");
+  });
+
+  describe("sorting", () => {
+    it("lists the newest model first by default", () => {
+      render(<Models />);
+      expect(renderedIds()).toEqual(["model-p2", "model-p1"]);
+    });
+
+    it("lists the models in the order the store holds", () => {
+      store.state.modelsSort = "name";
+      render(<Models />);
+      expect(renderedIds()).toEqual(["model-p1", "model-p2"]);
+    });
+
+    it("names the picked order in the trigger and ticks it in the menu", () => {
+      render(<Models />);
+      expect(screen.getByTestId("ai-models-sort-trigger")).toHaveTextContent(
+        "SortLabel SortDateAdded"
+      );
+      expect(screen.getByTestId("ai-models-sort-date-added")).toHaveAttribute(
+        "data-checked",
+        "true"
+      );
+      expect(screen.getByTestId("ai-models-sort-name")).toHaveTextContent(
+        "SortNameAZ"
+      );
+      expect(screen.getByTestId("ai-models-sort-name")).toHaveAttribute(
+        "data-checked",
+        "false"
+      );
+    });
+
+    it("hands the picked order to the store", () => {
+      render(<Models />);
+      fireEvent.click(screen.getByTestId("ai-models-sort-provider"));
+      expect(store.state.setModelsSort).toHaveBeenCalledWith("provider");
+    });
+
+    it("offers no order for a single model", () => {
+      resetStore([allProfiles[0]]);
+      render(<Models />);
+      expect(screen.queryByTestId("ai-models-sort")).toBeNull();
+    });
   });
 });

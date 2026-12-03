@@ -11,6 +11,12 @@ export type ComboBoxProps = {
   placeholder?: string;
   value?: string;
   /**
+   * A caption drawn before the value, in the secondary text colour - what
+   * the value picks ("Sort:" before "Date added"). It never truncates: the
+   * value gives up its width first.
+   */
+  valuePrefix?: string;
+  /**
    * Short text shown right after the value (e.g. the model's reasoning
    * depth). The value truncates to make room; the suffix truncates only
    * once the value has no width left to give.
@@ -62,6 +68,7 @@ export type ComboBoxProps = {
 const ComboBox = ({
   placeholder,
   value,
+  valuePrefix,
   valueSuffix,
   className,
   isError,
@@ -143,6 +150,9 @@ const ComboBox = ({
         // Flex shrink is weighted, so this lopsided factor makes the
         // value give up its width before the suffix loses any.
         hasSuffix && "shrink-[9999]",
+        // After a caption the value sits right by it, not mid-trigger as
+        // `justify-between` would spread three children.
+        valuePrefix && !hasSuffix && "me-auto",
         disabled
           ? "text-[var(--input-placeholder-color)]"
           : "text-[var(--input-color)]"
@@ -206,6 +216,20 @@ const ComboBox = ({
             borderColor: isError ? "var(--border-error)" : undefined,
           }}
         >
+          {valuePrefix ? (
+            <span
+              dir="auto"
+              data-testid={`${dataTestId}-value-prefix`}
+              className={cn(
+                "shrink-0 whitespace-nowrap me-[var(--combo-box-value-prefix-gap,4px)]",
+                disabled
+                  ? "text-[var(--input-placeholder-color)]"
+                  : "text-[var(--text-secondary)]"
+              )}
+            >
+              {valuePrefix}
+            </span>
+          ) : null}
           {valueContent}
           {hasSuffix ? (
             <span

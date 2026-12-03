@@ -239,6 +239,13 @@ export interface AIChatWidgetProps {
    */
   persistThreadSources?: boolean | { scope: string };
   /**
+   * Keeps the order picked for the AI Models list (kept in `settings`)
+   * apart for each user of one browser profile - pass the user id.
+   * Omitted: one order for everyone who opens the widget there. See
+   * `CreateStoresConfig.modelsSort`.
+   */
+  modelsSortScope?: string;
+  /**
    * Live progress of running tools (default false): the MCP-shaped
    * progress a tool reports while it works is drawn under its card until
    * the result arrives. Switches it on for the in-process engine
@@ -460,6 +467,7 @@ export const AIChatWidget = React.forwardRef<
       disableBuiltinImageTool,
       enablePagination,
       persistThreadSources,
+      modelsSortScope,
       toolProgress,
       parallelToolCalls,
       programmaticToolCalling,
@@ -718,6 +726,12 @@ export const AIChatWidget = React.forwardRef<
       };
 
       const api = createServerAPI(serverApiConfig, engines);
+      const settingsStorage: SettingsAdapter = {
+        get: (key: string) => settingsRef.current.get(key),
+        set: (key: string, value: string) =>
+          settingsRef.current.set(key, value),
+        remove: (key: string) => settingsRef.current.remove(key),
+      };
       const stores = createStores({
         keys: storeKeys,
         ctx,
@@ -727,16 +741,17 @@ export const AIChatWidget = React.forwardRef<
         ...(threadSourcesScope !== null
           ? {
               threadSources: {
-                storage: {
-                  get: (key: string) => settingsRef.current.get(key),
-                  set: (key: string, value: string) =>
-                    settingsRef.current.set(key, value),
-                  remove: (key: string) => settingsRef.current.remove(key),
-                },
+                storage: settingsStorage,
                 scope: threadSourcesScope || undefined,
               },
             }
           : {}),
+        // The widget is always handed `settings`, so the AI Models list
+        // keeps the order the user picked without the host opting in.
+        modelsSort: {
+          storage: settingsStorage,
+          ...(modelsSortScope ? { scope: modelsSortScope } : {}),
+        },
       });
 
       return { ctx, stores, engines, serverApiConfig };
@@ -755,6 +770,7 @@ export const AIChatWidget = React.forwardRef<
       disableBuiltinImageTool,
       enablePagination,
       threadSourcesScope,
+      modelsSortScope,
       toolProgress,
       parallelToolCalls,
       programmaticToolCalling,

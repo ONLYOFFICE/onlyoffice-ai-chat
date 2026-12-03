@@ -400,6 +400,25 @@ describe("AIChatWidget", () => {
     });
   });
 
+  describe("modelsSortScope", () => {
+    const lastStoresConfig = () =>
+      vi.mocked(createStores).mock.calls.at(-1)?.[0];
+
+    it("keeps the AI Models order in settings, one for everyone by default", async () => {
+      render(<AIChatWidget {...defaultProps} />);
+      await vi.waitFor(() => expect(createStores).toHaveBeenCalled());
+      expect(lastStoresConfig()?.modelsSort).toBeDefined();
+      expect(lastStoresConfig()?.modelsSort?.scope).toBeUndefined();
+    });
+
+    it("keeps the order under the user it names", async () => {
+      render(<AIChatWidget {...defaultProps} modelsSortScope="u1" />);
+      await vi.waitFor(() =>
+        expect(lastStoresConfig()?.modelsSort?.scope).toBe("u1")
+      );
+    });
+  });
+
   describe("compaction", () => {
     it("does not rebuild the stores for a literal object with the same fields", async () => {
       const { rerender } = render(
