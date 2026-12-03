@@ -92,6 +92,14 @@ const wheel = (el: HTMLDivElement, top: number) => {
   scroll(el, top);
 };
 
+/** A button pressed on the viewport; `0` is the primary one. */
+const press = (el: HTMLDivElement, button: number) =>
+  act(() => {
+    el.dispatchEvent(
+      new MouseEvent("pointerdown", { button, buttons: 1 << button })
+    );
+  });
+
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -155,14 +163,79 @@ describe("FollowThreadEnd", () => {
       scrollTop: 600,
     });
     mount(v.el);
-    act(() => {
-      v.el.dispatchEvent(new Event("pointerdown"));
-    });
+    press(v.el, 0);
     vi.advanceTimersByTime(2000);
+    // The reply grows while the thumb is dragged, so only the held button
+    // tells this scroll from a clamp.
+    v.grow(100);
     scroll(v.el, 200);
     act(() => {
-      window.dispatchEvent(new Event("pointerup"));
+      window.dispatchEvent(new MouseEvent("pointerup"));
     });
+
+    expect(v.el.scrollTop).toBe(200);
+  });
+
+  it("does not take a right-click as a drag that holds off the clamp fix", () => {
+    // The context menu takes the release: no pointerup ever arrives.
+    const v = makeViewport({
+      scrollHeight: 2000,
+      clientHeight: 600,
+      scrollTop: 1400,
+    });
+    mount(v.el);
+    press(v.el, 2);
+    vi.advanceTimersByTime(2000);
+
+    v.resize(800);
+    v.resize(400);
+    scroll(v.el);
+
+    expect(v.el.scrollTop).toBe(2000 - 400);
+  });
+
+  it.each([
+    [
+      "the context menu opened",
+      () => window.dispatchEvent(new MouseEvent("contextmenu")),
+    ],
+    ["the window lost focus", () => window.dispatchEvent(new Event("blur"))],
+    [
+      "the pointer moved with no button down",
+      () => window.dispatchEvent(new MouseEvent("pointermove", { buttons: 0 })),
+    ],
+  ])("drops a held button whose release went unseen once %s", (_, signal) => {
+    const v = makeViewport({
+      scrollHeight: 2000,
+      clientHeight: 600,
+      scrollTop: 1400,
+    });
+    mount(v.el);
+    press(v.el, 0);
+    act(signal);
+    vi.advanceTimersByTime(2000);
+
+    v.resize(800);
+    v.resize(400);
+    scroll(v.el);
+
+    expect(v.el.scrollTop).toBe(2000 - 400);
+  });
+
+  it("keeps a drag held while the pointer moves with the button down", () => {
+    const v = makeViewport({
+      scrollHeight: 1000,
+      clientHeight: 400,
+      scrollTop: 600,
+    });
+    mount(v.el);
+    press(v.el, 0);
+    act(() => {
+      window.dispatchEvent(new MouseEvent("pointermove", { buttons: 1 }));
+    });
+    vi.advanceTimersByTime(2000);
+    v.grow(100);
+    scroll(v.el, 200);
 
     expect(v.el.scrollTop).toBe(200);
   });

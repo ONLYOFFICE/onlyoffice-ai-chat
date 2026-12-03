@@ -27,6 +27,12 @@ const RESIZE_WINDOW_MS = 500;
 const EDITABLE_SELECTOR =
   'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 
+/** `MouseEvent.button` of the primary button, the one that drags a scrollbar. */
+const PRIMARY_BUTTON = 0;
+
+/** The primary button's bit in `MouseEvent.buttons`. */
+const PRIMARY_BUTTONS_BIT = 1;
+
 const isCollapsed = (el: HTMLElement) =>
   el.clientHeight === 0 && el.scrollHeight === 0;
 
@@ -135,16 +141,31 @@ const FollowThreadEnd = ({ viewportRef }: FollowThreadEndProps) => {
       pinToEnd();
     };
 
-    // A scrollbar drag is a pointer held on the viewport itself; it may be
-    // released anywhere, so the release is listened for on the window.
-    const onPointerDown = () => {
-      pointerHeld = true;
+    // A scrollbar drag is the primary button held on the viewport itself; it
+    // may be released anywhere, so the release is listened for on the window.
+    const onPointerDown = (event: MouseEvent) => {
       noteGesture();
+      if (event.button === PRIMARY_BUTTON) pointerHeld = true;
     };
     const onPointerUp = () => {
       if (!pointerHeld) return;
       pointerHeld = false;
       noteGesture();
+    };
+    // The release can still go unseen: a context menu (ctrl+click on macOS)
+    // takes it, or it lands outside the frame the chat lives in. A held flag
+    // left behind would read every later clamp as the reader's, so it is
+    // dropped as soon as anything shows the button is no longer down.
+    const dropPointer = () => {
+      pointerHeld = false;
+    };
+    const onPointerMove = (event: MouseEvent) => {
+      if (pointerHeld && (event.buttons & PRIMARY_BUTTONS_BIT) === 0) {
+        dropPointer();
+      }
+    };
+    const onVisibilityChange = () => {
+      if (doc.visibilityState === "hidden") dropPointer();
     };
     // A fling keeps scrolling after the finger is lifted; the window from
     // the lift covers the part of it that decides where the reader is.
@@ -173,6 +194,12 @@ const FollowThreadEnd = ({ viewportRef }: FollowThreadEndProps) => {
     scroller.addEventListener("touchcancel", onTouchEnd, { passive: true });
     view?.addEventListener("pointerup", onPointerUp, { passive: true });
     view?.addEventListener("pointercancel", onPointerUp, { passive: true });
+    view?.addEventListener("pointermove", onPointerMove, { passive: true });
+    view?.addEventListener("contextmenu", dropPointer, { passive: true });
+    view?.addEventListener("blur", dropPointer, { passive: true });
+    doc.addEventListener("visibilitychange", onVisibilityChange, {
+      passive: true,
+    });
     scroller.addEventListener("scroll", onScroll, { passive: true });
     // `load` does not bubble, so it is caught in the capture phase.
     scroller.addEventListener("load", onLoad, true);
@@ -189,6 +216,10 @@ const FollowThreadEnd = ({ viewportRef }: FollowThreadEndProps) => {
       scroller.removeEventListener("touchcancel", onTouchEnd);
       view?.removeEventListener("pointerup", onPointerUp);
       view?.removeEventListener("pointercancel", onPointerUp);
+      view?.removeEventListener("pointermove", onPointerMove);
+      view?.removeEventListener("contextmenu", dropPointer);
+      view?.removeEventListener("blur", dropPointer);
+      doc.removeEventListener("visibilitychange", onVisibilityChange);
       scroller.removeEventListener("scroll", onScroll);
       scroller.removeEventListener("load", onLoad, true);
     };
