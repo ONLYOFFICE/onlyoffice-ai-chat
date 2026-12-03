@@ -238,5 +238,121 @@ describe("mistral/messages/convertMessages", () => {
       expect((out[1] as { toolCallId?: string }).toolCallId).toBe(id);
       expect(convertMessages(history)).toEqual(out);
     });
+
+    // The stream stores a call that arrived without an id as `""`; `??`
+    // never fell through it, so every such call hashed to the same id.
+    it("gives id-less calls of the same tool distinct ids", () => {
+      const idless = (result: string) => ({
+        type: "tool-call",
+        toolCallId: "",
+        parentId: "",
+        toolName: "read",
+        args: {},
+        argsText: "{}",
+        result,
+      });
+      const out = convertMessages([
+        {
+          role: "assistant",
+          content: [idless("r1"), idless("r2")],
+        } as ThreadMessageLike,
+      ]);
+      const ids = out.map(
+        (m) =>
+          (m as { toolCalls?: Array<{ id: string }> }).toolCalls?.[0]?.id ??
+          (m as { toolCallId?: string }).toolCallId
+      );
+      // assistant(c1), tool(c1), assistant(c2), tool(c2)
+      expect(ids[0]).toMatch(/^[a-zA-Z0-9]{9}$/);
+      expect(ids[1]).toBe(ids[0]);
+      expect(ids[3]).toBe(ids[2]);
+      expect(ids[2]).not.toBe(ids[0]);
+    });
+
+    it("says a tool's image was left out instead of claiming it is attached", () => {
+      const out = convertMessages([
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "aaaaaaaa1",
+              toolName: "screenshot",
+              args: {},
+              argsText: "{}",
+              result: {
+                content: [
+                  { type: "text", text: "Captured" },
+                  {
+                    type: "image",
+                    data: "iVBORw0KGgo=",
+                    mimeType: "image/png",
+                  },
+                ],
+              },
+            },
+          ],
+        } as ThreadMessageLike,
+      ]);
+      const body = (out[1] as { content: string }).content;
+      expect(body).toContain("Captured");
+      expect(body).toContain("[image omitted: not sent to this model]");
+      expect(body).not.toContain("[image attached]");
+      expect(body).not.toContain("iVBORw0KGgo=");
+    });
+
+    // A skipped ask_user_question, or Stop between a tool result and the
+    // reply, ends the stored round on `tool`; Mistral rejects a `user`
+    // entry right after it.
+    it("closes an unanswered tool round before the next user turn", () => {
+      const out = convertMessages([
+        { role: "user", content: "go" },
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "aaaaaaaa1",
+              toolName: "ask_user_question",
+              args: {},
+              argsText: "{}",
+              result: { skipped: true },
+            },
+          ],
+        } as ThreadMessageLike,
+        { role: "user", content: "never mind" },
+      ]);
+      expect(out.map((m) => m.role)).toEqual([
+        "user",
+        "assistant",
+        "tool",
+        "assistant",
+        "user",
+      ]);
+      expect(out[3]).toEqual({
+        role: "assistant",
+        content: [{ type: "text", text: "[no reply]" }],
+      });
+    });
+
+    it("leaves a request that ends on a tool result as it is", () => {
+      const out = convertMessages([
+        { role: "user", content: "go" },
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "aaaaaaaa1",
+              toolName: "read",
+              args: {},
+              argsText: "{}",
+              result: "r",
+            },
+          ],
+        } as ThreadMessageLike,
+      ]);
+      expect(out.map((m) => m.role)).toEqual(["user", "assistant", "tool"]);
+    });
   });
 });

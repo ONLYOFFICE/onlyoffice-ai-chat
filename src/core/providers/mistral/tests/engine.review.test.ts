@@ -49,13 +49,16 @@ describe("mistral converter after a compaction", () => {
 
   // The engine stores tool results on the assistant message that issued the
   // call; a kept tool round must still reach Mistral as an assistant
-  // `toolCalls` entry followed by its `tool` answer.
+  // `toolCalls` entry followed by its `tool` answer. The model never
+  // answered this one, and Mistral rejects `user` right after `tool`, so
+  // an `assistant` entry closes the round before the next question.
   it("a stored tool round keeps its tool message", () => {
     const out = convertMessages([summary(), toolRound(), user("q5")]);
     expect(out.map((m) => m.role)).toEqual([
       "user",
       "assistant",
       "tool",
+      "assistant",
       "user",
     ]);
   });

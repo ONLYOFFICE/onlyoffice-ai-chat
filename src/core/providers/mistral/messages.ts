@@ -6,7 +6,37 @@ import type {
   UserMessage,
 } from "@mistralai/mistralai/models/components";
 import { parseGuardedImageDataUrl } from "../../../shared/image-data-url";
-import { splitToolResultImages } from "../../../shared/mcp-result";
+import {
+  IMAGE_ATTACHED_TEXT,
+  splitToolResultImages,
+} from "../../../shared/mcp-result";
+
+/**
+ * What the model reads where a tool returned an image: this converter has
+ * no way to carry one, so `[image attached]` would be a false claim.
+ */
+const IMAGE_OMITTED_TEXT = "[image omitted: not sent to this model]";
+
+/**
+ * The text of the `assistant` entry that closes a tool round the model
+ * never answered (see {@link convertMessages}).
+ */
+const UNANSWERED_ROUND_TEXT = "[no reply]";
+
+/**
+ * The body of a `tool` entry: the result as text, with each image it
+ * carried replaced by {@link IMAGE_OMITTED_TEXT}.
+ */
+const toToolResultText = (result: unknown): string => {
+  const raw = typeof result === "string" ? result : JSON.stringify(result);
+  const { text, images } = splitToolResultImages(raw);
+  if (images.length === 0) return text;
+  // `text` is the re-serialised MCP envelope, where every image block is
+  // now a text block holding exactly the JSON string below.
+  return text
+    .split(JSON.stringify(IMAGE_ATTACHED_TEXT))
+    .join(JSON.stringify(IMAGE_OMITTED_TEXT));
+};
 
 /**
  * Translate one user-role `ThreadMessageLike` into Mistral's wire format.
@@ -133,12 +163,17 @@ const createRound = (): AssistantRound => ({
  * Mistral rejects with `400 invalid_request_message_order` ("Expected last
  * role User or Tool … but got assistant").
  *
- * Tool-returned images are reduced to their text placeholder: Mistral
- * rejects a `user` entry right after a `tool` one, so there is no place
- * in the request to carry them.
+ * Tool-returned images are reduced to a placeholder saying they were left
+ * out: Mistral rejects a `user` entry right after a `tool` one, so there
+ * is no place in the request to carry them.
+ *
+ * @param msg      - The stored assistant message.
+ * @param msgIndex - Its position in the thread, which seeds the ids of
+ *   calls stored without one.
  */
 const convertAssistantMessage = (
-  msg: ThreadMessageLike
+  msg: ThreadMessageLike,
+  msgIndex: number
 ): ChatCompletionRequestMessage[] => {
   if (typeof msg.content === "string") {
     return [
@@ -149,7 +184,7 @@ const convertAssistantMessage = (
   const rounds: AssistantRound[] = [];
   let round = createRound();
 
-  for (const part of msg.content) {
+  msg.content.forEach((part, partIndex) => {
     if (round.toolCalls.length > 0) {
       rounds.push(round);
       round = createRound();
@@ -163,8 +198,13 @@ const convertAssistantMessage = (
         thinking: [{ type: "text", text: part.text }],
       });
     } else if (part.type === "tool-call") {
+      // `||`, not `??`: this provider's stream stores a call that arrived
+      // without an id as `""`. Such calls are seeded by their position, so
+      // two of them — even of the same tool — never share an id.
       const id = toMistralToolCallId(
-        part.toolCallId ?? part.parentId ?? part.toolName
+        part.toolCallId ||
+          part.parentId ||
+          `${msgIndex}:${partIndex}:${part.toolName}`
       );
       round.toolCalls.push({
         type: "function",
@@ -181,19 +221,15 @@ const convertAssistantMessage = (
         part.result !== null &&
         part.result !== ""
       ) {
-        const raw =
-          typeof part.result === "string"
-            ? part.result
-            : JSON.stringify(part.result);
         round.toolResults.push({
           role: "tool",
-          content: splitToolResultImages(raw).text,
+          content: toToolResultText(part.result),
           name: part.toolName,
           toolCallId: id,
         });
       }
     }
-  }
+  });
   rounds.push(round);
 
   const out: ChatCompletionRequestMessage[] = [];
@@ -216,6 +252,12 @@ const convertAssistantMessage = (
  * A single `ThreadMessageLike` can produce more than one wire entry
  * (e.g. user message + trailing tool result).
  *
+ * Mistral rejects a `user` entry right after a `tool` one, yet a stored
+ * round can end on a tool result the model never answered: a skipped
+ * `ask_user_question`, or Stop pressed between the result and the reply.
+ * Such a round is closed with a short `assistant` entry before the next
+ * user turn.
+ *
  * @param messages - Thread history + latest turn.
  * @returns A flat array ready for `client.chat.stream` / `client.chat.complete`.
  */
@@ -223,12 +265,20 @@ export const convertMessages = (
   messages: ThreadMessageLike[]
 ): ChatCompletionRequestMessage[] => {
   const result: ChatCompletionRequestMessage[] = [];
-  for (const msg of messages) {
-    if (msg.role === "user") {
-      result.push(...convertUserMessage(msg));
-    } else if (msg.role === "assistant") {
-      result.push(...convertAssistantMessage(msg));
+  messages.forEach((msg, msgIndex) => {
+    let entries: ChatCompletionRequestMessage[];
+    if (msg.role === "user") entries = convertUserMessage(msg);
+    else if (msg.role === "assistant") {
+      entries = convertAssistantMessage(msg, msgIndex);
+    } else return;
+
+    if (entries[0]?.role === "user" && result.at(-1)?.role === "tool") {
+      result.push({
+        role: "assistant",
+        content: [{ type: "text", text: UNANSWERED_ROUND_TEXT }],
+      });
     }
-  }
+    result.push(...entries);
+  });
   return result;
 };
