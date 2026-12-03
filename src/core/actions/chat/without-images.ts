@@ -88,21 +88,30 @@ export function takesImages(
  * OpenAI-compatible servers. Kept narrow: a match strips the images from
  * the route's later rounds, so an error about one image must not count —
  * neither its size or count ("supports image input up to 20 MB", "does
- * not support images larger than 20 MB") nor its format ("does not
- * support image/webp").
+ * not support images larger than 20 MB", "image input not supported for
+ * files larger than 20 MB") nor its format ("does not support image/webp").
  */
 const IMAGE_INPUT_REFUSAL = new RegExp(
   [
     "no endpoints found that support image input",
-    // Only where the phrase ends the clause: whatever follows it
-    // ("larger than…", "with more than…", "/webp") narrows it to some
-    // images, which the model does take.
-    "does(?:n't| not) support (?:images?|image_url|vision)(?: inputs?)?" +
-      "(?: for this model)?(?=\\s*$|[.,;:!?)\\]\"'\\r\\n])",
-    "image input (?:is )?not supported",
     "image_url is only supported",
     "not a multimodal model",
-  ].join("|"),
+  ]
+    .concat(
+      // Only where the phrase ends the clause: whatever follows it
+      // ("larger than…", "with more than…", "/webp") narrows it to some
+      // images, which the model does take. A clause ends at the end of the
+      // text, at punctuation, a quote, a line break, or a spaced dash —
+      // llama.cpp's "image input is not supported - hint: …".
+      [
+        "does(?:n't| not) support (?:images?|image_url|vision)(?: inputs?)?",
+        "image input (?:is )?not supported",
+      ].map(
+        (phrase) =>
+          `${phrase}(?: for this model)?(?=\\s*$|\\s+-\\s|[.,;:!?)\\]"'\\r\\n])`
+      )
+    )
+    .join("|"),
   "i"
 );
 
