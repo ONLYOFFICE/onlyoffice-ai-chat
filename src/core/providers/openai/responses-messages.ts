@@ -11,6 +11,7 @@ import { splitToolResultImages } from "../../../shared/mcp-result";
 import { OPENAI_PROGRAM_PROVIDER } from "./programmatic-tools";
 import {
   allowsProgrammaticCalls,
+  readCallReasoning,
   readProgramCaller,
   readProgramData,
 } from "../../../shared/programmatic-tools";
@@ -136,9 +137,13 @@ const splitAssistantMessage = (
   // The output of the program whose calls are being replayed. It goes out
   // after the last of them, where the API put it.
   let programOutput: ResponseInputItem | undefined;
+  let programOutputReasoning: ResponseInputItem[] = [];
+  // Reasoning of a search this request leaves out, for the next program.
+  const carriedReasoning: ResponseInputItem[] = [];
   const closeProgram = () => {
-    if (programOutput) items.push(programOutput);
+    if (programOutput) items.push(...programOutputReasoning, programOutput);
     programOutput = undefined;
+    programOutputReasoning = [];
   };
 
   for (const part of message.content) {
@@ -163,6 +168,10 @@ const splitAssistantMessage = (
       // Sent back only to the API that ran it, finished, and while the
       // request still carries the search tool. Otherwise it is left out:
       // the calls of the tools it found speak for themselves.
+      const reasoning =
+        search.provider === OPENAI_TOOL_SEARCH_PROVIDER
+          ? ((search.reasoning ?? []) as ResponseInputItem[])
+          : [];
       if (
         search.provider !== OPENAI_TOOL_SEARCH_PROVIDER ||
         deferred.size === 0 ||
@@ -170,8 +179,11 @@ const splitAssistantMessage = (
         part.result === null ||
         part.isError
       ) {
+        // A program further on may still be tied to this reasoning.
+        carriedReasoning.push(...reasoning);
         continue;
       }
+      items.push(...reasoning);
       // The API ran the search itself, so neither item has a call id.
       items.push({
         type: "tool_search_call",
@@ -203,6 +215,12 @@ const splitAssistantMessage = (
       // A program this request cannot replay is left out; its calls
       // below then go back as calls the model made itself.
       if (!part.toolCallId || !programs.has(part.toolCallId)) continue;
+      // The reasoning the program came out of goes back in front of it,
+      // as it came: the API refuses the program without it.
+      items.push(
+        ...carriedReasoning.splice(0),
+        ...((program.reasoning ?? []) as ResponseInputItem[])
+      );
       items.push({
         type: "program",
         id: program.id ?? "",
@@ -211,6 +229,8 @@ const splitAssistantMessage = (
         fingerprint: program.fingerprint ?? "",
       });
       if (program.outputId) {
+        programOutputReasoning = (program.outputReasoning ??
+          []) as ResponseInputItem[];
         programOutput = {
           type: "program_output",
           id: program.outputId,
@@ -233,6 +253,9 @@ const splitAssistantMessage = (
     const callId = part.toolCallId ?? generateFallbackCallId();
     const namespace = readCallNamespace(part);
 
+    if (caller) {
+      items.push(...(readCallReasoning(part) as ResponseInputItem[]));
+    }
     items.push({
       type: "function_call",
       call_id: callId,

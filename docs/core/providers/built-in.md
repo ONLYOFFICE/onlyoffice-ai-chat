@@ -355,6 +355,13 @@ the provider turns the marks into its API's fields:
 | OpenAI, Responses API, gpt-5.6 and newer | `allowed_callers: ["direct", "programmatic"]` on each marked function, plus the hosted `programmatic_tool_calling` tool | A `program` item becomes a `run_program` tool-call part; its `id` and `fingerprint` are kept on the part's `artifact.program`. A `function_call` the program issued keeps the program's call id in `artifact.caller`, and its result goes back with the same `caller`. `program_output` becomes the part's `result`. |
 | Every other provider | Marks are cleared before the request | — |
 
+On OpenAI the reasoning items that came in front of a program, of a call
+it made and of its output are kept with them (`artifact.program.reasoning`,
+`artifact.program.outputReasoning`, `artifact.reasoning` on a call) and
+go back in the same places: the API refuses a program sent without the
+reasoning it came out of. The same holds for the reasoning in front of a
+tool search (`artifact.toolSearch.reasoning`).
+
 A stored program is sent back only to the API that ran it and only while
 the request still carries the hosted tool. Otherwise the program part is
 left out and its calls are replayed as calls the model made itself, so a

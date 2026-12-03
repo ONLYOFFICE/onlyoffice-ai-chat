@@ -122,6 +122,22 @@ describe("openai/responses-messages — tool search", () => {
     ]);
   });
 
+  it("sends the reasoning in front of a search back with it", () => {
+    const reasoning = { type: "reasoning", id: "rs_1", summary: [] };
+    const part = searchPart({
+      artifact: withToolSearchData(undefined, {
+        provider: "openai",
+        reasoning: [reasoning],
+      }),
+    });
+    const out = convertMessagesToResponses([reply(part)], false, tools);
+    expect(out.map((item) => (item as { type: string }).type)).toEqual([
+      "reasoning",
+      "tool_search_call",
+      "tool_search_output",
+    ]);
+  });
+
   it("sends a call without the namespace the API never gave it", () => {
     const out = convertMessagesToResponses(
       [reply(searchPart(), call("call_2"))],
@@ -243,6 +259,31 @@ describe("openai/responses-stream — tool search", () => {
         },
       },
     ]);
+  });
+
+  it("reads the paths as what was loaded when the output lists nothing", async () => {
+    const call = { ...searchCall("server"), arguments: { paths: ["get_x"] } };
+    const last = await run([
+      done(call),
+      done({ ...searchOutput, tools: [] }),
+      completed,
+    ]);
+    expect((last?.responseMessage.content as unknown[])[0]).toMatchObject({
+      result: toToolSearchResult(["get_x"]),
+    });
+  });
+
+  it("keeps the reasoning in front of a search with it", async () => {
+    const reasoning = { type: "reasoning", id: "rs_1", summary: [] };
+    const last = await run([
+      done(reasoning),
+      done(searchCall("server")),
+      done(searchOutput),
+      completed,
+    ]);
+    expect((last?.responseMessage.content as unknown[])[0]).toMatchObject({
+      artifact: { toolSearch: { reasoning: [reasoning] } },
+    });
   });
 
   it("keeps two searches of one reply apart", async () => {

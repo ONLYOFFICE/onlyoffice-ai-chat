@@ -23,13 +23,33 @@ export type ProgramData = {
   container?: string;
   /** The provider's own result block, sent back as it came. */
   raw?: unknown;
+  /**
+   * The provider's reasoning items that led to the program, sent back in
+   * front of it as they came: an API that ties a program to the reasoning
+   * before it refuses the program alone.
+   */
+  reasoning?: unknown[];
+  /** The same for the reasoning in front of the program's output. */
+  outputReasoning?: unknown[];
 };
 
 /** The fields this module keeps on a tool-call part's `artifact`. */
 type ProgramArtifact = {
   program?: ProgramData;
   caller?: string;
+  reasoning?: unknown[];
 };
+
+/**
+ * The provider's reasoning items that led to a call a program made.
+ *
+ * @param part - A tool-call part.
+ * @returns The items in the order they came; empty when there are none.
+ */
+export function readCallReasoning(part: unknown): unknown[] {
+  const reasoning = readArtifact(part)?.reasoning;
+  return Array.isArray(reasoning) ? reasoning : [];
+}
 
 const readArtifact = (part: unknown): ProgramArtifact | undefined => {
   const artifact = (part as { artifact?: unknown } | null)?.artifact;

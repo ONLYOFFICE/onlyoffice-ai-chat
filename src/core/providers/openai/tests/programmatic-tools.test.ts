@@ -339,4 +339,117 @@ describe("openai/responses-stream — programs", () => {
       { type: "text", text: "Done." },
     ]);
   });
+
+  const rs = (id: string) => ({ type: "reasoning", id, summary: [] });
+  const doneItem = (item: unknown) => ({
+    type: "response.output_item.done",
+    item,
+  });
+
+  it("keeps the reasoning in front of a program, its call and its output", async () => {
+    const last = await run([
+      doneItem(rs("rs_1")),
+      doneItem(programItem),
+      doneItem(rs("rs_2")),
+      doneItem(callItem),
+      doneItem(rs("rs_3")),
+      doneItem(outputItem),
+      completed([]),
+    ]);
+    const [prog, call] = last?.responseMessage.content as unknown as Array<{
+      artifact: Record<string, unknown>;
+    }>;
+    expect(prog.artifact.program).toMatchObject({
+      reasoning: [rs("rs_1")],
+      outputReasoning: [rs("rs_3")],
+    });
+    expect(call.artifact).toEqual({
+      caller: "call_prog",
+      reasoning: [rs("rs_2")],
+    });
+  });
+
+  it("does not keep reasoning on a call the model made itself", async () => {
+    const plain = { ...callItem, caller: null };
+    const last = await run([
+      doneItem(rs("rs_1")),
+      doneItem(plain),
+      doneItem(programItem),
+      completed([]),
+    ]);
+    const [call, prog] = last?.responseMessage.content as unknown as Array<{
+      artifact?: Record<string, unknown>;
+    }>;
+    expect(call).not.toHaveProperty("artifact");
+    // nor does it leak onto what follows
+    expect(prog.artifact?.program).not.toHaveProperty("reasoning");
+  });
+});
+
+describe("openai/responses-messages — reasoning tied to a program", () => {
+  const rs = (id: string) => ({ type: "reasoning", id, summary: [] });
+
+  it("sends the reasoning back where it came, in front of each item", () => {
+    const out = convertMessagesToResponses(
+      assistant([
+        program({
+          result: '{"n":42}',
+          artifact: {
+            program: {
+              provider: "openai",
+              id: "prog_1",
+              fingerprint: "fp_1",
+              outputId: "out_1",
+              reasoning: [rs("rs_1")],
+              outputReasoning: [rs("rs_3")],
+            },
+          },
+        }),
+        nested({
+          result: "7",
+          artifact: { caller: "call_prog", reasoning: [rs("rs_2")] },
+        }),
+      ]),
+      false,
+      tools
+    ) as Array<{ type: string; id?: string }>;
+    expect(out.map((item) => item.id ?? item.type)).toEqual([
+      "rs_1",
+      "prog_1",
+      "rs_2",
+      "function_call",
+      "function_call_output",
+      "rs_3",
+      "out_1",
+    ]);
+  });
+
+  it("drops the reasoning with a program the request cannot replay", () => {
+    const out = convertMessagesToResponses(
+      assistant([
+        program({
+          result: '{"n":42}',
+          artifact: {
+            program: {
+              provider: "openai",
+              id: "prog_1",
+              fingerprint: "fp_1",
+              outputId: "out_1",
+              reasoning: [rs("rs_1")],
+            },
+          },
+        }),
+        nested({
+          result: "7",
+          artifact: { caller: "call_prog", reasoning: [rs("rs_2")] },
+        }),
+      ]),
+      false,
+      [tool("get_demand")]
+    ) as Array<{ type: string }>;
+    expect(out.map((item) => item.type)).toEqual([
+      "function_call",
+      "function_call_output",
+    ]);
+  });
 });

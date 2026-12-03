@@ -20,6 +20,12 @@ export type ToolSearchData = {
   tool?: string;
   /** The provider's own result block, sent back as it came. */
   raw?: unknown;
+  /**
+   * The provider's reasoning items that led to the search, sent back in
+   * front of it as they came: a program later in the reply may be tied
+   * to them.
+   */
+  reasoning?: unknown[];
 };
 
 const readArtifact = (part: unknown): Record<string, unknown> | undefined => {
