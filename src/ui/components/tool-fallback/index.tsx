@@ -17,7 +17,7 @@ import { ImageGeneratingPlaceholder } from "./image-generating";
 import { ProgressThread } from "./progress-thread";
 import { readToolProgress } from "../../../shared/tool-progress";
 import { GeneratedImage } from "../generated-image";
-import { useIsInToolGroup } from "./tool-group";
+import { useIsInCollapsedToolGroup, useIsInToolGroup } from "./tool-group";
 import {
   collectResultImages,
   redactResultImages,
@@ -66,6 +66,7 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   // Inside a ToolGroup the call renders as a compact list row: no glyph,
   // chevron pinned to the row's end, details opening in place.
   const inGroup = useIsInToolGroup();
+  const inCollapsedGroup = useIsInCollapsedToolGroup();
 
   const [isCollapsed, setIsCollapsed] = useState(true);
   const { isCopied: isArgsCopied, copyToClipboard: copyArgs } =
@@ -273,21 +274,30 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     imageSlot
   );
 
+  // A closed group hides the row, not what the call produced: the pictures
+  // (or the host's own rendering) stay on screen under the "N actions" line.
+  // The row keeps one shape whatever the group does — same root, same
+  // wrapper around the result — so opening or closing the group never
+  // remounts a picture or a host's renderer. Closed, the root is
+  // `display: contents`: a call with nothing to show takes no room.
   return (
     <div
-      data-testid="tool-call"
+      data-testid={inCollapsedGroup ? "tool-call-result-slot" : "tool-call"}
       data-tool-name={name}
       data-in-group={inGroup || undefined}
       className={
-        inGroup
-          ? "flex w-full flex-col py-[10px]"
-          : "my-[8px] flex w-full flex-col gap-[8px]"
+        inCollapsedGroup
+          ? "contents"
+          : inGroup
+            ? "flex w-full flex-col py-[10px]"
+            : "my-[8px] flex w-full flex-col gap-[8px]"
       }
     >
       <div
         data-testid="tool-call-header"
+        // A class, not the `hidden` attribute: `flex` would win over it.
         className={cn(
-          "flex items-center gap-[10px]",
+          inCollapsedGroup ? "hidden" : "flex items-center gap-[10px]",
           (!isLoading || crawlUrl) && "cursor-pointer"
         )}
         onClick={() => {
@@ -342,8 +352,10 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           </span>
         )}
       </div>
-      {progress.length > 0 ? <ProgressThread entries={progress} /> : null}
-      {!isCollapsed ? (
+      {progress.length > 0 && !inCollapsedGroup ? (
+        <ProgressThread entries={progress} />
+      ) : null}
+      {!isCollapsed && !inCollapsedGroup ? (
         <div
           data-testid="tool-call-body"
           className={
@@ -509,7 +521,11 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           )}
         </div>
       ) : null}
-      {resultSlot}
+      {/* `empty:hidden`: a host renderer that draws nothing must not leave
+          a gap behind. */}
+      <div className={cn("empty:hidden", inGroup && "mt-[8px]")}>
+        {resultSlot}
+      </div>
     </div>
   );
 };
