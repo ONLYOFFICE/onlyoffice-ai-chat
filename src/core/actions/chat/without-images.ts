@@ -1,6 +1,8 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import { CapabilitiesUI } from "../../../shared/capabilities-ui";
 import { isMcpImageBlock, parseMcpEnvelope } from "../../../shared/mcp-result";
+import logger from "../../../shared/logger";
+import type { SendMessageResult } from "../../../shared/send-message-args";
 import type { Profile } from "../../types";
 
 /** What the model reads where an image was. */
@@ -18,21 +20,119 @@ const CATALOGUE_PROVIDERS: ReadonlySet<string> = new Set([
   "onlyoffice",
 ]);
 
+type ImageRoute = Pick<
+  Profile,
+  "providerType" | "basedOn" | "baseUrl" | "modelId"
+>;
+
+/**
+ * Routes that answered a request carrying images with a refusal of image
+ * input, for the lifetime of the page. Their later rounds are sent without
+ * images straight away instead of being refused once more first.
+ */
+const imageRefusingRoutes = new Set<string>();
+
+const routeKey = (route: Partial<ImageRoute>): string =>
+  [route.providerType, route.basedOn, route.baseUrl, route.modelId].join("\n");
+
 /**
  * Whether the profile's model is sent images. Only a catalogue's word that
- * the model has no image input holds them back; a profile with no
- * capabilities recorded (unset, `null` or `0` from a host's storage) is
- * sent images as before.
+ * the model has no image input holds them back — an External profile reads
+ * its catalogue through the provider it is based on — or the route's own
+ * refusal of an earlier request (see {@link withImageInputFallback}). A
+ * profile with no capabilities recorded (unset, `null` or `0` from a
+ * host's storage) is sent images as before.
  *
  * @param profile - The profile the round runs on.
  * @returns `false` when the images have to be replaced by a note.
  */
 export function takesImages(
-  profile: Pick<Profile, "providerType" | "capabilities">
+  profile: Pick<Profile, "providerType" | "capabilities"> & Partial<ImageRoute>
 ): boolean {
-  if (!CATALOGUE_PROVIDERS.has(profile.providerType)) return true;
+  if (imageRefusingRoutes.has(routeKey(profile))) return false;
+  const catalogue =
+    profile.providerType === "external"
+      ? profile.basedOn
+      : profile.providerType;
+  if (!catalogue || !CATALOGUE_PROVIDERS.has(catalogue)) return true;
   if (!profile.capabilities) return true;
   return (profile.capabilities & CapabilitiesUI.Vision) !== 0;
+}
+
+/**
+ * Phrasings a route uses to refuse a request because it carries an image:
+ * OpenRouter's 404 "No endpoints found that support image input", OpenAI's
+ * "image_url is only supported by certain models", and the
+ * "does not support image input" / "not a multimodal model" of
+ * OpenAI-compatible servers. Kept narrow: a match strips the images from
+ * the route's every later round, so an error about one image (its size,
+ * its format) must not count.
+ */
+const IMAGE_INPUT_REFUSAL =
+  /supports? image input|does(?:n't| not) support (?:image|vision)|image input (?:is )?not supported|image_url is only supported|not a multimodal model/i;
+
+/** Whether a stream's final message is a refusal of image input. */
+export function isImageInputRefusal(message: ThreadMessageLike): boolean {
+  const status = message.status as
+    { type?: string; reason?: string; error?: unknown } | undefined;
+  if (status?.type !== "incomplete" || status.reason !== "error") return false;
+  const error = status.error as
+    { message?: unknown; cause?: { message?: unknown } } | undefined;
+  return [error?.message, error?.cause?.message].some(
+    (text) => typeof text === "string" && IMAGE_INPUT_REFUSAL.test(text)
+  );
+}
+
+/**
+ * Run a round and, when the route refuses it for the images it carries
+ * before streaming anything, run it once more with every image replaced by
+ * {@link IMAGE_NOT_SHOWN_TEXT}. The Vision bit can be wrong for the model:
+ * a profile saved without capabilities gets an id-based guess, and an
+ * OpenAI-compatible server states none. Without the retry the user sees
+ * the route's error (OpenRouter: "404 No endpoints found that support
+ * image input") and the task stops, e.g. right after a tool rendered a
+ * page preview.
+ *
+ * The route is remembered, so {@link takesImages} holds images back from
+ * its later rounds.
+ *
+ * @param route - The profile the round runs on.
+ * @param messages - The round's messages, images still in them.
+ * @param run - Sends the given messages and streams the answer.
+ */
+export async function* withImageInputFallback(
+  route: Partial<ImageRoute>,
+  messages: ThreadMessageLike[],
+  run: (messages: ThreadMessageLike[]) => AsyncGenerator<SendMessageResult>
+): AsyncGenerator<SendMessageResult> {
+  const stripped = withoutImages(messages);
+  if (stripped.every((message, i) => message === messages[i])) {
+    yield* run(messages);
+    return;
+  }
+
+  let streamed = false;
+  for await (const result of run(messages)) {
+    if (
+      "isEnd" in result &&
+      !streamed &&
+      isImageInputRefusal(result.responseMessage)
+    ) {
+      logger.warn(
+        `Model "${route.modelId}" refused image input; sending the round without images`
+      );
+      imageRefusingRoutes.add(routeKey(route));
+      yield* run(stripped);
+      return;
+    }
+    streamed = true;
+    yield result;
+  }
+}
+
+/** Forget the routes remembered by {@link withImageInputFallback}. For tests. */
+export function resetImageRefusingRoutes(): void {
+  imageRefusingRoutes.clear();
 }
 
 type Part = Exclude<ThreadMessageLike["content"], string>[number];
