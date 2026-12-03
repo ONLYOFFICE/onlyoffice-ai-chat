@@ -9,6 +9,7 @@ let mockDisabled: string[] = [];
 let mockSelected: { cloud: string; room: { id: string; name: string } }[] = [];
 let mockPickRooms: (() => void) | undefined;
 let mockHideDisconnect = false;
+let mockHideClouds = false;
 type MockSource = {
   cloud: string;
   room: { id: string; name: string; kind?: "room" | "folder" };
@@ -68,6 +69,7 @@ vi.mock("../../../../widget-config", () => ({
     onPickContextRooms: mockPickRooms,
     onDisconnectContextRoom: mockDisconnected,
     hideContextRoomDisconnect: mockHideDisconnect,
+    hideContextClouds: mockHideClouds,
     onPickKnowledgeRooms: mockPickKnowledge,
     hideKnowledgePicker: mockHideKnowledgePicker,
     hideKnowledgeDisconnect: mockHideKnowledgeDisconnect,
@@ -279,22 +281,68 @@ describe("ComposerSkillsList", () => {
     mockDisabled = [];
     mockSelected = [{ cloud: "docspace", room: { id: "10", name: "Sales" } }];
     mockHideDisconnect = false;
+    mockHideClouds = false;
     mockSetText.mockClear();
     mockDeselect.mockClear();
     mockSelect.mockClear();
     mockDisconnected.mockClear();
   });
 
+  it("puts each cloud's row first, its connected and offered sets under it", () => {
+    mockRoomSkills = [REPORT, { ...GOLLUM, cloud: "b.example.com" }];
+    mockSelected = [
+      { cloud: "docspace", room: { id: "10", name: "Sales" } },
+      { cloud: "b.example.com", room: { id: "10", name: "Fun" } },
+    ];
+    const { container, rerender } = render(
+      <ComposerSkillsList
+        offered={[
+          { cloud: "c.example.com", room: { id: "13", name: "Wiki" } },
+          { cloud: "docspace", room: { id: "11", name: "Legal" } },
+        ]}
+      />
+    );
+    const rows = () =>
+      Array.from(
+        container.querySelectorAll(
+          '[data-testid="composer-skills-menu-cloud"], [data-testid="composer-skills-menu-set"], [data-testid="composer-skills-menu-offered-set"]'
+        )
+      ).map((row) => `${row.getAttribute("data-testid")}:${row.textContent}`);
+    expect(rows()).toEqual([
+      "composer-skills-menu-cloud:docspace",
+      "composer-skills-menu-set:Sales",
+      "composer-skills-menu-offered-set:Legal",
+      "composer-skills-menu-cloud:b.example.com",
+      "composer-skills-menu-set:Fun",
+      "composer-skills-menu-cloud:c.example.com",
+      "composer-skills-menu-offered-set:Wiki",
+    ]);
+
+    // One cloud to the widget: the sets alone, the offered ones last.
+    mockHideClouds = true;
+    rerender(
+      <ComposerSkillsList
+        offered={[
+          { cloud: "c.example.com", room: { id: "13", name: "Wiki" } },
+          { cloud: "docspace", room: { id: "11", name: "Legal" } },
+        ]}
+      />
+    );
+    expect(rows()).toEqual([
+      "composer-skills-menu-set:Sales",
+      "composer-skills-menu-set:Fun",
+      "composer-skills-menu-offered-set:Wiki",
+      "composer-skills-menu-offered-set:Legal",
+    ]);
+  });
+
   it("offers the sets it could connect after the connected ones, and connects one on a click", () => {
     const legal = { id: "11", name: "Legal" };
     render(
-      <ComposerSkillsList
-        offered={[{ cloud: "docspace", room: legal, label: "a.example.com" }]}
-      />
+      <ComposerSkillsList offered={[{ cloud: "docspace", room: legal }]} />
     );
     const offered = screen.getByTestId("composer-skills-menu-offered-set");
     expect(offered).toHaveTextContent("Legal");
-    expect(offered).toHaveTextContent("a.example.com");
     fireEvent.click(offered);
     expect(mockSelect).toHaveBeenCalledWith("docspace", legal);
     // The connected set and its skills stay as they were.
@@ -424,6 +472,7 @@ describe("ComposerSkillsMenu", () => {
     mockPickRooms = undefined;
     mockPick.mockClear();
     mockHideDisconnect = false;
+    mockHideClouds = false;
     mockDeselect.mockClear();
     mockDisconnected.mockClear();
     mockKnowledge = [];
@@ -468,6 +517,48 @@ describe("ComposerSkillsMenu", () => {
       .getAllByTestId("composer-skills-menu-set")
       .map((item) => item.textContent);
     expect(sets).toEqual(["Sales", "docspace"]);
+  });
+
+  it("lists the sets cloud by cloud, and the arrows walk them as drawn", () => {
+    mockText = "/";
+    mockRoomSkills = [
+      REPORT,
+      { ...GOLLUM, cloud: "b.example.com", roomId: "20" },
+      { ...skill("3", "minutes", "Takes the minutes."), roomId: "11" },
+    ];
+    mockSelected = [
+      { cloud: "docspace", room: { id: "10", name: "Sales" } },
+      { cloud: "b.example.com", room: { id: "20", name: "Fun" } },
+      { cloud: "docspace", room: { id: "11", name: "Legal" } },
+    ];
+    render(<Menu />);
+    expect(
+      screen
+        .getAllByTestId("composer-skills-menu-cloud")
+        .map((row) => row.textContent)
+    ).toEqual(["docspace", "b.example.com"]);
+    expect(
+      screen
+        .getAllByTestId("composer-skills-menu-set")
+        .map((row) => row.textContent)
+    ).toEqual(["Sales", "Legal", "Fun"]);
+    act(() => {
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+    });
+    act(() => {
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    expect(mockPick).toHaveBeenCalledWith("/minutes ");
+  });
+
+  it("draws no cloud rows for a host that is one cloud to the widget", () => {
+    mockText = "/";
+    mockHideClouds = true;
+    render(<Menu />);
+    expect(screen.queryByTestId("composer-skills-menu-cloud")).toBeNull();
+    expect(screen.getByTestId("composer-skills-menu-set")).toHaveTextContent(
+      "Sales"
+    );
   });
 
   it("folds a set on a click on its row and takes its skills off the arrows", () => {

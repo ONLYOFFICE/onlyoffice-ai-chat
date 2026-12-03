@@ -76,8 +76,10 @@ export interface WidgetConfig {
   /**
    * Skip the cloud level of the built-in Skill sets and Knowledge bases
    * lists: the rooms of every cloud are listed at their first level, each
-   * still carrying its cloud when picked. For a host that is one cloud to the
-   * widget the account row would be a step with a single choice.
+   * still carrying its cloud when picked, and the skill list
+   * ({@link WidgetConfig.composerSkillList} and the slash menu) draws no
+   * cloud rows over its sets. For a host that is one cloud to the widget the
+   * account row would be a step with a single choice.
    */
   hideContextClouds?: boolean;
   /**
@@ -448,8 +450,8 @@ export interface WidgetConfig {
    * its own (neither {@link WidgetConfig.onManageSkillSets} nor
    * {@link WidgetConfig.onPickContextRooms}): the list also offers the
    * engine's sets that are not connected yet (`getContextFolders`), after
-   * the connected ones, each labelled by its cloud when there are several
-   * and {@link WidgetConfig.hideContextClouds} is off. A click connects one
+   * the connected ones of their cloud, under that cloud's row unless
+   * {@link WidgetConfig.hideContextClouds} is on. A click connects one
    * and its skills come under it. Off by default: a host that leaves the
    * pickers out to lock the chat's sets (an agent's, for one who may not
    * change them) must not get them offered.
