@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "Format JSON i pavlefshëm",
   "LocalServersNotSupportedInWebEditor": "Serverët lokalë MCP nuk mbështeten në redaktorin web. Ju lutemi përdorni vetëm serverë HTTP.",
   "Thinking": "Mendim",
+  "ThoughtFor": "Mendoi për {{duration}}",
   "ExtendedThinking": "Mendim i Zgjeruar",
   "ExtendedThinkingDescription": "Ky model përdor arsyetim të avancuar, i cili mund të rrisë kostot.",
   "ExtendedThinkingAlwaysOn": "Ky model arsyeton gjithmonë dhe nuk mund të çaktivizohet.",

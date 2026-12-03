@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "Невалиден JSON формат",
   "LocalServersNotSupportedInWebEditor": "Локалните MCP сървъри не се поддържат в уеб редактора. Моля, използвайте само HTTP сървъри.",
   "Thinking": "Мислене",
+  "ThoughtFor": "Мислене: {{duration}}",
   "ExtendedThinking": "Продължително мислене",
   "ExtendedThinkingDescription": "Този модел използва подобрено разсъждаване, което може да повиши цената.",
   "ExtendedThinkingAlwaysOn": "Този модел винаги разсъждава и това не може да се изключи.",

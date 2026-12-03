@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "Format JSON non valide",
   "LocalServersNotSupportedInWebEditor": "Les serveurs MCP locaux ne sont pas pris en charge dans l'éditeur web. Veuillez utiliser uniquement des serveurs HTTP.",
   "Thinking": "Réflexion",
+  "ThoughtFor": "A réfléchi pendant {{duration}}",
   "ExtendedThinking": "Raisonnement étendu",
   "ExtendedThinkingDescription": "Ce modèle utilise un raisonnement avancé, ce qui peut augmenter les coûts.",
   "ExtendedThinkingAlwaysOn": "Ce modèle raisonne toujours et ne peut pas être désactivé.",

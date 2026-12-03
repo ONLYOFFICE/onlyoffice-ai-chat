@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "Format JSON tidak valid",
   "LocalServersNotSupportedInWebEditor": "Server MCP lokal tidak didukung di editor web. Gunakan server HTTP saja.",
   "Thinking": "Berpikir",
+  "ThoughtFor": "Berpikir selama {{duration}}",
   "ExtendedThinking": "Penalaran Mendalam",
   "ExtendedThinkingDescription": "Model ini menggunakan penalaran mendalam, yang dapat meningkatkan biaya.",
   "ExtendedThinkingAlwaysOn": "Model ini selalu bernalar dan tidak dapat dinonaktifkan.",

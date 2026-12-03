@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "Неприпустимий формат JSON",
   "LocalServersNotSupportedInWebEditor": "Локальні MCP-сервери не підтримуються у веб-редакторі. Будь ласка, використовуйте лише HTTP-сервери.",
   "Thinking": "Мислення",
+  "ThoughtFor": "Міркування: {{duration}}",
   "ExtendedThinking": "Розширене міркування",
   "ExtendedThinkingDescription": "Ця модель використовує вдосконалене міркування, що може збільшити витрати.",
   "ExtendedThinkingAlwaysOn": "Ця модель міркує завжди, вимкнути це неможливо.",

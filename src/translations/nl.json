@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "Ongeldig JSON-formaat",
   "LocalServersNotSupportedInWebEditor": "Lokale MCP-servers worden niet ondersteund in de webeditor. Gebruik alleen HTTP-servers.",
   "Thinking": "Denken",
+  "ThoughtFor": "{{duration}} nagedacht",
   "ExtendedThinking": "Uitgebreid denken",
   "ExtendedThinkingDescription": "Dit model maakt gebruik van geavanceerd redeneren, wat mogelijk tot hogere kosten leidt.",
   "ExtendedThinkingAlwaysOn": "Dit model denkt altijd en kan niet worden uitgeschakeld.",

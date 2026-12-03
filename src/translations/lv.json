@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "Nederīgs JSON formāts",
   "LocalServersNotSupportedInWebEditor": "Lokālie MCP serveri netiek atbalstīti tīmekļa redaktorā. Lūdzu, izmantojiet tikai HTTP serverus.",
   "Thinking": "Domāšana",
+  "ThoughtFor": "Domāja {{duration}}",
   "ExtendedThinking": "Paplašināta domāšana",
   "ExtendedThinkingDescription": "Šajā modelī tiek izmantota progresīva argumentācija, kas var palielināt izmaksas.",
   "ExtendedThinkingAlwaysOn": "Šis modelis domā vienmēr, un to nevar izslēgt.",

@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "Format JSON no vàlid",
   "LocalServersNotSupportedInWebEditor": "Els servidors MCP locals no són compatibles amb l'editor web. Utilitzeu només servidors HTTP.",
   "Thinking": "Pensament",
+  "ThoughtFor": "Ha pensat durant {{duration}}",
   "ExtendedThinking": "Pensament ampliat",
   "ExtendedThinkingDescription": "Aquest model utilitza un raonament avançat, la qual cosa pot augmentar els costos.",
   "ExtendedThinkingAlwaysOn": "Aquest model sempre raona i no es pot desactivar.",

@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "Invalid JSON format",
   "LocalServersNotSupportedInWebEditor": "Local MCP servers are not supported in the web editor. Please use HTTP servers only.",
   "Thinking": "Thinking",
+  "ThoughtFor": "Thought for {{duration}}",
   "ExtendedThinking": "Extended thinking",
   "ExtendedThinkingDescription": "This model uses advanced reasoning, which may increase costs.",
   "ExtendedThinkingAlwaysOn": "This model always thinks and cannot be switched off.",

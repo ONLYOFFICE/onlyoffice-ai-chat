@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "Neplatný formát JSON",
   "LocalServersNotSupportedInWebEditor": "Lokálne MCP servery nie sú podporované vo webovom editore. Používajte iba HTTP servery.",
   "Thinking": "Myslenie",
+  "ThoughtFor": "Premýšľanie: {{duration}}",
   "ExtendedThinking": "Rozšírené myslenie",
   "ExtendedThinkingDescription": "Tento model využíva pokročilé uvažovanie, čo môže zvýšiť náklady.",
   "ExtendedThinkingAlwaysOn": "Tento model uvažuje vždy a nedá sa to vypnúť.",

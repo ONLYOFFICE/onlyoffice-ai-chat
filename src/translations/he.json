@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "פורמט JSON לא חוקי",
   "LocalServersNotSupportedInWebEditor": "שרתי MCP מקומיים אינם נתמכים בעורך האינטרנט. אנא השתמש בשרתי HTTP בלבד.",
   "Thinking": "חשיבה",
+  "ThoughtFor": "חשב במשך {{duration}}",
   "ExtendedThinking": "חשיבה מורחבת",
   "ExtendedThinkingDescription": "מודל זה משתמש בהיגיון מתקדם, אשר עשוי להגדיל את העלויות.",
   "ExtendedThinkingAlwaysOn": "מודל זה חושב תמיד ולא ניתן לכבות זאת.",

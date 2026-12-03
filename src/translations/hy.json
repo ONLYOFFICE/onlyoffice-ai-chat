@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "JSON-ի անվավեր ձևաչափ",
   "LocalServersNotSupportedInWebEditor": "Տեղական MCP սերվերները չեն աջակցվում վեբ խմբագրիչում։ Խնդրում ենք օգտագործել միայն HTTP սերվերներ։",
   "Thinking": "Մտածողություն",
+  "ThoughtFor": "Մտածեց {{duration}}",
   "ExtendedThinking": "Ընդլայնված մտածողություն",
   "ExtendedThinkingDescription": "Այս մոդելը օգտագործում է առաջադեմ տրամաբանություն, որը կարող է մեծացնել ծախսերը։",
   "ExtendedThinkingAlwaysOn": "Այս մոդելը միշտ մտածում է և չի կարող անջատվել։",

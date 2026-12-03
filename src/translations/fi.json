@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "Virheellinen JSON-muoto",
   "LocalServersNotSupportedInWebEditor": "Paikalliset MCP-palvelimet eivät ole tuettuja verkkoeditorissa. Käytä ainoastaan HTTP-palvelimia.",
   "Thinking": "Ajattelu",
+  "ThoughtFor": "Mietti {{duration}}",
   "ExtendedThinking": "Laajennettu ajattelu",
   "ExtendedThinkingDescription": "Tämä malli käyttää edistynyttä perustelua, joka saattaa kasvattaa kuluja.",
   "ExtendedThinkingAlwaysOn": "Tämä malli ajattelee aina, eikä sitä voi kytkeä pois.",

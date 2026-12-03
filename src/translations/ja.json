@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "JSON形式が無効です",
   "LocalServersNotSupportedInWebEditor": "ローカル MCP サーバーは Web エディターではサポートされていません。HTTP サーバーのみご使用ください。",
   "Thinking": "思考中",
+  "ThoughtFor": "思考時間: {{duration}}",
   "ExtendedThinking": "拡張思考",
   "ExtendedThinkingDescription": "このモデルは高度な推論を使用するため、コストが増加する可能性があります。",
   "ExtendedThinkingAlwaysOn": "このモデルは常に思考し、オフにすることはできません。",

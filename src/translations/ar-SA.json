@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "تنسيق JSON غير صالح",
   "LocalServersNotSupportedInWebEditor": "خوادم MCP المحلية غير مدعومة في محرر الويب. يُرجى استخدام خوادم HTTP فقط.",
   "Thinking": "تفكير",
+  "ThoughtFor": "فكّر لمدة {{duration}}",
   "ExtendedThinking": "تفكير موسع",
   "ExtendedThinkingDescription": "يستخدم هذا النموذج تفكيراً منطقياً متقدماً، مما قد يزيد من التكاليف.",
   "ExtendedThinkingAlwaysOn": "يفكّر هذا النموذج دائمًا ولا يمكن إيقاف ذلك.",

@@ -101,6 +101,7 @@
   "InvalidJsonFormat": "Неверный формат JSON",
   "LocalServersNotSupportedInWebEditor": "Локальные MCP-серверы не поддерживаются в веб-редакторе. Используйте только HTTP-серверы.",
   "Thinking": "Размышление",
+  "ThoughtFor": "Размышление: {{duration}}",
   "ExtendedThinking": "Расширенная обработка",
   "ExtendedThinkingDescription": "Данная модель использует сложные логические рассуждения, что может привести к увеличению затрат.",
   "ExtendedThinkingAlwaysOn": "Эта модель размышляет всегда, выключить это нельзя.",
