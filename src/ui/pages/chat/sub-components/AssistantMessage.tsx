@@ -805,8 +805,7 @@ function hasRenderableContent(content: unknown): boolean {
 export const AssistantMessage = memo(() => {
   const message = useAuiState((s) => s.message);
   const status = message.status as
-    | { type?: string; reason?: string }
-    | undefined;
+    { type?: string; reason?: string } | undefined;
 
   // Don't render an empty assistant shell. Two cases produce one:
   //   • a user-cancelled turn (stop pressed before any content streamed)
