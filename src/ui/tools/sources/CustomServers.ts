@@ -529,7 +529,24 @@ class CustomServers {
     }
   }
 
+  /** Output of a stdio process, as the host delivers it. */
   onProcess = (type: string, t: number, message: string) => {
+    this.receive(type, t, message, false);
+  };
+
+  /**
+   * One chunk of a server's output. `viaHttp` marks the body of an HTTP
+   * response fed through the same parser: the transport is told by where
+   * the message came from, not by what is registered under the name — a
+   * stdio process may still sit there after the server was re-registered
+   * with a `url`.
+   */
+  private receive = (
+    type: string,
+    t: number,
+    message: string,
+    viaHttp: boolean
+  ) => {
     logger.info("[mcp] onProcess", {
       type,
       stream: t === 0 ? "stdout" : t === 1 ? "stderr" : "exit",
@@ -542,7 +559,7 @@ class CustomServers {
     });
     if (t === 0) {
       for (const msg of this.consumeStdout(type, message)) {
-        this.handleJsonRpcMessage(type, msg);
+        this.handleJsonRpcMessage(type, msg, viaHttp);
       }
     }
 
@@ -648,7 +665,11 @@ class CustomServers {
    * server expects us to answer, anything else with an `id` is a response
    * to something we sent.
    */
-  private handleJsonRpcMessage = (type: string, msg: JsonRpcMessage) => {
+  private handleJsonRpcMessage = (
+    type: string,
+    msg: JsonRpcMessage,
+    viaHttp = false
+  ) => {
     const hasId = msg.id !== null && msg.id !== undefined;
     const method = typeof msg.method === "string" ? msg.method : null;
 
@@ -661,7 +682,8 @@ class CustomServers {
         type,
         msg.id as string | number,
         method,
-        msg.params
+        msg.params,
+        viaHttp
       );
       return;
     }
@@ -877,7 +899,8 @@ class CustomServers {
    * Only a stdio process is answered. HTTP responses are routed through
    * the same parser, but a request inside one has no channel to be
    * answered on and was never offered a capability — it is ignored, so a
-   * remote server cannot start a model call this way.
+   * remote server cannot start a model call this way. That holds even
+   * when a stdio process is still registered under the server's name.
    *
    * While a request is open the server's `tools/call` requests keep
    * waiting past the idle timeout (see `callTimers`).
@@ -886,13 +909,15 @@ class CustomServers {
     type: string,
     id: string | number,
     method: string,
-    params?: unknown
+    params?: unknown,
+    viaHttp = false
   ) => {
     const asker = this.customServersProcesses[type];
-    if (!asker) {
+    if (viaHttp || !asker) {
       logger.warn("[mcp] request from a server without a process, ignored", {
         type,
         method,
+        viaHttp,
       });
       return;
     }
@@ -1503,7 +1528,7 @@ class CustomServers {
       const results = parseJsonRpcText(text);
 
       for (const result of results) {
-        this.onProcess(type, 0, JSON.stringify(result));
+        this.receive(type, 0, JSON.stringify(result), true);
 
         const msg = result as {
           jsonrpc?: string;
@@ -1657,7 +1682,7 @@ class CustomServers {
       const results = parseJsonRpcText(text);
 
       for (const result of results) {
-        this.onProcess(type, 0, JSON.stringify(result));
+        this.receive(type, 0, JSON.stringify(result), true);
       }
     } catch (error) {
       logger.error(
@@ -1779,7 +1804,7 @@ class CustomServers {
       );
 
       for (const result of results) {
-        this.onProcess(serverType, 0, JSON.stringify(result));
+        this.receive(serverType, 0, JSON.stringify(result), true);
 
         const msg = result as {
           error?: { code: number; message: string };

@@ -2398,6 +2398,45 @@ describe("CustomServers", () => {
       expect(sampler).not.toHaveBeenCalled();
     });
 
+    it("should not run the sampler for an HTTP response while a stdio process is left under the name", async () => {
+      const sampler = vi.fn().mockResolvedValue({ text: "x" });
+      customServers.setSampler(sampler);
+      // The server ran as stdio, then its entry was changed to a `url`.
+      const { stdinMock } = startStdio();
+      stdinMock.mockClear();
+      const body = [
+        {
+          jsonrpc: "2.0",
+          id: "s-1",
+          method: "sampling/createMessage",
+          params: translation,
+        },
+        {
+          jsonrpc: "2.0",
+          id: "init-test",
+          result: { protocolVersion: "2025-06-18", capabilities: {} },
+        },
+      ]
+        .map((m) => `event: message\ndata: ${JSON.stringify(m)}\n\n`)
+        .join("");
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        text: () => Promise.resolve(body),
+      });
+
+      customServers.setCustomServers({
+        mcpServers: { test: { url: "https://example.com/mcp" } },
+      });
+      customServers.startCustomServers();
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(mockFetch).toHaveBeenCalled();
+      expect(sampler).not.toHaveBeenCalled();
+      expect(repliesOf(stdinMock)).toEqual([]);
+    });
+
     it("should drop an answer that arrives after the server was restarted", async () => {
       let finish: (value: { text: string }) => void = () => undefined;
       customServers.setSampler(
