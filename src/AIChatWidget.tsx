@@ -52,6 +52,7 @@ import type { ThemeTokens } from "./ui/providers/ThemeProvider";
 import { StoresProvider, useStores } from "./ui/store/context";
 import { createStores } from "./ui/store/create-stores";
 import { ToolsProvider, useToolsContext } from "./ui/tools/context";
+import { createMcpSampler } from "./ui/tools/sampling";
 import Servers from "./ui/tools/servers";
 import type { ToolsAdapter } from "./core/tools-adapter";
 import type { HostToolGroup } from "./ui/tools/types";
@@ -732,6 +733,8 @@ export const AIChatWidget = React.forwardRef<
           settingsRef.current.set(key, value),
         remove: (key: string) => settingsRef.current.remove(key),
       };
+      // Before any server is started: `sampling` is stated at `initialize`.
+      servers.setSampler(createMcpSampler(api, entityId));
       const stores = createStores({
         keys: storeKeys,
         ctx,

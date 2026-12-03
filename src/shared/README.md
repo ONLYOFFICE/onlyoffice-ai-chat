@@ -19,6 +19,7 @@ from anywhere without creating a cycle, and code in any layer
 | [`infer-capabilities.ts`](./infer-capabilities.ts)   | `inferCapabilities`                      | Heuristic mapping `(providerType, modelId) → bitmask` |
 | [`logger.ts`](./logger.ts)                           | `logger` (default)                       | `console.*` wrapper that bypasses the `no-console` lint rule |
 | [`mcp-item.ts`](./mcp-item.ts)                       | `TMCPItem`                               | Descriptor for one MCP tool |
+| [`mcp-sampling.ts`](./mcp-sampling.ts)               | `MCP_SAMPLING_CAPABILITIES`, `readSamplingRequest`, `buildSamplingResult`, `McpSampler` | MCP `sampling/createMessage`: capability, request parsing, result shape |
 | [`model.ts`](./model.ts)                             | `Model`                                  | AI model metadata |
 | [`provider-credentials.ts`](./provider-credentials.ts) | `ProviderCredentials`                  | `{ baseUrl, apiKey? }` provider creds |
 | [`provider-type.ts`](./provider-type.ts)             | `ProviderType`                           | `BuiltinProviderType \| (string & {})` |

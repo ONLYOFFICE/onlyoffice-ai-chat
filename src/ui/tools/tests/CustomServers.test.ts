@@ -734,7 +734,10 @@ describe("CustomServers", () => {
         .then(() => (released = true));
 
       // The listing is refused: the handshake runs again.
-      send({ id: lastListId(), error: { code: -32602, message: "no session" } });
+      send({
+        id: lastListId(),
+        error: { code: -32602, message: "no session" },
+      });
       await Promise.resolve();
       expect(released).toBe(false);
       expect(methodsSent(stdinMock).at(-1)).toBe("initialize");
@@ -2134,7 +2137,7 @@ describe("CustomServers", () => {
         "test",
         0,
         `${JSON.stringify({ jsonrpc: "2.0", id: 7, method: "ping" })}\n` +
-          `${JSON.stringify({ jsonrpc: "2.0", id: 8, method: "sampling/createMessage" })}\n`
+          `${JSON.stringify({ jsonrpc: "2.0", id: 8, method: "roots/list" })}\n`
       );
 
       const replies = stdinMock.mock.calls.map((c: string[]) =>
@@ -2145,12 +2148,191 @@ describe("CustomServers", () => {
         {
           jsonrpc: "2.0",
           id: 8,
+          error: { code: -32601, message: "Method not found: roots/list" },
+        },
+      ]);
+    });
+  });
+
+  describe("sampling/createMessage", () => {
+    const samplingRequest = (id: string | number, params?: unknown) =>
+      `${JSON.stringify({
+        jsonrpc: "2.0",
+        id,
+        method: "sampling/createMessage",
+        ...(params === undefined ? {} : { params }),
+      })}\n`;
+
+    const translation = {
+      systemPrompt: "Translate into Russian",
+      messages: [
+        { role: "user", content: { type: "text", text: '{"1":"Hello"}' } },
+      ],
+      maxTokens: 4096,
+      includeContext: "none",
+      metadata: { actionType: "Translation" },
+    };
+
+    const startStdio = () => {
+      customServers.setCustomServers({
+        mcpServers: { test: { command: "node", args: ["server.js"] } },
+      });
+      customServers.startCustomServers();
+      const proc = customServers.customServersProcesses["test"];
+      const stdinMock = proc.stdin as ReturnType<typeof vi.fn>;
+      return { proc, stdinMock };
+    };
+
+    // Responses only: the unanswered `initialize` keeps being re-sent on
+    // the same stdin while the timers run.
+    const repliesOf = (stdinMock: ReturnType<typeof vi.fn>) =>
+      stdinMock.mock.calls
+        .map((c: string[]) => JSON.parse(c[0]))
+        .filter((m: { method?: string }) => m.method === undefined);
+
+    it("should not advertise sampling without a sampler and refuse the request", () => {
+      const { stdinMock } = startStdio();
+      const init = JSON.parse(stdinMock.mock.calls[0][0]);
+      expect(init.method).toBe("initialize");
+      expect(init.params.capabilities).toEqual({});
+
+      stdinMock.mockClear();
+      customServers.onProcess("test", 0, samplingRequest(8, translation));
+      expect(repliesOf(stdinMock)).toEqual([
+        {
+          jsonrpc: "2.0",
+          id: 8,
           error: {
             code: -32601,
             message: "Method not found: sampling/createMessage",
           },
         },
       ]);
+    });
+
+    it("should advertise sampling on stdio initialize once a sampler is set", () => {
+      customServers.setSampler(vi.fn());
+      const { stdinMock } = startStdio();
+      const init = JSON.parse(stdinMock.mock.calls[0][0]);
+      expect(init.params.capabilities).toEqual({ sampling: {} });
+    });
+
+    it("should run the request through the sampler and answer under its id", async () => {
+      const sampler = vi
+        .fn()
+        .mockResolvedValue({ text: '{"1":"Привет"}', model: "some-model" });
+      customServers.setSampler(sampler);
+      const { stdinMock } = startStdio();
+      stdinMock.mockClear();
+
+      customServers.onProcess(
+        "test",
+        0,
+        samplingRequest("dbt-s-1", translation)
+      );
+      await vi.runAllTimersAsync();
+
+      expect(sampler).toHaveBeenCalledWith({
+        systemPrompt: "Translate into Russian",
+        text: '{"1":"Hello"}',
+        maxTokens: 4096,
+        actionType: "Translation",
+      });
+      expect(repliesOf(stdinMock)).toEqual([
+        {
+          jsonrpc: "2.0",
+          id: "dbt-s-1",
+          result: {
+            role: "assistant",
+            content: { type: "text", text: '{"1":"Привет"}' },
+            model: "some-model",
+            stopReason: "endTurn",
+          },
+        },
+      ]);
+    });
+
+    it("should answer a failed sampler with an internal error", async () => {
+      customServers.setSampler(
+        vi.fn().mockRejectedValue(new Error("No profile assigned"))
+      );
+      const { stdinMock } = startStdio();
+      stdinMock.mockClear();
+
+      customServers.onProcess("test", 0, samplingRequest(3, translation));
+      await vi.runAllTimersAsync();
+
+      expect(repliesOf(stdinMock)).toEqual([
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          error: { code: -32603, message: "No profile assigned" },
+        },
+      ]);
+    });
+
+    it("should answer a sampler that throws synchronously", async () => {
+      customServers.setSampler(() => {
+        throw new Error("boom");
+      });
+      const { stdinMock } = startStdio();
+      stdinMock.mockClear();
+
+      customServers.onProcess("test", 0, samplingRequest(4, translation));
+      await vi.runAllTimersAsync();
+
+      expect(repliesOf(stdinMock)).toEqual([
+        { jsonrpc: "2.0", id: 4, error: { code: -32603, message: "boom" } },
+      ]);
+    });
+
+    it("should refuse a request without message text as invalid params", async () => {
+      const sampler = vi.fn();
+      customServers.setSampler(sampler);
+      const { stdinMock } = startStdio();
+      stdinMock.mockClear();
+
+      customServers.onProcess("test", 0, samplingRequest(5));
+      customServers.onProcess(
+        "test",
+        0,
+        samplingRequest(6, {
+          messages: [{ role: "user", content: { type: "image", data: "…" } }],
+        })
+      );
+      await vi.runAllTimersAsync();
+
+      expect(sampler).not.toHaveBeenCalled();
+      expect(
+        repliesOf(stdinMock).map(
+          (r: { id: number; error: { code: number } }) => [r.id, r.error.code]
+        )
+      ).toEqual([
+        [5, -32602],
+        [6, -32602],
+      ]);
+    });
+
+    it("should drop an answer that arrives after the server was restarted", async () => {
+      let finish: (value: { text: string }) => void = () => undefined;
+      customServers.setSampler(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          })
+      );
+      startStdio();
+      customServers.onProcess("test", 0, samplingRequest(9, translation));
+      await vi.advanceTimersByTimeAsync(0);
+
+      customServers.restartCustomServer("test");
+      const restarted = customServers.customServersProcesses["test"];
+      const stdinMock = restarted.stdin as ReturnType<typeof vi.fn>;
+      finish({ text: "late" });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const ids = repliesOf(stdinMock).map((r: { id?: unknown }) => r.id);
+      expect(ids).not.toContain(9);
     });
   });
 
@@ -2698,7 +2880,10 @@ describe("CustomServers", () => {
             JSON.stringify({
               jsonrpc: "2.0",
               id: "x",
-              error: { code: -32000, message: "https://docs.example.com/a/b gone" },
+              error: {
+                code: -32000,
+                message: "https://docs.example.com/a/b gone",
+              },
             })
           ),
       });

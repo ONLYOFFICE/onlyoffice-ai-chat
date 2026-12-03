@@ -427,8 +427,19 @@ export {
 // Tools
 // ---------------------------------------------------------------------------
 
-export { ToolsProvider, useToolsContext, Servers } from "./ui/tools";
+export {
+  ToolsProvider,
+  useToolsContext,
+  Servers,
+  createMcpSampler,
+} from "./ui/tools";
 export type { HostTool, HostToolGroup, ToolSource } from "./ui/tools";
+// MCP sampling: what `Servers.setSampler` takes, for a host with its own.
+export type {
+  McpSampler,
+  McpSamplingReply,
+  McpSamplingRequest,
+} from "./shared/mcp-sampling";
 
 // ---------------------------------------------------------------------------
 // Types — Domain Models
