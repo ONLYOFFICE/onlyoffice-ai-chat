@@ -507,18 +507,8 @@ describe("useSourceMenus", () => {
       });
       expect(mockFetchContextFolders).toHaveBeenCalledTimes(1);
       expect(listProps(skills)?.offered).toEqual([
-        { cloud: "c1", room: legal, label: "c1" },
-        { cloud: "c2", room: wiki, label: "c2" },
-      ]);
-      // One cloud to the widget: no label to tell the sets apart by.
-      const flat = await renderMenus({
-        composerSkillList: true,
-        composerOfferSkillSets: true,
-        hideContextClouds: true,
-      });
-      expect(listProps(flat.skills)?.offered?.map((set) => set.label)).toEqual([
-        undefined,
-        undefined,
+        { cloud: "c1", room: legal },
+        { cloud: "c2", room: wiki },
       ]);
     });
 
@@ -816,17 +806,17 @@ describe("useSourceMenus", () => {
 describe("offeredSkillSets", () => {
   const room = (id: string) => ({ id, name: id });
 
-  it("names the cloud only when the sets offered come from several", () => {
+  it("leaves out the connected sets and keeps each set's cloud", () => {
     const folders = [
-      { cloud: "A", rooms: [room("a1")] },
-      { cloud: "B", rooms: [room("b1")] },
+      { cloud: "A", rooms: [room("a1"), room("a2")] },
+      { cloud: "B", rooms: [room("a1")] },
     ];
-    // A's only set is connected: B's lone set needs no cloud name.
+    // B's set shares its id with A's connected one: it is still offered.
     expect(
-      offeredSkillSets(folders, [{ cloud: "A", room: room("a1") }], false)
-    ).toEqual([{ cloud: "B", room: room("b1") }]);
-    expect(
-      offeredSkillSets(folders, [], false).map((set) => set.label)
-    ).toEqual(["A", "B"]);
+      offeredSkillSets(folders, [{ cloud: "A", room: room("a1") }])
+    ).toEqual([
+      { cloud: "A", room: room("a2") },
+      { cloud: "B", room: room("a1") },
+    ]);
   });
 });

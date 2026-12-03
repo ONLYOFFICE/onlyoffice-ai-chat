@@ -104,6 +104,7 @@
   "InvalidJsonFormat": "Nevažeći JSON format",
   "LocalServersNotSupportedInWebEditor": "Lokalni MCP poslužitelji nisu podržani u web uređivaču. Koristite isključivo HTTP poslužitelje.",
   "Thinking": "Razmišljanje",
+  "ThoughtFor": "Razmišljanje: {{duration}}",
   "ExtendedThinking": "Prošireno Razmišljanje",
   "ExtendedThinkingDescription": "Ovaj model koristi napredno rasuđivanje, koje može povećati troškove.",
   "ExtendedThinkingAlwaysOn": "Ovaj model uvijek razmišlja i to se ne može isključiti.",

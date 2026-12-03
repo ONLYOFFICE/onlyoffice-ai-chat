@@ -104,6 +104,7 @@
   "InvalidJsonFormat": "Geçersiz JSON biçimi",
   "LocalServersNotSupportedInWebEditor": "Yerel MCP sunucuları web düzenleyicide desteklenmez. Lütfen yalnızca HTTP sunucuları kullanın.",
   "Thinking": "Düşünme",
+  "ThoughtFor": "{{duration}} düşündü",
   "ExtendedThinking": "Gelişmiş Düşünme",
   "ExtendedThinkingDescription": "Bu model, maliyetleri artırabilecek gelişmiş mantık kullanır.",
   "ExtendedThinkingAlwaysOn": "Bu model her zaman düşünür ve kapatılamaz.",

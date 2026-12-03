@@ -21,6 +21,25 @@
   overflow-anchor: none;
 }
 
+/* Keep the thread column centred on the same line as the composer when a
+   classic scrollbar appears. The column is centred in the scroll container,
+   the composer in the full panel; the scrollbar (at the inline end) takes
+   `--thread-scrollbar-width` (see `TrackScrollbarWidth`) out of the
+   container and shifted the column by half of it. Padding the inline start
+   by the same width centres the column again. The percentage resolves
+   against the panel width, so the padding never exceeds the free space
+   beside a full-width column: in a narrow panel the column keeps its start
+   edge on the composer's and only gives up the scrollbar's width at the
+   end. */
+.thread-viewport,
+.chat-viewport--empty {
+  padding-inline-start: clamp(
+    0px,
+    (100% - var(--thread-max-width)) / 2,
+    var(--thread-scrollbar-width, 0px)
+  );
+}
+
 .scroll-to-bottom {
   bottom: var(--chat-scroll-to-bottom-gap);
   padding-inline: var(--chat-scroll-to-bottom-edge-inset);

@@ -200,6 +200,7 @@ export type TranslationKey =
   | "ThinkingLevelLow"
   | "ThinkingLevelMax"
   | "ThinkingLevelMedium"
+  | "ThoughtFor"
   | "Today"
   | "ToolCall"
   | "ToolCallArguments"

@@ -107,33 +107,20 @@ const sameRoom = (a: RoomRef, cloud: string, roomId: string) =>
 
 /**
  * The engine's skill sets the chat is not connected to, in the engine's
- * order. With several clouds (and their level not hidden) each names its
- * cloud, so sets named alike can be told apart.
+ * order. The skill list puts each under its cloud's row.
  */
 export const offeredSkillSets = (
   folders: ContextFolder[],
-  connected: RoomRef[],
-  hideClouds: boolean
-): OfferedSkillSet[] => {
-  const offered = folders
-    .map((folder) => ({
-      cloud: folder.cloud,
-      rooms: folder.rooms.filter(
+  connected: RoomRef[]
+): OfferedSkillSet[] =>
+  folders.flatMap((folder) =>
+    folder.rooms
+      .filter(
         (room) =>
           !connected.some((item) => sameRoom(item, folder.cloud, room.id))
-      ),
-    }))
-    .filter((folder) => folder.rooms.length > 0);
-  // Labels only when the sets offered come from more than one cloud.
-  const labelled = !hideClouds && offered.length > 1;
-  return offered.flatMap((folder) =>
-    folder.rooms.map((room) => ({
-      cloud: folder.cloud,
-      room,
-      ...(labelled ? { label: folder.cloud } : {}),
-    }))
+      )
+      .map((room) => ({ cloud: folder.cloud, room }))
   );
-};
 
 /**
  * The "+" menu's Skill sets, Knowledge bases and Data sources rows. Each one
@@ -474,11 +461,7 @@ const useSourceMenus = (closeMenu: () => void) => {
     const onManage = onManageSkillSets ?? onPickContextRooms;
     const offered: OfferedSkillSet[] = !offersSkillSets
       ? []
-      : offeredSkillSets(
-          contextFolders,
-          selectedContextFolders,
-          !!hideContextClouds
-        );
+      : offeredSkillSets(contextFolders, selectedContextFolders);
     skills =
       skillsLoading && selectedContextFolders.length === 0
         ? loadingRow("skills", skillsText, skillsIcon)

@@ -104,6 +104,7 @@
   "InvalidJsonFormat": "Format JSON nevalid",
   "LocalServersNotSupportedInWebEditor": "Serverele MCP locale nu sunt acceptate în editorul web. Utilizați doar servere HTTP.",
   "Thinking": "Gândire",
+  "ThoughtFor": "A gândit {{duration}}",
   "ExtendedThinking": "Gândire extinsă",
   "ExtendedThinkingDescription": "Acest model utilizează un raționament avansat, ceea ce poate crește costurile.",
   "ExtendedThinkingAlwaysOn": "Acest model raționează mereu și nu poate fi dezactivat.",

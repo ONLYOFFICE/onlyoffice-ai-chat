@@ -104,6 +104,7 @@
   "InvalidJsonFormat": "Μη έγκυρη μορφή JSON",
   "LocalServersNotSupportedInWebEditor": "Οι τοπικοί διακομιστές MCP δεν υποστηρίζονται στον επεξεργαστή ιστού. Χρησιμοποιήστε μόνο διακομιστές HTTP.",
   "Thinking": "Σκέψη",
+  "ThoughtFor": "Σκέψη για {{duration}}",
   "ExtendedThinking": "Διευρυμένη σκέψη",
   "ExtendedThinkingDescription": "Αυτό το μοντέλο χρησιμοποιεί προηγμένη συλλογιστική, η οποία ενδέχεται να αυξήσει το κόστος.",
   "ExtendedThinkingAlwaysOn": "Αυτό το μοντέλο συλλογίζεται πάντα και δεν μπορεί να απενεργοποιηθεί.",
