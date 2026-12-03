@@ -52,6 +52,7 @@ import type { ThemeTokens } from "./ui/providers/ThemeProvider";
 import { StoresProvider, useStores } from "./ui/store/context";
 import { createStores } from "./ui/store/create-stores";
 import { ToolsProvider, useToolsContext } from "./ui/tools/context";
+import { createMcpSampler } from "./ui/tools/sampling";
 import Servers from "./ui/tools/servers";
 import type { ToolsAdapter } from "./core/tools-adapter";
 import type { HostToolGroup } from "./ui/tools/types";
@@ -262,6 +263,14 @@ export interface AIChatWidgetProps {
    */
   parallelToolCalls?: boolean;
   /**
+   * Let the model write a program that calls the round's tools (default
+   * false). Switches `AIEngineDeps.programmaticToolCalling` on for the
+   * in-process engine; a remote engine is switched on by its own host.
+   * Only the tools that run without an approval dialog are opened to
+   * programs, and only on a profile whose provider runs them.
+   */
+  programmaticToolCalling?: boolean;
+  /**
    * Fold a thread that nears its model's context window into a summary
    * before the round (default on). `false` switches
    * `AIEngineDeps.compaction` off for the in-process engine; an object sets
@@ -408,6 +417,12 @@ export interface AIChatWidgetProps {
    * See {@link WidgetConfig.debugExport}.
    */
   debugExport?: WidgetConfig["debugExport"];
+  /**
+   * Show each reply's request statistics — tokens, cache, reasoning, the
+   * price a provider reported, timing — under the reply, in the debug
+   * export and in the log. See {@link WidgetConfig.debugUsage}.
+   */
+  debugUsage?: WidgetConfig["debugUsage"];
 }
 
 export const AIChatWidget = React.forwardRef<
@@ -462,6 +477,7 @@ export const AIChatWidget = React.forwardRef<
       modelsSortScope,
       toolProgress,
       parallelToolCalls,
+      programmaticToolCalling,
       compaction,
       apiConfig,
       assistantActions,
@@ -487,6 +503,7 @@ export const AIChatWidget = React.forwardRef<
       formatChatError,
       logLevel,
       debugExport,
+      debugUsage,
     },
     ref
   ) => {
@@ -536,6 +553,7 @@ export const AIChatWidget = React.forwardRef<
         formatChatError,
         logLevel,
         debugExport,
+        debugUsage,
       }),
       [
         hideProfilePicker,
@@ -582,6 +600,7 @@ export const AIChatWidget = React.forwardRef<
         formatChatError,
         logLevel,
         debugExport,
+        debugUsage,
       ]
     );
 
@@ -678,6 +697,7 @@ export const AIChatWidget = React.forwardRef<
         ...(enablePagination ? { pagination: true } : {}),
         ...(toolProgress ? { toolProgress: true } : {}),
         ...(parallelToolCalls ? { parallelToolCalls: true } : {}),
+        ...(programmaticToolCalling ? { programmaticToolCalling: true } : {}),
         ...(compactionKey !== undefined
           ? { compaction: JSON.parse(compactionKey) as CompactionOptions }
           : {}),
@@ -722,6 +742,8 @@ export const AIChatWidget = React.forwardRef<
           settingsRef.current.set(key, value),
         remove: (key: string) => settingsRef.current.remove(key),
       };
+      // Before any server is started: `sampling` is stated at `initialize`.
+      servers.setSampler(createMcpSampler(api, entityId));
       const stores = createStores({
         keys: storeKeys,
         ctx,
@@ -763,6 +785,7 @@ export const AIChatWidget = React.forwardRef<
       modelsSortScope,
       toolProgress,
       parallelToolCalls,
+      programmaticToolCalling,
       compactionKey,
     ]);
 

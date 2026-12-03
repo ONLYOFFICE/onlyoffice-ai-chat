@@ -220,5 +220,17 @@
   "PreviousResponse": "התשובה הקודמת",
   "NextResponse": "התשובה הבאה",
   "KnowledgeBasesHint": "העוזר מחפש תשובות במאגרי הידע המחוברים.",
-  "DataSourcesHint": "העוזר עובד עם הקבצים בתיקיות ובחדרים המחוברים."
+  "DataSourcesHint": "העוזר עובד עם הקבצים בתיקיות ובחדרים המחוברים.",
+  "Program": "תוכנית",
+  "ProgramCalls": "קריאות: {{count}}",
+  "ProgramNotFinished": "התוכנית לא הסתיימה",
+  "ProgramOutput": "פלט",
+  "ShowMoreCalls": "הצג עוד {{count}}",
+  "ToolSearch": "חיפוש כלים",
+  "UsageStats": "סטטיסטיקת הבקשה",
+  "UsageCacheRead": "מטמון",
+  "UsageCacheWrite": "כתיבה למטמון",
+  "UsageReasoning": "היסק",
+  "UsageFirstToken": "אסימון ראשון",
+  "UsageRound": "סבב {{number}}"
 }

@@ -83,6 +83,13 @@ type AIEngineDeps = {
   parallelToolCalls?: boolean | (() => boolean);
 
   /**
+   * Let the model write a program that calls the round's tools — see
+   * "Programmatic tool calling" in the headless guide. Static or lazy;
+   * off by default.
+   */
+  programmaticToolCalling?: boolean | (() => boolean);
+
+  /**
    * Switch the built-in `ask_user_question` tool off for every client:
    * the engine drops it from `actionArgs.tools` on every path (streamed,
    * one-shot `send`, `sendCustom`, regenerate, tool-call resume), so the

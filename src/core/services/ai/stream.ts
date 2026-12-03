@@ -3,9 +3,19 @@ import type { SendMessageResult } from "../../../shared/send-message-args";
 import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
 import { stripToolIntent } from "../../../shared/tool-intent";
+import {
+  joinProgramParts,
+  readProgramData,
+} from "../../../shared/programmatic-tools";
+import { readToolSearchData } from "../../../shared/tool-search";
 import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
 import logger from "../../../shared/logger";
+import {
+  getUsageDebug,
+  logStepStats,
+  withStepTiming,
+} from "../../providers/usage";
 import type { Profile } from "../../types";
 import { isAllowAlwaysListed } from "../tools/allow-always";
 import { readToolPermissionMode, resolveAutoAllow } from "../tools/auto-allow";
@@ -35,8 +45,15 @@ export function hasSendableContent(message: ThreadMessageLike): boolean {
  * engine never persists an empty result (see `normalizeToolResult`), so an
  * answered call can never read as pending again. Every pending/resolved
  * check goes through here so the helpers cannot disagree.
+ *
+ * A program (see `shared/programmatic-tools`) and a search for deferred
+ * tools (see `shared/tool-search`) are run by the provider and have
+ * nothing for the engine to answer, so they always read as settled: with
+ * or without a result they are never surfaced, run or approved, and they
+ * stay in the request history the provider replays them from.
  */
 export function isToolCallSettled(part: unknown): boolean {
+  if (readProgramData(part) || readToolSearchData(part)) return true;
   const result = (part as { result?: unknown } | null)?.result;
   return result !== undefined && result !== null && result !== "";
 }
@@ -156,11 +173,7 @@ export async function resolvePendingToolCalls(
     const autoAllow =
       !!toolName &&
       resolveAutoAllow(mode, {
-        allowListed: isAllowAlwaysListed(
-          allowList,
-          tool?.serverType,
-          toolName
-        ),
+        allowListed: isAllowAlwaysListed(allowList, tool?.serverType, toolName),
         requireApproval: tool?.requireApproval,
         annotations: tool?.annotations,
       });
@@ -389,9 +402,46 @@ function mergeResume(
   return {
     ...fresh,
     role: fresh.role ?? base.role,
-    content: [...baseContent, ...freshContent],
+    content: joinProgramParts(baseContent, freshContent),
     ...(metadata ? { metadata } : {}),
   } as ThreadMessageLike;
+}
+
+/** What a program that ended without an output is recorded with. */
+export const UNFINISHED_PROGRAM_RESULT = "The program did not finish.";
+
+/** What a tool search that ended without a result is recorded with. */
+export const UNFINISHED_SEARCH_RESULT = "The search did not finish.";
+
+/**
+ * Close the programs of a reply that is over. A program whose output
+ * never came (the round was stopped, failed, or the model ended on it)
+ * would otherwise stay a call without a result: a card that keeps
+ * spinning and a reply that never reads as finished. Closed here it
+ * carries no output id, so the provider layer does not send it back.
+ * A tool search the provider never answered is closed the same way.
+ *
+ * @param message - The reply as it is about to be stored.
+ * @returns The reply with every such program and search marked failed,
+ *   or `message` itself when there is none.
+ */
+export function closeUnfinishedPrograms(
+  message: ThreadMessageLike
+): ThreadMessageLike {
+  if (!Array.isArray(message.content)) return message;
+  let changed = false;
+  const content = message.content.map((part) => {
+    if (part.type !== "tool-call") return part;
+    if (part.result !== undefined && part.result !== null) return part;
+    if (readToolSearchData(part)) {
+      changed = true;
+      return { ...part, result: UNFINISHED_SEARCH_RESULT, isError: true };
+    }
+    if (!readProgramData(part)) return part;
+    changed = true;
+    return { ...part, result: UNFINISHED_PROGRAM_RESULT, isError: true };
+  });
+  return changed ? ({ ...message, content } as ThreadMessageLike) : message;
 }
 
 /** Default {@link ProcessStreamContext.persistIntervalMs}. */
@@ -512,14 +562,20 @@ export async function* processStream(
     }
   };
 
+  // The round's wall-clock timing, measured here once for every provider:
+  // the generator is lazy, so the request leaves on the loop's first pull.
+  const startedAt = Date.now();
+  let firstTokenMs: number | undefined;
+
   try {
     for await (const result of stream) {
       if ("isEnd" in result) {
-        let final = merge(
-          base
-            ? dropReplayedToolCalls(base, result.responseMessage)
-            : result.responseMessage
-        );
+        const timed = withStepTiming(result.responseMessage, {
+          durationMs: Date.now() - startedAt,
+          firstTokenMs,
+        });
+        if (getUsageDebug()) logStepStats(timed);
+        let final = merge(base ? dropReplayedToolCalls(base, timed) : timed);
 
         if (final.status?.type === "incomplete") {
           // Persist the terminal state (error / cancelled) so it survives a
@@ -529,10 +585,10 @@ export async function* processStream(
           // prior delta there is nothing to preserve — save the empty shell
           // plus status; `hasSendableContent` keeps it out of future
           // request history.
-          const persisted = {
+          const persisted = closeUnfinishedPrograms({
             ...(lastSnapshot ?? final),
             status: final.status,
-          } as ThreadMessageLike;
+          } as ThreadMessageLike);
           await persistFinal(persisted);
           yield {
             type: "message-incomplete",
@@ -562,12 +618,14 @@ export async function* processStream(
           }
         }
 
+        final = closeUnfinishedPrograms(final);
         await persistFinal(final);
 
         yield { type: "message-end", message: withId(final), messageId };
         return;
       }
 
+      firstTokenMs ??= Date.now() - startedAt;
       const merged = merge(result);
       lastSnapshot = merged;
       if (!inited) {

@@ -220,5 +220,17 @@
   "PreviousResponse": "이전 응답",
   "NextResponse": "다음 응답",
   "KnowledgeBasesHint": "어시스턴트가 연결된 지식 베이스에서 답을 찾습니다.",
-  "DataSourcesHint": "어시스턴트가 연결된 폴더와 룸의 파일로 작업합니다."
+  "DataSourcesHint": "어시스턴트가 연결된 폴더와 룸의 파일로 작업합니다.",
+  "Program": "프로그램",
+  "ProgramCalls": "호출: {{count}}",
+  "ProgramNotFinished": "프로그램이 완료되지 않았습니다",
+  "ProgramOutput": "출력",
+  "ShowMoreCalls": "{{count}}개 더 보기",
+  "ToolSearch": "도구 검색 중",
+  "UsageStats": "요청 통계",
+  "UsageCacheRead": "캐시",
+  "UsageCacheWrite": "캐시 쓰기",
+  "UsageReasoning": "추론",
+  "UsageFirstToken": "첫 토큰",
+  "UsageRound": "라운드 {{number}}"
 }

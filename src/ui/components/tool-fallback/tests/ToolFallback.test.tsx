@@ -237,6 +237,51 @@ describe("ToolFallback", () => {
     expect(screen.queryByTestId("icon-tool.called")).not.toBeInTheDocument();
   });
 
+  it("labels a search the provider ran with what it looked for", () => {
+    serverTypeSpy.mockReturnValueOnce("");
+    render(
+      <ToolFallback
+        {...defaultProps}
+        toolName="search_tools"
+        argsText={'{"paths":["get_folder_content","get_my_folder"]}'}
+        artifact={{ toolSearch: { provider: "openai" } }}
+        result={'{"tools":[]}'}
+      />
+    );
+    expect(screen.getByTestId("tool-call-label")).toHaveTextContent(
+      "ToolSearch · get_folder_content, get_my_folder"
+    );
+  });
+
+  it("labels a search with the query the model wrote", () => {
+    serverTypeSpy.mockReturnValueOnce("");
+    render(
+      <ToolFallback
+        {...defaultProps}
+        toolName="search_tools"
+        argsText={'{"query":"list files"}'}
+        artifact={{ toolSearch: { provider: "anthropic" } }}
+      />
+    );
+    expect(screen.getByTestId("tool-call-label")).toHaveTextContent(
+      "ToolSearch · list files"
+    );
+  });
+
+  it("leaves a source's own search_tools call its name", () => {
+    serverTypeSpy.mockReturnValueOnce("");
+    render(
+      <ToolFallback
+        {...defaultProps}
+        toolName="search_tools"
+        argsText={'{"query":"list files"}'}
+      />
+    );
+    expect(screen.getByTestId("tool-call-label")).toHaveTextContent(
+      "search_tools"
+    );
+  });
+
   it("renders the card for a call with no intent field", () => {
     const { container } = render(
       <ToolFallback {...defaultProps} argsText={'{"query":"x"}'} />

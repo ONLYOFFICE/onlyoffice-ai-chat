@@ -234,6 +234,26 @@ describe("ToolGroup", () => {
     }
   );
 
+  it("does not count the calls a program made", () => {
+    message.content = [
+      {
+        type: "tool-call",
+        toolName: "run_program",
+        toolCallId: "p1",
+        result: "ok",
+        artifact: { program: { provider: "openai" } },
+      },
+      {
+        ...call("Inside", "ok"),
+        toolCallId: "c1",
+        artifact: { caller: "p1" },
+      },
+      call("Read A", "ok"),
+    ];
+    renderGroup(0, 2);
+    expect(screen.getByTestId("tool-group").dataset.count).toBe("2");
+  });
+
   it("leaves a call next to a lone one unwrapped", () => {
     message.content = [
       call("Read A", "ok"),

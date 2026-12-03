@@ -5,14 +5,32 @@ import type {
   ThreadMessageLike,
   ToolCallMessagePart,
 } from "@assistant-ui/react";
+import {
+  joinProgramParts,
+  readProgramData,
+  RUN_PROGRAM_TOOL,
+  withProgramCaller,
+  withProgramData,
+} from "../../../shared/programmatic-tools";
 import type { SendMessageResult } from "../../../shared/send-message-args";
+import {
+  SEARCH_TOOLS_TOOL,
+  toToolSearchResult,
+  withToolSearchData,
+} from "../../../shared/tool-search";
 import { toChatError } from "../../services/ai/error";
-import { toStepUsage, withStepUsage } from "../usage";
+import { statsFromAnthropic, toStepUsage, withStepUsage } from "../usage";
+import {
+  ANTHROPIC_PROGRAM_PROVIDER,
+  CODE_EXECUTION_TOOL_NAME,
+} from "./programmatic-tools";
+import {
+  ANTHROPIC_TOOL_SEARCH_PROVIDER,
+  isToolSearchToolName,
+} from "./tool-search";
 
 type ContentArray = (
-  | TextMessagePart
-  | ToolCallMessagePart
-  | ReasoningMessagePart
+  TextMessagePart | ToolCallMessagePart | ReasoningMessagePart
 )[];
 
 // ---------------------------------------------------------------------------
@@ -102,7 +120,149 @@ const handleToolUseBlockStart = (
   block: Anthropic.Messages.ToolUseBlock,
   content: ContentArray
 ): void => {
-  content.push(createToolCallPart(block.id, block.name));
+  const part = createToolCallPart(block.id, block.name);
+  // A call a program made names the program's block; its result goes
+  // back under it (see `shared/programmatic-tools`).
+  const caller = block.caller as { type?: string; tool_id?: string } | null;
+  content.push(
+    caller?.type?.startsWith(CODE_EXECUTION_TOOL_NAME) && caller.tool_id
+      ? { ...part, artifact: withProgramCaller(undefined, caller.tool_id) }
+      : part
+  );
+};
+
+/**
+ * A tool the API runs itself. A program the model wrote is the code
+ * execution tool's `server_tool_use` block, and a search for deferred
+ * tools the tool search tool's; the input of either streams in like the
+ * arguments of any call. The other server tools are not ones this
+ * provider requests.
+ */
+const handleServerToolUseBlockStart = (
+  block: Anthropic.Messages.ServerToolUseBlock,
+  content: ContentArray
+): void => {
+  if (isToolSearchToolName(block.name)) {
+    content.push({
+      ...createToolCallPart(block.id, SEARCH_TOOLS_TOOL),
+      artifact: withToolSearchData(undefined, {
+        provider: ANTHROPIC_TOOL_SEARCH_PROVIDER,
+        tool: block.name,
+      }),
+    });
+    return;
+  }
+  if (block.name !== CODE_EXECUTION_TOOL_NAME) return;
+  content.push({
+    ...createToolCallPart(block.id, RUN_PROGRAM_TOOL),
+    artifact: withProgramData(undefined, {
+      provider: ANTHROPIC_PROGRAM_PROVIDER,
+    }),
+  });
+};
+
+/** What a finished program printed, as the card and the model's log show it. */
+const readProgramOutput = (
+  result: Anthropic.Messages.CodeExecutionToolResultBlock["content"]
+): { text: string; failed: boolean } => {
+  if (result.type === "code_execution_tool_result_error") {
+    return { text: result.error_code, failed: true };
+  }
+  const stdout = result.type === "code_execution_result" ? result.stdout : "";
+  const text = [stdout, result.stderr].filter(Boolean).join("\n");
+  return { text, failed: result.return_code !== 0 };
+};
+
+/**
+ * The result of a program. One paused in an earlier round is not in this
+ * response: the part made for it then carries the result alone, and the
+ * engine joins it to the stored program by its id.
+ */
+const handleCodeExecutionResultBlockStart = (
+  block: Anthropic.Messages.CodeExecutionToolResultBlock,
+  content: ContentArray
+): void => {
+  let idx = content.findIndex(
+    (part) =>
+      part.type === "tool-call" &&
+      part.toolName === RUN_PROGRAM_TOOL &&
+      part.toolCallId === block.tool_use_id
+  );
+  if (idx === -1) {
+    content.push(createToolCallPart(block.tool_use_id, RUN_PROGRAM_TOOL));
+    idx = content.length - 1;
+  }
+  const part = content[idx] as ToolCallMessagePart;
+  const { text, failed } = readProgramOutput(block.content);
+  content[idx] = {
+    ...part,
+    result: text,
+    ...(failed ? { isError: true } : {}),
+    artifact: withProgramData(part.artifact, {
+      provider: ANTHROPIC_PROGRAM_PROVIDER,
+      raw: block.content,
+    }),
+  };
+};
+
+/**
+ * The result of a tool search the API ran: the tools it loaded, or why
+ * it failed. The part keeps the block's content, which is what a later
+ * request sends back; the names are stored as the part's result for the
+ * row that shows the search.
+ */
+const handleToolSearchResultBlockStart = (
+  block: Anthropic.Messages.ToolSearchToolResultBlock,
+  content: ContentArray
+): void => {
+  const idx = content.findIndex(
+    (part) =>
+      part.type === "tool-call" &&
+      part.toolName === SEARCH_TOOLS_TOOL &&
+      part.toolCallId === block.tool_use_id
+  );
+  if (idx === -1) return;
+  const part = content[idx] as ToolCallMessagePart;
+  const failed = block.content.type === "tool_search_tool_result_error";
+  content[idx] = {
+    ...part,
+    result:
+      block.content.type === "tool_search_tool_result_error"
+        ? JSON.stringify({ error: block.content.error_code })
+        : toToolSearchResult(
+            block.content.tool_references.map((ref) => ref.tool_name)
+          ),
+    ...(failed ? { isError: true } : {}),
+    artifact: withToolSearchData(part.artifact, {
+      provider: ANTHROPIC_TOOL_SEARCH_PROVIDER,
+      raw: block.content,
+    }),
+  };
+};
+
+/**
+ * Note the container on the programs of the response: a program paused
+ * on a tool call is resumed only by a request that names it.
+ */
+const withContainer = (
+  message: ThreadMessageLike,
+  container: { id?: string } | null | undefined
+): ThreadMessageLike => {
+  if (!container?.id || !Array.isArray(message.content)) return message;
+  let changed = false;
+  const content = message.content.map((part) => {
+    const program = readProgramData(part);
+    if (!program || program.container === container.id) return part;
+    changed = true;
+    return {
+      ...part,
+      artifact: withProgramData((part as ToolCallMessagePart).artifact, {
+        provider: program.provider,
+        container: container.id,
+      }),
+    };
+  });
+  return changed ? ({ ...message, content } as ThreadMessageLike) : message;
 };
 
 // ---------------------------------------------------------------------------
@@ -184,7 +344,7 @@ export const handleMessageStart = (
 
 /**
  * Dispatch a `content_block_start` event. Each block (text / thinking /
- * tool_use) is appended onto the response. Also closes unclosed
+ * tool_use / a server tool's call and result) is appended onto the response. Also closes unclosed
  * `<think>` tags if the model emitted them inline.
  */
 export const handleContentBlockStart = (
@@ -212,6 +372,12 @@ export const handleContentBlockStart = (
     handleTextBlockStart(content_block, content);
   } else if (content_block.type === "tool_use") {
     handleToolUseBlockStart(content_block, content);
+  } else if (content_block.type === "server_tool_use") {
+    handleServerToolUseBlockStart(content_block, content);
+  } else if (content_block.type === "code_execution_tool_result") {
+    handleCodeExecutionResultBlockStart(content_block, content);
+  } else if (content_block.type === "tool_search_tool_result") {
+    handleToolSearchResultBlockStart(content_block, content);
   } else if (content_block.type === "thinking") {
     handleThinkingBlockStart(
       content_block as unknown as { thinking: string },
@@ -257,15 +423,6 @@ export const handleContentBlockDelta = (
 /** Streaming iterable returned by `client.messages.create({ stream: true })`. */
 type AnthropicStream = AsyncIterable<Anthropic.Messages.RawMessageStreamEvent>;
 
-/**
- * Walk an Anthropic streaming response and yield snapshot-style
- * `SendMessageResult`s. Each incoming event updates the accumulating
- * `ThreadMessageLike` in place; a `message_stop` event closes the stream
- * with the terminal `{ isEnd: true, responseMessage }`.
- *
- * @param stream - Async iterable of raw Anthropic stream events.
- * @yields Intermediate snapshots and, last, the terminal `isEnd` result.
- */
 /** Usage counters as Anthropic reports them on `message_start` / `message_delta`. */
 type AnthropicUsageFrame = {
   input_tokens?: number | null;
@@ -296,9 +453,76 @@ const promptTokensOf = (
   );
 };
 
-export async function* processStream(
-  stream: AnthropicStream
-): AsyncGenerator<SendMessageResult> {
+/**
+ * Lay a usage frame over the one before it. `message_delta` repeats the
+ * prompt-side counters as `null` on an API that reports them once, so a
+ * `null` never replaces a figure `message_start` gave.
+ */
+const overlayUsage = (
+  base: Record<string, unknown> | null,
+  frame: unknown
+): Record<string, unknown> | null => {
+  if (!frame || typeof frame !== "object") return base;
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(frame)) {
+    if (value !== null && value !== undefined) out[key] = value;
+  }
+  return out;
+};
+
+/** How one streamed response ended. */
+export type StreamEnd = {
+  /** The whole reply so far, with the round's usage step. */
+  message: ThreadMessageLike;
+  /**
+   * Whether the API paused the turn (`stop_reason: "pause_turn"`): a
+   * program is still running on its side, and the reply goes on once the
+   * response is sent back as it came.
+   */
+  paused: boolean;
+  /**
+   * Whether the response carried no content of its own. Sending such a
+   * pause back changes nothing in the request.
+   */
+  empty: boolean;
+};
+
+/**
+ * Put a response that continues a paused turn after what the turn
+ * already holds. The usage steps of the earlier rounds stay: every
+ * request of the turn is a round of its own.
+ */
+const continueTurn = (
+  base: ThreadMessageLike | undefined,
+  fresh: ThreadMessageLike
+): ThreadMessageLike => {
+  if (!base || !Array.isArray(base.content) || !Array.isArray(fresh.content)) {
+    return fresh;
+  }
+  return {
+    ...fresh,
+    content: joinProgramParts(base.content, fresh.content),
+    ...(base.metadata ? { metadata: base.metadata } : {}),
+  } as ThreadMessageLike;
+};
+
+/**
+ * Walk one Anthropic streaming response, yielding a snapshot of the
+ * reply after every event that changed it.
+ *
+ * @param stream - Async iterable of raw Anthropic stream events.
+ * @param base - The reply so far, when the response continues a turn the
+ *   API paused; the snapshots then carry it in front of the new content.
+ * @yields The snapshots.
+ * @returns The finished reply and whether the API paused the turn. A
+ *   stream that closes without `message_stop` (network interruption, CDN
+ *   timeout) ends the same way, so the caller always has a reply to
+ *   finalize instead of one left streaming forever.
+ */
+export async function* readStream(
+  stream: AnthropicStream,
+  base?: ThreadMessageLike
+): AsyncGenerator<ThreadMessageLike, StreamEnd> {
   let responseMessage: ThreadMessageLike = createEmptyResponse();
   // Anthropic splits the counts across two frames: `message_start` carries
   // the prompt side, `message_delta` the (cumulative) output side. Both are
@@ -306,6 +530,24 @@ export async function* processStream(
   // the cached prefix (see `promptTokensOf`).
   let promptTokens: number | null = null;
   let completionTokens: number | null = null;
+  // The frames as they came, `message_delta` laid over `message_start`,
+  // for the statistics: the cache counters arrive on the first, the
+  // reasoning count on the second.
+  let usageFrame: Record<string, unknown> | null = null;
+  let model: string | undefined;
+  let paused = false;
+
+  const end = (): StreamEnd => ({
+    message: withStepUsage(
+      continueTurn(base, responseMessage),
+      toStepUsage(promptTokens, completionTokens),
+      statsFromAnthropic(usageFrame, model)
+    ),
+    paused,
+    empty:
+      !Array.isArray(responseMessage.content) ||
+      responseMessage.content.length === 0,
+  });
 
   for await (const event of stream) {
     const prev = responseMessage;
@@ -313,10 +555,15 @@ export async function* processStream(
       case "message_start":
         responseMessage = handleMessageStart(event);
         promptTokens = promptTokensOf(event.message.usage);
+        usageFrame = overlayUsage(usageFrame, event.message.usage);
+        model = event.message.model;
         break;
       case "message_delta":
         promptTokens = promptTokensOf(event.usage) ?? promptTokens;
         completionTokens = event.usage?.output_tokens ?? completionTokens;
+        usageFrame = overlayUsage(usageFrame, event.usage);
+        paused = event.delta.stop_reason === "pause_turn";
+        responseMessage = withContainer(responseMessage, event.delta.container);
         break;
       case "content_block_start":
         responseMessage = handleContentBlockStart(event, responseMessage);
@@ -325,14 +572,7 @@ export async function* processStream(
         responseMessage = handleContentBlockDelta(event, responseMessage);
         break;
       case "message_stop":
-        yield {
-          isEnd: true,
-          responseMessage: withStepUsage(
-            responseMessage,
-            toStepUsage(promptTokens, completionTokens)
-          ),
-        };
-        return;
+        return end();
       default:
         break;
     }
@@ -342,17 +582,24 @@ export async function* processStream(
     // means a no-op event (ping, `message_delta`, which only updates the
     // usage counters, `content_block_stop`) — skip the redundant downstream
     // write + re-render.
-    if (responseMessage !== prev) yield responseMessage;
+    if (responseMessage !== prev) yield continueTurn(base, responseMessage);
   }
 
-  // Stream closed without a `message_stop` event (network interruption,
-  // CDN timeout, etc.). Emit a terminal event so the caller finalizes
-  // the message in storage instead of leaving it in a "forever streaming" state.
-  yield {
-    isEnd: true,
-    responseMessage: withStepUsage(
-      responseMessage,
-      toStepUsage(promptTokens, completionTokens)
-    ),
-  };
+  return end();
+}
+
+/**
+ * Walk an Anthropic streaming response and yield snapshot-style
+ * `SendMessageResult`s: a snapshot per event that changed the reply,
+ * then the terminal `{ isEnd: true, responseMessage }`. A paused turn is
+ * ended like any other; {@link readStream} is the one to continue it.
+ *
+ * @param stream - Async iterable of raw Anthropic stream events.
+ * @yields Intermediate snapshots and, last, the terminal `isEnd` result.
+ */
+export async function* processStream(
+  stream: AnthropicStream
+): AsyncGenerator<SendMessageResult> {
+  const end = yield* readStream(stream);
+  yield { isEnd: true, responseMessage: end.message };
 }

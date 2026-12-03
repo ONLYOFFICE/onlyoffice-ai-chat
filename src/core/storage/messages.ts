@@ -7,6 +7,15 @@ import type { MessagesCursor, MessagesDirection } from "./pagination";
  * Messages are stored with a timestamp and are always scoped to a parent
  * thread. Implementations must support full-text search across all
  * message content.
+ *
+ * A message must come back from a read the way it was written, every
+ * field of every content part included. The engine rebuilds the request
+ * history from what it reads, and a `tool-call` part keeps state there
+ * that nothing else holds: `artifact.program` is what a provider resumes
+ * and replays a program from, and `artifact.caller` ties a call to the
+ * program that made it (see `shared/programmatic-tools`). An adapter that
+ * maps parts field by field and drops `artifact` turns a program into an
+ * unanswered ordinary call after the first tool result.
  */
 export interface MessagesStorage {
   /**

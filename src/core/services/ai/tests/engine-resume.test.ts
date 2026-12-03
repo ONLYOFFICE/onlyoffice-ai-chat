@@ -195,10 +195,12 @@ describe("AIEngine.approveToolCall", () => {
       events.push(e);
     }
     const end = events[events.length - 1] as { message: ThreadMessageLike };
-    expect(end.message.metadata?.steps).toEqual([
+    // `toMatchObject`: the resumed round's step also carries its timing.
+    expect(end.message.metadata?.steps).toMatchObject([
       { usage: { inputTokens: 10, outputTokens: 5 } },
       { usage: { inputTokens: 30, outputTokens: 4 } },
     ]);
+    expect(end.message.metadata?.steps).toHaveLength(2);
     // `store.messages` is a getter: `update` swaps the backing array, so
     // the lookup must run after the round, not on a reference taken before.
     const stored = store.messages.find(

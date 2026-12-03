@@ -1,6 +1,7 @@
 import type { ChatEventBus } from "../providers/EventsProvider";
 import type { PlatformAdapter } from "../providers/PlatformProvider/types";
 import type { TMCPItem } from "../../types";
+import type { McpSampler } from "../../shared/mcp-sampling";
 import logger from "../../shared/logger";
 import { stripToolIntent } from "../../shared/tool-intent";
 import type { ToolCallOptions } from "../../shared/tool-progress";
@@ -137,6 +138,15 @@ class Servers {
 
   deleteCustomServer = (type: string) => {
     this.customServers.deleteCustomServer(type);
+  };
+
+  /**
+   * Give the stdio MCP servers a model to ask: with a sampler set, the
+   * client advertises `sampling` and answers `sampling/createMessage`.
+   * Call before the servers are started.
+   */
+  setSampler = (sampler: McpSampler | undefined) => {
+    this.customServers.setSampler(sampler);
   };
 
   /**

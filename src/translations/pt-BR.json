@@ -220,5 +220,17 @@
   "PreviousResponse": "Resposta anterior",
   "NextResponse": "Próxima resposta",
   "KnowledgeBasesHint": "O assistente busca respostas nas bases de conhecimento conectadas.",
-  "DataSourcesHint": "O assistente trabalha com os arquivos das pastas e salas conectadas."
+  "DataSourcesHint": "O assistente trabalha com os arquivos das pastas e salas conectadas.",
+  "Program": "Programa",
+  "ProgramCalls": "Chamadas: {{count}}",
+  "ProgramNotFinished": "O programa não foi concluído",
+  "ProgramOutput": "Saída",
+  "ShowMoreCalls": "Mostrar mais {{count}}",
+  "ToolSearch": "Busca de ferramentas",
+  "UsageStats": "Estatísticas da solicitação",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "gravação em cache",
+  "UsageReasoning": "raciocínio",
+  "UsageFirstToken": "primeiro token",
+  "UsageRound": "Rodada {{number}}"
 }

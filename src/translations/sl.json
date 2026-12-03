@@ -220,5 +220,17 @@
   "PreviousResponse": "Prejšnji odgovor",
   "NextResponse": "Naslednji odgovor",
   "KnowledgeBasesHint": "Pomočnik išče odgovore v povezanih bazah znanja.",
-  "DataSourcesHint": "Pomočnik dela z datotekami v povezanih mapah in sobah."
+  "DataSourcesHint": "Pomočnik dela z datotekami v povezanih mapah in sobah.",
+  "Program": "Program",
+  "ProgramCalls": "Klici: {{count}}",
+  "ProgramNotFinished": "Program se ni dokončal",
+  "ProgramOutput": "Izhod",
+  "ShowMoreCalls": "Pokaži še {{count}}",
+  "ToolSearch": "Iskanje orodij",
+  "UsageStats": "Statistika zahteve",
+  "UsageCacheRead": "predpomnilnik",
+  "UsageCacheWrite": "zapis v predpomnilnik",
+  "UsageReasoning": "sklepanje",
+  "UsageFirstToken": "prvi žeton",
+  "UsageRound": "Krog {{number}}"
 }

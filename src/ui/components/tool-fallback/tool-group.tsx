@@ -8,6 +8,10 @@ import {
   type ReactNode,
 } from "react";
 import { ASK_USER_TOOL } from "../../../shared/ask-user";
+import {
+  isProgramPart,
+  readProgramCaller,
+} from "../../../shared/programmatic-tools";
 import { useI18n } from "../../providers/LocalesProvider";
 import { Icon } from "../icon";
 import { LoadingDots } from "../loading-dots";
@@ -44,6 +48,7 @@ type ToolCallPart = {
   toolName?: string;
   toolCallId?: string;
   result?: unknown;
+  artifact?: unknown;
 };
 
 /**
@@ -176,7 +181,8 @@ const ToolGroupCard = ({
  *
  * A clarifying question and an image generation never fold (see
  * {@link standsAlone}): they stay where they are and split the run in two.
- * A run of one renders as the call itself.
+ * A call a program made neither counts nor splits. A run of one renders as
+ * the call itself.
  */
 export const ToolGroup = ({
   startIndex,
@@ -220,9 +226,29 @@ export const ToolGroup = ({
     );
   };
 
+  // A call a program made is drawn inside its program's card (see
+  // `ToolCall`), not where it stands: it is no action of its own.
+  const isFoldedIntoProgram = (part: ToolCallPart): boolean => {
+    const caller = readProgramCaller(part);
+    return (
+      caller !== undefined &&
+      content.some(
+        (other) =>
+          other.type === "tool-call" &&
+          other.toolCallId === caller &&
+          isProgramPart(other)
+      )
+    );
+  };
+
   Children.toArray(children).forEach((node, offset) => {
     const index = startIndex + offset;
     const part = content[index];
+    if (part && isFoldedIntoProgram(part)) {
+      // Renders nothing; kept in place so its part stays mounted.
+      (run?.nodes ?? out).push(node);
+      return;
+    }
     if (!part || standsAlone(part)) {
       closeRun(false);
       out.push(node);

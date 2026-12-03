@@ -427,8 +427,19 @@ export {
 // Tools
 // ---------------------------------------------------------------------------
 
-export { ToolsProvider, useToolsContext, Servers } from "./ui/tools";
+export {
+  ToolsProvider,
+  useToolsContext,
+  Servers,
+  createMcpSampler,
+} from "./ui/tools";
 export type { HostTool, HostToolGroup, ToolSource } from "./ui/tools";
+// MCP sampling: what `Servers.setSampler` takes, for a host with its own.
+export type {
+  McpSampler,
+  McpSamplingReply,
+  McpSamplingRequest,
+} from "./shared/mcp-sampling";
 
 // ---------------------------------------------------------------------------
 // Types — Domain Models
@@ -723,6 +734,23 @@ export {
   isXps,
   sanitizeProviderName,
 } from "./shared/utils";
+
+// ---------------------------------------------------------------------------
+// Usage statistics — what each provider round spent, recorded on
+// `metadata.steps[]` of an assistant message. `setUsageDebug` (or the
+// widget's `debugUsage` config) shows them in the UI, the export and the log.
+// ---------------------------------------------------------------------------
+
+export {
+  formatStepRecord,
+  getUsageDebug,
+  readStepRecords,
+  setUsageDebug,
+  summarizeStepRecords,
+  type StepRecord,
+  type StepStats,
+  type StepUsage,
+} from "./core/providers/usage";
 
 // ---------------------------------------------------------------------------
 // Logging — module-global level control (also settable via the widget's

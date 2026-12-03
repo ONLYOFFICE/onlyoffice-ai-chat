@@ -220,5 +220,17 @@
   "PreviousResponse": "Forrige svar",
   "NextResponse": "Næste svar",
   "KnowledgeBasesHint": "Assistenten søger efter svar i de tilsluttede vidensbaser.",
-  "DataSourcesHint": "Assistenten arbejder med filerne i de tilsluttede mapper og rum."
+  "DataSourcesHint": "Assistenten arbejder med filerne i de tilsluttede mapper og rum.",
+  "Program": "Program",
+  "ProgramCalls": "Kald: {{count}}",
+  "ProgramNotFinished": "Programmet blev ikke færdigt",
+  "ProgramOutput": "Output",
+  "ShowMoreCalls": "Vis {{count}} mere",
+  "ToolSearch": "Søger efter værktøjer",
+  "UsageStats": "Statistik for anmodningen",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "cacheskrivning",
+  "UsageReasoning": "ræsonnement",
+  "UsageFirstToken": "første token",
+  "UsageRound": "Runde {{number}}"
 }

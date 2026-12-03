@@ -220,5 +220,17 @@
   "PreviousResponse": "Նախորդ պատասխան",
   "NextResponse": "Հաջորդ պատասխան",
   "KnowledgeBasesHint": "Օգնականը պատասխաններ է փնտրում միացված գիտելիքների բազաներում։",
-  "DataSourcesHint": "Օգնականն աշխատում է միացված պանակների և սենյակների ֆայլերի հետ։"
+  "DataSourcesHint": "Օգնականն աշխատում է միացված պանակների և սենյակների ֆայլերի հետ։",
+  "Program": "Program",
+  "ProgramCalls": "Calls: {{count}}",
+  "ProgramNotFinished": "Program did not finish",
+  "ProgramOutput": "Output",
+  "ShowMoreCalls": "Show {{count}} more",
+  "ToolSearch": "Գործիքների որոնում",
+  "UsageStats": "Request statistics",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "cache write",
+  "UsageReasoning": "reasoning",
+  "UsageFirstToken": "first token",
+  "UsageRound": "Round {{number}}"
 }

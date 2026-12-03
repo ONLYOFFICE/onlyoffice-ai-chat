@@ -220,5 +220,17 @@
   "PreviousResponse": "Папярэдні адказ",
   "NextResponse": "Наступны адказ",
   "KnowledgeBasesHint": "Асістэнт шукае адказы ў падключаных базах ведаў.",
-  "DataSourcesHint": "Асістэнт працуе з файламі ў падключаных папках і пакоях."
+  "DataSourcesHint": "Асістэнт працуе з файламі ў падключаных папках і пакоях.",
+  "Program": "Праграма",
+  "ProgramCalls": "Выклікаў: {{count}}",
+  "ProgramNotFinished": "Праграма не завяршылася",
+  "ProgramOutput": "Вывад",
+  "ShowMoreCalls": "Паказаць яшчэ {{count}}",
+  "ToolSearch": "Пошук інструментаў",
+  "UsageStats": "Статыстыка запыту",
+  "UsageCacheRead": "кэш",
+  "UsageCacheWrite": "запіс у кэш",
+  "UsageReasoning": "разважанні",
+  "UsageFirstToken": "першы токен",
+  "UsageRound": "Раўнд {{number}}"
 }

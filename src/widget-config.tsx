@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo } from "react";
 import { setLogLevel, type LogLevel } from "./shared/logger";
 import { setVerboseExport } from "./utils";
+import { setUsageDebug } from "./core/providers/usage";
 import type { SystemPromptOverride } from "./core/actions";
 import type { AssistantAction } from "./ui/pages/chat/assistant-actions";
 import type { ComposerAction } from "./ui/pages/chat/composer-actions";
@@ -967,6 +968,29 @@ export interface WidgetConfig {
    * the User-Agent — and `debugExport: false` does not switch that off.
    */
   debugExport?: boolean;
+  /**
+   * Usage debug mode: when `true`, every assistant reply shows what its
+   * requests spent — prompt and output tokens, how much of the prompt was
+   * read from or written to the provider's cache, reasoning tokens, the
+   * price where the provider reports one (OpenRouter, xAI), the time to
+   * the first token and the whole round. The same figures are written to
+   * the debug export and, one line per provider round, to the log, where
+   * the provider's raw usage object rides along.
+   *
+   * The figures themselves are recorded on every reply regardless of this
+   * flag (`metadata.steps[].stats`), so turning it on also shows them for
+   * replies that are already in the thread. Only the raw usage object is
+   * kept solely while the mode is on.
+   *
+   * Applies globally (the providers and the serializers are module-level,
+   * like the logger), not per widget instance. When omitted, the current
+   * state is left untouched, so a host that calls the exported
+   * `setUsageDebug` directly is not overridden.
+   *
+   * As with {@link WidgetConfig.debugExport}, the desktop editor's debug
+   * build turns the mode on by itself, and `false` does not switch that off.
+   */
+  debugUsage?: boolean;
 }
 
 /** Prompt fields exchanged with the host's create/edit windows. */
@@ -1097,6 +1121,10 @@ export const WidgetConfigProvider = ({
   // the export serializers are module-level and must already agree with the
   // config before any action bar can fire.
   if (value.debugExport !== undefined) setVerboseExport(value.debugExport);
+
+  // And for the usage debug mode, which the providers read while a reply
+  // streams and the message footer reads on render.
+  if (value.debugUsage !== undefined) setUsageDebug(value.debugUsage);
 
   return (
     <WidgetConfigContext.Provider value={value}>
