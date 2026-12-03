@@ -104,12 +104,10 @@ The token set is **not uniform across themes**:
   `--aui-font-scale`, the `*-font-size` / `*-font-weight` family, gaps and
   paddings such as `--ask-user-question-gap`) are theme-independent. They
   live once in `theme-light.css`, most with a default also declared in
-  `src/ui/styles/index.css`. Don't copy these into the other theme files.
-- **`theme-night` and `theme-white` carry tokens no other theme has** —
-  `--link-color`, `--input-border-radius`, the `--model-card-*` and
-  `--model-config-card-*` families, … Being absent from `theme-light.css`,
-  they are not in `ThemeTokens`, and the other themes leave them unset.
-  That is legacy, not the pattern: a new token starts in `theme-light.css`.
+  `src/ui/styles/index.css` or as a fallback where it is used
+  (`var(--combo-box-height,24px)`). Don't copy these into the other theme
+  files. `theme-night` and `theme-white` still repeat a few with the same
+  value; leave them, but don't take them as the pattern.
 
 Adding a token:
 

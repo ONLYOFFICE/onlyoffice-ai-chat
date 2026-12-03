@@ -89,7 +89,7 @@ const ModelCard = ({
       data-testid="model-card"
       data-profile-id={profile.id}
       className={cn(
-        "flex justify-between gap-[var(--model-card-gap,8px)] p-[var(--model-card-padding,8px)] w-full rounded-[var(--model-card-border-radius)] bg-[var(--model-card-background-color)] border border-[var(--model-card-border-color)]"
+        "flex justify-between gap-[var(--model-card-gap,8px)] p-[var(--model-card-padding,8px)] w-full rounded-[var(--model-card-border-radius,4px)] bg-[var(--model-card-background-color)] border border-[var(--model-card-border-color)]"
       )}
     >
       <div
