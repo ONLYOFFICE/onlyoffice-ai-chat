@@ -435,12 +435,19 @@ export async function* processResponsesStream(
     );
   };
 
-  const addProgramItem = (item: ProgramItem): void => {
+  // `inOrder` is false for an item read out of the closing event: the
+  // reasoning pending by then finished after the item, not in front of
+  // it, so it is not the item's to keep.
+  const addProgramItem = (item: ProgramItem, inOrder = true): void => {
     if (hasUnfinalizedReasoning) {
       responseMessage = finalizeReasoning(responseMessage);
       hasUnfinalizedReasoning = false;
     }
-    responseMessage = applyProgramItem(responseMessage, item, takeReasoning());
+    responseMessage = applyProgramItem(
+      responseMessage,
+      item,
+      inOrder ? takeReasoning() : []
+    );
   };
 
   for await (const event of stream) {
@@ -592,7 +599,7 @@ export async function* processResponsesStream(
           if (call) {
             addFunctionCall(call);
           } else if (program) {
-            addProgramItem(program);
+            addProgramItem(program, false);
           } else if (item.type === "message" && !sawTextDelta) {
             const text = readMessageText(item);
             if (text) {

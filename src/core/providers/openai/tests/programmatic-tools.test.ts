@@ -369,6 +369,33 @@ describe("openai/responses-stream — programs", () => {
     });
   });
 
+  it("leaves a program its own reasoning when the closing event repeats it", async () => {
+    const answer = { type: "message", id: "msg_1", content: [] };
+    const last = await run([
+      doneItem(rs("rs_1")),
+      doneItem(programItem),
+      doneItem(rs("rs_2")),
+      doneItem(outputItem),
+      // finished after the program: belongs to the answer, not to it
+      doneItem(rs("rs_3")),
+      completed([
+        rs("rs_1"),
+        programItem,
+        rs("rs_2"),
+        outputItem,
+        rs("rs_3"),
+        answer,
+      ]),
+    ]);
+    const [prog] = last?.responseMessage.content as unknown as Array<{
+      artifact: Record<string, unknown>;
+    }>;
+    expect(prog.artifact.program).toMatchObject({
+      reasoning: [rs("rs_1")],
+      outputReasoning: [rs("rs_2")],
+    });
+  });
+
   it("does not keep reasoning on a call the model made itself", async () => {
     const plain = { ...callItem, caller: null };
     const last = await run([
