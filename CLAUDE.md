@@ -24,7 +24,7 @@
 
 ## Rules and checks
 
-`.claude/rules/` holds path-scoped rules that load when matching files are touched: `packaging.md`, `generated-artifacts.md` (which committed files must be regenerated, and how), `source-checks.md` (what the tests and lint actually enforce), `claude-settings.md`.
+`.claude/rules/` holds path-scoped rules that load when matching files are touched: `packaging.md`, `generated-artifacts.md` (which committed files must be regenerated, and how), `source-checks.md` (what the tests and lint actually enforce).
 
 Nothing runs on commit, and CI runs no tests. Before calling a change done:
 

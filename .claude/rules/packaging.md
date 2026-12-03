@@ -29,9 +29,16 @@ The widget must never emit global CSS. Everything under Tailwind's
 assume they own the host page, and check `dist/styles/index.css` after a
 change to the base layer.
 
+Nothing else is rewritten. Rules outside `@layer base` — in `index.css` or
+a component's own `.css` (`Toast.css`, `Thread.css`, …) — ship exactly as
+written, so every selector there must start from a widget-owned class
+(`.aui-root`, `.aui-toast-viewport`, …), never a bare element or attribute
+selector such as `[data-slot="toast"]`. A part that portals outside
+`.aui-root` needs its own class to anchor on.
+
 ## Exports
 
-A change to the exported surface has to land in four places at once — see
+A change to the exported surface has to land in several places at once — see
 the `public-api-change` skill.
 
 ## Merging to master publishes
@@ -39,7 +46,8 @@ the `public-api-change` skill.
 The workflows in `.github/workflows/` run on the GitHub repository:
 
 1. `create-tag.yml` — on a push to `master` that touches anything besides
-   Markdown, `LICENSE`, `.gitignore` or `.github/`, it tags `v<version>`,
+   Markdown, `LICENSE`, `.gitignore` or `.github/` (so `.claude/settings.json`
+   or a hook script counts), it tags `v<version>`,
    taking the version from the **first** `## x.y.z` heading of
    `CHANGELOG.md`.
 2. `release.yml` — on that tag, `npm ci`, `npm run build`,

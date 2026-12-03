@@ -59,7 +59,7 @@ follows is the house style they do *not* catch.
   instance extended for this repo's custom groups). Never template-string
   class concatenation. This is how nearly every component composes
   classes.
-- `class-variance-authority` is used in exactly **one** place —
+- `class-variance-authority` is used only in
   `components/button/Button.utils.tsx`. Don't reach for `cva()` by
   default; follow the local file, and only extract a variant table when a
   component genuinely has a matrix of variants like `Button` does.

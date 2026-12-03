@@ -56,7 +56,7 @@ ui/components/<name>/
 
 The rest are added **only when needed**, not as scaffolding:
 `sub-components/`, `hooks/`, a `<Name>.utils.tsx` helper module, a
-component-local `.css`. Don't create empty ones. Two folders break the
+component-local `.css`. Don't create empty ones. Some folders break the
 `index.tsx` shape on purpose: `toast/` is a plain `index.ts` barrel over
 its `sub-components/`, and `assistant-ui/` is a set of standalone modules
 with no barrel at all.

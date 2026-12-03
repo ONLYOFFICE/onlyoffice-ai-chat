@@ -27,7 +27,8 @@ subclass when the wire format genuinely differs (see `anthropic/`,
 ```
 core/providers/<type>/
   info.ts       # export const <name>Info = { name, baseUrl }
-  reasoning.ts  # export const get<Name>ReasoningSupport = (model) => ReasoningSupport — SDK-free
+  reasoning.ts  # export const get<Name>ReasoningSupport = (model) => ReasoningSupport — SDK-free;
+                # only when the vendor has its own table, otherwise reuse the parent's
   index.ts      # the class; named export at the bottom
   models.ts     # export const listModels = (creds) => Promise<Model[]>
   tests/        # one test file per module
@@ -53,6 +54,17 @@ of them is caught by a compile error except the first two:
 | `src/shared/api-key-links.ts` | the vendor's API-key page URL |
 | `src/assets/providers/light/` + `dark/` | `<icon_key>.svg` + `<icon_key>.png` … `<icon_key>@2x.png` in **each** folder — **no codegen step**, see below |
 | `src/core/providers/tests/test-utils.ts`, `registry.test.ts`, `branch-coverage.test.ts` | the type in the provider tables these tests iterate |
+
+Two more places, only when they apply:
+
+- `src/core/providers/context-window.ts` — a row for the vendor's model
+  ids when its `listModels` returns no `contextWindow`; without one the
+  compaction threshold falls back to a generic default.
+- `tool-search.ts` / `programmatic-tools.ts` in `src/core/providers/` —
+  deferred tools and tool-calling programs are opted into **by exact
+  provider type** (`anthropic`, `openai`). An OpenAI subclass does not
+  inherit them, deliberately; add a branch only for a vendor with a
+  documented API for it.
 
 The `builtinLoaders` entry uses a dynamic `import()` so the vendor SDK
 loads only on first instantiation — never convert it to a static import.

@@ -41,7 +41,7 @@ exit code.
 
 ## Prettier: the tree is not clean
 
-`npm run format:check` currently fails on dozens of files under `src/`, so
+`npm run format:check` currently fails on many files under `src/`, so
 it is not a gate. Don't run `npm run format` as part of an unrelated change — it
 buries the real diff. The PostToolUse hook in `.claude/settings.json`
 formats a file Claude edits only when its committed version is already

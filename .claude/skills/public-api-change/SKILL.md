@@ -1,6 +1,6 @@
 ---
 name: public-api-change
-description: Add, rename, or remove anything in the library's exported surface. Four places must agree — the subpath barrel, the package.json exports map, the vite entry list, and docs/ — and a mismatch fails at the consumer, not at your compiler. Load before touching src/index.ts, any subpath index.ts, or the exports/entries config.
+description: Add, rename, or remove anything in the library's exported surface. The root and subpath barrels, the package.json exports map, the vite entry list, and docs/ must agree, and a mismatch fails at the consumer, not at your compiler. Load before touching src/index.ts, any subpath index.ts, or the exports/entries config.
 ---
 
 # Changing the public API
@@ -11,7 +11,7 @@ looking at what it exports, and since the sample apps were removed there
 is no integration consumer either — so a broken export first shows up in
 someone else's build.
 
-## The four places that must agree
+## The places that must agree
 
 | Place | What lives there |
 | --- | --- |
