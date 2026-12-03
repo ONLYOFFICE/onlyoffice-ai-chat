@@ -13,11 +13,28 @@ type FollowThreadEndProps = {
  */
 const GESTURE_WINDOW_MS = 500;
 
+/**
+ * How long after a window resize a scroll nobody asked for still counts as
+ * a clamp: the host may lay the panel out taller and back within one frame,
+ * leaving the viewport's metrics exactly as they were before.
+ */
+const RESIZE_WINDOW_MS = 500;
+
+/**
+ * Keys typed into a field move its caret, not the thread, so they are not
+ * a sign of the reader scrolling.
+ */
+const EDITABLE_SELECTOR =
+  'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+
 const isCollapsed = (el: HTMLElement) =>
   el.clientHeight === 0 && el.scrollHeight === 0;
 
 const isAtEnd = (el: HTMLElement) =>
   contentBelow(el) <= CONTENT_BELOW_THRESHOLD_PX;
+
+const isEditable = (target: EventTarget | null) =>
+  target instanceof Element && target.closest(EDITABLE_SELECTOR) !== null;
 
 /**
  * Keeps a reader who follows the thread at its end until they scroll away
@@ -34,12 +51,18 @@ const isAtEnd = (el: HTMLElement) =>
  * whatever was at its top, the reply grows out of sight below and the
  * scroll-to-bottom button shows.
  *
- * So following is ended here only by input — wheel, touch, keys, a
- * pointer on the viewport or its scrollbar, focus moving into it — and a
- * scroll nobody asked for that leaves a following reader above the end is
- * undone in the same frame. Writing the offset back to the end is also
- * what puts the runtime back on track: its next scroll event reads "at
- * bottom" and it resumes following.
+ * So a scroll that follows input — wheel, touch, a pointer on the viewport
+ * or its scrollbar, focus moving into it, a key pressed anywhere in the
+ * document outside a field — is the reader's. Keys are listened for on the
+ * document because after a click on message text focus stays on the body,
+ * and PageUp or the arrows still scroll the thread.
+ * A scroll with no input before it is undone in the same frame only when
+ * it looks like a clamp: the viewport or its content changed size since the
+ * last scroll, or the window was just resized. Otherwise it came from
+ * something that sends no input to the page — find-in-page, a screen
+ * reader — and it is the reader's as well.
+ * Writing the offset back to the end is also what puts the runtime back on
+ * track: its next scroll event reads "at bottom" and it resumes following.
  *
  * A picture finishing its load grows the thread with no mutation and no
  * scroll event, which the runtime does not see at all (a generated image
@@ -54,18 +77,36 @@ const FollowThreadEnd = ({ viewportRef }: FollowThreadEndProps) => {
   useEffect(() => {
     const scroller = viewportRef.current;
     if (!scroller) return;
-    const view = scroller.ownerDocument.defaultView;
+    const doc = scroller.ownerDocument;
+    const view = doc.defaultView;
 
     let following = true;
     let pointerHeld = false;
     let touching = false;
     let lastGestureAt = Number.NEGATIVE_INFINITY;
+    let lastResizeAt = Number.NEGATIVE_INFINITY;
+    let seenScrollHeight = scroller.scrollHeight;
+    let seenClientHeight = scroller.clientHeight;
 
     const noteGesture = () => {
       lastGestureAt = Date.now();
     };
     const byReader = () =>
       pointerHeld || touching || Date.now() - lastGestureAt < GESTURE_WINDOW_MS;
+
+    const noteResize = () => {
+      lastResizeAt = Date.now();
+    };
+    /** Whether the layout moved since the last scroll, which a clamp needs. */
+    const takeRelayout = () => {
+      const changed =
+        scroller.scrollHeight !== seenScrollHeight ||
+        scroller.clientHeight !== seenClientHeight ||
+        Date.now() - lastResizeAt < RESIZE_WINDOW_MS;
+      seenScrollHeight = scroller.scrollHeight;
+      seenClientHeight = scroller.clientHeight;
+      return changed;
+    };
 
     const pinToEnd = () => {
       scroller.scrollTop = scroller.scrollHeight;
@@ -74,6 +115,7 @@ const FollowThreadEnd = ({ viewportRef }: FollowThreadEndProps) => {
     const onScroll = () => {
       if (isCollapsed(scroller)) return;
       const atEnd = isAtEnd(scroller);
+      const relaidOut = takeRelayout();
       if (byReader()) {
         following = atEnd;
         return;
@@ -82,7 +124,9 @@ const FollowThreadEnd = ({ viewportRef }: FollowThreadEndProps) => {
         following = true;
         return;
       }
-      if (following) pinToEnd();
+      if (!following) return;
+      if (relaidOut) pinToEnd();
+      else following = false;
     };
 
     const onLoad = (event: Event) => {
@@ -112,11 +156,17 @@ const FollowThreadEnd = ({ viewportRef }: FollowThreadEndProps) => {
       touching = false;
       noteGesture();
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isEditable(event.target)) noteGesture();
+    };
 
-    const gestures = ["wheel", "touchmove", "keydown", "focusin"] as const;
+    const gestures = ["wheel", "touchmove", "focusin"] as const;
     for (const type of gestures) {
       scroller.addEventListener(type, noteGesture, { passive: true });
     }
+    // Captured so a handler that stops propagation cannot hide the key.
+    doc.addEventListener("keydown", onKeyDown, { capture: true });
+    view?.addEventListener("resize", noteResize, { passive: true });
     scroller.addEventListener("pointerdown", onPointerDown, { passive: true });
     scroller.addEventListener("touchstart", onTouchStart, { passive: true });
     scroller.addEventListener("touchend", onTouchEnd, { passive: true });
@@ -131,6 +181,8 @@ const FollowThreadEnd = ({ viewportRef }: FollowThreadEndProps) => {
       for (const type of gestures) {
         scroller.removeEventListener(type, noteGesture);
       }
+      doc.removeEventListener("keydown", onKeyDown, { capture: true });
+      view?.removeEventListener("resize", noteResize);
       scroller.removeEventListener("pointerdown", onPointerDown);
       scroller.removeEventListener("touchstart", onTouchStart);
       scroller.removeEventListener("touchend", onTouchEnd);

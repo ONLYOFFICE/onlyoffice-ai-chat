@@ -218,6 +218,84 @@ describe("FollowThreadEnd", () => {
     expect(v.el.scrollTop).toBe(2000 - 400);
   });
 
+  it("takes a key pressed while focus is on the body as the reader's", () => {
+    // After a click on message text focus stays on the body: PageUp scrolls
+    // the thread although the key never reaches the viewport.
+    const v = makeViewport({
+      scrollHeight: 2000,
+      clientHeight: 600,
+      scrollTop: 1400,
+    });
+    mount(v.el);
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "PageUp", bubbles: true })
+      );
+    });
+    scroll(v.el, 800);
+
+    v.grow(300);
+    load(v.img);
+
+    expect(v.el.scrollTop).toBe(800);
+  });
+
+  it("leaves a scroll with no input and no layout change to the reader", () => {
+    // Find-in-page and screen readers scroll without sending input events.
+    const v = makeViewport({
+      scrollHeight: 2000,
+      clientHeight: 600,
+      scrollTop: 1400,
+    });
+    mount(v.el);
+
+    scroll(v.el, 300);
+    v.grow(300);
+    load(v.img);
+
+    expect(v.el.scrollTop).toBe(300);
+  });
+
+  it("does not take typing in a field as the reader scrolling", () => {
+    const v = makeViewport({
+      scrollHeight: 2000,
+      clientHeight: 600,
+      scrollTop: 1400,
+    });
+    const field = document.createElement("textarea");
+    document.body.appendChild(field);
+    mount(v.el);
+    act(() => {
+      field.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "a", bubbles: true })
+      );
+    });
+
+    v.resize(800);
+    v.resize(400);
+    scroll(v.el);
+
+    expect(v.el.scrollTop).toBe(2000 - 400);
+  });
+
+  it("undoes a clamp that leaves the viewport at its old height during a window resize", () => {
+    const v = makeViewport({
+      scrollHeight: 2000,
+      clientHeight: 600,
+      scrollTop: 1400,
+    });
+    mount(v.el);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    v.resize(800);
+    v.resize(600);
+    scroll(v.el);
+
+    expect(v.el.scrollTop).toBe(2000 - 600);
+  });
+
   it("ignores loads of anything but an image", () => {
     const v = makeViewport({
       scrollHeight: 1000,
