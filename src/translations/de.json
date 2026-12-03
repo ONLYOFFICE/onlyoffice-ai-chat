@@ -212,5 +212,10 @@
   "PreviousResponse": "Vorherige Antwort",
   "NextResponse": "Nächste Antwort",
   "KnowledgeBasesHint": "Der Assistent sucht in den verbundenen Wissensdatenbanken nach Antworten.",
-  "DataSourcesHint": "Der Assistent arbeitet mit den Dateien in den verbundenen Ordnern und Räumen."
+  "DataSourcesHint": "Der Assistent arbeitet mit den Dateien in den verbundenen Ordnern und Räumen.",
+  "Program": "Programm",
+  "ProgramCalls": "Aufrufe: {{count}}",
+  "ProgramNotFinished": "Programm wurde nicht beendet",
+  "ProgramOutput": "Ausgabe",
+  "ShowMoreCalls": "{{count}} weitere anzeigen"
 }

@@ -212,5 +212,10 @@
   "PreviousResponse": "الرد السابق",
   "NextResponse": "الرد التالي",
   "KnowledgeBasesHint": "يبحث المساعد عن الإجابات في قواعد المعرفة المتصلة.",
-  "DataSourcesHint": "يعمل المساعد مع الملفات في المجلدات والغرف المتصلة."
+  "DataSourcesHint": "يعمل المساعد مع الملفات في المجلدات والغرف المتصلة.",
+  "Program": "البرنامج",
+  "ProgramCalls": "الاستدعاءات: {{count}}",
+  "ProgramNotFinished": "لم يكتمل البرنامج",
+  "ProgramOutput": "المخرجات",
+  "ShowMoreCalls": "عرض {{count}} أخرى"
 }

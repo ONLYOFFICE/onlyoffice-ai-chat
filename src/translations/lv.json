@@ -212,5 +212,10 @@
   "PreviousResponse": "Iepriekšējā atbilde",
   "NextResponse": "Nākamā atbilde",
   "KnowledgeBasesHint": "Asistents meklē atbildes pievienotajās zināšanu bāzēs.",
-  "DataSourcesHint": "Asistents strādā ar failiem pievienotajās mapēs un istabās."
+  "DataSourcesHint": "Asistents strādā ar failiem pievienotajās mapēs un istabās.",
+  "Program": "Programma",
+  "ProgramCalls": "Izsaukumi: {{count}}",
+  "ProgramNotFinished": "Programma netika pabeigta",
+  "ProgramOutput": "Izvade",
+  "ShowMoreCalls": "Rādīt vēl {{count}}"
 }

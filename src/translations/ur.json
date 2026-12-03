@@ -212,5 +212,10 @@
   "PreviousResponse": "پچھلا جواب",
   "NextResponse": "اگلا جواب",
   "KnowledgeBasesHint": "اسسٹنٹ منسلک نالج بیسز میں جوابات تلاش کرتا ہے۔",
-  "DataSourcesHint": "اسسٹنٹ منسلک فولڈرز اور کمروں کی فائلوں کے ساتھ کام کرتا ہے۔"
+  "DataSourcesHint": "اسسٹنٹ منسلک فولڈرز اور کمروں کی فائلوں کے ساتھ کام کرتا ہے۔",
+  "Program": "Program",
+  "ProgramCalls": "Calls: {{count}}",
+  "ProgramNotFinished": "Program did not finish",
+  "ProgramOutput": "Output",
+  "ShowMoreCalls": "Show {{count}} more"
 }

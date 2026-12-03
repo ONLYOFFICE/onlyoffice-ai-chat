@@ -212,5 +212,10 @@
   "PreviousResponse": "Forrige svar",
   "NextResponse": "Neste svar",
   "KnowledgeBasesHint": "Assistenten leter etter svar i de tilkoblede kunnskapsbasene.",
-  "DataSourcesHint": "Assistenten arbeider med filene i de tilkoblede mappene og rommene."
+  "DataSourcesHint": "Assistenten arbeider med filene i de tilkoblede mappene og rommene.",
+  "Program": "Program",
+  "ProgramCalls": "Kall: {{count}}",
+  "ProgramNotFinished": "Programmet ble ikke fullført",
+  "ProgramOutput": "Utdata",
+  "ShowMoreCalls": "Vis {{count}} til"
 }

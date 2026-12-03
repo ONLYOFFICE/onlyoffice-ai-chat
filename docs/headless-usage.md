@@ -358,6 +358,11 @@ back to the program. What to know before switching it on:
   (`RUN_PROGRAM_TOOL`): the code in `args.code`, the output in `result`.
   The calls it made follow it as ordinary parts. A program that ended
   without an output is stored as failed.
+- The widget draws a program as one row: the last call's label while it
+  runs, the number of calls once it is done. Opened, it lists the calls
+  as their usual cards (`toolResultRenderers` included), then the code
+  and the output. A headless UI can group them the same way: a call's
+  `artifact.caller` is the `toolCallId` of its program.
 
 ### System (server-side) MCP tools
 

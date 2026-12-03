@@ -212,5 +212,10 @@
   "PreviousResponse": "Previous response",
   "NextResponse": "Next response",
   "KnowledgeBasesHint": "The assistant looks for answers in the connected knowledge bases.",
-  "DataSourcesHint": "The assistant works with the files in the connected folders and rooms."
+  "DataSourcesHint": "The assistant works with the files in the connected folders and rooms.",
+  "Program": "Program",
+  "ProgramCalls": "Calls: {{count}}",
+  "ProgramNotFinished": "Program did not finish",
+  "ProgramOutput": "Output",
+  "ShowMoreCalls": "Show {{count}} more"
 }

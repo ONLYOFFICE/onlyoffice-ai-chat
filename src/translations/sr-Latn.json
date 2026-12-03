@@ -212,5 +212,10 @@
   "PreviousResponse": "Prethodni odgovor",
   "NextResponse": "Sledeći odgovor",
   "KnowledgeBasesHint": "Asistent traži odgovore u povezanim bazama znanja.",
-  "DataSourcesHint": "Asistent radi sa datotekama u povezanim fasciklama i sobama."
+  "DataSourcesHint": "Asistent radi sa datotekama u povezanim fasciklama i sobama.",
+  "Program": "Program",
+  "ProgramCalls": "Pozivi: {{count}}",
+  "ProgramNotFinished": "Program nije završen",
+  "ProgramOutput": "Izlaz",
+  "ShowMoreCalls": "Prikaži još {{count}}"
 }

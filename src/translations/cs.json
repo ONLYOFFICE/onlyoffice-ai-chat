@@ -212,5 +212,10 @@
   "PreviousResponse": "Předchozí odpověď",
   "NextResponse": "Další odpověď",
   "KnowledgeBasesHint": "Asistent hledá odpovědi v připojených znalostních bázích.",
-  "DataSourcesHint": "Asistent pracuje se soubory v připojených složkách a místnostech."
+  "DataSourcesHint": "Asistent pracuje se soubory v připojených složkách a místnostech.",
+  "Program": "Program",
+  "ProgramCalls": "Volání: {{count}}",
+  "ProgramNotFinished": "Program nebyl dokončen",
+  "ProgramOutput": "Výstup",
+  "ShowMoreCalls": "Zobrazit dalších {{count}}"
 }

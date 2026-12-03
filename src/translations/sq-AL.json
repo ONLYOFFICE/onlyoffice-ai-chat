@@ -212,5 +212,10 @@
   "PreviousResponse": "Përgjigjja e mëparshme",
   "NextResponse": "Përgjigjja tjetër",
   "KnowledgeBasesHint": "Asistenti kërkon përgjigje në bazat e lidhura të njohurive.",
-  "DataSourcesHint": "Asistenti punon me skedarët në dosjet dhe dhomat e lidhura."
+  "DataSourcesHint": "Asistenti punon me skedarët në dosjet dhe dhomat e lidhura.",
+  "Program": "Program",
+  "ProgramCalls": "Calls: {{count}}",
+  "ProgramNotFinished": "Program did not finish",
+  "ProgramOutput": "Output",
+  "ShowMoreCalls": "Show {{count}} more"
 }

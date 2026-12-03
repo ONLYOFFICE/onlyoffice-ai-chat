@@ -212,5 +212,10 @@
   "PreviousResponse": "Resposta anterior",
   "NextResponse": "Resposta següent",
   "KnowledgeBasesHint": "L'assistent cerca respostes a les bases de coneixement connectades.",
-  "DataSourcesHint": "L'assistent treballa amb els fitxers de les carpetes i sales connectades."
+  "DataSourcesHint": "L'assistent treballa amb els fitxers de les carpetes i sales connectades.",
+  "Program": "Programa",
+  "ProgramCalls": "Crides: {{count}}",
+  "ProgramNotFinished": "El programa no ha acabat",
+  "ProgramOutput": "Sortida",
+  "ShowMoreCalls": "Mostra'n {{count}} més"
 }

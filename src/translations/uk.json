@@ -212,5 +212,10 @@
   "PreviousResponse": "Попередня відповідь",
   "NextResponse": "Наступна відповідь",
   "KnowledgeBasesHint": "Асистент шукає відповіді в підключених базах знань.",
-  "DataSourcesHint": "Асистент працює з файлами в підключених папках і кімнатах."
+  "DataSourcesHint": "Асистент працює з файлами в підключених папках і кімнатах.",
+  "Program": "Програма",
+  "ProgramCalls": "Викликів: {{count}}",
+  "ProgramNotFinished": "Програма не завершилася",
+  "ProgramOutput": "Вивід",
+  "ShowMoreCalls": "Показати ще {{count}}"
 }

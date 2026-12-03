@@ -212,5 +212,10 @@
   "PreviousResponse": "Önceki yanıt",
   "NextResponse": "Sonraki yanıt",
   "KnowledgeBasesHint": "Asistan yanıtları bağlı bilgi tabanlarında arar.",
-  "DataSourcesHint": "Asistan bağlı klasörlerdeki ve odalardaki dosyalarla çalışır."
+  "DataSourcesHint": "Asistan bağlı klasörlerdeki ve odalardaki dosyalarla çalışır.",
+  "Program": "Program",
+  "ProgramCalls": "Çağrılar: {{count}}",
+  "ProgramNotFinished": "Program tamamlanmadı",
+  "ProgramOutput": "Çıktı",
+  "ShowMoreCalls": "{{count}} tane daha göster"
 }

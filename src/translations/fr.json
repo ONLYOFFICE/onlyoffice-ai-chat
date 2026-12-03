@@ -212,5 +212,10 @@
   "PreviousResponse": "Réponse précédente",
   "NextResponse": "Réponse suivante",
   "KnowledgeBasesHint": "L'assistant cherche des réponses dans les bases de connaissances connectées.",
-  "DataSourcesHint": "L'assistant travaille avec les fichiers des dossiers et des salles connectés."
+  "DataSourcesHint": "L'assistant travaille avec les fichiers des dossiers et des salles connectés.",
+  "Program": "Programme",
+  "ProgramCalls": "Appels : {{count}}",
+  "ProgramNotFinished": "Le programme ne s'est pas terminé",
+  "ProgramOutput": "Sortie",
+  "ShowMoreCalls": "Afficher {{count}} de plus"
 }

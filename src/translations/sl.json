@@ -212,5 +212,10 @@
   "PreviousResponse": "Prejšnji odgovor",
   "NextResponse": "Naslednji odgovor",
   "KnowledgeBasesHint": "Pomočnik išče odgovore v povezanih bazah znanja.",
-  "DataSourcesHint": "Pomočnik dela z datotekami v povezanih mapah in sobah."
+  "DataSourcesHint": "Pomočnik dela z datotekami v povezanih mapah in sobah.",
+  "Program": "Program",
+  "ProgramCalls": "Klici: {{count}}",
+  "ProgramNotFinished": "Program se ni dokončal",
+  "ProgramOutput": "Izhod",
+  "ShowMoreCalls": "Pokaži še {{count}}"
 }

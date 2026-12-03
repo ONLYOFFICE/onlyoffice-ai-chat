@@ -212,5 +212,10 @@
   "PreviousResponse": "Föregående svar",
   "NextResponse": "Nästa svar",
   "KnowledgeBasesHint": "Assistenten söker efter svar i de anslutna kunskapsbaserna.",
-  "DataSourcesHint": "Assistenten arbetar med filerna i de anslutna mapparna och rummen."
+  "DataSourcesHint": "Assistenten arbetar med filerna i de anslutna mapparna och rummen.",
+  "Program": "Program",
+  "ProgramCalls": "Anrop: {{count}}",
+  "ProgramNotFinished": "Programmet slutfördes inte",
+  "ProgramOutput": "Utdata",
+  "ShowMoreCalls": "Visa {{count}} till"
 }

@@ -212,5 +212,10 @@
   "PreviousResponse": "前の回答",
   "NextResponse": "次の回答",
   "KnowledgeBasesHint": "アシスタントは接続されたナレッジベースから回答を探します。",
-  "DataSourcesHint": "アシスタントは接続されたフォルダーとルームのファイルを扱います。"
+  "DataSourcesHint": "アシスタントは接続されたフォルダーとルームのファイルを扱います。",
+  "Program": "プログラム",
+  "ProgramCalls": "呼び出し: {{count}}",
+  "ProgramNotFinished": "プログラムは完了しませんでした",
+  "ProgramOutput": "出力",
+  "ShowMoreCalls": "さらに {{count}} 件を表示"
 }

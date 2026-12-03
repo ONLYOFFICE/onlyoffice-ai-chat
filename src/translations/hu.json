@@ -212,5 +212,10 @@
   "PreviousResponse": "Előző válasz",
   "NextResponse": "Következő válasz",
   "KnowledgeBasesHint": "Az asszisztens a csatlakoztatott tudásbázisokban keres válaszokat.",
-  "DataSourcesHint": "Az asszisztens a csatlakoztatott mappák és szobák fájljaival dolgozik."
+  "DataSourcesHint": "Az asszisztens a csatlakoztatott mappák és szobák fájljaival dolgozik.",
+  "Program": "Program",
+  "ProgramCalls": "Hívások: {{count}}",
+  "ProgramNotFinished": "A program nem fejeződött be",
+  "ProgramOutput": "Kimenet",
+  "ShowMoreCalls": "További {{count}} megjelenítése"
 }

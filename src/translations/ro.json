@@ -212,5 +212,10 @@
   "PreviousResponse": "Răspunsul anterior",
   "NextResponse": "Răspunsul următor",
   "KnowledgeBasesHint": "Asistentul caută răspunsuri în bazele de cunoștințe conectate.",
-  "DataSourcesHint": "Asistentul lucrează cu fișierele din folderele și camerele conectate."
+  "DataSourcesHint": "Asistentul lucrează cu fișierele din folderele și camerele conectate.",
+  "Program": "Program",
+  "ProgramCalls": "Apeluri: {{count}}",
+  "ProgramNotFinished": "Programul nu s-a încheiat",
+  "ProgramOutput": "Rezultat",
+  "ShowMoreCalls": "Afișează încă {{count}}"
 }

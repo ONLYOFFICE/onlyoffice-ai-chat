@@ -212,5 +212,10 @@
   "PreviousResponse": "Respons sebelumnya",
   "NextResponse": "Respons berikutnya",
   "KnowledgeBasesHint": "Asisten mencari jawaban di basis pengetahuan yang terhubung.",
-  "DataSourcesHint": "Asisten bekerja dengan file di folder dan ruangan yang terhubung."
+  "DataSourcesHint": "Asisten bekerja dengan file di folder dan ruangan yang terhubung.",
+  "Program": "Program",
+  "ProgramCalls": "Panggilan: {{count}}",
+  "ProgramNotFinished": "Program tidak selesai",
+  "ProgramOutput": "Keluaran",
+  "ShowMoreCalls": "Tampilkan {{count}} lagi"
 }

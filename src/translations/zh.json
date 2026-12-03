@@ -212,5 +212,10 @@
   "PreviousResponse": "上一个回答",
   "NextResponse": "下一个回答",
   "KnowledgeBasesHint": "助手会在已连接的知识库中查找答案。",
-  "DataSourcesHint": "助手会处理已连接文件夹和房间中的文件。"
+  "DataSourcesHint": "助手会处理已连接文件夹和房间中的文件。",
+  "Program": "程序",
+  "ProgramCalls": "调用：{{count}}",
+  "ProgramNotFinished": "程序未完成",
+  "ProgramOutput": "输出",
+  "ShowMoreCalls": "再显示 {{count}} 项"
 }
