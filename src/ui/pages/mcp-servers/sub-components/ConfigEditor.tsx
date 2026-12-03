@@ -214,7 +214,7 @@ const ConfigEditor = ({ open, onClose }: ConfigEditorProps) => {
               ref={editorRef}
               dir="ltr"
               data-testid="config-editor-input"
-              className="border border-[var(--servers-edit-config-json-editor-border-color)] bg-[var(--servers-edit-config-json-editor-background-color)] rounded-[4px]"
+              className="aui-config-editor borderborder-[var(--servers-edit-config-json-editor-border-color)] bg-[var(--servers-edit-config-json-editor-background-color)] rounded-[4px]"
             />
             {error ? (
               <p

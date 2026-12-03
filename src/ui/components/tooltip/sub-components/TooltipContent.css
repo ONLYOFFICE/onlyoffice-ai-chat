@@ -1,7 +1,11 @@
-.tooltip-arrow {
+/* Anchored to the tooltip's own classes rather than `.aui-root`: in
+   headless mode without a theme container the tooltip portals into the
+   host's tree. A bare `[data-slot]` or `.tooltip-arrow` would match host
+   markup too. */
+.aui-tooltip-arrow {
   fill: var(--tooltip-background-color);
 }
 
-[data-slot="tooltip-content"] {
+.aui-tooltip-content {
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
 }

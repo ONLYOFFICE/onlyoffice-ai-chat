@@ -34,7 +34,8 @@ a component's own `.css` (`Toast.css`, `Thread.css`, …) — ship exactly as
 written, so every selector there must start from a widget-owned class
 (`.aui-root`, `.aui-toast-viewport`, …), never a bare element or attribute
 selector such as `[data-slot="toast"]`. A part that portals outside
-`.aui-root` needs its own class to anchor on.
+`.aui-root` needs its own class to anchor on. `@keyframes` names are
+page-global too — prefix them `aui-`.
 
 ## Exports
 

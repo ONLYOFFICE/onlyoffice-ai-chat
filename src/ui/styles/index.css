@@ -3,22 +3,24 @@
 
 @import "./themes.css";
 
-:root {
-  font-family: Arial, "Segoe UI", system-ui, Avenir, Helvetica, sans-serif;
-  font-size: 14px;
-}
-
 /* The font the widget's preflight sets on `.aui-root` comes from
    `--default-font-family`, which Tailwind fills from its default
    `--font-sans`. Tailwind 4.3 changed that default from the system UI font
    to a list that puts Roboto and Noto Sans first, which changed the widget's
    font on Linux without a word. The stack it used before is pinned here, on
    the widget's root only (Tailwind's own variable sits on `:root`, where it
-   is shared with the host's page). `:where()` keeps a host override easy. */
+   is shared with the host's page). `:where()` keeps a host override easy.
+
+   `--spacing` is pinned for the same reason. Tailwind derives it from `rem`,
+   so the numeric utilities (`gap-2`, `px-2`, `h-4`, …) followed the host
+   page's root font size. The widget used to force that to 14px with a
+   `:root` rule, which restyled the whole host page; 3.5px is the step that
+   rule produced, now set on the widget alone. */
 :where(.aui-root) {
   --default-font-family:
     ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
     "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --spacing: 3.5px;
 }
 
 /* Base typography for every widget surface. Applies to all page containers
@@ -587,7 +589,10 @@
   font-size: var(--fs-32);
 }
 
-.font-rtl {
+/* Rules outside `@layer base` ship as written, so each one below starts at
+   the widget's root: a bare `*` restyled every scrollbar on the host page.
+   `:where()` keeps the specificity the bare selectors had. */
+:where(.aui-root).font-rtl {
   font-family:
     system-ui,
     -apple-system,
@@ -597,26 +602,31 @@
     "Noto Sans";
 }
 
-* {
+:where(.aui-root),
+:where(.aui-root) * {
   scrollbar-width: thin;
   scrollbar-color: var(--background-scroll-thumb)
     var(--background-normal-element);
 }
 
-*::-webkit-scrollbar {
+:where(.aui-root)::-webkit-scrollbar,
+:where(.aui-root) *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-*::-webkit-scrollbar-track {
+:where(.aui-root)::-webkit-scrollbar-track,
+:where(.aui-root) *::-webkit-scrollbar-track {
   background-color: var(--background-normal-element) !important;
 }
 
-*::-webkit-scrollbar-thumb {
+:where(.aui-root)::-webkit-scrollbar-thumb,
+:where(.aui-root) *::-webkit-scrollbar-thumb {
   background-color: var(--background-scroll-thumb) !important;
   border-radius: 8px;
 }
 
-*::-webkit-scrollbar-thumb:hover {
+:where(.aui-root)::-webkit-scrollbar-thumb:hover,
+:where(.aui-root) *::-webkit-scrollbar-thumb:hover {
   background-color: var(--highlight-scroll-thumb-hover) !important;
 }
