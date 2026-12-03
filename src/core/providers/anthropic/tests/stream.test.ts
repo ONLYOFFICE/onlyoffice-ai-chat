@@ -298,7 +298,10 @@ describe("anthropic/stream/processStream", () => {
       responseMessage: ThreadMessageLike;
     };
     expect(last.responseMessage.metadata?.steps).toEqual([
-      { usage: { inputTokens: 151005, outputTokens: 7 } },
+      {
+        usage: { inputTokens: 151005, outputTokens: 7 },
+        stats: { cacheReadTokens: 150000, cacheWriteTokens: 1000 },
+      },
     ]);
   });
 

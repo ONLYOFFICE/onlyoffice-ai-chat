@@ -78,6 +78,9 @@
   "ToolCallArguments": "Argumen pemanggilan alat",
   "ToolCallResult": "Hasil pemanggilan alat",
   "ToolCallSource": "Sumber",
+  "ToolGroupActions": "Tindakan: {{count}}",
+  "ToolGroupArguments": "Argumen",
+  "ToolGroupResult": "Hasil",
   "Confirmation": "Konfirmasi",
   "DialogContent": "Konten dialog",
   "Model": "Model",
@@ -218,5 +221,17 @@
   "PreviousResponse": "Respons sebelumnya",
   "NextResponse": "Respons berikutnya",
   "KnowledgeBasesHint": "Asisten mencari jawaban di basis pengetahuan yang terhubung.",
-  "DataSourcesHint": "Asisten bekerja dengan file di folder dan ruangan yang terhubung."
+  "DataSourcesHint": "Asisten bekerja dengan file di folder dan ruangan yang terhubung.",
+  "Program": "Program",
+  "ProgramCalls": "Panggilan: {{count}}",
+  "ProgramNotFinished": "Program tidak selesai",
+  "ProgramOutput": "Keluaran",
+  "ShowMoreCalls": "Tampilkan {{count}} lagi",
+  "ToolSearch": "Mencari alat",
+  "UsageStats": "Statistik permintaan",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "penulisan cache",
+  "UsageReasoning": "penalaran",
+  "UsageFirstToken": "token pertama",
+  "UsageRound": "Putaran {{number}}"
 }

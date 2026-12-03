@@ -78,6 +78,9 @@
   "ToolCallArguments": "工具调用参数",
   "ToolCallResult": "工具调用结果",
   "ToolCallSource": "来源",
+  "ToolGroupActions": "操作：{{count}}",
+  "ToolGroupArguments": "参数",
+  "ToolGroupResult": "结果",
   "Confirmation": "确认",
   "DialogContent": "对话框内容",
   "Model": "模型",
@@ -218,5 +221,17 @@
   "PreviousResponse": "上一个回答",
   "NextResponse": "下一个回答",
   "KnowledgeBasesHint": "助手会在已连接的知识库中查找答案。",
-  "DataSourcesHint": "助手会处理已连接文件夹和房间中的文件。"
+  "DataSourcesHint": "助手会处理已连接文件夹和房间中的文件。",
+  "Program": "程序",
+  "ProgramCalls": "调用：{{count}}",
+  "ProgramNotFinished": "程序未完成",
+  "ProgramOutput": "输出",
+  "ShowMoreCalls": "再显示 {{count}} 项",
+  "ToolSearch": "搜索工具",
+  "UsageStats": "请求统计",
+  "UsageCacheRead": "缓存",
+  "UsageCacheWrite": "缓存写入",
+  "UsageReasoning": "推理",
+  "UsageFirstToken": "首个令牌",
+  "UsageRound": "第 {{number}} 轮"
 }

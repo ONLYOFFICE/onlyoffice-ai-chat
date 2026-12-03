@@ -78,6 +78,9 @@
   "ToolCallArguments": "Аргументи за извикване на инструмент",
   "ToolCallResult": "Резултат от извикване на инструмент",
   "ToolCallSource": "Източник",
+  "ToolGroupActions": "Действия: {{count}}",
+  "ToolGroupArguments": "Аргументи",
+  "ToolGroupResult": "Резултат",
   "Confirmation": "Потвърждение",
   "DialogContent": "Съдържание на диалога",
   "Model": "Модел",
@@ -218,5 +221,17 @@
   "PreviousResponse": "Предишен отговор",
   "NextResponse": "Следващ отговор",
   "KnowledgeBasesHint": "Асистентът търси отговори в свързаните бази знания.",
-  "DataSourcesHint": "Асистентът работи с файловете в свързаните папки и стаи."
+  "DataSourcesHint": "Асистентът работи с файловете в свързаните папки и стаи.",
+  "Program": "Програма",
+  "ProgramCalls": "Извиквания: {{count}}",
+  "ProgramNotFinished": "Програмата не завърши",
+  "ProgramOutput": "Изход",
+  "ShowMoreCalls": "Покажи още {{count}}",
+  "ToolSearch": "Търсене на инструменти",
+  "UsageStats": "Статистика на заявката",
+  "UsageCacheRead": "кеш",
+  "UsageCacheWrite": "запис в кеша",
+  "UsageReasoning": "разсъждения",
+  "UsageFirstToken": "първи токен",
+  "UsageRound": "Рунд {{number}}"
 }

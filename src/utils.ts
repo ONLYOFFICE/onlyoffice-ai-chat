@@ -1,5 +1,12 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import { isCompactionMessage } from "./core/actions/compaction/history";
+import {
+  formatStepRecord,
+  getUsageDebug,
+  readStepRecords,
+  summarizeStepRecords,
+} from "./core/providers/usage";
+import { isDebugEditor } from "./shared/debug-editor";
 import { stripToolIntent } from "./shared/tool-intent";
 
 /**
@@ -27,33 +34,6 @@ export const setVerboseExport = (value: boolean) => {
 };
 
 /**
- * Whether the desktop editor is running in debug mode.
- *
- * The editor appends a `DebugMode` token to its User-Agent right after the
- * `AscDesktopEditor/<version>` product token:
- *
- * ```
- * … Chrome/109.0.0.0 AscDesktopEditor/2.5.565.0 DebugMode Safari/537.36
- * ```
- *
- * Matched as a whole token so a future product string that merely contains
- * the word (`AscDesktopEditorDebugModeless/…`) doesn't trip it. The check is
- * deliberately not anchored to `AscDesktopEditor` itself — a debug build of
- * the web editor would carry the token without the desktop product string.
- *
- * Kept a function rather than a module constant so it is evaluated per call:
- * the widget can be imported before the host has finished setting up its
- * environment, and a constant would freeze whatever was true at import time.
- *
- * `navigator` is guarded because these utilities are framework-free and run
- * in Node during tests and SSR.
- */
-const isDebugEditor = (): boolean => {
-  const ua = globalThis.navigator?.userAgent;
-  return typeof ua === "string" && /(?:^|\s)DebugMode(?:\s|$)/.test(ua);
-};
-
-/**
  * Current state of the global verbose-export switch: either the host set it
  * explicitly via {@link setVerboseExport}, or the editor is running in debug
  * mode (see {@link isDebugEditor}).
@@ -68,7 +48,45 @@ export interface ExportOptions {
    * user/assistant prose. Defaults to {@link getVerboseExport}.
    */
   verbose?: boolean;
+  /**
+   * Write what each assistant reply's requests spent (tokens, cache,
+   * reasoning, reported price, timing) after the reply. Defaults to on
+   * when the export is verbose, and when the usage debug mode is on (see
+   * `setUsageDebug`) unless `verbose` is explicitly `false`.
+   */
+  usage?: boolean;
 }
+
+/**
+ * Whether a serializer writes the usage block when the caller did not say:
+ * with a verbose export, and with the usage debug mode — unless the caller
+ * asked for the prose-only rendering (`verbose: false`), which is used to
+ * derive a file title and must stay free of anything but the conversation.
+ */
+const wantsUsage = (
+  options: ExportOptions | undefined,
+  verbose: boolean
+): boolean => verbose || (options?.verbose === undefined && getUsageDebug());
+
+/**
+ * The request statistics of an assistant reply as a Markdown block: one
+ * headline line, and one line per provider round when the reply took
+ * more than one. Empty for a reply whose provider reported no usage.
+ */
+const formatUsageBlock = (message: ThreadMessageLike): string => {
+  if (message.role !== "assistant") return "";
+  const rounds = readStepRecords(message);
+  const total = summarizeStepRecords(rounds);
+  if (!total) return "";
+  let block = `**Usage:** ${formatStepRecord(total)}\n\n`;
+  if (rounds.length > 1) {
+    block += rounds
+      .map((round, i) => `- Round ${i + 1}: ${formatStepRecord(round)}`)
+      .join("\n");
+    block += "\n\n";
+  }
+  return block;
+};
 
 /** Pretty-prints a tool argument/result payload for a fenced code block. */
 const formatPayload = (value: unknown): string => {
@@ -165,6 +183,7 @@ export const convertMessagesToMd = (
   options?: ExportOptions
 ) => {
   const verbose = options?.verbose ?? getVerboseExport();
+  const usage = options?.usage ?? wantsUsage(options, verbose);
   let content = "";
 
   messages.forEach((message) => {
@@ -196,6 +215,8 @@ export const convertMessagesToMd = (
         ? `## ${message.content}\n\n`
         : `${message.content}\n\n`;
     }
+
+    if (usage) content += formatUsageBlock(message);
   });
 
   return content;
@@ -245,6 +266,11 @@ export const getMessageText = (
       if (block) parts.push(block);
     }
   });
+
+  if (options?.usage ?? wantsUsage(options, verbose)) {
+    const block = formatUsageBlock(message).trimEnd();
+    if (block) parts.push(block);
+  }
 
   return parts.join("\n\n");
 };

@@ -21,7 +21,10 @@ import type {
   FolderContextRef,
   KnowledgeRoomRef,
 } from "../../core/storage";
-import { isToolCallSettled } from "../../core/services/ai/stream";
+import {
+  closeUnfinishedPrograms,
+  isToolCallSettled,
+} from "../../core/services/ai/stream";
 import {
   normalizeToolResult,
   patchToolCallArgs,
@@ -861,8 +864,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             markChunk();
             if (!middlewareRunner.isEmpty) {
               const status = event.message.status as
-                | { reason?: string; error?: unknown; type?: string }
-                | undefined;
+                { reason?: string; error?: unknown; type?: string } | undefined;
               await middlewareRunner.runOnError({
                 error: status?.error,
                 type: "provider",
@@ -881,8 +883,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
               lastDisplayedMessage = display;
             }
             const status = event.message.status as
-              | { reason?: string; error?: unknown }
-              | undefined;
+              { reason?: string; error?: unknown } | undefined;
             callbacksManager.emit("onStreamError", {
               threadId: resolvedThreadId,
               messageUID: "",
@@ -988,17 +989,16 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           lastDisplayedMessage &&
           lastDisplayedMessage.status?.type !== "incomplete"
         ) {
-          lastDisplayedMessage = {
+          lastDisplayedMessage = closeUnfinishedPrograms({
             ...lastDisplayedMessage,
             status: { type: "incomplete", reason: "cancelled" },
-          } as ThreadMessageLike;
+          } as ThreadMessageLike);
           updateLastMessage(lastDisplayedMessage);
         }
 
         if (lastDisplayedMessage?.status?.type === "incomplete") {
           const status = lastDisplayedMessage.status as
-            | { reason?: string; error?: unknown }
-            | undefined;
+            { reason?: string; error?: unknown } | undefined;
           callbacksManager.emit("onStreamError", {
             threadId: resolvedThreadId,
             messageUID: "",
@@ -1150,6 +1150,24 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         });
       }
 
+      // Close the programs of a round that ends here with nothing left to
+      // resume it. A program left without a result would be stored as
+      // running: sent back as running on a later turn, and spinning in
+      // its card after a reload. A message without one is left alone.
+      async function closeProgramsOf(
+        message: ThreadMessageLike,
+        messageId: string
+      ) {
+        const closed = closeUnfinishedPrograms(message);
+        if (closed === message) return;
+        if (!isOrphaned()) updateLastMessage(closed);
+        try {
+          await api.threads.updateMessage(messageId, closed);
+        } catch (err) {
+          logger.error("Failed to persist a closed program:", err);
+        }
+      }
+
       // Answer an `ask_user_question` call the panel cannot show with an
       // error result and resume, so the model can correct the call instead
       // of leaving the round paused on something the user never sees.
@@ -1172,13 +1190,18 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           isOrphaned() ||
           retries > ASK_USER_MAX_RETRIES
         ) {
+          if (!isOrphaned()) {
+            updateLastMessage(closeUnfinishedPrograms(patched));
+          }
           try {
             await api.threads.updateMessage(
               event.messageId,
-              patchToolCallResult(
-                event.message,
-                event.idx,
-                normalizeToolResult(result)
+              closeUnfinishedPrograms(
+                patchToolCallResult(
+                  event.message,
+                  event.idx,
+                  normalizeToolResult(result)
+                )
               )
             );
           } catch (err) {
@@ -1213,7 +1236,10 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // No resume after Stop — or after the round was orphaned (the
         // flags were reset by `orphanStreams`, but a newer round may have
         // set them again, so the flag alone can't be trusted).
-        if (!useMessageStore.getState().isStreamRunning || isOrphaned()) return;
+        if (!useMessageStore.getState().isStreamRunning || isOrphaned()) {
+          await closeProgramsOf(event.message, event.messageId);
+          return;
+        }
         const next = api.ai.approveToolCall({
           threadId: event.threadId,
           messageId: event.messageId,
@@ -1261,6 +1287,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             setIsStreamRunning(false);
             setIsRequestRunning(false);
             setIsToolPending(false);
+            await closeProgramsOf(message, event.messageId);
             return;
           }
           if (mw.action === "continue" && mw.result !== undefined) {
@@ -1305,15 +1332,23 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // trusted: a newer round may have set it again). The result is
         // stored as the string `resumeChat` would have stored: an object
         // would be replayed to the provider as is (Bug 82862), and an
-        // empty one would read as still running.
+        // empty one would read as still running. A program the call
+        // belongs to is over too: nothing resumes it, and left without a
+        // result it would be stored as running, be sent back as running
+        // on every later turn and spin in its card after a reload.
         if (!useMessageStore.getState().isStreamRunning || isOrphaned()) {
+          if (!isOrphaned()) {
+            updateLastMessage(closeUnfinishedPrograms(patched));
+          }
           try {
             await api.threads.updateMessage(
               event.messageId,
-              patchToolCallResult(
-                message,
-                event.idx,
-                normalizeToolResult(result)
+              closeUnfinishedPrograms(
+                patchToolCallResult(
+                  message,
+                  event.idx,
+                  normalizeToolResult(result)
+                )
               )
             );
           } catch (err) {
@@ -1805,7 +1840,11 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         let stored = data.message;
         for (const idx of calls) {
           shown = patchToolCallResult(shown, idx, result);
-          stored = patchToolCallResult(stored, idx, normalizeToolResult(result));
+          stored = patchToolCallResult(
+            stored,
+            idx,
+            normalizeToolResult(result)
+          );
         }
         updateLastMessage(shown);
         try {

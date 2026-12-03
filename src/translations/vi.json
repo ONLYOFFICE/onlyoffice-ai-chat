@@ -78,6 +78,9 @@
   "ToolCallArguments": "Đối số gọi công cụ",
   "ToolCallResult": "Kết quả gọi công cụ",
   "ToolCallSource": "Nguồn",
+  "ToolGroupActions": "Hành động: {{count}}",
+  "ToolGroupArguments": "Đối số",
+  "ToolGroupResult": "Kết quả",
   "Confirmation": "Xác nhận",
   "DialogContent": "Nội dung hộp thoại",
   "Model": "Mô hình",
@@ -218,5 +221,17 @@
   "PreviousResponse": "Câu trả lời trước",
   "NextResponse": "Câu trả lời tiếp theo",
   "KnowledgeBasesHint": "Trợ lý tìm câu trả lời trong các cơ sở tri thức đã kết nối.",
-  "DataSourcesHint": "Trợ lý làm việc với các tệp trong thư mục và phòng đã kết nối."
+  "DataSourcesHint": "Trợ lý làm việc với các tệp trong thư mục và phòng đã kết nối.",
+  "Program": "Chương trình",
+  "ProgramCalls": "Lệnh gọi: {{count}}",
+  "ProgramNotFinished": "Chương trình chưa hoàn tất",
+  "ProgramOutput": "Kết quả",
+  "ShowMoreCalls": "Hiển thị thêm {{count}}",
+  "ToolSearch": "Tìm kiếm công cụ",
+  "UsageStats": "Thống kê yêu cầu",
+  "UsageCacheRead": "bộ nhớ đệm",
+  "UsageCacheWrite": "ghi vào bộ nhớ đệm",
+  "UsageReasoning": "suy luận",
+  "UsageFirstToken": "token đầu tiên",
+  "UsageRound": "Vòng {{number}}"
 }

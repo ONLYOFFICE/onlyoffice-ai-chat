@@ -78,6 +78,9 @@
   "ToolCallArguments": "Tool call argumenten",
   "ToolCallResult": "Tool call resultaat",
   "ToolCallSource": "Bron",
+  "ToolGroupActions": "Acties: {{count}}",
+  "ToolGroupArguments": "Argumenten",
+  "ToolGroupResult": "Resultaat",
   "Confirmation": "Bevestiging",
   "DialogContent": "Dialooginhoud",
   "Model": "Model",
@@ -218,5 +221,17 @@
   "PreviousResponse": "Vorig antwoord",
   "NextResponse": "Volgend antwoord",
   "KnowledgeBasesHint": "De assistent zoekt antwoorden in de gekoppelde kennisbanken.",
-  "DataSourcesHint": "De assistent werkt met de bestanden in de gekoppelde mappen en kamers."
+  "DataSourcesHint": "De assistent werkt met de bestanden in de gekoppelde mappen en kamers.",
+  "Program": "Programma",
+  "ProgramCalls": "Aanroepen: {{count}}",
+  "ProgramNotFinished": "Programma is niet voltooid",
+  "ProgramOutput": "Uitvoer",
+  "ShowMoreCalls": "Nog {{count}} tonen",
+  "ToolSearch": "Tools zoeken",
+  "UsageStats": "Aanvraagstatistieken",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "cache-schrijfactie",
+  "UsageReasoning": "redenering",
+  "UsageFirstToken": "eerste token",
+  "UsageRound": "Ronde {{number}}"
 }

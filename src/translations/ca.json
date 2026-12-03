@@ -78,6 +78,9 @@
   "ToolCallArguments": "Argumentos de llamada a herramientass",
   "ToolCallResult": "Resultado de la llamada a la herramienta",
   "ToolCallSource": "Font",
+  "ToolGroupActions": "Accions: {{count}}",
+  "ToolGroupArguments": "Arguments",
+  "ToolGroupResult": "Resultat",
   "Confirmation": "Confirmación",
   "DialogContent": "Contingut del diàleg",
   "Model": "Model",
@@ -218,5 +221,17 @@
   "PreviousResponse": "Resposta anterior",
   "NextResponse": "Resposta següent",
   "KnowledgeBasesHint": "L'assistent cerca respostes a les bases de coneixement connectades.",
-  "DataSourcesHint": "L'assistent treballa amb els fitxers de les carpetes i sales connectades."
+  "DataSourcesHint": "L'assistent treballa amb els fitxers de les carpetes i sales connectades.",
+  "Program": "Programa",
+  "ProgramCalls": "Crides: {{count}}",
+  "ProgramNotFinished": "El programa no ha acabat",
+  "ProgramOutput": "Sortida",
+  "ShowMoreCalls": "Mostra'n {{count}} més",
+  "ToolSearch": "Cerca d'eines",
+  "UsageStats": "Estadístiques de la sol·licitud",
+  "UsageCacheRead": "memòria cau",
+  "UsageCacheWrite": "escriptura a la memòria cau",
+  "UsageReasoning": "raonament",
+  "UsageFirstToken": "primer token",
+  "UsageRound": "Ronda {{number}}"
 }

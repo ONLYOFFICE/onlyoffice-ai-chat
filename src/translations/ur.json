@@ -78,6 +78,9 @@
   "ToolCallArguments": "ٹول کال آرگومنٹ",
   "ToolCallResult": "ٹول کال کا نتیجہ",
   "ToolCallSource": "ماخذ",
+  "ToolGroupActions": "اقدامات: {{count}}",
+  "ToolGroupArguments": "آرگیومنٹس",
+  "ToolGroupResult": "نتیجہ",
   "Confirmation": "تصدیق",
   "DialogContent": "ڈائیلاگ کا مواد",
   "Model": "ماڈل",
@@ -218,5 +221,17 @@
   "PreviousResponse": "پچھلا جواب",
   "NextResponse": "اگلا جواب",
   "KnowledgeBasesHint": "اسسٹنٹ منسلک نالج بیسز میں جوابات تلاش کرتا ہے۔",
-  "DataSourcesHint": "اسسٹنٹ منسلک فولڈرز اور کمروں کی فائلوں کے ساتھ کام کرتا ہے۔"
+  "DataSourcesHint": "اسسٹنٹ منسلک فولڈرز اور کمروں کی فائلوں کے ساتھ کام کرتا ہے۔",
+  "Program": "Program",
+  "ProgramCalls": "Calls: {{count}}",
+  "ProgramNotFinished": "Program did not finish",
+  "ProgramOutput": "Output",
+  "ShowMoreCalls": "Show {{count}} more",
+  "ToolSearch": "ٹولز کی تلاش",
+  "UsageStats": "Request statistics",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "cache write",
+  "UsageReasoning": "reasoning",
+  "UsageFirstToken": "first token",
+  "UsageRound": "Round {{number}}"
 }

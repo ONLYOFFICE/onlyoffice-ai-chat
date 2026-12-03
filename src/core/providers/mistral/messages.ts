@@ -10,6 +10,7 @@ import {
   IMAGE_ATTACHED_TEXT,
   splitToolResultImages,
 } from "../../../shared/mcp-result";
+import { withoutProviderRunParts } from "../../../shared/programmatic-tools";
 
 /**
  * What the model reads where a tool returned an image: this converter has
@@ -278,7 +279,8 @@ export const convertMessages = (
   messages: ThreadMessageLike[]
 ): ChatCompletionRequestMessage[] => {
   const result: ChatCompletionRequestMessage[] = [];
-  messages.forEach((msg, msgIndex) => {
+  // Mistral has no program or tool search to send back.
+  withoutProviderRunParts(messages).forEach((msg, msgIndex) => {
     let entries: ChatCompletionRequestMessage[];
     if (msg.role === "user") entries = convertUserMessage(msg);
     else if (msg.role === "assistant") {

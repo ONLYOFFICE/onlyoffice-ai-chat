@@ -50,17 +50,28 @@ export const withSystemCacheControl = (
     : systemPrompt;
 
 /**
- * Mark the last tool definition. Tools come first in the cached prefix,
- * so this breakpoint survives a change of the system prompt (a connected
- * room's skill index comes and goes) as long as the tool list itself is
- * unchanged.
+ * Mark the last tool definition the model is shown up front. Tools come
+ * first in the cached prefix, so this breakpoint survives a change of the
+ * system prompt (a connected room's skill index comes and goes) as long
+ * as the tool list itself is unchanged.
+ *
+ * A deferred tool is skipped: it is not part of the prefix, and the API
+ * refuses `cache_control` next to `defer_loading`.
  *
  * @param tools - Tools as produced by `convertTools`.
- * @returns A new array with the marker on its last entry; empty stays empty.
+ * @returns A new array with the marker on its last loaded entry; a list
+ *   with none is returned as is.
  */
 export const withToolsCacheControl = (tools: ToolUnion[]): ToolUnion[] => {
-  if (tools.length === 0) return tools;
-  const last = tools.length - 1;
+  let last = -1;
+  for (let i = tools.length - 1; i >= 0; i--) {
+    if ((tools[i] as { defer_loading?: boolean | null }).defer_loading) {
+      continue;
+    }
+    last = i;
+    break;
+  }
+  if (last === -1) return tools;
   return tools.map((tool, i) =>
     i === last ? ({ ...tool, cache_control: EPHEMERAL } as ToolUnion) : tool
   );

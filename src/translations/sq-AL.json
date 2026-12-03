@@ -78,6 +78,9 @@
   "ToolCallArguments": "Argumentet e thirrjes së mjetit",
   "ToolCallResult": "Rezultati i thirrjes së mjetit",
   "ToolCallSource": "Burimi",
+  "ToolGroupActions": "Veprime: {{count}}",
+  "ToolGroupArguments": "Argumentet",
+  "ToolGroupResult": "Rezultati",
   "Confirmation": "Konfirmim",
   "DialogContent": "Përmbajtja e dialogut",
   "Model": "Modeli",
@@ -218,5 +221,17 @@
   "PreviousResponse": "Përgjigjja e mëparshme",
   "NextResponse": "Përgjigjja tjetër",
   "KnowledgeBasesHint": "Asistenti kërkon përgjigje në bazat e lidhura të njohurive.",
-  "DataSourcesHint": "Asistenti punon me skedarët në dosjet dhe dhomat e lidhura."
+  "DataSourcesHint": "Asistenti punon me skedarët në dosjet dhe dhomat e lidhura.",
+  "Program": "Program",
+  "ProgramCalls": "Calls: {{count}}",
+  "ProgramNotFinished": "Program did not finish",
+  "ProgramOutput": "Output",
+  "ShowMoreCalls": "Show {{count}} more",
+  "ToolSearch": "Kërkim i mjeteve",
+  "UsageStats": "Request statistics",
+  "UsageCacheRead": "cache",
+  "UsageCacheWrite": "cache write",
+  "UsageReasoning": "reasoning",
+  "UsageFirstToken": "first token",
+  "UsageRound": "Round {{number}}"
 }

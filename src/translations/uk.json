@@ -78,6 +78,9 @@
   "ToolCallArguments": "Аргументи виклику інструменту",
   "ToolCallResult": "Результат виклику інструменту",
   "ToolCallSource": "Джерело",
+  "ToolGroupActions": "Дій: {{count}}",
+  "ToolGroupArguments": "Аргументи",
+  "ToolGroupResult": "Результат",
   "Confirmation": "Підтвердження",
   "DialogContent": "Вміст діалогу",
   "Model": "Модель",
@@ -218,5 +221,17 @@
   "PreviousResponse": "Попередня відповідь",
   "NextResponse": "Наступна відповідь",
   "KnowledgeBasesHint": "Асистент шукає відповіді в підключених базах знань.",
-  "DataSourcesHint": "Асистент працює з файлами в підключених папках і кімнатах."
+  "DataSourcesHint": "Асистент працює з файлами в підключених папках і кімнатах.",
+  "Program": "Програма",
+  "ProgramCalls": "Викликів: {{count}}",
+  "ProgramNotFinished": "Програма не завершилася",
+  "ProgramOutput": "Вивід",
+  "ShowMoreCalls": "Показати ще {{count}}",
+  "ToolSearch": "Пошук інструментів",
+  "UsageStats": "Статистика запиту",
+  "UsageCacheRead": "кеш",
+  "UsageCacheWrite": "запис у кеш",
+  "UsageReasoning": "міркування",
+  "UsageFirstToken": "перший токен",
+  "UsageRound": "Раунд {{number}}"
 }

@@ -342,6 +342,138 @@ the caller's tools as given.
 
 ---
 
+## Programmatic tool calling
+
+With `AIEngineDeps.programmaticToolCalling` on, the engine marks the
+tools a program may call with `TMCPItem.allowedCallers` (see
+"Programmatic tool calling" in the headless guide for which ones), and
+the provider turns the marks into its API's fields:
+
+| Provider | Request | Stored in the reply |
+| --- | --- | --- |
+| Anthropic, Opus 4.5 and the 4.6 models and newer | `allowed_callers: ["direct", "code_execution_20260120"]` on each marked tool, which then goes out without `strict` (the API refuses the pair), plus the `code_execution_20260120` tool; `disable_parallel_tool_use` is off; `container` is sent while a program waits for a call's result. A response that ends with `stop_reason: "pause_turn"` is sent back as it came, up to 8 times in a row, and the reply goes on in the same stream; a pause with no content ends the reply, since sending it back would repeat the request | A `server_tool_use` block of `code_execution` becomes a `run_program` tool-call part, with the container id on `artifact.program`. A `tool_use` the program issued keeps the block's id in `artifact.caller`; its `tool_result` goes back as text, alone in its user message. `code_execution_tool_result` becomes the part's `result` (stdout, then stderr), and the block itself is kept to be sent back. |
+| OpenAI, Responses API, gpt-5.6 and newer | `allowed_callers: ["direct", "programmatic"]` on each marked function, plus the hosted `programmatic_tool_calling` tool | A `program` item becomes a `run_program` tool-call part; its `id` and `fingerprint` are kept on the part's `artifact.program`. A `function_call` the program issued keeps the program's call id in `artifact.caller`, and its result goes back with the same `caller`. `program_output` becomes the part's `result`. |
+| Every other provider | Marks are cleared before the request | — |
+
+On OpenAI the reasoning items that came in front of a program, of a call
+it made and of its output are kept with them (`artifact.program.reasoning`,
+`artifact.program.outputReasoning`, `artifact.reasoning` on a call) and
+go back in the same places: the API refuses a program sent without the
+reasoning it came out of. The same holds for the reasoning in front of a
+tool search (`artifact.toolSearch.reasoning`).
+
+A stored program is sent back only to the API that ran it and only while
+the request still carries the hosted tool. Otherwise the program part is
+left out and its calls are replayed as calls the model made itself, so a
+thread moved to another model keeps working.
+
+## Deferred tools and tool examples
+
+Two optional fields of a tool descriptor (`TMCPItem`) reach the providers
+that have an API for them; every other provider ignores both.
+
+**`inputExamples`** — sample arguments of a correct call. Anthropic gets
+them as `input_examples`. Each example must be valid against the tool's
+`inputSchema`: Anthropic refuses the whole request otherwise.
+
+**`deferLoading`** — the tool is held back from the model until the
+provider's own tool search finds it, so a long tool list stops costing
+context on every round. The engine decides per round:
+
+- Only on a profile whose provider has a tool search: Anthropic from the
+  4.5 models on, and OpenAI over the Responses API from gpt-5.4 on
+  (`supportsToolSearch`). On any other profile, the OpenAI-compatible
+  providers included, every mark is cleared.
+- Only once the round carries 10 tools or more (`TOOL_SEARCH_THRESHOLD`).
+- The tools of MCP servers are deferred. Host tools (the ones that state
+  `requireApproval`) and the built-in groups — web search, image
+  generation, skills — stay loaded. A source that sets `deferLoading`
+  itself, either way, overrules that for its tool.
+
+The search is the provider's: the engine adds no tool of its own and runs
+nothing. The provider layer adds the search tool of its API to a request
+that defers tools, the API finds and loads them inside the model's turn,
+and the reply stores each search as a `tool-call` part named
+`search_tools` (`SEARCH_TOOLS_TOOL`): the model's query in `args`, the
+found tools as `{ "tools": [{ "name": … }] }` in `result`, and what the
+provider needs to send the search back on the part's `artifact.toolSearch`.
+Like a program, the part is never surfaced as a call to answer.
+
+| Provider | Request | A stored search |
+| --- | --- | --- |
+| Anthropic | every tool is sent, deferred ones with `defer_loading: true`, plus the `tool_search_tool_bm25_20251119` tool | A `server_tool_use` block of the search tool becomes the part, and the content of its `tool_search_tool_result` block is kept on `artifact.toolSearch.raw`. Both blocks go back in the assistant turn they came in. |
+| OpenAI Responses | every function is sent, deferred ones with `defer_loading: true`, plus the hosted `{ type: "tool_search" }` tool | A `tool_search_call` item becomes the part, its `tool_search_output` the result. They go back as server-run items carrying the found definitions. A `function_call` of a loaded function keeps the `namespace` the API filed it under on `artifact.namespace`. |
+
+A stored search is sent back only to the API that ran it, finished, and
+only while the request still defers tools; otherwise the part is left
+out, and the calls of the tools it found go back as ordinary calls, so a
+thread moved to another model keeps working. A found tool that the
+request no longer defers (disabled or disconnected since) is dropped from
+the replay, so an old search cannot break later rounds.
+
+As with programs, a `StorageAdapter` has to return `artifact` the way it
+was written.
+
+## Usage statistics
+
+Every provider round that reports usage becomes one entry of
+`metadata.steps[]` on the assistant message:
+
+```ts
+{
+  usage: { inputTokens: 12480, outputTokens: 843 },
+  stats: {
+    cacheReadTokens: 11200,  // part of inputTokens
+    cacheWriteTokens: 0,     // part of inputTokens
+    reasoningTokens: 512,    // part of outputTokens
+    cost: 0.0123,            // only when the provider sent a price
+    costUnit: "usd",         // or "credits"
+    model: "…",              // the model that answered
+    durationMs: 4200,        // measured by the engine
+    firstTokenMs: 800,       // measured by the engine
+  },
+}
+```
+
+`usage` is what [compaction](../services/ai-engine.md#automatic-compaction)
+reads and always means the whole prompt and the whole output. `stats`
+(`StepStats`) is optional and holds only what the transport sent — a field
+is absent, never zero, when the provider does not report it:
+
+| Provider | Cache read | Cache write | Reasoning | Price |
+| --- | --- | --- | --- | --- |
+| Anthropic | `cache_read_input_tokens` | `cache_creation_input_tokens` | `output_tokens_details.thinking_tokens` | — |
+| OpenAI (chat completions) | `prompt_tokens_details.cached_tokens` | `prompt_tokens_details.cache_write_tokens` | `completion_tokens_details.reasoning_tokens` | — |
+| OpenAI (Responses API) | `input_tokens_details.cached_tokens` | `input_tokens_details.cache_write_tokens` | `output_tokens_details.reasoning_tokens` | — |
+| Google AI | `cachedContentTokenCount` | — | `thoughtsTokenCount` | — |
+| Mistral | `prompt_tokens_details.cached_tokens` | — | — | — |
+| OpenRouter | as OpenAI | as OpenAI | as OpenAI | `usage.cost`, in credits |
+| xAI | as OpenAI | — | as OpenAI | `usage.cost_in_usd_ticks` (10¹⁰ to the dollar; `cost_in_nano_usd` on the Responses API) |
+| DeepSeek | `prompt_cache_hit_tokens` | — | as OpenAI | — |
+| Groq, Zhipu | as OpenAI | — | as OpenAI | — |
+| Together | as OpenAI, or flat `usage.cached_tokens` on some models | — | as OpenAI | — |
+
+The price is never estimated: it is stored only where the provider's own
+response carries one. The other OpenAI-format backends (ONLYOFFICE,
+OpenAI-compatible, External) go through the same reader, so whichever of
+these fields they send is picked up.
+
+A backend that sends no usage in a stream gets no step at all — Ollama,
+LM Studio, an OpenAI-compatible server and OpenAI behind an edited base
+URL, none of which is asked for `stream_options.include_usage` (see
+`OpenAIProvider.requestsStreamUsage`). The timing is stamped on the
+round's step and so is absent there too.
+
+`readStepRecords(message)` returns the rounds, `summarizeStepRecords(rounds)`
+folds them into a reply's headline (the prompt and cache counts are the
+last round's — every round re-sends the conversation, so that is the
+context size — while output, reasoning, cost and time are added up), and `formatStepRecord(record)` renders one as a line
+of text; all three, with `StepStats`, `StepUsage` and `StepRecord`, are
+exported from the package root. `setUsageDebug(true)` — or the widget's
+[`debugUsage`](../../ui/README.md#request-statistics-under-a-reply-debugusage)
+— shows the figures in the UI, the export and the log, and additionally
+keeps the transport's usage object as `stats.raw`.
+
 ## Context windows
 
 The engine's [automatic compaction](../services/ai-engine.md#automatic-compaction)

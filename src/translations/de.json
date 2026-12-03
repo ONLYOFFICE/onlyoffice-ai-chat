@@ -78,6 +78,9 @@
   "ToolCallArguments": "Argumente des Toolaufrufs",
   "ToolCallResult": "Ergebnis des Toolaufrufs",
   "ToolCallSource": "Quelle",
+  "ToolGroupActions": "Aktionen: {{count}}",
+  "ToolGroupArguments": "Argumente",
+  "ToolGroupResult": "Ergebnis",
   "Confirmation": "Bestätigung",
   "DialogContent": "Dialoginhalt",
   "Model": "Modell",
@@ -218,5 +221,17 @@
   "PreviousResponse": "Vorherige Antwort",
   "NextResponse": "Nächste Antwort",
   "KnowledgeBasesHint": "Der Assistent sucht in den verbundenen Wissensdatenbanken nach Antworten.",
-  "DataSourcesHint": "Der Assistent arbeitet mit den Dateien in den verbundenen Ordnern und Räumen."
+  "DataSourcesHint": "Der Assistent arbeitet mit den Dateien in den verbundenen Ordnern und Räumen.",
+  "Program": "Programm",
+  "ProgramCalls": "Aufrufe: {{count}}",
+  "ProgramNotFinished": "Programm wurde nicht beendet",
+  "ProgramOutput": "Ausgabe",
+  "ShowMoreCalls": "{{count}} weitere anzeigen",
+  "ToolSearch": "Suche nach Tools",
+  "UsageStats": "Anfragestatistik",
+  "UsageCacheRead": "Cache",
+  "UsageCacheWrite": "Cache-Schreibvorgang",
+  "UsageReasoning": "Reasoning",
+  "UsageFirstToken": "erstes Token",
+  "UsageRound": "Runde {{number}}"
 }

@@ -78,6 +78,9 @@
   "ToolCallArguments": "Επιχειρήματα κλήσης εργαλείου",
   "ToolCallResult": "Αποτέλεσμα κλήσης εργαλείου",
   "ToolCallSource": "Πηγή",
+  "ToolGroupActions": "Ενέργειες: {{count}}",
+  "ToolGroupArguments": "Ορίσματα",
+  "ToolGroupResult": "Αποτέλεσμα",
   "Confirmation": "Επιβεβαίωση",
   "DialogContent": "Περιεχόμενο διαλόγου",
   "Model": "Μοντέλο",
@@ -218,5 +221,17 @@
   "PreviousResponse": "Προηγούμενη απάντηση",
   "NextResponse": "Επόμενη απάντηση",
   "KnowledgeBasesHint": "Ο βοηθός αναζητά απαντήσεις στις συνδεδεμένες βάσεις γνώσης.",
-  "DataSourcesHint": "Ο βοηθός εργάζεται με τα αρχεία στους συνδεδεμένους φακέλους και τα δωμάτια."
+  "DataSourcesHint": "Ο βοηθός εργάζεται με τα αρχεία στους συνδεδεμένους φακέλους και τα δωμάτια.",
+  "Program": "Πρόγραμμα",
+  "ProgramCalls": "Κλήσεις: {{count}}",
+  "ProgramNotFinished": "Το πρόγραμμα δεν ολοκληρώθηκε",
+  "ProgramOutput": "Έξοδος",
+  "ShowMoreCalls": "Εμφάνιση {{count}} ακόμη",
+  "ToolSearch": "Αναζήτηση εργαλείων",
+  "UsageStats": "Στατιστικά αιτήματος",
+  "UsageCacheRead": "κρυφή μνήμη",
+  "UsageCacheWrite": "εγγραφή στην κρυφή μνήμη",
+  "UsageReasoning": "συλλογισμός",
+  "UsageFirstToken": "πρώτο token",
+  "UsageRound": "Γύρος {{number}}"
 }

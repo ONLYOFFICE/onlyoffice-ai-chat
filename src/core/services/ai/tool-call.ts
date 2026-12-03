@@ -252,7 +252,12 @@ export function patchToolCallProgress(
 ): ThreadMessageLike {
   const original = readToolCall(message, idx);
   if (!original) return message;
-  const artifact: ToolProgressArtifact = { progress: [...progress] };
+  // Next to whatever the part already keeps there: a call issued by a
+  // program is tied to it through its artifact.
+  const artifact: ToolProgressArtifact = {
+    ...(original.artifact as object | undefined),
+    progress: [...progress],
+  };
   return replaceContentPart(message, idx, { ...original, artifact });
 }
 

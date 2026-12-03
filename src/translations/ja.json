@@ -78,6 +78,9 @@
   "ToolCallArguments": "ツール呼び出し引数",
   "ToolCallResult": "ツール呼び出し結果",
   "ToolCallSource": "ソース",
+  "ToolGroupActions": "アクション: {{count}}",
+  "ToolGroupArguments": "引数",
+  "ToolGroupResult": "結果",
   "Confirmation": "確認",
   "DialogContent": "ダイアログの内容",
   "Model": "モデル",
@@ -218,5 +221,17 @@
   "PreviousResponse": "前の回答",
   "NextResponse": "次の回答",
   "KnowledgeBasesHint": "アシスタントは接続されたナレッジベースから回答を探します。",
-  "DataSourcesHint": "アシスタントは接続されたフォルダーとルームのファイルを扱います。"
+  "DataSourcesHint": "アシスタントは接続されたフォルダーとルームのファイルを扱います。",
+  "Program": "プログラム",
+  "ProgramCalls": "呼び出し: {{count}}",
+  "ProgramNotFinished": "プログラムは完了しませんでした",
+  "ProgramOutput": "出力",
+  "ShowMoreCalls": "さらに {{count}} 件を表示",
+  "ToolSearch": "ツールを検索中",
+  "UsageStats": "リクエストの統計",
+  "UsageCacheRead": "キャッシュ",
+  "UsageCacheWrite": "キャッシュ書き込み",
+  "UsageReasoning": "推論",
+  "UsageFirstToken": "最初のトークン",
+  "UsageRound": "ラウンド {{number}}"
 }

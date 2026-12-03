@@ -253,7 +253,11 @@ class OpenAIProvider extends AbstractBaseProvider {
     const reasoningLevel = resolveReasoningLevel(args);
 
     try {
-      const input = convertMessagesToResponses(messages, this.downgradeSystem);
+      const input = convertMessagesToResponses(
+        messages,
+        this.downgradeSystem,
+        tools ?? []
+      );
       const responsesTools = convertToolsToResponses(tools ?? []);
       const create = (summary: boolean) =>
         this.client.responses.create(

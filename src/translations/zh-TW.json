@@ -78,6 +78,9 @@
   "ToolCallArguments": "工具呼叫參數",
   "ToolCallResult": "工具呼叫結果",
   "ToolCallSource": "來源",
+  "ToolGroupActions": "動作：{{count}}",
+  "ToolGroupArguments": "參數",
+  "ToolGroupResult": "結果",
   "Confirmation": "確認",
   "DialogContent": "對話方塊內容",
   "Model": "模型",
@@ -218,5 +221,17 @@
   "PreviousResponse": "上一個回答",
   "NextResponse": "下一個回答",
   "KnowledgeBasesHint": "助理會在已連結的知識庫中尋找答案。",
-  "DataSourcesHint": "助理會處理已連結資料夾和房間中的檔案。"
+  "DataSourcesHint": "助理會處理已連結資料夾和房間中的檔案。",
+  "Program": "程式",
+  "ProgramCalls": "呼叫：{{count}}",
+  "ProgramNotFinished": "程式未完成",
+  "ProgramOutput": "輸出",
+  "ShowMoreCalls": "再顯示 {{count}} 項",
+  "ToolSearch": "搜尋工具",
+  "UsageStats": "請求統計",
+  "UsageCacheRead": "快取",
+  "UsageCacheWrite": "快取寫入",
+  "UsageReasoning": "推理",
+  "UsageFirstToken": "第一個權杖",
+  "UsageRound": "第 {{number}} 輪"
 }

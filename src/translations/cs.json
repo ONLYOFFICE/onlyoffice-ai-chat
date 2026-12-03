@@ -78,6 +78,9 @@
   "ToolCallArguments": "Argumenty volání nástroje",
   "ToolCallResult": "Výsledek volání nástroje",
   "ToolCallSource": "Zdroj",
+  "ToolGroupActions": "Akcí: {{count}}",
+  "ToolGroupArguments": "Argumenty",
+  "ToolGroupResult": "Výsledek",
   "Confirmation": "Potvrzení",
   "DialogContent": "Obsah dialogu",
   "Model": "Model",
@@ -218,5 +221,17 @@
   "PreviousResponse": "Předchozí odpověď",
   "NextResponse": "Další odpověď",
   "KnowledgeBasesHint": "Asistent hledá odpovědi v připojených znalostních bázích.",
-  "DataSourcesHint": "Asistent pracuje se soubory v připojených složkách a místnostech."
+  "DataSourcesHint": "Asistent pracuje se soubory v připojených složkách a místnostech.",
+  "Program": "Program",
+  "ProgramCalls": "Volání: {{count}}",
+  "ProgramNotFinished": "Program nebyl dokončen",
+  "ProgramOutput": "Výstup",
+  "ShowMoreCalls": "Zobrazit dalších {{count}}",
+  "ToolSearch": "Hledání nástrojů",
+  "UsageStats": "Statistiky požadavku",
+  "UsageCacheRead": "mezipaměť",
+  "UsageCacheWrite": "zápis do mezipaměti",
+  "UsageReasoning": "uvažování",
+  "UsageFirstToken": "první token",
+  "UsageRound": "Kolo {{number}}"
 }

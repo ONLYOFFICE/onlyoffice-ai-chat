@@ -43,6 +43,27 @@ as `getContextWindow(type, model)`; OpenRouter and the ONLYOFFICE route
 carry the catalogue's `context_length` as `Model.contextWindow` instead.
 The engine's history compaction measures a thread against it.
 
+## Deferred tools
+
+[`tool-search.ts`](./tool-search.ts) answers whether a profile's provider
+has a tool search of its own (`supportsToolSearch`), from the SDK-free
+per-model tables in `anthropic/tool-search.ts` and `openai/tool-search.ts`.
+The engine defers tools only where it says yes. The search is run by the
+provider's API: each provider adds its search tool to a request that
+defers tools, stores a search as a `search_tools` part (see
+`shared/tool-search.ts`) and sends it back as its API expects. Details in
+[`docs/core/providers/built-in.md`](../../../docs/core/providers/built-in.md#deferred-tools-and-tool-examples).
+
+## Programmatic tool calling
+
+[`programmatic-tools.ts`](./programmatic-tools.ts) answers whether a
+profile's provider can run a program that calls the request's tools
+(`supportsProgrammaticTools`). The engine opens tools to programs only
+where it says yes (`withProgrammaticTools` in `services/ai/tools.ts`);
+the part a program is stored as is described in
+`shared/programmatic-tools.ts`. Details in
+[`docs/core/providers/built-in.md`](../../../docs/core/providers/built-in.md#programmatic-tool-calling).
+
 ## Full documentation
 
 See [`docs/core/providers/`](../../../docs/core/providers/README.md):

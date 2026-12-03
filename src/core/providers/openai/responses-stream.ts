@@ -4,8 +4,21 @@ import type {
   ToolCallMessagePart,
 } from "@assistant-ui/react";
 import type { ResponseStreamEvent } from "openai/resources/responses/responses";
+import {
+  RUN_PROGRAM_TOOL,
+  withProgramCaller,
+  withProgramData,
+} from "../../../shared/programmatic-tools";
 import type { SendMessageResult } from "../../../shared/send-message-args";
-import { toStepUsage, withStepUsage } from "../usage";
+import {
+  readToolSearchData,
+  SEARCH_TOOLS_TOOL,
+  toToolSearchResult,
+  withToolSearchData,
+} from "../../../shared/tool-search";
+import { statsFromResponses, toStepUsage, withStepUsage } from "../usage";
+import { OPENAI_PROGRAM_PROVIDER } from "./programmatic-tools";
+import { OPENAI_TOOL_SEARCH_PROVIDER } from "./tool-search";
 import {
   createEmptyResponse,
   createErrorResponse,
@@ -78,7 +91,10 @@ const appendText = (
 const createToolCallPart = (
   callId: string,
   name: string,
-  initialArgs = ""
+  initialArgs = "",
+  programCaller?: string,
+  namespace?: string,
+  reasoning: unknown[] = []
 ): ToolCallMessagePart =>
   ({
     type: "tool-call",
@@ -86,7 +102,102 @@ const createToolCallPart = (
     argsText: initialArgs,
     toolName: name,
     toolCallId: callId,
+    // The program that issued the call; its result goes back under it.
+    // The namespace the API filed the call under, when a search loaded
+    // the function: the call goes back with it.
+    ...(programCaller || namespace
+      ? {
+          artifact: {
+            ...(programCaller
+              ? withProgramCaller(undefined, programCaller)
+              : {}),
+            ...(namespace ? { namespace } : {}),
+            // What the model reasoned before a call its program made.
+            ...(programCaller && reasoning.length > 0 ? { reasoning } : {}),
+          },
+        }
+      : {}),
   }) as ToolCallMessagePart;
+
+/** A `program` or `program_output` output item, as far as it is read here. */
+type ProgramItem = {
+  type: "program" | "program_output";
+  id?: string;
+  call_id: string;
+  code?: string;
+  fingerprint?: string;
+  result?: string;
+  status?: string;
+};
+
+const asProgramItem = (item: unknown): ProgramItem | undefined => {
+  const it = item as { type?: unknown; call_id?: unknown } | null;
+  if (it?.type !== "program" && it?.type !== "program_output") return undefined;
+  return typeof it.call_id === "string" && it.call_id
+    ? (item as ProgramItem)
+    : undefined;
+};
+
+/**
+ * Fold a `program` / `program_output` item into the part that stands for
+ * the program (see `shared/programmatic-tools`). The output of a program
+ * paused in an earlier round arrives with no `program` item before it:
+ * the part made for it then carries the output alone, and the engine
+ * joins it to the stored program by its call id.
+ */
+const applyProgramItem = (
+  message: ThreadMessageLike,
+  item: ProgramItem,
+  reasoning: unknown[] = []
+): ThreadMessageLike => {
+  if (!Array.isArray(message.content)) return message;
+  const content = [...message.content];
+  let idx = content.findIndex(
+    (part) =>
+      part.type === "tool-call" &&
+      part.toolName === RUN_PROGRAM_TOOL &&
+      part.toolCallId === item.call_id
+  );
+  if (idx === -1) {
+    content.push({
+      type: "tool-call",
+      toolName: RUN_PROGRAM_TOOL,
+      toolCallId: item.call_id,
+      args: {},
+      argsText: "",
+      artifact: withProgramData(undefined, {
+        provider: OPENAI_PROGRAM_PROVIDER,
+      }),
+    } as ToolCallMessagePart);
+    idx = content.length - 1;
+  }
+  const part = content[idx] as ToolCallMessagePart;
+  if (item.type === "program") {
+    const args = { code: item.code ?? "" };
+    content[idx] = {
+      ...part,
+      ...(item.code ? { args, argsText: JSON.stringify(args) } : {}),
+      artifact: withProgramData(part.artifact, {
+        provider: OPENAI_PROGRAM_PROVIDER,
+        ...(item.id ? { id: item.id } : {}),
+        ...(item.fingerprint ? { fingerprint: item.fingerprint } : {}),
+        ...(reasoning.length > 0 ? { reasoning } : {}),
+      }),
+    } as ToolCallMessagePart;
+  } else {
+    content[idx] = {
+      ...part,
+      result: item.result ?? "",
+      ...(item.status === "incomplete" ? { isError: true } : {}),
+      artifact: withProgramData(part.artifact, {
+        provider: OPENAI_PROGRAM_PROVIDER,
+        ...(item.id ? { outputId: item.id } : {}),
+        ...(reasoning.length > 0 ? { outputReasoning: reasoning } : {}),
+      }),
+    } as ToolCallMessagePart;
+  }
+  return { ...message, content };
+};
 
 /** Parse accumulated arguments, keeping `fallback` while they are partial. */
 const parseArgs = (argsText: string, fallback: unknown): unknown => {
@@ -104,6 +215,133 @@ type FunctionCallItem = {
   call_id: string;
   name: string;
   arguments?: string;
+  /** Set to the program's call id on a call a program issued. */
+  caller?: { type?: string; caller_id?: string } | null;
+  /** Set on a call of a function the API's tool search loaded. */
+  namespace?: string | null;
+};
+
+const programCallerOf = (item: FunctionCallItem): string | undefined =>
+  item.caller?.type === "program" ? item.caller.caller_id : undefined;
+
+/** Read an output item as a call the engine has to answer. */
+const asFunctionCall = (item: unknown): FunctionCallItem | undefined =>
+  (item as { type?: unknown } | null)?.type === "function_call"
+    ? (item as FunctionCallItem)
+    : undefined;
+
+/** A `tool_search_call` or `tool_search_output` item the API ran itself. */
+type ToolSearchItem = {
+  type: "tool_search_call" | "tool_search_output";
+  id?: string;
+  status?: string;
+  arguments?: unknown;
+  tools?: unknown;
+};
+
+const asToolSearchItem = (item: unknown): ToolSearchItem | undefined => {
+  const it = item as { type?: unknown; execution?: unknown } | null;
+  if (it?.type !== "tool_search_call" && it?.type !== "tool_search_output") {
+    return undefined;
+  }
+  // A search the client is to run is not one this provider asks for.
+  return it.execution === "client" ? undefined : (item as ToolSearchItem);
+};
+
+/** Names of the functions a `tool_search_output` loaded, namespaces opened. */
+const readLoadedToolNames = (tools: unknown): string[] => {
+  if (!Array.isArray(tools)) return [];
+  return tools.flatMap((tool): string[] => {
+    const entry = tool as { type?: unknown; name?: unknown; tools?: unknown };
+    if (entry?.type === "namespace") return readLoadedToolNames(entry.tools);
+    return typeof entry?.name === "string" ? [entry.name] : [];
+  });
+};
+
+/** The paths a `tool_search_call` asked to load. */
+const readSearchPaths = (args: unknown): string[] => {
+  const paths = (args as { paths?: unknown } | null | undefined)?.paths;
+  return Array.isArray(paths)
+    ? paths.filter((path): path is string => typeof path === "string")
+    : [];
+};
+
+/**
+ * Fold a search the API ran into the part that stands for it (see
+ * `shared/tool-search`). Neither item has a call id: the call is known by
+ * its item id, and an output belongs to the last search still open.
+ */
+const applyToolSearchItem = (
+  message: ThreadMessageLike,
+  item: ToolSearchItem,
+  reasoning: unknown[] = []
+): ThreadMessageLike => {
+  if (!Array.isArray(message.content)) return message;
+  const content = [...message.content];
+  if (item.type === "tool_search_call") {
+    const args =
+      item.arguments && typeof item.arguments === "object"
+        ? item.arguments
+        : parseArgs(
+            typeof item.arguments === "string" ? item.arguments : "",
+            {}
+          );
+    const idx = content.findIndex(
+      (part) =>
+        part.type === "tool-call" &&
+        readToolSearchData(part)?.id !== undefined &&
+        readToolSearchData(part)?.id === item.id
+    );
+    const part = {
+      ...(idx === -1
+        ? {
+            type: "tool-call",
+            toolName: SEARCH_TOOLS_TOOL,
+            toolCallId: item.id ?? `tool_search_${content.length}`,
+          }
+        : content[idx]),
+      args,
+      argsText: JSON.stringify(args),
+      artifact: withToolSearchData(
+        idx === -1 ? undefined : (content[idx] as ToolCallMessagePart).artifact,
+        {
+          provider: OPENAI_TOOL_SEARCH_PROVIDER,
+          ...(item.id ? { id: item.id } : {}),
+          ...(reasoning.length > 0 ? { reasoning } : {}),
+        }
+      ),
+    } as ToolCallMessagePart;
+    if (idx === -1) content.push(part);
+    else content[idx] = part;
+    return { ...message, content };
+  }
+
+  let idx = -1;
+  for (let i = content.length - 1; i >= 0; i--) {
+    const data = readToolSearchData(content[i]);
+    if (!data) continue;
+    // The finished item repeats the output the open one announced.
+    if (data.outputId === undefined || data.outputId === item.id) idx = i;
+    break;
+  }
+  if (idx === -1) return message;
+  const part = content[idx] as ToolCallMessagePart;
+  const loaded = readLoadedToolNames(item.tools);
+  content[idx] = {
+    ...part,
+    // A function deferred on its own, outside a namespace, is loaded by
+    // its path and the output may list nothing: the paths then name what
+    // the search loaded.
+    result: toToolSearchResult(
+      loaded.length > 0 ? loaded : readSearchPaths(part.args)
+    ),
+    ...(item.status === "incomplete" ? { isError: true } : {}),
+    artifact: withToolSearchData(part.artifact, {
+      provider: OPENAI_TOOL_SEARCH_PROVIDER,
+      ...(item.id ? { outputId: item.id } : {}),
+    }),
+  } as ToolCallMessagePart;
+  return { ...message, content };
 };
 
 /**
@@ -142,6 +380,15 @@ export async function* processResponsesStream(
   // Whether any answer text streamed as deltas — decides if the text of a
   // finished `message` item still has to be taken from the closing events.
   let sawTextDelta = false;
+  // Reasoning items finished since the last program item or program
+  // call. The API ties a program to the reasoning in front of it, so they
+  // are kept with it and go back as they came.
+  let pendingReasoning: unknown[] = [];
+  const takeReasoning = (): unknown[] => {
+    const taken = pendingReasoning;
+    pendingReasoning = [];
+    return taken;
+  };
 
   // Add a tool-call part for a `function_call` item unless one is already
   // tracked for it (by item id or, failing that, by call id). Shared by
@@ -162,10 +409,45 @@ export async function* processResponsesStream(
     if (!Array.isArray(responseMessage.content)) return;
     const next = [...responseMessage.content];
     next.push(
-      createToolCallPart(item.call_id, item.name, item.arguments ?? "")
+      createToolCallPart(
+        item.call_id,
+        item.name,
+        item.arguments ?? "",
+        programCallerOf(item),
+        item.namespace ?? undefined,
+        takeReasoning()
+      )
     );
     toolCallIndexByItemId.set(item.id ?? "", next.length - 1);
     responseMessage = { ...responseMessage, content: next };
+  };
+
+  const addToolSearchItem = (item: ToolSearchItem): void => {
+    if (hasUnfinalizedReasoning) {
+      responseMessage = finalizeReasoning(responseMessage);
+      hasUnfinalizedReasoning = false;
+    }
+    // An output follows its call with no reasoning between them.
+    responseMessage = applyToolSearchItem(
+      responseMessage,
+      item,
+      item.type === "tool_search_call" ? takeReasoning() : []
+    );
+  };
+
+  // `inOrder` is false for an item read out of the closing event: the
+  // reasoning pending by then finished after the item, not in front of
+  // it, so it is not the item's to keep.
+  const addProgramItem = (item: ProgramItem, inOrder = true): void => {
+    if (hasUnfinalizedReasoning) {
+      responseMessage = finalizeReasoning(responseMessage);
+      hasUnfinalizedReasoning = false;
+    }
+    responseMessage = applyProgramItem(
+      responseMessage,
+      item,
+      inOrder ? takeReasoning() : []
+    );
   };
 
   for await (const event of stream) {
@@ -179,8 +461,15 @@ export async function* processResponsesStream(
 
     switch (event.type) {
       case "response.output_item.added": {
-        if (event.item.type === "function_call") {
-          addFunctionCall(event.item);
+        const call = asFunctionCall(event.item);
+        const program = asProgramItem(event.item);
+        const search = asToolSearchItem(event.item);
+        if (call) {
+          addFunctionCall(call);
+        } else if (program) {
+          addProgramItem(program);
+        } else if (search) {
+          addToolSearchItem(search);
         } else {
           mutated = false;
         }
@@ -191,9 +480,19 @@ export async function* processResponsesStream(
       // tracked and complete; when `.added` / the argument events never
       // came, this is the only place the call shows up.
       case "response.output_item.done": {
-        const item = event.item;
-        if (item.type !== "function_call") {
+        if ((event.item as { type?: unknown }).type === "reasoning") {
+          pendingReasoning.push(event.item);
           mutated = false;
+          break;
+        }
+        const item = asFunctionCall(event.item);
+        if (!item) {
+          // The finished item is the one sure to carry the fingerprint.
+          const program = asProgramItem(event.item);
+          const search = asToolSearchItem(event.item);
+          if (program) addProgramItem(program);
+          else if (search) addToolSearchItem(search);
+          else mutated = false;
           break;
         }
         const before = responseMessage;
@@ -295,8 +594,12 @@ export async function* processResponsesStream(
         // arrived as its own events — a function call, or the answer
         // text of a gateway that sends no `output_text.delta`.
         for (const item of event.response.output ?? []) {
-          if (item.type === "function_call") {
-            addFunctionCall(item);
+          const call = asFunctionCall(item);
+          const program = asProgramItem(item);
+          if (call) {
+            addFunctionCall(call);
+          } else if (program) {
+            addProgramItem(program, false);
           } else if (item.type === "message" && !sawTextDelta) {
             const text = readMessageText(item);
             if (text) {
@@ -317,7 +620,8 @@ export async function* processResponsesStream(
           isEnd: true,
           responseMessage: withStepUsage(
             responseMessage,
-            toStepUsage(usage?.input_tokens, usage?.output_tokens)
+            toStepUsage(usage?.input_tokens, usage?.output_tokens),
+            statsFromResponses(usage, event.response.model)
           ),
         };
         return;
