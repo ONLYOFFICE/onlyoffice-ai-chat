@@ -50,7 +50,7 @@ const REASONING_COLOR = "var(--text-tertiary)";
 
 /**
  * A whole number of seconds as the locale writes it in short form — `12s`,
- * `1m 5s` in English, `12 с`, `1 мин 5 с` in Russian.
+ * `1m 5s` in English; other locales get their own narrow unit names.
  *
  * @param totalSec - Non-negative whole seconds.
  * @param locale   - The widget's current locale.

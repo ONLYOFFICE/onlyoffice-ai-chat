@@ -90,7 +90,9 @@ const FollowThreadEnd = ({ viewportRef }: FollowThreadEndProps) => {
     const doc = scroller.ownerDocument;
     const view = doc.defaultView;
 
-    let following = true;
+    // Where the viewport is at mount, not an assumed end: a host may have
+    // restored a scrolled-up position with no scroll event after it.
+    let following = isAtEnd(scroller);
     let pointerHeld = false;
     let touching = false;
     let lastGestureAt = Number.NEGATIVE_INFINITY;

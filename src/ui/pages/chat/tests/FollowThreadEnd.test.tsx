@@ -124,6 +124,21 @@ describe("FollowThreadEnd", () => {
     expect(v.el.scrollTop).toBe(1680 - 400);
   });
 
+  it("leaves a viewport mounted above the end where it is", () => {
+    // A position the host restored, with no scroll event after the mount.
+    const v = makeViewport({
+      scrollHeight: 1000,
+      clientHeight: 400,
+      scrollTop: 200,
+    });
+    mount(v.el);
+
+    v.grow(300);
+    load(v.img);
+
+    expect(v.el.scrollTop).toBe(200);
+  });
+
   it("follows after the runtime scrolled to the end", () => {
     const v = makeViewport({
       scrollHeight: 1000,
