@@ -185,6 +185,9 @@ describe("isImageInputRefusal", () => {
       "This model does not support image input",
       "This model doesn't support images.",
       "model does not support vision",
+      'Error: {"error":"model does not support images"}',
+      "The model does not support image input for this model.",
+      "This model does not support images\nSee the model card.",
       "glm-5 is not a multimodal model",
     ]) {
       expect(isImageInputRefusal(errorEnd(message).responseMessage)).toBe(true);
@@ -203,6 +206,9 @@ describe("isImageInputRefusal", () => {
       "This model supports image input up to 5 images per request",
       "This model supports image input only as base64",
       "The model does not support image/webp",
+      "This model does not support images larger than 20MB",
+      "This model does not support image input with more than 5 images",
+      "The model does not support images over 5 MB.",
     ]) {
       expect(isImageInputRefusal(errorEnd(message).responseMessage)).toBe(
         false
