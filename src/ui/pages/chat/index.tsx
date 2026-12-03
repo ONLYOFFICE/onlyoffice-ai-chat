@@ -75,7 +75,8 @@ const ThreadInner = memo(() => {
   // - a trailing reasoning part that is still streaming (no `parentId`
   //   yet, see `AssistantMessage`) — its "Thinking" row carries running
   //   dots, and a slow thinker pausing between chunks would otherwise
-  //   flash "Analyzing" under a block that keeps growing in place.
+  //   flash "Analyzing" under a block that keeps growing in place;
+  // - a trailing text part with something in it — see below.
   // Subscribe to the derived boolean, not the whole `messages` array, so
   // this component re-renders only when the flag flips — not on every
   // streamed token.
@@ -87,9 +88,16 @@ const ThreadInner = memo(() => {
       type?: string;
       result?: unknown;
       parentId?: string;
+      text?: string;
     }[];
     const tail = parts[parts.length - 1];
     if (tail && tail.type === "reasoning" && !tail.parentId) return true;
+    // The reply is being written: its text on screen is the progress
+    // cue. A pause between chunks used to drop "Analyzing" under the text
+    // and lift it again with the next chunk — several times per short
+    // answer on a bursty transport — and each toggle grew and shrank the
+    // thread by a line, so a following reader saw it jerk up and down.
+    if (tail && tail.type === "text" && tail.text?.trim()) return true;
     return parts.some(
       (p) =>
         p &&
@@ -109,8 +117,9 @@ const ThreadInner = memo(() => {
   const analyzingReady =
     !isRequestRunning && isStreamRunning && !isToolPending && !hasOwnLoader;
 
-  // Between chunks of a reply already on screen, defer the indicator by
-  // 400ms so a short pause doesn't flash it. Before the first chunk there
+  // Between steps of a reply already on screen — a tool result or a closed
+  // thought waiting for what comes next — defer the indicator by 400ms so
+  // a short pause doesn't flash it. Before the first chunk there
   // is nothing on screen to flash over — Regenerate has just removed the
   // old reply — so it shows at once and fills that space. When the
   // condition flips off, hide immediately.

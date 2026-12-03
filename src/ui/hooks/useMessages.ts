@@ -581,7 +581,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // flag off so the "Analyzing" indicator surfaces immediately on submit
       // and stays visible until the first chunk lands. Each chunk flips it
       // back on and arms a 300ms idle timer — if no further chunk arrives
-      // within that window the indicator reappears until the next chunk.
+      // within that window the indicator may reappear until the next chunk
+      // (the chat UI keeps it hidden while the reply's text is being
+      // written, so it only fills the gaps between steps).
       // Note: during tool execution the chat UI gates "Analyzing" on
       // `isToolPending`, so we don't need any special handling here.
       //
