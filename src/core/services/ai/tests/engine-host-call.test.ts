@@ -513,6 +513,11 @@ describe("toRequestHistory", () => {
 
     expect(toRequestHistory([user("q"), call()])).toEqual([user("q")]);
 
+    // A tool that merely shares the name stays a tool call.
+    const { metadata, ...namesake } = call("ok");
+    void metadata;
+    expect(toRequestHistory([user("q"), namesake])[1]).toBe(namesake);
+
     const [, clipped] = toRequestHistory([
       user("q"),
       call("x".repeat(MAX_HOST_CALL_RESULT_CHARS + 500)),

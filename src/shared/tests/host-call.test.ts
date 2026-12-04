@@ -48,18 +48,24 @@ describe("host-call", () => {
   });
 
   it("closes only the host calls left without a result", () => {
-    const open = { role: "assistant", content: [call()] };
+    const metadata = { custom: { hostCall: { title: "T" } } };
+    const open = { role: "assistant", content: [call()], metadata };
     expect(closeInterruptedHostCalls(open).content).toEqual([
       call(HOST_CALL_INTERRUPTED_RESULT),
     ]);
 
-    const done = { role: "assistant", content: [call("ok")] };
+    // A tool that merely shares the name is not the host's call.
+    const namesake = { role: "assistant", content: [call()] };
+    expect(closeInterruptedHostCalls(namesake)).toBe(namesake);
+
+    const done = { role: "assistant", content: [call("ok")], metadata };
     expect(closeInterruptedHostCalls(done)).toBe(done);
 
     // Another tool's pending call is not the host's to close.
     const other = {
       role: "assistant",
       content: [{ ...call(), toolName: "read_file" }],
+      metadata,
     };
     expect(closeInterruptedHostCalls(other)).toBe(other);
 

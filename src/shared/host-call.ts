@@ -53,7 +53,12 @@ export function isBareReply(message: WithCustom | null | undefined): boolean {
   return message?.metadata?.custom?.[BARE_ROUND_KEY] === true;
 }
 
-/** Whether a content part is the `tool-call` of a host call. */
+/**
+ * Whether a content part is named as the `tool-call` of a host call. The
+ * name alone does not make it one: a tool of the host's or of a server may
+ * happen to carry it, so a reader checks the message with
+ * {@link readHostCall} as well.
+ */
 export function isHostCallPart(part: unknown): boolean {
   if (!part || typeof part !== "object") return false;
   const { type, toolName } = part as { type?: unknown; toolName?: unknown };
@@ -71,10 +76,10 @@ export const HOST_CALL_INTERRUPTED_RESULT = JSON.stringify({ cancelled: true });
  * such a call is returned as it is.
  */
 export function closeInterruptedHostCalls<
-  T extends { readonly content?: unknown },
+  T extends { readonly content?: unknown } & WithCustom,
 >(message: T): T {
   const content = message.content;
-  if (!Array.isArray(content)) return message;
+  if (!Array.isArray(content) || !readHostCall(message)) return message;
   const isOpen = (part: unknown): boolean => {
     if (!isHostCallPart(part)) return false;
     const result = (part as { result?: unknown }).result;

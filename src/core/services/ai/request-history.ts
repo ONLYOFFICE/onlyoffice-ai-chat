@@ -38,8 +38,11 @@ function withHostCallsAsText(message: ThreadMessageLike): ThreadMessageLike {
   if (message.role !== "assistant" || !Array.isArray(message.content)) {
     return message;
   }
-  if (!message.content.some(isHostCallPart)) return message;
-  const title = readHostCall(message)?.title ?? "";
+  // A part is the host's only in a message that records a host call: the
+  // name alone may be a tool of the host's or of a server.
+  const hostCall = readHostCall(message);
+  if (!hostCall || !message.content.some(isHostCallPart)) return message;
+  const title = hostCall.title;
   const content = message.content.map((part) => {
     if (!isHostCallPart(part)) return part;
     const call = part as { args?: unknown; result?: unknown };
