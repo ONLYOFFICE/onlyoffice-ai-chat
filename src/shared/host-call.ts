@@ -36,6 +36,23 @@ export function readHostCall(
   return typeof title === "string" ? { title } : undefined;
 }
 
+/**
+ * Key under `metadata.custom` of a reply written by a bare round with no
+ * host call in it (the `{ reply }` answer of `interceptSend`).
+ */
+export const BARE_ROUND_KEY = "bareRound";
+
+/**
+ * Whether an assistant message was written by a bare round: it holds a
+ * host call, or carries the {@link BARE_ROUND_KEY} mark. The usage such a
+ * message reports is that of a short request beside the conversation, so
+ * it says nothing about the size of the thread.
+ */
+export function isBareReply(message: WithCustom | null | undefined): boolean {
+  if (readHostCall(message)) return true;
+  return message?.metadata?.custom?.[BARE_ROUND_KEY] === true;
+}
+
 /** Whether a content part is the `tool-call` of a host call. */
 export function isHostCallPart(part: unknown): boolean {
   if (!part || typeof part !== "object") return false;

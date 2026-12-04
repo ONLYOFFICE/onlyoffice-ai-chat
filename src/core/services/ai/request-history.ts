@@ -1,5 +1,10 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
-import { isHostCallPart, readHostCall } from "../../../shared/host-call";
+import {
+  BARE_ROUND_KEY,
+  isHostCallPart,
+  readHostCall,
+} from "../../../shared/host-call";
+import type { SendMessageResult } from "../../../shared/send-message-args";
 import { toTitleMessage } from "../../actions/attachment-resolution";
 import { compactionMetaOf, splitAtCompaction } from "../../actions/compaction";
 import type { ActionArgs } from "../../actions/types";
@@ -102,4 +107,27 @@ export function bareActionArgs(
     isReasoning: actionArgs?.isReasoning,
     reasoningLevel: actionArgs?.reasoningLevel,
   };
+}
+
+/**
+ * Mark every message a bare round's provider stream yields (see
+ * `isBareReply`), so each write of the reply carries the mark and
+ * compaction does not read the usage of this short request as the size of
+ * the thread.
+ */
+export async function* stampBareRound(
+  stream: AsyncGenerator<SendMessageResult>
+): AsyncGenerator<SendMessageResult> {
+  const stamp = (message: ThreadMessageLike): ThreadMessageLike => ({
+    ...message,
+    metadata: {
+      ...message.metadata,
+      custom: { ...message.metadata?.custom, [BARE_ROUND_KEY]: true },
+    },
+  });
+  for await (const result of stream) {
+    yield "isEnd" in result
+      ? { ...result, responseMessage: stamp(result.responseMessage) }
+      : stamp(result);
+  }
 }

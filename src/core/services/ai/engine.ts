@@ -34,6 +34,7 @@ import {
 import { processStream, resolvePendingToolCalls } from "./stream";
 import {
   bareActionArgs,
+  stampBareRound,
   toBareMessages,
   toRequestHistory,
 } from "./request-history";
@@ -657,13 +658,15 @@ export class AIEngine {
       const bareEvents = input.seedCall
         ? this.seedHostCall(threadId, input.seedCall)
         : processStream(
-            chat({
-              ...bareActionArgs(input.actionArgs),
-              profile,
-              messages: toBareMessages(userMessage),
-              ...meta,
-              fetch: this.pickFetch(profile),
-            }),
+            stampBareRound(
+              chat({
+                ...bareActionArgs(input.actionArgs),
+                profile,
+                messages: toBareMessages(userMessage),
+                ...meta,
+                fetch: this.pickFetch(profile),
+              })
+            ),
             {
               storage: this.deps.storage,
               threadId,

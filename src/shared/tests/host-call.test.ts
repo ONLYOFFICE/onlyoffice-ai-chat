@@ -4,6 +4,7 @@ import {
   HOST_CALL_TOOL_NAME,
   closeInterruptedHostCalls,
   isHostCallPart,
+  isBareReply,
   readHostCall,
 } from "../host-call";
 
@@ -25,6 +26,17 @@ describe("host-call", () => {
     );
     expect(readHostCall({})).toBe(undefined);
     expect(readHostCall(null)).toBe(undefined);
+  });
+
+  it("tells the reply of a bare round by its call or its mark", () => {
+    expect(
+      isBareReply({ metadata: { custom: { hostCall: { title: "T" } } } })
+    ).toBe(true);
+    expect(isBareReply({ metadata: { custom: { bareRound: true } } })).toBe(
+      true
+    );
+    expect(isBareReply({ metadata: { custom: {} } })).toBe(false);
+    expect(isBareReply(undefined)).toBe(false);
   });
 
   it("tells a host call part from any other", () => {

@@ -276,6 +276,43 @@ describe("AIEngine bare round", () => {
     expect(JSON.stringify(message.content)).toContain("[attached file:");
   });
 
+  it("does not let the usage of a bare reply stand for the thread's size", async () => {
+    const { storage, messages } = makeStorage(longThread());
+    // The bare request was a small one: 5 tokens of a 100-token window.
+    sendMessageMock.mockReturnValueOnce(
+      (async function* () {
+        yield {
+          isEnd: true,
+          responseMessage: assistant("Which language?", {
+            inputTokens: 4,
+            outputTokens: 1,
+          }),
+        };
+      })()
+    );
+    const engine = new AIEngine({ storage });
+    await drain(
+      engine.sendWithStream({
+        threadId: "t1",
+        userMessage: user("translate it"),
+        bare: true,
+        actionArgs: { prompt: { mode: "replace", text: "ASK" } },
+      })
+    );
+    expect(messages.at(-1)?.metadata?.custom).toMatchObject({
+      bareRound: true,
+    });
+
+    // The agent's next round still measures the thread at 90 of 100.
+    sendMessageSyncMock.mockResolvedValue("Summary");
+    sendMessageMock.mockReturnValueOnce(reply("German it is"));
+    const events = await drain(
+      engine.sendWithStream({ threadId: "t1", userMessage: user("German") })
+    );
+
+    expect(events.some((e) => e.type === "context-compacted")).toBe(true);
+  });
+
   it("keeps the session on an ordinary round", async () => {
     const { storage } = makeStorage();
     sendMessageMock.mockReturnValueOnce(reply("a"));
