@@ -84,6 +84,9 @@ class Servers {
           )
         : await this.customServers.callToolFromMCP(type, name, cleanArgs);
     } catch (error) {
+      // A call cancelled through `options.signal` is not a tool failure:
+      // it goes up, so the caller knows it was stopped.
+      if (options?.signal?.aborted) throw error;
       const message = error instanceof Error ? error.message : String(error);
       logger.warn("[mcp] tool call failed", { type, name, error: message });
       return JSON.stringify({ error: message });

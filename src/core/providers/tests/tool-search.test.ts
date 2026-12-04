@@ -5,7 +5,8 @@ describe("providers/tool-search/supportsToolSearch", () => {
   it.each([
     ["claude-opus-5-5", true],
     ["claude-fable-5-2", true],
-    ["claude-haiku-4-5-20251001", true],
+    ["claude-haiku-4-5-20251001", false],
+    ["claude-haiku-5-5", false],
     ["claude-sonnet-4-5-20250929", true],
     ["claude-opus-4-1-20250805", false],
     ["claude-sonnet-4-20250514", false],

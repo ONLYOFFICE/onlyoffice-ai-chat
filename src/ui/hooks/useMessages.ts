@@ -34,9 +34,10 @@ import {
 } from "../../core/services/ai/tool-call";
 import {
   createProgressLog,
-  type ToolCallOptions,
+  type ProgressCallback,
 } from "../../shared/tool-progress";
-import { useWidgetConfig } from "../../widget-config";
+import { type HostCall, useWidgetConfig } from "../../widget-config";
+import type { SystemPromptOverride } from "../../core/actions/types";
 import { useStores } from "../store/context";
 import { useToolsContext } from "../tools/context";
 import { diffToolNames } from "../../shared/tools-added";
@@ -168,6 +169,29 @@ function addedToolsOf(
     (after ?? []).map((tool) => tool.name)
   );
   return addedTools.length > 0 ? { addedTools } : {};
+}
+
+/**
+ * Key under `metadata.custom` of a user message that is on screen only: its
+ * round was stopped before anything was requested, so storage never got it.
+ */
+const UNSENT_KEY = "unsent";
+
+/** Mark a user message as shown but never stored (see {@link UNSENT_KEY}). */
+function markUnsent(message: ThreadMessageLike): ThreadMessageLike {
+  return {
+    ...message,
+    metadata: {
+      ...message.metadata,
+      custom: { ...message.metadata?.custom, [UNSENT_KEY]: true },
+    },
+  };
+}
+
+/** How many of the shown messages storage holds too. */
+function storedCount(messages: readonly ThreadMessageLike[]): number {
+  return messages.filter((m) => m.metadata?.custom?.[UNSENT_KEY] !== true)
+    .length;
 }
 
 /**
@@ -312,6 +336,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     onToolCallApproveResult,
     toolProgress,
     disableAskUserTool,
+    interceptSend,
   } = useWidgetConfig();
   const setPendingQuestion = useServersStore((s) => s.setPendingQuestion);
   // A new round, typed or regenerated, supersedes an unanswered question of
@@ -496,43 +521,60 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     [middlewareRunner]
   );
 
-  // Runs a tool the widget handles itself. With `toolProgress` on, the
-  // progress the tool reports is drawn on its pending card while it runs;
-  // off, the call goes out exactly as before, without options.
+  // Runs a call the widget handles itself, whatever runs it. With
+  // `toolProgress` on, `run` gets a callback and the progress reported
+  // through it is drawn on the call's pending card; off, it gets none.
   // A notification is dropped once the call has returned (a host tool may
   // still report afterwards, and the snapshot it would draw has no result)
   // and once the message is no longer the list's last one (the user
   // switched threads, or the round was orphaned); the result patch that
   // follows replaces the card and the progress with it.
-  const callToolWithProgress = useCallback(
+  const runWithProgress = useCallback(
     async (
+      run: (onprogress: ProgressCallback | undefined) => Promise<unknown>,
+      message: ThreadMessageLike,
+      idx: number,
+      isStale?: () => boolean
+    ): Promise<unknown> => {
+      if (!toolProgress) return run(undefined);
+      const log = createProgressLog();
+      let settled = false;
+      const onprogress: ProgressCallback = (progress) => {
+        if (settled || !log.push(progress) || isStale?.()) return;
+        const last = useMessageStore.getState().messages.at(-1);
+        if (message.id !== undefined && last?.id !== message.id) return;
+        updateLastMessage(patchToolCallProgress(message, idx, log.entries()));
+      };
+      try {
+        return await run(onprogress);
+      } finally {
+        settled = true;
+      }
+    },
+    [toolProgress, updateLastMessage, useMessageStore]
+  );
+
+  // Runs a tool of the host or of an MCP server. With progress off the
+  // call goes out exactly as before, without options.
+  const callToolWithProgress = useCallback(
+    (
       serverType: string,
       bareName: string,
       toolArgs: Record<string, unknown>,
       message: ThreadMessageLike,
       idx: number,
       isStale?: () => boolean
-    ): Promise<unknown> => {
-      if (!toolProgress) {
-        return servers.callTools(serverType, bareName, toolArgs);
-      }
-      const log = createProgressLog();
-      let settled = false;
-      const options: ToolCallOptions = {
-        onprogress: (progress) => {
-          if (settled || !log.push(progress) || isStale?.()) return;
-          const last = useMessageStore.getState().messages.at(-1);
-          if (message.id !== undefined && last?.id !== message.id) return;
-          updateLastMessage(patchToolCallProgress(message, idx, log.entries()));
-        },
-      };
-      try {
-        return await servers.callTools(serverType, bareName, toolArgs, options);
-      } finally {
-        settled = true;
-      }
-    },
-    [servers, toolProgress, updateLastMessage, useMessageStore]
+    ): Promise<unknown> =>
+      runWithProgress(
+        (onprogress) =>
+          onprogress
+            ? servers.callTools(serverType, bareName, toolArgs, { onprogress })
+            : servers.callTools(serverType, bareName, toolArgs),
+        message,
+        idx,
+        isStale
+      ),
+    [servers, runWithProgress]
   );
 
   const processStream = useCallback(
@@ -576,6 +618,19 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
          * Only that resume passes it on, so any other step resets it.
          */
         askUserRetries?: number;
+        /**
+         * The call the host answered this round's message with (see
+         * `WidgetConfig.interceptSend`): what runs when the engine pauses
+         * on the call it was asked to open the reply with.
+         */
+        hostCall?: HostCall;
+        /**
+         * The signal of the controller this round armed. Without it the
+         * round takes the controller the store holds when it starts, which
+         * is another round's when a thread was opened and a message sent
+         * there while this one was still being prepared.
+         */
+        signal?: AbortSignal;
       }
     ) => {
       const watch = options?.watchToolResult;
@@ -686,7 +741,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // The signal driving THIS round, captured up front: `stopMessage()`
       // clears `_abortController` from the store right after aborting, so
       // reading it lazily inside the loop would miss the abort.
-      const abortSignal = useMessageStore.getState()._abortController?.signal;
+      const abortSignal =
+        options?.signal ?? useMessageStore.getState()._abortController?.signal;
       // Epoch captured at round start (or inherited from the parent round
       // for continuations). `orphanStreams` (thread switch, host re-scope
       // via `onSwitchToNewThread`, `fetchPrevMessages`) bumps it, telling
@@ -741,6 +797,15 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           // to a thread the user is no longer looking at.
           if (isOrphaned()) {
             releaseBusy();
+            // The host's call is the one thing an orphaned round still
+            // does: nothing else would ever run it, and its card would be
+            // left as interrupted with no error. Its result is stored; the
+            // closing reply is not asked for, as for a thread left while
+            // the call ran.
+            if (event.type === "tool-call-pending" && event.hostCall) {
+              const toolCall = readToolCall(event.message, event.idx);
+              if (toolCall) await runHostCall(event, toolCall);
+            }
             continue;
           }
           // A malformed / out-of-contract event (e.g. a server `{ type:
@@ -1020,7 +1085,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
             messageUID: "",
             error: {
               reason: status?.reason ?? "unknown",
-              message: String(status?.error ?? ""),
+              message: extractErrorMessage(status?.error),
               code: extractErrorCode(status?.error),
             },
             providerType: resolvedProviderType,
@@ -1054,6 +1119,13 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
 
         const toolCall = readToolCall(event.message, event.idx);
         if (!toolCall) return;
+
+        // The host's own call: no tool list names it, so there is no
+        // server to resolve, no tool middleware and nothing to approve.
+        if (event.hostCall) {
+          await runHostCall(event, toolCall);
+          return;
+        }
 
         // A clarifying question is not a tool to run: no middleware, no
         // approval dialog, no auto-allow — the round stays paused until the
@@ -1163,6 +1235,139 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           messageId: event.messageId,
           ...(isServerExecuted ? { serverExecuted: true } : {}),
           ...(rewrittenArgs ? { args: rewrittenArgs } : {}),
+        });
+      }
+
+      // Run the call the host answered the message with, then ask the
+      // model for the closing reply in a bare round. A call that threw ends
+      // the round with an error, a stopped one with its result stored;
+      // neither asks the model.
+      async function runHostCall(
+        event: Extract<ChatEvent, { type: "tool-call-pending" }>,
+        toolCall: NonNullable<ReturnType<typeof readToolCall>>
+      ) {
+        const call = options?.hostCall;
+        const args = (toolCall.args ?? {}) as Record<string, unknown>;
+        const signal = abortSignal ?? ensureAbortSignal();
+        // The snapshot of the reply before the call: whatever ends the
+        // round from here on shows the call's result, not that snapshot.
+        lastDisplayedMessage = null;
+        // Whether the list still ends with this call's message. A call
+        // that outlives Stop may return under a newer round of the same
+        // thread, whose message is the last one by then.
+        const showsCall = () => {
+          if (isOrphaned()) return false;
+          const last = useMessageStore.getState().messages.at(-1);
+          return (
+            last?.id === undefined ||
+            event.message.id === undefined ||
+            last.id === event.message.id
+          );
+        };
+
+        let result: unknown;
+        let hasRun = false;
+        let failure: string | undefined;
+        let prompt: SystemPromptOverride | undefined;
+        try {
+          if (!call) throw new Error("The call has nothing to run it.");
+          result = await runWithProgress(
+            (onprogress) =>
+              call.run(args, {
+                signal,
+                onProgress: onprogress ?? (() => undefined),
+                servers,
+                api,
+              }),
+            event.message,
+            event.idx,
+            isOrphaned
+          );
+          hasRun = true;
+          if (!signal.aborted) prompt = call.summarize(result);
+        } catch (err) {
+          if (signal.aborted) {
+            if (!hasRun) result = { cancelled: true };
+          } else {
+            failure = err instanceof Error ? err.message : String(err);
+            logger.error("[interceptSend] the host call failed:", err);
+            if (!hasRun) result = { error: failure };
+          }
+        }
+
+        callbacksManager.emit("onToolCallResult", {
+          threadId: event.threadId,
+          toolName: toolCall.toolName,
+          result,
+        });
+        // An orphaned round owns no flag: another round may hold this one.
+        if (!isOrphaned()) setTimeout(() => setIsToolPending(false), 300);
+
+        const isStopped =
+          !useMessageStore.getState().isStreamRunning || isOrphaned();
+        if (failure !== undefined || isStopped || !prompt) {
+          // Nothing resumes the round, so the result is stored here, as
+          // the string `resumeChat` would have stored.
+          const settled = patchToolCallResult(
+            event.message,
+            event.idx,
+            normalizeToolResult(result)
+          );
+          const error =
+            failure !== undefined && !isStopped
+              ? toChatError(new Error(failure))
+              : undefined;
+          const final: ThreadMessageLike = error
+            ? {
+                ...settled,
+                status: {
+                  type: "incomplete",
+                  reason: "error",
+                  error: { code: error.code, message: error.message },
+                },
+              }
+            : signal.aborted
+              ? // Stored as stopped too, so a reload shows what the
+                // screen showed.
+                {
+                  ...settled,
+                  status: { type: "incomplete", reason: "cancelled" },
+                }
+              : settled;
+          if (showsCall()) {
+            updateLastMessage(final);
+            // Picked up after the loop: a failed round reports
+            // `onStreamError`, a stopped one is stamped as stopped.
+            lastDisplayedMessage = final;
+          }
+          try {
+            await api.threads.updateMessage(event.messageId, final);
+          } catch (err) {
+            logger.error("Failed to persist a host call result:", err);
+          }
+          if (error) releaseBusy();
+          return;
+        }
+
+        if (showsCall()) {
+          updateLastMessage(
+            patchToolCallResult(event.message, event.idx, result)
+          );
+        }
+        const next = api.ai.approveToolCall({
+          threadId: event.threadId,
+          messageId: event.messageId,
+          idx: event.idx,
+          result,
+          bare: true,
+          entityId,
+          contextEntityId,
+          profileId: currentProfile?.id,
+          actionArgs: { prompt, signal },
+        });
+        await processStream(next, event.threadId, {
+          hasAssistantPlaceholder: true,
+          epoch: streamEpoch,
         });
       }
 
@@ -1413,6 +1618,10 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       currentTools,
       resumeCommon,
       callToolWithProgress,
+      runWithProgress,
+      ensureAbortSignal,
+      entityId,
+      contextEntityId,
       openRound,
       closeRound,
     ]
@@ -1538,6 +1747,8 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     // thread opened meanwhile must find this round orphaned instead of
     // taking its reply.
     const streamEpoch = useMessageStore.getState()._streamEpoch;
+    // What the host's `interceptSend` is shown as the conversation so far.
+    const history = useMessageStore.getState().messages;
     addMessage(userMessage);
 
     callbacksManager.emit("onMessageSent", {
@@ -1546,6 +1757,36 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       attachments: { files, images },
     });
 
+    // Armed here, before the first await, so Stop already works while the
+    // host decides whether it takes the message.
+    const controller = new AbortController();
+    setAbortController(controller);
+    if (interceptSend) {
+      // The round is busy from here on: the composer shows Stop.
+      setIsStreamRunning(true);
+      setIsRequestRunning(false);
+    }
+    // A step that fails before the round's stream opens would leave that
+    // busy state behind with nothing to end it: release it, if it is still
+    // this round's, and let the failure through.
+    const failBeforeStream = (err: unknown): never => {
+      const current = useMessageStore.getState();
+      if (interceptSend && current._abortController === controller) {
+        setIsStreamRunning(false);
+        setIsRequestRunning(false);
+        setAbortController(undefined);
+      }
+      throw err;
+    };
+
+    // The round was stopped before anything was requested: the user's
+    // bubble stays on screen and is never stored. Marked so, for the
+    // positions Regenerate hands the engine count stored messages only.
+    const leaveUnsent = () => {
+      if (useMessageStore.getState()._streamEpoch !== streamEpoch) return;
+      reconcileMessage(optimisticUserMessageId, markUnsent(userMessage));
+    };
+
     // The active thread id is "" for a new chat and set only once a thread
     // exists (created by a round, or opened from the history or through
     // `switchThread`). The history list is read lazily, so presence in
@@ -1553,11 +1794,80 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     const threadExists = threadId !== "";
     const inputThreadId = threadExists ? threadId : undefined;
     if (threadExists) {
-      await insertNewMessageToThread({ profileId: currentProfile.id });
+      await insertNewMessageToThread({ profileId: currentProfile.id }).catch(
+        failBeforeStream
+      );
     }
 
-    const controller = new AbortController();
-    setAbortController(controller);
+    // The host may answer the message itself. Asked before the servers and
+    // the tools are read: a round it takes needs neither.
+    if (interceptSend) {
+      let intercepted: Awaited<ReturnType<typeof interceptSend>> = null;
+      try {
+        intercepted = await interceptSend({
+          threadId,
+          text,
+          files: files ?? [],
+          images: images ?? [],
+          history,
+          profileId: currentProfile.id,
+          signal: controller.signal,
+        });
+      } catch (err) {
+        // The agent takes the message, as if the host had passed on it.
+        if (!controller.signal.aborted) {
+          logger.error("[interceptSend] failed, the agent takes over:", err);
+        }
+      }
+      // Stopped while the host was deciding: the round is over (Stop has
+      // released the busy state) and nothing is requested.
+      if (controller.signal.aborted) {
+        leaveUnsent();
+        return;
+      }
+
+      const roundInput = {
+        threadId: inputThreadId,
+        userMessage,
+        entityId,
+        contextEntityId,
+        profileId: currentProfile.id,
+        bare: true,
+      };
+      // A host in plain JavaScript may answer with anything.
+      const answer =
+        intercepted && typeof intercepted === "object" ? intercepted : null;
+      const call = answer && "call" in answer ? answer.call : undefined;
+      const reply = answer && "reply" in answer ? answer.reply : undefined;
+      if (call) {
+        // Only what the card shows travels to the engine; the functions
+        // stay here and run when the engine pauses on the call.
+        const stream = api.ai.sendWithStream({
+          ...roundInput,
+          seedCall: { title: call.title, args: call.args },
+          actionArgs: { signal: controller.signal },
+        });
+        await processStream(stream, threadId, {
+          optimisticUserMessageId,
+          epoch: streamEpoch,
+          hostCall: call,
+          signal: controller.signal,
+        });
+        return;
+      }
+      if (reply) {
+        const stream = api.ai.sendWithStream({
+          ...roundInput,
+          actionArgs: { prompt: reply, signal: controller.signal },
+        });
+        await processStream(stream, threadId, {
+          optimisticUserMessageId,
+          epoch: streamEpoch,
+          signal: controller.signal,
+        });
+        return;
+      }
+    }
 
     // The chat starts on the assignments read alone, so the servers, the
     // disabled map and the thinking depth are read here, once, before the
@@ -1572,10 +1882,20 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       // A reply version picked just before this send must reach storage
       // before the engine reads the history the new turn answers.
       useMessageStore.getState().settleReplyVersionWrites(),
-    ]);
-    const freshTools = await useServersStore.getState().getUserTools();
+    ]).catch(failBeforeStream);
+    const freshTools = await useServersStore
+      .getState()
+      .getUserTools()
+      .catch(failBeforeStream);
     const { extendedThinking: isReasoning, reasoningLevel: depth } =
       useProfilesStore.getState();
+    // With the hook set, Stop is shown from the moment the message is
+    // sent: pressed while the servers and the tools were read, it ends the
+    // round here, as it does while the host decides.
+    if (interceptSend && controller.signal.aborted) {
+      leaveUnsent();
+      return;
+    }
 
     const stream = api.ai.sendWithStream({
       threadId: inputThreadId,
@@ -1602,6 +1922,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
     await processStream(stream, threadId, {
       optimisticUserMessageId,
       epoch: streamEpoch,
+      signal: controller.signal,
     });
   };
 
@@ -2050,12 +2371,16 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         // window is the whole thread; with older pages still unloaded the
         // store index is not the thread index.
         messageId: parentId,
-        keepCount: state.hasMoreOlderMessages ? undefined : parentIndex + 1,
+        keepCount: state.hasMoreOlderMessages
+          ? undefined
+          : storedCount(msgs.slice(0, parentIndex + 1)),
         // The thread length this index was computed against, so the
         // engine can reject the index if storage has moved on since
         // (another tab, another device) instead of rewinding to whatever
         // now sits at that position.
-        expectedLength: state.hasMoreOlderMessages ? undefined : msgs.length,
+        expectedLength: state.hasMoreOlderMessages
+          ? undefined
+          : storedCount(msgs),
         entityId,
         contextEntityId,
         profileId: currentProfile.id,

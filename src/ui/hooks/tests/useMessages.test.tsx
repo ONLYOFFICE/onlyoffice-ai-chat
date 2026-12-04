@@ -3134,3 +3134,436 @@ describe("useMessages ask_user_question", () => {
     );
   });
 });
+
+describe("useMessages interceptSend", () => {
+  const send = async (text = "translate it") => {
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.onNew({
+        content: [{ type: "text", text }],
+      } as never);
+    });
+  };
+
+  const pendingHostCall = {
+    type: "tool-call-pending",
+    message: { id: "a1", role: "assistant", content: [] },
+    idx: 0,
+    messageId: "a1",
+    threadId: "t1",
+    autoAllow: true,
+    hostCall: true,
+  };
+
+  const hostCall = (run: (...args: unknown[]) => Promise<unknown>) => ({
+    title: "Translate PDF",
+    args: { to: "de" },
+    run: vi.fn(run),
+    summarize: vi.fn((result: unknown) => ({
+      mode: "replace" as const,
+      text: `SUM ${String(result)}`,
+    })),
+  });
+
+  beforeEach(() => {
+    stores.profilesState.chatProfile = profile;
+    stores.messageState.isStreamRunning = true;
+    apiAi.sendWithStream.mockReturnValue(arr([]));
+    apiAi.approveToolCall.mockReturnValue(arr([]));
+    readToolCallMock.mockReturnValue({
+      toolName: "host_call",
+      args: { to: "de" },
+    });
+    recordPatchedResults();
+  });
+
+  it("asks the host with the message and hands a passed one to the agent", async () => {
+    stores.messageState.messages = [{ id: "m0", role: "user", content: [] }];
+    stores.serversState.tools = [{ name: "read_file" }];
+    widgetConfig.interceptSend = vi.fn().mockResolvedValue(null);
+
+    await send();
+
+    expect(widgetConfig.interceptSend).toHaveBeenCalledWith({
+      threadId: "",
+      text: "translate it",
+      files: [],
+      images: [],
+      history: [{ id: "m0", role: "user", content: [] }],
+      profileId: "p1",
+      signal: expect.any(AbortSignal),
+    });
+    const input = apiAi.sendWithStream.mock.calls[0][0];
+    expect(input.bare).toBeUndefined();
+    expect(input.seedCall).toBeUndefined();
+    expect(
+      input.actionArgs.tools.map((t: { name: string }) => t.name)
+    ).toContain("read_file");
+  });
+
+  it("hands the message to the agent when the host throws", async () => {
+    widgetConfig.interceptSend = vi.fn().mockRejectedValue(new Error("boom"));
+
+    await send();
+
+    expect(apiAi.sendWithStream).toHaveBeenCalledTimes(1);
+    expect(apiAi.sendWithStream.mock.calls[0][0].bare).toBeUndefined();
+  });
+
+  it("releases the busy state when the agent round fails before its stream", async () => {
+    widgetConfig.interceptSend = vi.fn().mockResolvedValue(null);
+    stores.serversState.ensureServers.mockRejectedValueOnce(new Error("down"));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+
+    await act(async () => {
+      await expect(
+        result.current.onNew({
+          content: [{ type: "text", text: "hi" }],
+        } as never)
+      ).rejects.toThrow("down");
+    });
+
+    expect(apiAi.sendWithStream).not.toHaveBeenCalled();
+    expect(stores.messageState.setIsStreamRunning).toHaveBeenLastCalledWith(
+      false
+    );
+  });
+
+  it("sends a bare round for a reply, without reading the tools", async () => {
+    const reply = { mode: "replace" as const, text: "ASK" };
+    widgetConfig.interceptSend = vi.fn().mockResolvedValue({ reply });
+
+    await send();
+
+    const input = apiAi.sendWithStream.mock.calls[0][0];
+    expect(input.bare).toBe(true);
+    expect(input.seedCall).toBeUndefined();
+    expect(input.actionArgs).toEqual({
+      prompt: reply,
+      signal: expect.any(AbortSignal),
+    });
+    expect(stores.serversState.ensureServers).not.toHaveBeenCalled();
+    expect(stores.serversState.getUserTools).not.toHaveBeenCalled();
+  });
+
+  it("runs the host's call and asks for the closing reply", async () => {
+    middlewareRunner.isEmpty = false;
+    middlewareRunner.runBeforeSend.mockResolvedValue({ action: "continue" });
+    middlewareRunner.runBeforeDisplay.mockResolvedValue({ action: "continue" });
+    const call = hostCall(async () => "a.de.pdf");
+    widgetConfig.interceptSend = vi.fn().mockResolvedValue({ call });
+    apiAi.sendWithStream.mockReturnValue(arr([pendingHostCall]));
+
+    await send();
+
+    const input = apiAi.sendWithStream.mock.calls[0][0];
+    expect(input.bare).toBe(true);
+    // Functions stay in the widget: only the card's data travels.
+    expect(input.seedCall).toEqual({
+      title: "Translate PDF",
+      args: { to: "de" },
+    });
+    expect(call.run).toHaveBeenCalledWith(
+      { to: "de" },
+      {
+        signal: expect.any(AbortSignal),
+        onProgress: expect.any(Function),
+        servers,
+        api: expect.objectContaining({ ai: apiAi }),
+      }
+    );
+    expect(call.summarize).toHaveBeenCalledWith("a.de.pdf");
+    expect(apiAi.approveToolCall).toHaveBeenCalledWith(
+      expect.objectContaining({
+        threadId: "t1",
+        messageId: "a1",
+        idx: 0,
+        result: "a.de.pdf",
+        bare: true,
+        profileId: "p1",
+        actionArgs: {
+          prompt: { mode: "replace", text: "SUM a.de.pdf" },
+          signal: expect.any(AbortSignal),
+        },
+      })
+    );
+    // No tool middleware, no approval dialog, no server lookup.
+    expect(middlewareRunner.runBeforeToolCall).not.toHaveBeenCalled();
+    expect(middlewareRunner.runAfterToolResult).not.toHaveBeenCalled();
+    expect(stores.serversState.setManageToolData).not.toHaveBeenCalled();
+    expect(servers.getServerType).not.toHaveBeenCalled();
+    expect(callbacksManager.emit).toHaveBeenCalledWith("onToolCallResult", {
+      threadId: "t1",
+      toolName: "host_call",
+      result: "a.de.pdf",
+    });
+  });
+
+  it("draws the call's progress when progress is on", async () => {
+    widgetConfig.toolProgress = true;
+    stores.messageState.messages = [];
+    const call = hostCall(async (_args, ctx) => {
+      (ctx as { onProgress: (p: unknown) => void }).onProgress({
+        progress: 1,
+        message: "Page 1",
+      });
+      return "ok";
+    });
+    widgetConfig.interceptSend = vi.fn().mockResolvedValue({ call });
+    apiAi.sendWithStream.mockReturnValue(arr([pendingHostCall]));
+    stores.messageState.addMessage.mockImplementation((m: unknown) => {
+      stores.messageState.messages = [...stores.messageState.messages, m];
+    });
+
+    await send();
+    stores.messageState.addMessage.mockReset();
+
+    expect(patchToolCallProgressMock).toHaveBeenCalledWith(
+      pendingHostCall.message,
+      0,
+      [{ progress: 1, message: "Page 1" }]
+    );
+  });
+
+  it("ends the round with an error when the call throws", async () => {
+    const call = hostCall(async () => {
+      throw new Error("no such file");
+    });
+    widgetConfig.interceptSend = vi.fn().mockResolvedValue({ call });
+    apiAi.sendWithStream.mockReturnValue(arr([pendingHostCall]));
+
+    await send();
+
+    expect(call.summarize).not.toHaveBeenCalled();
+    expect(apiAi.approveToolCall).not.toHaveBeenCalled();
+    expect(apiThreads.updateMessage).toHaveBeenCalledWith(
+      "a1",
+      expect.objectContaining({
+        patchedWith: JSON.stringify({ error: "no such file" }),
+        status: expect.objectContaining({
+          type: "incomplete",
+          reason: "error",
+          error: expect.objectContaining({ message: "no such file" }),
+        }),
+      })
+    );
+    expect(callbacksManager.emit).toHaveBeenCalledWith(
+      "onStreamError",
+      expect.objectContaining({
+        error: expect.objectContaining({ reason: "error" }),
+      })
+    );
+  });
+
+  it("stores the result and asks no model when stopped during the call", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    const call = hostCall(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    widgetConfig.interceptSend = vi.fn().mockResolvedValue({ call });
+    apiAi.sendWithStream.mockReturnValue(arr([pendingHostCall]));
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      const round = result.current.onNew({
+        content: [{ type: "text", text: "translate it" }],
+      } as never);
+      await vi.waitFor(() => expect(call.run).toHaveBeenCalled());
+      // What `stopMessage` does.
+      stores.messageState._abortController?.abort();
+      stores.messageState.isStreamRunning = false;
+      finish({ cancelled: true });
+      await round;
+    });
+
+    expect(call.summarize).not.toHaveBeenCalled();
+    expect(apiAi.approveToolCall).not.toHaveBeenCalled();
+    expect(apiThreads.updateMessage).toHaveBeenCalledWith(
+      "a1",
+      expect.objectContaining({
+        patchedWith: JSON.stringify({ cancelled: true }),
+      })
+    );
+    // Stored as stopped, as the screen shows it.
+    expect(apiThreads.updateMessage.mock.calls[0][1].status).toEqual({
+      type: "incomplete",
+      reason: "cancelled",
+    });
+  });
+
+  it("requests nothing when stopped while the host decides", async () => {
+    let decide: (value: unknown) => void = () => undefined;
+    widgetConfig.interceptSend = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          decide = resolve;
+        })
+    );
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      const round = result.current.onNew({
+        content: [{ type: "text", text: "translate it" }],
+      } as never);
+      await vi.waitFor(() =>
+        expect(widgetConfig.interceptSend).toHaveBeenCalled()
+      );
+      // Stop is already armed and the composer is busy.
+      expect(stores.messageState.setIsStreamRunning).toHaveBeenCalledWith(true);
+      stores.messageState._abortController?.abort();
+      decide({ reply: { mode: "replace", text: "ASK" } });
+      await round;
+    });
+
+    expect(apiAi.sendWithStream).not.toHaveBeenCalled();
+    expect(stores.serversState.getUserTools).not.toHaveBeenCalled();
+  });
+
+  it("marks the message it leaves on screen as unsent", async () => {
+    let decide: (value: unknown) => void = () => undefined;
+    widgetConfig.interceptSend = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          decide = resolve;
+        })
+    );
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      const round = result.current.onNew({
+        content: [{ type: "text", text: "translate it" }],
+      } as never);
+      await vi.waitFor(() =>
+        expect(widgetConfig.interceptSend).toHaveBeenCalled()
+      );
+      stores.messageState._abortController?.abort();
+      decide(null);
+      await round;
+    });
+
+    const [id, unsent] = stores.messageState.reconcileMessage.mock.calls[0];
+    expect(unsent).toMatchObject({
+      id,
+      role: "user",
+      metadata: { custom: { unsent: true } },
+    });
+  });
+
+  it("counts an unsent message out of what a regenerate tells the engine", async () => {
+    const unsent = {
+      id: "u2",
+      role: "user",
+      content: [{ type: "text", text: "2" }],
+      metadata: { custom: { unsent: true } },
+    };
+    // Storage holds u1, a1, u3, a3; the screen also shows the unsent one.
+    stores.threadsState.threadId = "t1";
+    stores.messageState.isStreamRunning = false;
+    stores.messageState.messages = [
+      { id: "u1", role: "user", content: [{ type: "text", text: "1" }] },
+      { id: "a1", role: "assistant", content: [{ type: "text", text: "a" }] },
+      unsent,
+      { id: "u3", role: "user", content: [{ type: "text", text: "3" }] },
+      { id: "a3", role: "assistant", content: [{ type: "text", text: "c" }] },
+    ];
+    apiAi.regenerateStream.mockReturnValue(arr([]));
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      await result.current.regenerate("u3");
+    });
+
+    expect(apiAi.regenerateStream.mock.calls[0][0]).toMatchObject({
+      keepCount: 3,
+      expectedLength: 4,
+    });
+  });
+
+  it("starts no round when stopped while the tools are read", async () => {
+    widgetConfig.interceptSend = vi.fn().mockResolvedValue(null);
+    stores.serversState.getUserTools.mockImplementationOnce(async () => {
+      stores.messageState._abortController?.abort();
+      return [];
+    });
+
+    await send();
+
+    expect(apiAi.sendWithStream).not.toHaveBeenCalled();
+    expect(stores.messageState.reconcileMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes an answer that is no object for a pass", async () => {
+    widgetConfig.interceptSend = vi.fn().mockResolvedValue(true);
+
+    await send();
+
+    expect(apiAi.sendWithStream).toHaveBeenCalledTimes(1);
+    expect(apiAi.sendWithStream.mock.calls[0][0].bare).toBeUndefined();
+  });
+
+  it("reports a failed call with its message", async () => {
+    const call = hostCall(async () => {
+      throw new Error("no such file");
+    });
+    widgetConfig.interceptSend = vi.fn().mockResolvedValue({ call });
+    apiAi.sendWithStream.mockReturnValue(arr([pendingHostCall]));
+
+    await send();
+
+    expect(callbacksManager.emit).toHaveBeenCalledWith(
+      "onStreamError",
+      expect.objectContaining({
+        error: expect.objectContaining({ message: "no such file" }),
+      })
+    );
+  });
+
+  it("leaves a newer round's message alone when the call returns late", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    const call = hostCall(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    widgetConfig.interceptSend = vi.fn().mockResolvedValue({ call });
+    apiAi.sendWithStream.mockReturnValue(arr([pendingHostCall]));
+
+    const { result } = renderHook(() => useMessages({ isReady: true }));
+    await act(async () => {
+      const round = result.current.onNew({
+        content: [{ type: "text", text: "translate it" }],
+      } as never);
+      await vi.waitFor(() => expect(call.run).toHaveBeenCalled());
+      stores.messageState._abortController?.abort();
+      stores.messageState.isStreamRunning = false;
+      // A newer round of the same thread put its message last.
+      stores.messageState.messages = [
+        { id: "u9", role: "user", content: [{ type: "text", text: "next" }] },
+      ];
+      stores.messageState.updateLastMessage.mockClear();
+      finish("late");
+      await round;
+    });
+
+    expect(stores.messageState.updateLastMessage).not.toHaveBeenCalled();
+    // The result still reaches storage.
+    expect(apiThreads.updateMessage).toHaveBeenCalledWith(
+      "a1",
+      expect.objectContaining({ patchedWith: "late" })
+    );
+  });
+
+  it("is not asked about a message beforeSend blocked", async () => {
+    middlewareRunner.isEmpty = false;
+    middlewareRunner.runBeforeSend.mockResolvedValue({ action: "block" });
+    widgetConfig.interceptSend = vi.fn().mockResolvedValue(null);
+
+    await send();
+
+    expect(widgetConfig.interceptSend).not.toHaveBeenCalled();
+    expect(apiAi.sendWithStream).not.toHaveBeenCalled();
+  });
+});

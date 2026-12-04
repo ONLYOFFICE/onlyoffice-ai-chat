@@ -498,6 +498,9 @@ const adapter: ToolsAdapter = {
 A stdio call follows the MCP timeout rules: the 30-second wait restarts
 on each progress notification but never runs past 10 minutes in total,
 and a call that times out is cancelled with `notifications/cancelled`.
+A caller that knows its job takes longer moves the total with
+`maxTimeoutMs` (below); the 30-second wait stays, so such a tool has to
+keep reporting progress.
 
 The notifications travel on the pending tool-call part as
 `artifact: { progress: Progress[] }`, one entry per distinct `message`
@@ -509,6 +512,106 @@ the same field. The card draws one step per entry and, when the tool
 gives a `total`, the share done on the current one. The progress is only
 for display: it never reaches the model, is not persisted, and is gone
 once the call has a `result`.
+
+### Answering a message in the host (`interceptSend`)
+
+A host that knows what a message asks for, such as a "Translate PDF"
+card whose tool is known in advance, can answer it without the agent:
+no tool list, no agent prompt, no round spent on picking the tool.
+`WidgetConfig.interceptSend` (also an `<AIChatWidget>` prop) is asked
+once per message the user sends, after the `beforeSend` middleware and
+after the user's bubble is on screen, before the servers and the tools
+are read. Stop works while it runs.
+
+```ts
+<AIChatWidget
+  toolProgress
+  interceptSend={async ({ text, files, history, signal }) => {
+    if (!isTranslateCard(history, text)) return null; // the agent, as usual
+    const target = languageIn(text);
+    if (!target) {
+      return { reply: { mode: "replace", text: "Ask which language to translate into. One sentence." } };
+    }
+    return {
+      call: {
+        title: "Translate PDF",
+        args: { file: files[0]?.title, to: target },
+        run: (args, { signal, onProgress, servers }) =>
+          servers.callTools("docbuilder-tools", "pdf_translate", args, {
+            signal,
+            onprogress: onProgress,
+            unlisted: true,
+            meta: { scenario: true },
+            maxTimeoutMs: 60 * 60 * 1000, // a long PDF takes more than 10 minutes
+          }),
+        summarize: (result) => ({
+          mode: "replace",
+          text: `The translation finished with: ${String(result)}. Tell the user in one sentence.`,
+        }),
+      },
+    };
+  }}
+/>
+```
+
+| The host answers | The library |
+| --- | --- |
+| `null`, or throws (logged) | sends the message to the agent, with the same request as without the hook |
+| `{ reply }` | makes one bare request with this system prompt |
+| `{ call }` | shows a tool card named `title` without asking the model, runs `run`, then makes one bare request with the prompt `summarize(result)` returns |
+
+A **bare** request (`bare: true` on `sendWithStream` / `approveToolCall`
+for a headless caller) carries the system prompt of `actionArgs.prompt`
+(no ask-user section, server notes, skills index or `prompt.context`),
+no tools, no thread id, and one message: the user message of the round,
+its attachments by name, not by content. The thread's history is not
+read and nothing is compacted. The thread, the stored messages and the
+title of a new thread are as in any round.
+
+The call is stored as a `tool-call` part named `host_call`
+(`HOST_CALL_TOOL_NAME`) with its title in
+`metadata.custom.hostCall`; `sendWithStream({ seedCall: { title, args } })`
+is what stores it and pauses on a `tool-call-pending` event flagged
+`hostCall`. It runs without the approval dialog and without the
+`beforeToolCall` / `afterToolResult` middleware; `onToolCallResult` is
+still fired. `onProgress` draws steps under the card while
+`toolProgress` is on.
+
+- `run` throws: the call's result is `{ error }`, the round ends with an
+  error, and neither `summarize` nor the model is called.
+- Stop during `run`: the result `run` settles with is stored (or
+  `{ cancelled: true }` when it rejects) and the model is not asked. Pass
+  `signal` on to whatever `run` awaits.
+- The page is reloaded during `run`: the call stays without a result in
+  storage and is shown as interrupted, not as running. A host that draws
+  its own list from storage passes each message through
+  `closeInterruptedHostCalls` for the same effect (exported from the
+  package root with `HOST_CALL_TOOL_NAME`, `readHostCall` and
+  `isHostCallPart`).
+- Another thread is opened while the host decides or while `run` runs:
+  the call still runs and its result is stored, the closing reply is not
+  asked for.
+- Stop while the host decides, or while the tools are read after it
+  passed: nothing is requested and the message is not stored.
+- Regenerating a reply made this way asks the agent, not the hook.
+
+Nothing of this reaches the agent's cached request head: the call is in
+no tool list and the prompts are in no agent prompt. When a later
+message goes to the agent, a finished host call is sent as a line of
+text, `[Tool "<title>" ran. Arguments: … Result: …]`, the result cut at
+4000 characters. The reply of a bare request is marked
+(`metadata.custom.bareRound`, or the host call it holds), and compaction
+does not take its token usage for the size of the thread.
+
+`servers.callTools` takes four options for such a call next to
+`onprogress` (`ToolCallOptions`; host tool groups ignore them):
+
+| Option | Effect on an MCP `tools/call` |
+| --- | --- |
+| `meta` | merged into `params._meta` next to the `progressToken` |
+| `unlisted` | calls a tool the server did not list |
+| `signal` | cancels the call: stdio sends `notifications/cancelled`, HTTP aborts the request; the call rejects with an `AbortError` instead of returning an `{ error }` string |
+| `maxTimeoutMs` | stdio only: how long the call may run in total, instead of 10 minutes. Progress still has to arrive within every 30 seconds |
 
 ## Middleware
 

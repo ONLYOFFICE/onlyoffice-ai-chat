@@ -16,6 +16,11 @@ import type { ProviderType } from "./shared/provider-type";
 import type { SettingsTab } from "./ui/store/create-router-store";
 import type { ImageViewerRequest } from "./ui/components/image-viewer";
 import type { ThreadSourceList } from "./ui/store/create-clouds-store";
+import type { ThreadMessageLike } from "@assistant-ui/react";
+import type { TAttachmentRef } from "./types";
+import type { ProgressCallback } from "./shared/tool-progress";
+import type Servers from "./ui/tools/servers";
+import type { ServerAPI } from "./ui/providers/ApiProvider";
 
 export interface WidgetConfig {
   /**
@@ -887,6 +892,33 @@ export interface WidgetConfig {
     ctx: ToolCallApproveContext
   ) => void | Promise<void>;
   /**
+   * Lets the host answer a message itself instead of handing it to the
+   * agent. Asked once per message the user sends, after the `beforeSend`
+   * middleware and after the user's bubble is on screen, before any tool
+   * is read or any request is made. Stop works while it runs
+   * (`ctx.signal`).
+   *
+   * - `null`, or a throw (logged): the message goes to the agent exactly
+   *   as it does without the hook.
+   * - `{ reply }`: one short request to the model with this system prompt
+   *   and the user's message alone (attachments by name): no tools, no
+   *   history, no thread id. For a clarifying question.
+   * - `{ call }`: no request to the model. The chat shows a tool card
+   *   named `call.title`, runs `call.run`, then asks the model for a short
+   *   closing reply with the prompt `call.summarize(result)` returns, the
+   *   same bare way.
+   *
+   * Neither answer adds anything to the agent's tools or system prompt, so
+   * a later message the host does not take starts the agent as in any
+   * other thread; the agent reads a finished call as a line of text.
+   * Regenerating a reply made this way asks the agent, not the hook.
+   *
+   * @see InterceptSendResult
+   */
+  interceptSend?: (
+    ctx: InterceptSendContext
+  ) => Promise<InterceptSendResult | null>;
+  /**
    * Rewrites the text and the action of the note under an interrupted
    * answer ("Response interrupted: ..."). Called before the widget renders,
    * with the normalized {@link ChatErrorPayload} — branch on `payload.code`
@@ -1091,6 +1123,70 @@ export interface ChatErrorAction {
   /** Runs instead of the built-in retry when provided. */
   onClick?: () => void;
 }
+
+/** What {@link WidgetConfig.interceptSend} is asked with. */
+export interface InterceptSendContext {
+  /** The thread the message goes to, `""` for a new chat. */
+  threadId: string;
+  /** The message text, as the `beforeSend` middleware left it. */
+  text: string;
+  /** The files attached to the message, after `beforeSend`. */
+  files: TAttachmentRef[];
+  /** The images attached to the message, after `beforeSend`. */
+  images: TAttachmentRef[];
+  /** The messages on screen before this one, oldest first. */
+  history: ThreadMessageLike[];
+  /** The profile the round runs on. */
+  profileId: string;
+  /** Aborted when the user presses Stop. */
+  signal: AbortSignal;
+}
+
+/** What {@link HostCall.run} gets next to the arguments. */
+export interface HostCallRunContext {
+  /** Aborted when the user presses Stop; pass it to whatever `run` awaits. */
+  signal: AbortSignal;
+  /**
+   * Reports a step, drawn under the call's card while it runs. Drawn only
+   * with {@link WidgetConfig.toolProgress} on; otherwise it does nothing.
+   */
+  onProgress: ProgressCallback;
+  /** The widget's tool aggregator, e.g. to call an MCP tool directly. */
+  servers: Servers;
+  /** The widget's API, e.g. `api.ai.sendCustom` for a request of the host's own. */
+  api: ServerAPI;
+}
+
+/** A call the host runs for a message it intercepted. */
+export interface HostCall {
+  /** The name on the call's card. */
+  title: string;
+  /** Shown on the card as the call's arguments and handed to {@link run}. */
+  args: Record<string, unknown>;
+  /**
+   * Does the work. What it resolves with is stored as the call's result.
+   * A throw ends the round with an error and an `{ error }` result; the
+   * model is not asked. After Stop the result is stored and the model is
+   * not asked either.
+   */
+  run: (
+    args: Record<string, unknown>,
+    ctx: HostCallRunContext
+  ) => Promise<unknown>;
+  /**
+   * The system prompt of the closing reply. The request carries nothing of
+   * the result but what this prompt says about it.
+   */
+  summarize: (result: unknown) => SystemPromptOverride;
+}
+
+/**
+ * The host's answer to {@link WidgetConfig.interceptSend}: a short reply
+ * from the model under the host's prompt, or a call the host runs itself.
+ */
+export type InterceptSendResult =
+  | { reply: SystemPromptOverride }
+  | { call: HostCall };
 
 /** Context for the tool call whose result is passed to {@link WidgetConfig.onToolCallApproveResult}. */
 export interface ToolCallApproveContext {

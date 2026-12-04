@@ -1,5 +1,5 @@
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
-import { useEffect, useState } from "react";
+import { type ComponentProps, type FC, useEffect, useState } from "react";
 import { useApi } from "../../providers/ApiProvider";
 import { useI18n } from "../../providers/LocalesProvider";
 import { useToolCallSource } from "./use-tool-source";
@@ -58,12 +58,22 @@ const prettyJson = (text: string): string => {
   }
 };
 
-export const ToolFallback: ToolCallMessagePartComponent = ({
+/** The props of a tool-call part, plus the name a caller gives the card. */
+export type ToolFallbackProps = ComponentProps<ToolCallMessagePartComponent> & {
+  /**
+   * Names the card in place of the tool: a call the host ran itself has no
+   * tool behind it (see `shared/host-call`).
+   */
+  label?: string;
+};
+
+export const ToolFallback: FC<ToolFallbackProps> = ({
   toolName,
   toolCallId,
   argsText,
   result,
   artifact,
+  label,
 }) => {
   const { t, isRTL } = useI18n();
   const api = useApi();
@@ -80,12 +90,9 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
 
   // "Source" shown in the expanded card — resolved the way the MCP Servers
   // page names its cards (see `useToolCallSource`).
-  const {
-    type: serverType,
-    name,
-    displayName,
-    sourceLabel,
-  } = useToolCallSource(toolName);
+  const source = useToolCallSource(toolName);
+  const { type: serverType, name, sourceLabel } = source;
+  const displayName = label ?? source.displayName;
   const { toolResultRenderers } = useWidgetConfig();
   // The host's renderer of this tool, by the name the model called or by
   // the bare one; the full name wins.
@@ -237,7 +244,9 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
         .join(" · ")
     : undefined;
   const chipLabel =
-    searchLabel ?? (toolIntent?.replace(/[.…\s]+$/, "") || undefined);
+    label ??
+    searchLabel ??
+    (toolIntent?.replace(/[.…\s]+$/, "") || undefined);
 
   const imageSlot =
     imageSources.length > 0 ? (

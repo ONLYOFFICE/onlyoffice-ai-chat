@@ -25,10 +25,16 @@ export const isToolSearchToolName = (name: string): boolean =>
   name.startsWith("tool_search_tool");
 
 /**
- * Whether a Claude model loads a tool on demand (`defer_loading` and
- * `tool_reference` blocks): the 4.5 generation and everything after it.
- * An id that is not a Claude one (a gateway's own alias) reads as
- * unsupported, since the request would be refused outright.
+ * Whether tools are deferred for a Claude model (`defer_loading` and
+ * `tool_reference` blocks): the 4.5 generation and everything after it,
+ * Haiku left out. An id that is not a Claude one (a gateway's own alias)
+ * reads as unsupported, since the request would be refused outright.
+ *
+ * The API takes deferred tools on Haiku too, but the model does not use
+ * the search: it calls a deferred tool by a name it read in the server's
+ * notes, with arguments it made up, and never learns of the tools nobody
+ * named. Sonnet and Opus search as meant. So Haiku gets every tool
+ * loaded, as a provider without a tool search does.
  *
  * @param model - The model id of the profile.
  * @returns Whether deferred tools can be sent to the model.
@@ -38,5 +44,6 @@ export function anthropicSupportsToolSearch(model: string): boolean {
   const parsed = parseClaudeModel(model);
   if (!parsed) return false;
   if (parsed.family === "fable" || parsed.family === "mythos") return true;
+  if (parsed.family === "haiku") return false;
   return parsed.version >= 4.5;
 }

@@ -393,7 +393,8 @@ provider's own tool search finds it, so a long tool list stops costing
 context on every round. The engine decides per round:
 
 - Only on a profile whose provider has a tool search: Anthropic from the
-  4.5 models on, and OpenAI over the Responses API from gpt-5.4 on
+  4.5 models on, Haiku left out (it calls deferred tools by a guessed
+  name instead of searching, so it gets every tool loaded), and OpenAI over the Responses API from gpt-5.4 on
   (`supportsToolSearch`). On any other profile, the OpenAI-compatible
   providers included, every mark is cleared.
 - The tools of MCP servers are deferred, however few the round carries.

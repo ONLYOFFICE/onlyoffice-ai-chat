@@ -42,6 +42,29 @@ export interface ToolCallOptions {
    * for each step it takes; a source that has nothing to report ignores it.
    */
   onprogress?: ProgressCallback;
+  /**
+   * Extra `_meta` fields of the MCP `tools/call` request, sent next to the
+   * `progressToken`. A source that is not an MCP server ignores it.
+   */
+  meta?: Record<string, unknown>;
+  /**
+   * Call a tool the MCP server did not list (one it hides from the model
+   * but still answers). A source that is not an MCP server ignores it.
+   */
+  unlisted?: boolean;
+  /**
+   * Cancels the call: the server is told to stop and the call rejects with
+   * an `AbortError`. A source that is not an MCP server ignores it.
+   */
+  signal?: AbortSignal;
+  /**
+   * How long the call may run in total, in milliseconds, whatever progress
+   * it reports. Replaces the 10-minute ceiling of a stdio MCP call, for a
+   * job known to take longer; the 30-second wait for the next sign of life
+   * stays. Anything but a positive finite number keeps the default. Only a
+   * stdio MCP server has such a ceiling: other sources ignore it.
+   */
+  maxTimeoutMs?: number;
 }
 
 /** The shape the tool-call part's `artifact` carries while the call runs. */

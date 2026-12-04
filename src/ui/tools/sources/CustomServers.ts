@@ -134,9 +134,18 @@ const commandForLog = (config: Record<string, unknown>) => {
 // How long a stdio tool call may stay silent before it is given up. A
 // progress notification restarts the wait (MCP lets a client reset the
 // timeout on progress), but never past the overall ceiling below, which MCP
-// asks clients to keep regardless of progress.
+// asks clients to keep regardless of progress. A caller that knows its job
+// runs longer moves the ceiling with `ToolCallOptions.maxTimeoutMs`.
 const STDIO_CALL_TIMEOUT_MS = 30000;
 const STDIO_CALL_MAX_TIMEOUT_MS = 10 * 60 * 1000;
+
+/** The overall ceiling of one stdio call: the caller's, if it is a usable one. */
+const stdioCallCeiling = (options: ToolCallOptions | undefined): number => {
+  const asked = options?.maxTimeoutMs;
+  return typeof asked === "number" && Number.isFinite(asked) && asked > 0
+    ? asked
+    : STDIO_CALL_MAX_TIMEOUT_MS;
+};
 
 const isHttpServer = (config: Record<string, unknown>): boolean => {
   return typeof config.url === "string";
@@ -262,6 +271,29 @@ type ToolsRefreshState = {
    * refresh is not over, so `waitForToolsRefresh` callers stay parked.
    */
   reinitPending?: boolean;
+};
+
+/** The error a call cancelled through `ToolCallOptions.signal` rejects with. */
+const abortError = (): Error => {
+  const error = new Error("The tool call was cancelled");
+  error.name = "AbortError";
+  return error;
+};
+
+/**
+ * The `_meta` of a `tools/call`: the caller's `meta` plus the progress
+ * token, which wins over a `progressToken` of the caller's. Nothing when
+ * there is neither, so the request keeps its shape.
+ */
+const callMeta = (
+  options: ToolCallOptions | undefined,
+  progressToken: string | undefined
+): { _meta?: Record<string, unknown> } => {
+  const meta = options?.meta;
+  if (!progressToken && (!meta || Object.keys(meta).length === 0)) return {};
+  return {
+    _meta: { ...meta, ...(progressToken ? { progressToken } : {}) },
+  };
 };
 
 class CustomServers {
@@ -1743,6 +1775,21 @@ class CustomServers {
     return this.callToolFromStdioMCP(serverType, toolName, args, options);
   };
 
+  /** Throws unless the server listed the tool or the call is `unlisted`. */
+  private assertToolListed = (
+    serverType: string,
+    toolName: string,
+    options?: ToolCallOptions
+  ): void => {
+    if (options?.unlisted) return;
+    const listed = (this.tools[serverType] || []).some(
+      (t) => t.name === toolName
+    );
+    if (!listed) {
+      throw new Error(`Tool ${toolName} not found on server ${serverType}`);
+    }
+  };
+
   callToolFromHttpMCP = async (
     serverType: string,
     toolName: string,
@@ -1755,13 +1802,9 @@ class CustomServers {
       throw new Error(`HTTP MCP server ${serverType} is not running`);
     }
 
-    // Check if tool exists
-    const serverTools = this.tools[serverType] || [];
-    const tool = serverTools.find((t) => t.name === toolName);
-
-    if (!tool) {
-      throw new Error(`Tool ${toolName} not found on server ${serverType}`);
-    }
+    this.assertToolListed(serverType, toolName, options);
+    const signal = options?.signal;
+    signal?.throwIfAborted();
 
     try {
       // Unique per call: MCP never reuses a request id in a session, and the
@@ -1775,7 +1818,7 @@ class CustomServers {
         params: {
           name: toolName,
           arguments: args,
-          ...(onprogress ? { _meta: { progressToken: id } } : {}),
+          ...callMeta(options, onprogress ? id : undefined),
         },
       };
 
@@ -1783,6 +1826,7 @@ class CustomServers {
         method: "POST",
         headers: this.httpHeaders(server),
         body: JSON.stringify(request),
+        ...(signal ? { signal } : {}),
       });
 
       if (!response.ok) {
@@ -1824,6 +1868,8 @@ class CustomServers {
 
       throw new Error("No result in response");
     } catch (error) {
+      // A cancelled call is not a tool failure: the caller tells them apart.
+      if (signal?.aborted) throw abortError();
       // The message travels on into the tool result the model reads. The
       // server's own error is passed as it came; a transport failure is cut
       // down, since a fetch of a URL with userinfo names the whole URL. Its
@@ -1852,13 +1898,9 @@ class CustomServers {
       throw new Error(`MCP server ${serverType} is not running`);
     }
 
-    // Check if tool exists and get its schema
-    const serverTools = this.tools[serverType] || [];
-    const tool = serverTools.find((t) => t.name === toolName);
-
-    if (!tool) {
-      throw new Error(`Tool ${toolName} not found on server ${serverType}`);
-    }
+    this.assertToolListed(serverType, toolName, options);
+    const signal = options?.signal;
+    signal?.throwIfAborted();
 
     const requestId = `call-${serverType}-${toolName}-${Date.now()}-${crypto.randomUUID()}`;
 
@@ -1870,7 +1912,7 @@ class CustomServers {
       params: {
         name: toolName,
         arguments: args,
-        ...(onprogress ? { _meta: { progressToken: requestId } } : {}),
+        ...callMeta(options, onprogress ? requestId : undefined),
       },
     };
 
@@ -1882,26 +1924,31 @@ class CustomServers {
     try {
       result = await new Promise((resolve, reject) => {
         const started = Date.now();
+        const ceiling = stdioCallCeiling(options);
         let timeout: ReturnType<typeof setTimeout> | undefined;
-        // Past the wait the call is given up as MCP asks of a timed-out
-        // request: the server is told with `notifications/cancelled`, and the
-        // caller stops waiting.
-        const giveUp = () => {
+        // A call given up (past the wait, or cancelled by the caller) ends
+        // as MCP asks: the server is told with `notifications/cancelled`,
+        // and the caller stops waiting.
+        const cancel = (reason: string, error: Error) => {
           disarm();
           this._pendingRequests.delete(requestId);
           this.progressListeners.delete(requestId);
           this.writeStdio(serverType, {
             jsonrpc: "2.0",
             method: "notifications/cancelled",
-            params: { requestId, reason: "Request timed out" },
+            params: { requestId, reason },
           });
-          reject(
+          reject(error);
+        };
+        const giveUp = () =>
+          cancel(
+            "Request timed out",
             new Error(`Timeout waiting for tool response from ${serverType}`)
           );
-        };
+        const onAbort = () => cancel("Request cancelled", abortError());
         const arm = () => {
           clearTimeout(timeout);
-          const left = STDIO_CALL_MAX_TIMEOUT_MS - (Date.now() - started);
+          const left = ceiling - (Date.now() - started);
           // A server waiting on its own request (the model's answer to
           // `sampling/createMessage`) is not idle: only the hard cap runs.
           const busy = (this.serverRequestsOpen[serverType] ?? 0) > 0;
@@ -1915,8 +1962,10 @@ class CustomServers {
         const disarm = () => {
           clearTimeout(timeout);
           timers.delete(arm);
+          signal?.removeEventListener("abort", onAbort);
         };
         arm();
+        signal?.addEventListener("abort", onAbort, { once: true });
 
         if (onprogress) {
           this.progressListeners.set(requestId, (progress) => {
