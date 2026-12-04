@@ -136,6 +136,23 @@ describe("Servers", () => {
         })
       );
     });
+
+    it("lets a call cancelled through its signal reject", async () => {
+      const controller = new AbortController();
+      controller.abort();
+      const aborted = new Error("The tool call was cancelled");
+      aborted.name = "AbortError";
+      mockCustomServers.callToolFromMCP.mockRejectedValueOnce(aborted);
+
+      await expect(
+        servers.callTools(
+          "my-mcp",
+          "custom_tool",
+          {},
+          { signal: controller.signal }
+        )
+      ).rejects.toBe(aborted);
+    });
   });
 
   describe("getServerType", () => {

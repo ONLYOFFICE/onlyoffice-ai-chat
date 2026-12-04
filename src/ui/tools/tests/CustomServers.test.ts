@@ -1373,6 +1373,169 @@ describe("CustomServers", () => {
         [{ progress: 0.5, message: "Searching" }],
       ]);
     });
+
+    describe("call options", () => {
+      const answer = (id: string) =>
+        customServers.customServersProcesses.test.onprocess(
+          0,
+          JSON.stringify({ jsonrpc: "2.0", id, result: {} })
+        );
+      const httpBody = () =>
+        JSON.parse(mockFetch.mock.calls.at(-1)?.[1].body as string);
+      const httpAnswer = () =>
+        mockFetch.mockImplementation(async (_url: string, init: RequestInit) =>
+          createMockResponse({
+            jsonrpc: "2.0",
+            id: JSON.parse(init.body as string).id,
+            result: {},
+          })
+        );
+
+      it("merges meta with the progress token on stdio", async () => {
+        const promise = customServers.callToolFromMCP(
+          "test",
+          "read_file",
+          {},
+          { onprogress: vi.fn(), meta: { scenario: true, progressToken: "x" } }
+        );
+        const request = sentRequest();
+        expect(request.params._meta).toEqual({
+          scenario: true,
+          progressToken: request.id,
+        });
+        answer(request.id);
+        await promise;
+      });
+
+      it("sends meta alone on stdio when no progress is asked", async () => {
+        const promise = customServers.callToolFromMCP(
+          "test",
+          "read_file",
+          {},
+          { meta: { scenario: true } }
+        );
+        const request = sentRequest();
+        expect(request.params._meta).toEqual({ scenario: true });
+        answer(request.id);
+        await promise;
+      });
+
+      it("merges meta with the progress token over HTTP", async () => {
+        httpAnswer();
+        await customServers.callToolFromMCP(
+          "httpTest",
+          "search",
+          {},
+          { onprogress: vi.fn(), meta: { scenario: true } }
+        );
+        const body = httpBody();
+        expect(body.params._meta).toEqual({
+          scenario: true,
+          progressToken: body.id,
+        });
+      });
+
+      it("calls an unlisted stdio tool only when asked to", async () => {
+        await expect(
+          customServers.callToolFromMCP("test", "hidden", {})
+        ).rejects.toThrow("Tool hidden not found");
+
+        const promise = customServers.callToolFromMCP(
+          "test",
+          "hidden",
+          {},
+          { unlisted: true }
+        );
+        const request = sentRequest();
+        expect(request.params.name).toBe("hidden");
+        answer(request.id);
+        await expect(promise).resolves.toBe("{}");
+      });
+
+      it("calls an unlisted HTTP tool only when asked to", async () => {
+        httpAnswer();
+        await expect(
+          customServers.callToolFromMCP("httpTest", "hidden", {})
+        ).rejects.toThrow("Tool hidden not found");
+        await expect(
+          customServers.callToolFromMCP(
+            "httpTest",
+            "hidden",
+            {},
+            { unlisted: true }
+          )
+        ).resolves.toBe("{}");
+        expect(httpBody().params.name).toBe("hidden");
+      });
+
+      it("cancels a stdio call on abort", async () => {
+        const controller = new AbortController();
+        const promise = customServers.callToolFromMCP(
+          "test",
+          "read_file",
+          {},
+          { signal: controller.signal }
+        );
+        const request = sentRequest();
+        const rejected = expect(promise).rejects.toMatchObject({
+          name: "AbortError",
+        });
+        controller.abort();
+        await rejected;
+
+        expect(stdinMessages().at(-1)).toEqual({
+          jsonrpc: "2.0",
+          method: "notifications/cancelled",
+          params: { requestId: request.id, reason: "Request cancelled" },
+        });
+        // The wait is over: nothing times out later.
+        vi.advanceTimersByTime(60000);
+        expect(
+          stdinMessages().filter(
+            (msg) => msg.method === "notifications/cancelled"
+          )
+        ).toHaveLength(1);
+      });
+
+      it("does not send a stdio call whose signal is already aborted", async () => {
+        const controller = new AbortController();
+        controller.abort();
+        await expect(
+          customServers.callToolFromMCP(
+            "test",
+            "read_file",
+            {},
+            { signal: controller.signal }
+          )
+        ).rejects.toMatchObject({ name: "AbortError" });
+        expect(sentRequest()).toBeUndefined();
+      });
+
+      it("passes the signal to an HTTP call and rejects with AbortError", async () => {
+        const controller = new AbortController();
+        mockFetch.mockImplementation(
+          (_url: string, init: RequestInit) =>
+            new Promise((_resolve, reject) => {
+              init.signal?.addEventListener("abort", () =>
+                reject(new Error("fetch failed"))
+              );
+            })
+        );
+        const promise = customServers.callToolFromMCP(
+          "httpTest",
+          "search",
+          {},
+          { signal: controller.signal }
+        );
+        const rejected = expect(promise).rejects.toMatchObject({
+          name: "AbortError",
+        });
+        await Promise.resolve();
+        expect(mockFetch.mock.calls.at(-1)?.[1].signal).toBe(controller.signal);
+        controller.abort();
+        await rejected;
+      });
+    });
   });
 
   // ==========================================================================
