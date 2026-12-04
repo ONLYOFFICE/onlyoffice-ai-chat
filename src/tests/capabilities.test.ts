@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { CapabilitiesUI, inferCapabilities, ActionType } from "../capabilities";
-
 describe("CapabilitiesUI", () => {
   it("has expected bitmask values", () => {
     expect(CapabilitiesUI.None).toBe(0);
@@ -224,7 +223,14 @@ describe("inferCapabilities", () => {
       expect(inferCapabilities("deepseek", "deepseek-chat")).toBe(expected);
       expect(inferCapabilities("ollama", "llama3")).toBe(expected);
       expect(inferCapabilities("lm-studio", "local")).toBe(expected);
-      expect(inferCapabilities("gpt4all", "gpt4all")).toBe(expected);
+    });
+  });
+
+  describe("gpt4all", () => {
+    it("returns Chat only: the server takes no tools and no pictures", () => {
+      expect(inferCapabilities("gpt4all", "Llama 3 8B Instruct")).toBe(
+        CapabilitiesUI.Chat
+      );
     });
   });
 });

@@ -19,7 +19,7 @@ satisfy the [contract](./providers.md#the-contract) defined in
 | `stabilityai`       | Stability AI      | `https://api.stability.ai`                             | `AbstractBaseProvider` |             |               | ✅        |       |
 | `onlyoffice`        | ONLYOFFICE AI     | host-supplied (transformed)                            | `OpenAIProvider`       | ✅ (custom SSE) | ✅          | ✅        | ✅    |
 | `deepseek`          | DeepSeek          | `https://api.deepseek.com`                              | `OpenAIProvider`       | ✅           | ✅            | ✅        | ✅    |
-| `gpt4all`           | GPT4All           | `http://localhost:4891/v1`                             | `OpenAIProvider`       | ✅           | ✅            | ✅        | ✅    |
+| `gpt4all`           | GPT4All           | `http://localhost:4891/v1`                             | `OpenAIProvider`       | ✅ (one non-streaming request) | ✅ | ✅        |       |
 | `groq`              | Groq              | `https://api.groq.com/openai/v1`                       | `OpenAIProvider`       | ✅           | ✅            | ✅        | ✅    |
 | `lm-studio`         | LM Studio         | `http://localhost:1234/v1`                             | `OpenAIProvider`       | ✅           | ✅            | ✅        | ✅    |
 | `ollama`            | Ollama            | `http://localhost:11434/v1`                            | `OpenAIProvider`       | ✅           | ✅            | ✅        | ✅    |
@@ -42,6 +42,18 @@ satisfy the [contract](./providers.md#the-contract) defined in
 > tool-call protocol (i.e. surfaces `tool_use` / `tool_result`
 > events from `sendMessage`). Stability AI is image-only and has
 > no chat surface at all.
+
+> **GPT4All** serves a narrow slice of Chat Completions and answers
+> 400 to `stream: true`, `tools`, any field it does not know and any
+> message other than a plain `{ role, content: string }`. Each chat
+> round is therefore one non-streaming request without tools, with
+> the history reduced to text (tool results become user turns,
+> pictures and reasoning are left out) and `max_tokens` set, as the
+> server's default cuts a reply off after a few words. The reply is
+> replayed through the usual stream handling, so the caller still
+> sees `sendMessage` yield. Its models are listed as Chat only, and a
+> stored GPT4All profile loses Tools and Vision when the profiles
+> store loads it.
 
 ---
 

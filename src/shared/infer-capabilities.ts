@@ -79,7 +79,38 @@ export function inferCapabilities(
     return CapabilitiesUI.Chat | CapabilitiesUI.Vision | CapabilitiesUI.Tools;
   }
 
+  // See UNSUPPORTED_CAPABILITIES below.
+  if (providerType === "gpt4all") return CapabilitiesUI.Chat;
+
   // together, openrouter — can't infer without API metadata, use broad default
-  // deepseek, ollama, lm-studio, openaicompatible, gpt4all — broad default
+  // deepseek, ollama, lm-studio, openaicompatible — broad default
   return CapabilitiesUI.Chat | CapabilitiesUI.Vision | CapabilitiesUI.Tools;
+}
+
+/**
+ * Capabilities a provider cannot serve with any model, by provider type.
+ *
+ * GPT4All's server answers 400 to `tools` and to non-string `content`, so
+ * none of its models can call a tool or read a picture.
+ */
+const UNSUPPORTED_CAPABILITIES: Partial<Record<string, number>> = {
+  gpt4all: CapabilitiesUI.Tools | CapabilitiesUI.Vision,
+};
+
+/**
+ * Clear the bits the provider can never serve from a capabilities mask.
+ *
+ * A profile stores its mask when it is saved, so one saved before a
+ * provider lost a capability keeps claiming it; the profiles store runs
+ * every loaded profile through this.
+ *
+ * @param providerType - The profile's provider type.
+ * @param capabilities - The stored or inferred mask.
+ * @returns The mask without the provider's unsupported bits.
+ */
+export function withoutUnsupportedCapabilities(
+  providerType: string,
+  capabilities: number
+): number {
+  return capabilities & ~(UNSUPPORTED_CAPABILITIES[providerType] ?? 0);
 }
