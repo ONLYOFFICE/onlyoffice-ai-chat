@@ -74,10 +74,9 @@ export type TMCPItem = {
 
   /**
    * Hold the tool back from the model until the provider's own tool
-   * search finds it. A source may set it either way to overrule the engine's own
-   * choice (the tools of MCP servers, once the request carries enough
-   * tools); the engine clears it on a profile whose provider cannot load
-   * a tool on demand.
+   * search finds it. A source may set it either way to overrule the
+   * engine's own choice (every tool of an MCP server); the engine clears
+   * it on a profile whose provider cannot load a tool on demand.
    */
   deferLoading?: boolean;
 

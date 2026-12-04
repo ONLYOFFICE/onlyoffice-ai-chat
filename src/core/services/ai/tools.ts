@@ -178,8 +178,8 @@ const ALWAYS_LOADED_TYPES: ReadonlySet<string> = new Set([
  * Settle which tools of a round are held back until the provider's own
  * tool search finds them, now that the profile is known. On a profile
  * whose provider has such a search, the tools of MCP servers are deferred
- * once the round carries enough tools; the provider layer adds the search
- * tool of its API to the request. On any other profile every
+ * (all but the ones marked to stay loaded, see `base-tools.ts`); the
+ * provider layer adds the search tool of its API to the request. On any other profile every
  * `deferLoading` mark is cleared, so a source that set one cannot hide a
  * tool from a model that has no way to find it.
  *

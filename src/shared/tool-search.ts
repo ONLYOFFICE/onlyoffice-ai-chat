@@ -101,14 +101,6 @@ export const toToolSearchResult = (names: string[]): string =>
   JSON.stringify({ tools: names.map((name) => ({ name })) });
 
 /**
- * Tools a request must carry before any of them is deferred. Below it the
- * schemas cost less than the extra search round would.
- *
- * @see https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool#when-to-use-tool-search
- */
-export const TOOL_SEARCH_THRESHOLD = 10;
-
-/**
  * Whether the tool is held back from the model until a search finds it.
  *
  * @param tool - A tool of the request.
@@ -135,9 +127,8 @@ const isDeferrable = (tool: TMCPItem, keep: ReadonlySet<string>): boolean => {
 
 /**
  * Mark the tools a request holds back until the provider's tool search
- * finds them. Nothing is deferred below {@link TOOL_SEARCH_THRESHOLD}
- * tools, or when no tool qualifies. Non-mutating: the tool list is shared
- * and cached.
+ * finds them: every tool that qualifies, however few the request carries.
+ * Non-mutating: the tool list is shared and cached.
  *
  * @param tools - The tools of one request.
  * @param keep - Server types whose tools always stay loaded (the
@@ -149,11 +140,8 @@ export function deferTools(
   tools: TMCPItem[],
   keep: ReadonlySet<string> = new Set()
 ): TMCPItem[] {
-  const defer =
-    tools.length >= TOOL_SEARCH_THRESHOLD &&
-    tools.some((tool) => isDeferrable(tool, keep));
   return tools.map((tool) => {
-    const deferred = defer && isDeferrable(tool, keep);
+    const deferred = isDeferrable(tool, keep);
     if (deferred === (tool.deferLoading === true)) {
       return tool.deferLoading === false ? withoutDeferLoading(tool) : tool;
     }

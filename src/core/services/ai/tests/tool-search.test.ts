@@ -3,7 +3,6 @@ import type { TMCPItem } from "../../../../shared/mcp-item";
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import {
   SEARCH_TOOLS_TOOL,
-  TOOL_SEARCH_THRESHOLD,
   withToolSearchData,
 } from "../../../../shared/tool-search";
 import {
@@ -30,9 +29,7 @@ const ctxOf = (tools: TMCPItem[]): ToolContext => ({
   systemToolNames: new Set(),
 });
 
-const many = Array.from({ length: TOOL_SEARCH_THRESHOLD }, (_, i) =>
-  mcp(`tool_${i}`)
-);
+const many = Array.from({ length: 3 }, (_, i) => mcp(`tool_${i}`));
 
 const claude = { providerType: "anthropic", modelId: "claude-opus-5-5" };
 const mistral = { providerType: "mistral", modelId: "mistral-large-latest" };
@@ -46,9 +43,11 @@ describe("services/ai/tools/withToolSearch", () => {
     expect(ctx.adapterToolNames.has(SEARCH_TOOLS_TOOL)).toBe(false);
   });
 
-  it("changes nothing below the threshold", () => {
-    const ctx = withToolSearch(ctxOf(many.slice(1)), claude);
-    expect(ctx.mergedTools).toEqual(many.slice(1));
+  it("defers a lone MCP tool and keeps a pinned one loaded", () => {
+    const pinned = { ...mcp("base"), deferLoading: false };
+    const ctx = withToolSearch(ctxOf([pinned, many[0]]), claude);
+    expect(ctx.mergedTools[0]).toEqual(mcp("base"));
+    expect(ctx.mergedTools[1].deferLoading).toBe(true);
   });
 
   it("clears every mark on a profile that cannot load a tool on demand", () => {

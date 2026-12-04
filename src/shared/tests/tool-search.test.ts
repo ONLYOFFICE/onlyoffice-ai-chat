@@ -6,7 +6,6 @@ import {
   readToolSearchData,
   readToolSearchQuery,
   SEARCH_TOOLS_TOOL,
-  TOOL_SEARCH_THRESHOLD,
   toToolSearchResult,
   withToolSearchData,
 } from "../tool-search";
@@ -31,19 +30,15 @@ const many = (count: number): TMCPItem[] =>
   Array.from({ length: count }, (_, i) => mcp(`tool_${i}`));
 
 describe("shared/tool-search/deferTools", () => {
-  it("defers nothing below the threshold", () => {
-    const out = deferTools(many(TOOL_SEARCH_THRESHOLD - 1));
-    expect(out.some((t) => t.deferLoading)).toBe(false);
-  });
-
-  it("defers the tools of MCP servers from the threshold on", () => {
-    const out = deferTools(many(TOOL_SEARCH_THRESHOLD));
+  it("defers the tools of MCP servers, however few", () => {
+    expect(deferTools(many(1))[0].deferLoading).toBe(true);
+    const out = deferTools(many(12));
     expect(out.every((t) => t.deferLoading === true)).toBe(true);
   });
 
   it("keeps host tools and the built-in groups loaded", () => {
     const tools = [
-      ...many(TOOL_SEARCH_THRESHOLD),
+      ...many(3),
       host("insert_text"),
       mcp("web_search", "", "web-search"),
     ];
@@ -54,7 +49,7 @@ describe("shared/tool-search/deferTools", () => {
 
   it("lets a source overrule the choice either way", () => {
     const tools = [
-      ...many(TOOL_SEARCH_THRESHOLD),
+      ...many(3),
       { ...mcp("pinned"), deferLoading: false },
       { ...host("rare_host_tool"), deferLoading: true },
     ];
@@ -73,17 +68,17 @@ describe("shared/tool-search/deferTools", () => {
       description: "",
       inputSchema: {},
     };
-    const out = deferTools([...many(TOOL_SEARCH_THRESHOLD), askUser]);
+    const out = deferTools([...many(3), askUser]);
     expect(out[out.length - 1]).not.toHaveProperty("deferLoading");
   });
 
-  it("clears a source's mark below the threshold", () => {
-    const out = deferTools([{ ...mcp("a"), deferLoading: true }]);
-    expect(out[0]).not.toHaveProperty("deferLoading");
+  it("keeps a source's own mark on a lone tool", () => {
+    const out = deferTools([{ ...host("a"), deferLoading: true }]);
+    expect(out[0].deferLoading).toBe(true);
   });
 
   it("does not touch the input", () => {
-    const tools = many(TOOL_SEARCH_THRESHOLD);
+    const tools = many(3);
     deferTools(tools);
     expect(tools.some((t) => "deferLoading" in t)).toBe(false);
   });
