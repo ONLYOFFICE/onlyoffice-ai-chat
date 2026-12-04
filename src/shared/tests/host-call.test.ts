@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import {
+  HOST_CALL_INTERRUPTED_RESULT,
+  HOST_CALL_TOOL_NAME,
+  closeInterruptedHostCalls,
+  isHostCallPart,
+  readHostCall,
+} from "../host-call";
+
+const call = (result?: unknown) => ({
+  type: "tool-call",
+  toolCallId: "c1",
+  toolName: HOST_CALL_TOOL_NAME,
+  args: {},
+  ...(result === undefined ? {} : { result }),
+});
+
+describe("host-call", () => {
+  it("reads the record of a message and tolerates a malformed one", () => {
+    expect(
+      readHostCall({ metadata: { custom: { hostCall: { title: "T" } } } })
+    ).toEqual({ title: "T" });
+    expect(readHostCall({ metadata: { custom: { hostCall: "T" } } })).toBe(
+      undefined
+    );
+    expect(readHostCall({})).toBe(undefined);
+    expect(readHostCall(null)).toBe(undefined);
+  });
+
+  it("tells a host call part from any other", () => {
+    expect(isHostCallPart(call())).toBe(true);
+    expect(isHostCallPart({ ...call(), toolName: "read_file" })).toBe(false);
+    expect(isHostCallPart({ type: "text", text: HOST_CALL_TOOL_NAME })).toBe(
+      false
+    );
+  });
+
+  it("closes only the host calls left without a result", () => {
+    const open = { role: "assistant", content: [call()] };
+    expect(closeInterruptedHostCalls(open).content).toEqual([
+      call(HOST_CALL_INTERRUPTED_RESULT),
+    ]);
+
+    const done = { role: "assistant", content: [call("ok")] };
+    expect(closeInterruptedHostCalls(done)).toBe(done);
+
+    // Another tool's pending call is not the host's to close.
+    const other = {
+      role: "assistant",
+      content: [{ ...call(), toolName: "read_file" }],
+    };
+    expect(closeInterruptedHostCalls(other)).toBe(other);
+
+    const text = { role: "user", content: "hi" };
+    expect(closeInterruptedHostCalls(text)).toBe(text);
+  });
+});

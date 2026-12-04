@@ -13,19 +13,21 @@ import {
   messagesCursorOf,
 } from "../../storage";
 import { chat } from "../../actions/chat";
-import { splitAtCompaction } from "../../actions/compaction";
 import type { ActionArgs } from "../../actions/types";
 import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { StorageAdapter } from "../../storage";
 import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
 import type { Profile } from "../../types";
 import {
-  hasSendableContent,
   isToolCallSettled,
   processStream,
   resolvePendingToolCalls,
-  stripUnresolvedToolCalls,
 } from "./stream";
+import {
+  lastUserMessage,
+  toBareMessages,
+  toRequestHistory,
+} from "./request-history";
 import type { ChatEvent } from "./types";
 import {
   isMcpImageBlock,
@@ -467,6 +469,13 @@ export async function* resumeChat(
     entityMeta?: Pick<ActionArgs, "entityId" | "entityTitle" | "source">;
     /** Proxy fetch — mirrors {@link ActionArgs.fetch}. */
     fetch?: ActionArgs["fetch"];
+    /**
+     * Resume with a bare round (see `ApproveToolCallInput.bare`): the
+     * request carries the round's user message alone, no tools and no
+     * thread id. The caller passes `prompt` already stripped (see
+     * `bareActionArgs`) and neither `tools` nor `toolInstructions`.
+     */
+    bare?: boolean;
   }
 ): AsyncGenerator<ChatEvent> {
   if (!readToolCall(input.message, input.idx)) return;
@@ -523,7 +532,9 @@ export async function* resumeChat(
   // Not after Stop: the rest of the answer must not run (a write tool
   // would still change the document). The round below is then ended by
   // the aborted signal, as it was when one result led straight to it.
-  const [next] = input.signal?.aborted
+  // A bare round resumes a call no model made: nothing else is pending.
+  const [next] =
+    input.signal?.aborted || input.bare
     ? []
     : await resolvePendingToolCalls(
         ctx.storage,
@@ -546,24 +557,26 @@ export async function* resumeChat(
     return;
   }
 
-  const history = stripUnresolvedToolCalls(
-    splitAtCompaction(
-      isPaginationEnabled(ctx.pagination)
-        ? await drainPages(
-            (count, cursor) =>
-              ctx.storage.messages.readByThread(input.threadId, count, cursor),
-            messagesCursorOf,
-            (m) => m.id ?? ""
-          )
-        : await ctx.storage.messages.readByThread(input.threadId)
-    )
-  ).filter(hasSendableContent);
+  const stored = isPaginationEnabled(ctx.pagination)
+    ? await drainPages(
+        (count, cursor) =>
+          ctx.storage.messages.readByThread(input.threadId, count, cursor),
+        messagesCursorOf,
+        (m) => m.id ?? ""
+      )
+    : await ctx.storage.messages.readByThread(input.threadId);
 
   const actionArgs: ActionArgs = {
     ...input.entityMeta,
     profile: input.profile,
-    threadId: input.threadId,
-    messages: await resolveAttachmentRefs(history, ctx.storage.attachments),
+    // Left out of a bare round: the provider pins a session to it.
+    ...(input.bare ? {} : { threadId: input.threadId }),
+    messages: input.bare
+      ? toBareMessages(lastUserMessage(stored))
+      : await resolveAttachmentRefs(
+          toRequestHistory(stored),
+          ctx.storage.attachments
+        ),
     tools: input.tools,
     parallelToolCalls: ctx.parallelToolCalls,
     prompt: input.prompt,
