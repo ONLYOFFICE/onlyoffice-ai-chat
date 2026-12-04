@@ -153,10 +153,10 @@ describe("inferCapabilities", () => {
 
   // Groq
   describe("groq", () => {
-    it("returns Chat|Vision for vision models", () => {
+    it("returns Chat|Tools|Vision for vision models", () => {
       expect(
         inferCapabilities("groq", "llava-v1.5-7b-4096-preview-vision")
-      ).toBe(CapabilitiesUI.Chat | CapabilitiesUI.Vision);
+      ).toBe(CapabilitiesUI.Chat | CapabilitiesUI.Tools | CapabilitiesUI.Vision);
     });
 
     it("returns Chat|Tools for default groq", () => {

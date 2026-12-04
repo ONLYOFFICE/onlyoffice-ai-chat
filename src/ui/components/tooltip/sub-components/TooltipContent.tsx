@@ -28,7 +28,7 @@ const TooltipContent = ({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "mt-[4px] z-[9999]",
+          "aui-tooltip-content mt-[4px] z-[9999]",
           "bg-[var(--tooltip-background-color)] text-[var(--tooltip-text-color)] border border-[var(--tooltip-border-color)] p-[4px] rounded-[4px] font-[400] leading-[var(--lh-16)]",
           "whitespace-pre-line",
           isAbout ? "max-w-[272px]" : "",
@@ -37,7 +37,7 @@ const TooltipContent = ({
         {...props}
       >
         {children}
-        {isAbout ? <TooltipPrimitive.Arrow className="tooltip-arrow" /> : null}
+        {isAbout ? <TooltipPrimitive.Arrow className="aui-tooltip-arrow" /> : null}
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   );

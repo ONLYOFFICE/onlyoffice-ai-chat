@@ -38,6 +38,12 @@ describe("inferCapabilities", () => {
       );
     });
 
+    it("classifies an id ending in -image as Image", () => {
+      expect(inferCapabilities("openai", "gpt-5-image")).toBe(
+        CapabilitiesUI.Image
+      );
+    });
+
     it("classifies gpt-3.5-turbo-instruct as Chat only", () => {
       expect(inferCapabilities("openai", "gpt-3.5-turbo-instruct")).toBe(
         CapabilitiesUI.Chat
@@ -122,15 +128,24 @@ describe("inferCapabilities", () => {
       );
     });
 
+    it("classifies the grok-imagine family as Image (Bug 83730)", () => {
+      expect(inferCapabilities("xai", "grok-imagine")).toBe(
+        CapabilitiesUI.Image
+      );
+      expect(inferCapabilities("xai", "grok-imagine-video-1.5")).toBe(
+        CapabilitiesUI.Image
+      );
+    });
+
     it("returns Chat for ordinary xai models", () => {
       expect(inferCapabilities("xai", "grok-4")).toBe(CapabilitiesUI.Chat);
     });
   });
 
   describe("groq", () => {
-    it("classifies vision models as Chat | Vision", () => {
+    it("classifies vision models as Chat | Tools | Vision", () => {
       expect(inferCapabilities("groq", "llama-3.2-90b-vision")).toBe(
-        CapabilitiesUI.Chat | CapabilitiesUI.Vision
+        CapabilitiesUI.Chat | CapabilitiesUI.Tools | CapabilitiesUI.Vision
       );
     });
 

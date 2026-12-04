@@ -10,11 +10,16 @@ export function inferCapabilities(
 ): number {
   const id = modelId.toLowerCase();
 
+  // OpenAI's `/v1/models` returns ids with no capability metadata, so this
+  // branch is also what `core/providers/openai/models.ts` classifies fresh
+  // model lists with — one table for new profiles and backfilled ones.
   if (providerType === "openai") {
     if (id.includes("whisper") || id.includes("tts-1"))
       return CapabilitiesUI.Audio;
     if (id.includes("embedding")) return CapabilitiesUI.Embeddings;
-    if (id === "dall-e-2" || id === "dall-e-3" || id.includes("-image-"))
+    // `-image`, not `-image-`, so an id that ends in it (`gpt-5-image`)
+    // counts as well as `gpt-image-1`.
+    if (id === "dall-e-2" || id === "dall-e-3" || id.includes("-image"))
       return CapabilitiesUI.Image;
     if (id.includes("gpt-3.5-turbo-instruct")) return CapabilitiesUI.Chat;
     return CapabilitiesUI.Chat | CapabilitiesUI.Vision;
@@ -36,17 +41,24 @@ export function inferCapabilities(
     return CapabilitiesUI.Chat;
   }
 
+  // Also what `core/providers/xai/models.ts` classifies fresh model lists
+  // with. `grok-imagine-*` is xAI's image and video generation family and
+  // does not answer chat completions: classed as Chat, it became the model
+  // form's default right after the provider was connected (Bug 83730).
+  // There is no Video bit; Image keeps those ids out of every chat picker.
   if (providerType === "xai") {
     if (id.includes("vision"))
       return CapabilitiesUI.Chat | CapabilitiesUI.Vision;
-    if (id.includes("image")) return CapabilitiesUI.Image;
+    if (id.includes("image") || id.includes("imagine") || id.includes("video"))
+      return CapabilitiesUI.Image;
     return CapabilitiesUI.Chat;
   }
 
+  // Also what `core/providers/groq/models.ts` classifies fresh model lists
+  // with: every Groq chat model takes tools, a vision one adds Vision.
   if (providerType === "groq") {
-    if (id.includes("vision"))
-      return CapabilitiesUI.Chat | CapabilitiesUI.Vision;
-    return CapabilitiesUI.Chat | CapabilitiesUI.Tools;
+    const caps = CapabilitiesUI.Chat | CapabilitiesUI.Tools;
+    return id.includes("vision") ? caps | CapabilitiesUI.Vision : caps;
   }
 
   if (providerType === "zhipu") {

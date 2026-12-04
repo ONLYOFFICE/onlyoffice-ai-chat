@@ -144,6 +144,7 @@
   --input-active-border-color: var(--background-accent-button);
   --input-active-background-color: var(--background-normal);
   --input-error-color: var(--border-error);
+  --input-border-radius: 4px;
   --combo-box-height: 24px;
   --combo-box-value-suffix-gap: 6px;
   --combo-box-value-prefix-gap: 4px;
@@ -263,6 +264,27 @@
   --toast-viewport-bottom: 96px;
   --toast-viewport-inline: 16px;
 
+  /* link */
+  --link-color: var(--text-tertiary);
+  --link-secondary-color: var(--text-secondary);
+  --link-primary-color: var(--background-accent-button);
+
+  /* model-config-card */
+  --model-config-card-border-color: var(--border-divider);
+  --model-config-card-background-color: var(--layout-background-color);
+  --model-config-card-border-radius: 8px;
+  --model-config-card-border-width: 1px;
+
+  /* model card */
+  --model-card-background-color: var(--background-card-normal);
+  --model-card-color: var(--text-normal);
+  --model-card-description-color: var(--text-secondary);
+  --model-card-border-color: var(--border-divider);
+  --model-card-logo-border-color: var(--border-divider);
+  --model-card-logo-background: var(--background-icon-normal);
+  --model-card-border-radius: 4px;
+  --model-card-logo-border-radius: 6px;
+
   /* loader */
   --loader-border-color: var(--background-accent-button);
 
@@ -314,6 +336,9 @@
   --servers-edit-config-buttons-border-color: var(--border-divider);
 
   --servers-available-tools-border-color: var(--border-divider);
+  --servers-available-tools-border-width: 1px;
+  --servers-available-tools-border-radius: 8px;
+  --servers-available-tools-item-border-radius: 4px;
   --servers-available-tools-header-color: var(--text-normal);
   --servers-available-tools-item-name-color: var(--text-normal);
   --servers-available-tools-sub-header-color: var(--text-tertiary);
@@ -333,6 +358,8 @@
   /* chat */
   --chat-welcome-color: var(--text-normal);
   --chat-welcome-description-color: var(--text-secondary);
+
+  --chat-suggestion-border-color: var(--border-divider);
 
   --chat-composer-background-color: var(--background-normal-element-light);
   --chat-composer-border-color: var(--border-fill-input);

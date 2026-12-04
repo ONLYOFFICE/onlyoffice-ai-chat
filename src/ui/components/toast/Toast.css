@@ -1,6 +1,8 @@
 /* Enters from the edge its stack is anchored to: up from below for the
-   bottom stack, down from above for the top one. */
-@keyframes toast-in {
+   bottom stack, down from above for the top one. Keyframe names are global
+   to the page, hence the `aui-` prefix: a host's own `toast-in` would
+   replace this one, or this one the host's. */
+@keyframes aui-toast-in {
   from {
     opacity: 0;
     transform: translateY(var(--aui-toast-enter-offset, 4px));
@@ -11,7 +13,7 @@
   }
 }
 
-@keyframes toast-out {
+@keyframes aui-toast-out {
   from {
     opacity: 1;
   }
@@ -26,12 +28,14 @@
   pointer-events: none;
 }
 
-[data-toast-position="top"] {
+/* Scoped to the viewport's own class, not `.aui-root`: without a theme
+   container the viewport renders in the host's tree, outside the root. */
+.aui-toast-viewport[data-toast-position="top"] {
   --aui-toast-enter-offset: -4px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-slot="toast"] {
+  .aui-toast-viewport [data-slot="toast"] {
     animation: none !important;
   }
 }

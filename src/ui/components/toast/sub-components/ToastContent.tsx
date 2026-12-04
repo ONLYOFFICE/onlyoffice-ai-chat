@@ -51,8 +51,8 @@ const ToastContent = ({
         "text-[length:var(--toast-font-size,14px)] leading-[var(--toast-line-height,20px)] font-[400]",
         // Radix drives these states; the motion is a short fade so a toast
         // that replaces another one doesn't read as a jump.
-        "data-[state=open]:animate-[toast-in_150ms_ease-out]",
-        "data-[state=closed]:animate-[toast-out_100ms_ease-in]",
+        "data-[state=open]:animate-[aui-toast-in_150ms_ease-out]",
+        "data-[state=closed]:animate-[aui-toast-out_100ms_ease-in]",
         className
       )}
       {...props}

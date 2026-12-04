@@ -104,6 +104,7 @@
   "InvalidJsonFormat": "غلط JSON فارمیٹ",
   "LocalServersNotSupportedInWebEditor": "ویب ایڈیٹر میں مقامی MCP سرورز معاون نہیں ہیں۔ براہ کرم صرف HTTP سرورز استعمال کریں۔",
   "Thinking": "سوچ",
+  "ThoughtFor": "{{duration}} تک سوچا",
   "ExtendedThinking": "توسیعی سوچ",
   "ExtendedThinkingDescription": "یہ ماڈل جدید استدلال کا استعمال کرتا ہے، جس سے اخراجات بڑھ سکتے ہیں۔",
   "ExtendedThinkingAlwaysOn": "یہ ماڈل ہمیشہ سوچتا ہے اور اسے بند نہیں کیا جا سکتا۔",

@@ -29,8 +29,9 @@ import { Suggestions } from "./sub-components/Suggestions";
 import { SuggestionsHeader } from "./sub-components/SuggestionsHeader";
 import { OlderMessages } from "./sub-components/OlderMessages";
 import { PreserveScrollOnHide } from "./sub-components/PreserveScrollOnHide";
-import { FollowImageLoads } from "./sub-components/FollowImageLoads";
+import { FollowThreadEnd } from "./sub-components/FollowThreadEnd";
 import { ScrollToBottomButton } from "./sub-components/ScrollToBottomButton";
+import { TrackScrollbarWidth } from "./sub-components/TrackScrollbarWidth";
 import { UserMessage } from "./sub-components/UserMessage";
 import { useChatDropAttachments } from "./useChatDropAttachments";
 
@@ -63,6 +64,8 @@ const ThreadInner = memo(() => {
   // The scrolling message area: `OlderMessages` observes the top of it
   // and keeps the reading position steady when a page is prepended.
   const viewportRef = useRef<HTMLDivElement>(null);
+  // The welcome screen scrolls on its own when the suggestions overflow.
+  const emptyViewportRef = useRef<HTMLDivElement>(null);
 
   // Derive "something already shows its own loader" from the last
   // assistant message:
@@ -72,7 +75,8 @@ const ThreadInner = memo(() => {
   // - a trailing reasoning part that is still streaming (no `parentId`
   //   yet, see `AssistantMessage`) — its "Thinking" row carries running
   //   dots, and a slow thinker pausing between chunks would otherwise
-  //   flash "Analyzing" under a block that keeps growing in place.
+  //   flash "Analyzing" under a block that keeps growing in place;
+  // - a trailing text part with something in it — see below.
   // Subscribe to the derived boolean, not the whole `messages` array, so
   // this component re-renders only when the flag flips — not on every
   // streamed token.
@@ -84,9 +88,16 @@ const ThreadInner = memo(() => {
       type?: string;
       result?: unknown;
       parentId?: string;
+      text?: string;
     }[];
     const tail = parts[parts.length - 1];
     if (tail && tail.type === "reasoning" && !tail.parentId) return true;
+    // The reply is being written: its text on screen is the progress
+    // cue. A pause between chunks used to drop "Analyzing" under the text
+    // and lift it again with the next chunk — several times per short
+    // answer on a bursty transport — and each toggle grew and shrank the
+    // thread by a line, so a following reader saw it jerk up and down.
+    if (tail && tail.type === "text" && tail.text?.trim()) return true;
     return parts.some(
       (p) =>
         p &&
@@ -106,8 +117,9 @@ const ThreadInner = memo(() => {
   const analyzingReady =
     !isRequestRunning && isStreamRunning && !isToolPending && !hasOwnLoader;
 
-  // Between chunks of a reply already on screen, defer the indicator by
-  // 400ms so a short pause doesn't flash it. Before the first chunk there
+  // Between steps of a reply already on screen — a tool result or a closed
+  // thought waiting for what comes next — defer the indicator by 400ms so
+  // a short pause doesn't flash it. Before the first chunk there
   // is nothing on screen to flash over — Regenerate has just removed the
   // old reply — so it shows at once and fills that space. When the
   // condition flips off, hide immediately.
@@ -146,9 +158,11 @@ const ThreadInner = memo(() => {
       >
         <ThreadPrimitive.If empty>
           <div
+            ref={emptyViewportRef}
             data-testid="chat-empty-state"
             className="chat-viewport--empty relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
           >
+            <TrackScrollbarWidth viewportRef={emptyViewportRef} />
             <div className="shrink-0">
               <SuggestionsHeader />
             </div>
@@ -182,9 +196,14 @@ const ThreadInner = memo(() => {
                   with `display: none` — see `PreserveScrollOnHide`. */}
               <PreserveScrollOnHide viewportRef={viewportRef} />
 
-              {/* Keeps a following reader at the end when a picture loads
-                  and grows the thread — see `FollowImageLoads`. */}
-              <FollowImageLoads viewportRef={viewportRef} />
+              {/* Keeps a following reader at the end until they scroll
+                  away themselves: through a host resize, a picture
+                  loading — see `FollowThreadEnd`. */}
+              <FollowThreadEnd viewportRef={viewportRef} />
+
+              {/* Keeps the messages lined up with the composer when the
+                  scrollbar appears — see `TrackScrollbarWidth`. */}
+              <TrackScrollbarWidth viewportRef={viewportRef} />
 
               <ThreadPrimitive.Messages
                 components={{

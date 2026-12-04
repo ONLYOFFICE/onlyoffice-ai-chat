@@ -1,23 +1,24 @@
 ---
 name: public-api-change
-description: Add, rename, or remove anything in the library's exported surface. Four places must agree — the subpath barrel, the package.json exports map, the vite entry list, and docs/ — and a mismatch fails at the consumer, not at your compiler. Load before touching src/index.ts, any subpath index.ts, or the exports/entries config.
+description: Add, rename, or remove anything in the library's exported surface. The root and subpath barrels, the package.json exports map, the vite entry list, and docs/ must agree, and a mismatch fails at the consumer, not at your compiler. Load before touching src/index.ts, any subpath index.ts, or the exports/entries config.
 ---
 
 # Changing the public API
 
-Nothing verifies this surface automatically. There is **no CI** (no
-`.github/workflows/`), no pre-commit hook, and since the sample apps were
-removed there is no integration consumer either — so a broken export
-first shows up in someone else's build.
+Nothing verifies this surface automatically. There is no pre-commit hook,
+the only CI (`.github/workflows/`) builds and publishes a release without
+looking at what it exports, and since the sample apps were removed there
+is no integration consumer either — so a broken export first shows up in
+someone else's build.
 
-## The four places that must agree
+## The places that must agree
 
 | Place | What lives there |
 | --- | --- |
-| `src/index.ts` | 560 lines of re-exports grouped by banner comments (AppContext, Capabilities, Widget, Config, …) — the flat surface for `import … from "@onlyoffice/ai-chat"` |
+| `src/index.ts` | re-exports grouped by banner comments (AppContext, Capabilities, Widget, Config, …) — the flat surface for `import … from "@onlyoffice/ai-chat"` |
 | the subpath barrel | e.g. `src/core/services/index.ts` — what `…/services` resolves to |
-| `exports` in `package.json` | 18 keys mapping public specifiers to `dist/` paths |
-| `entries` in `vite.config.ts` | 15 build entry points |
+| `exports` in `package.json` | the keys mapping public specifiers to `dist/` paths |
+| `entries` in `vite.config.ts` | the build entry points |
 | `docs/` + the relevant `src/**/README.md` | the documented surface |
 
 **A new subpath needs the barrel, a vite entry, an `exports` key, and

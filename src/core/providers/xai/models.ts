@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { OPENAI_NO_ENV_OPTIONS } from "../openai/client";
-import { CapabilitiesUI } from "../../../shared/capabilities-ui";
+import { inferCapabilities as inferSharedCapabilities } from "../../../shared/infer-capabilities";
 import type { Model } from "../../../shared/model";
 import type { ProviderCredentials } from "../../../shared/provider-credentials";
 import { xaiInfo } from "./info";
@@ -15,24 +15,16 @@ import { xaiInfo } from "./info";
  * | `video`              | Image             |
  * | otherwise            | Chat              |
  *
- * `grok-imagine-*` ids are xAI's image/video generation family — they do
- * not answer chat completions, so classifying them as Chat made the model
- * form default to one right after connecting the provider (Bug 83730).
- * There is no dedicated Video capability bit; Image is the closest
- * non-chat classification and keeps them out of every chat picker.
+ * The rules are the `xai` branch of the shared table, which also backfills
+ * stored profiles; see it for why `grok-imagine-*` counts as Image. A copy
+ * kept here once drifted from it, and stored profiles missed that fix.
  *
  * @param id - Model id as returned by the xAI API.
- * @returns A bitmask from {@link CapabilitiesUI}.
+ * @returns A `CapabilitiesUI` bitmask.
+ * @see inferSharedCapabilities
  */
-export const inferCapabilities = (id: string): number => {
-  if (id.includes("vision")) {
-    return CapabilitiesUI.Chat | CapabilitiesUI.Vision;
-  }
-  if (id.includes("image") || id.includes("imagine") || id.includes("video")) {
-    return CapabilitiesUI.Image;
-  }
-  return CapabilitiesUI.Chat;
-};
+export const inferCapabilities = (id: string): number =>
+  inferSharedCapabilities("xai", id);
 
 /**
  * Fetch the xAI model list via the OpenAI-compatible API.

@@ -25,7 +25,7 @@ describe("inferCapabilities", () => {
     ["xai", "grok-vision", C.Chat | C.Vision],
     ["xai", "grok-image", C.Image],
     ["xai", "grok-2", C.Chat],
-    ["groq", "llama-vision", C.Chat | C.Vision],
+    ["groq", "llama-vision", C.Chat | C.Tools | C.Vision],
     ["groq", "llama-3.1-70b", C.Chat | C.Tools],
     ["zhipu", "cogview-3", C.Image],
     ["zhipu", "image-x", C.Image],

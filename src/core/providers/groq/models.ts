@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { OPENAI_NO_ENV_OPTIONS } from "../openai/client";
-import { CapabilitiesUI } from "../../../shared/capabilities-ui";
+import { inferCapabilities as inferSharedCapabilities } from "../../../shared/infer-capabilities";
 import type { Model } from "../../../shared/model";
 import type { ProviderCredentials } from "../../../shared/provider-credentials";
 import { groqInfo } from "./info";
@@ -9,16 +9,16 @@ import { groqInfo } from "./info";
  * Infer capabilities from a Groq model id.
  *
  * Groq always supports Chat + Tools; vision-capable models add Vision.
- * `whisper` models are audio-only and filtered out before this runs.
+ * `whisper` models are audio-only and filtered out before this runs. The
+ * rules are the `groq` branch of the shared table, which also backfills
+ * stored profiles — a copy kept here once drifted from it.
  *
  * @param id - Model id (lowercased before comparison).
- * @returns A bitmask from {@link CapabilitiesUI}.
+ * @returns A `CapabilitiesUI` bitmask.
+ * @see inferSharedCapabilities
  */
-export const inferCapabilities = (id: string): number => {
-  let caps = CapabilitiesUI.Chat | CapabilitiesUI.Tools;
-  if (id.includes("vision")) caps |= CapabilitiesUI.Vision;
-  return caps;
-};
+export const inferCapabilities = (id: string): number =>
+  inferSharedCapabilities("groq", id);
 
 /**
  * Fetch the Groq model list via the OpenAI-compatible API.

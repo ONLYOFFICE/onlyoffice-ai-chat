@@ -205,8 +205,13 @@ export function replaceContentPart(
 }
 
 /**
- * Patch only the `args` field of the tool-call at `idx`, leaving every
- * other field untouched. No-op if the part at `idx` is not a tool-call.
+ * Replace the arguments of the tool-call at `idx` — `args` and its raw
+ * `argsText` together — leaving every other field untouched. No-op if the
+ * part at `idx` is not a tool-call.
+ *
+ * `argsText` must follow: the OpenAI and Mistral converters send it, not
+ * `args`, as the call's arguments, so a stale one would show the model the
+ * original call next to the result of the rewritten one.
  */
 export function patchToolCallArgs(
   message: ThreadMessageLike,
@@ -215,7 +220,11 @@ export function patchToolCallArgs(
 ): ThreadMessageLike {
   const original = readToolCall(message, idx);
   if (!original) return message;
-  return replaceContentPart(message, idx, { ...original, args });
+  return replaceContentPart(message, idx, {
+    ...original,
+    args,
+    argsText: JSON.stringify(args),
+  });
 }
 
 /**

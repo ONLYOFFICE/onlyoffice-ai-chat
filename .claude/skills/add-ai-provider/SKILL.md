@@ -11,12 +11,12 @@ other thing: adding a provider that ships with the library.
 
 ## First: can you inherit from OpenAI?
 
-Eleven of the built-ins (DeepSeek, Groq, xAI, Zhipu, Together,
-OpenRouter, Ollama, LM Studio, GPT4All, OpenAICompatible, ONLYOFFICE)
-are OpenAI-compatible and override only static identity plus the model
-list. If the vendor exposes an OpenAI-shaped `/v1/chat/completions` and
+Most built-ins (DeepSeek, Groq, xAI, Zhipu, Together, OpenRouter,
+Ollama, LM Studio, GPT4All, OpenAICompatible, ONLYOFFICE) extend the
+OpenAI provider and override only static identity plus the model list.
+If the vendor exposes an OpenAI-shaped `/v1/chat/completions` and
 `/v1/models`, copy `core/providers/deepseek/` — it is the minimal
-example, three small files — and do **not** implement streaming.
+example — and do **not** implement streaming.
 
 Only write a full `AbstractBaseProvider<TOOL, MESSAGE, CLIENT>`
 subclass when the wire format genuinely differs (see `anthropic/`,
@@ -27,7 +27,8 @@ subclass when the wire format genuinely differs (see `anthropic/`,
 ```
 core/providers/<type>/
   info.ts       # export const <name>Info = { name, baseUrl }
-  reasoning.ts  # export const get<Name>ReasoningSupport = (model) => ReasoningSupport — SDK-free
+  reasoning.ts  # export const get<Name>ReasoningSupport = (model) => ReasoningSupport — SDK-free;
+                # only when the vendor has its own table, otherwise reuse the parent's
   index.ts      # the class; named export at the bottom
   models.ts     # export const listModels = (creds) => Promise<Model[]>
   tests/        # one test file per module
@@ -54,6 +55,17 @@ of them is caught by a compile error except the first two:
 | `src/assets/providers/light/` + `dark/` | `<icon_key>.svg` + `<icon_key>.png` … `<icon_key>@2x.png` in **each** folder — **no codegen step**, see below |
 | `src/core/providers/tests/test-utils.ts`, `registry.test.ts`, `branch-coverage.test.ts` | the type in the provider tables these tests iterate |
 
+Two more places, only when they apply:
+
+- `src/core/providers/context-window.ts` — a row for the vendor's model
+  ids when its `listModels` returns no `contextWindow`; without one the
+  compaction threshold falls back to a generic default.
+- `tool-search.ts` / `programmatic-tools.ts` in `src/core/providers/` —
+  deferred tools and tool-calling programs are opted into **by exact
+  provider type** (`anthropic`, `openai`). An OpenAI subclass does not
+  inherit them, deliberately; add a branch only for a vendor with a
+  documented API for it.
+
 The `builtinLoaders` entry uses a dynamic `import()` so the vendor SDK
 loads only on first instantiation — never convert it to a static import.
 
@@ -70,35 +82,31 @@ unmapped provider falls back to the `custom_provider` logo.
 Add the SDK to `peerDependencies` **and** mark it `optional: true` in
 `peerDependenciesMeta` (see the packaging rules in `CLAUDE.md`).
 
-## The capability heuristic — three copies, no guard
+## Model capabilities — where the rules live
 
-`inferCapabilities` is duplicated **byte-for-byte in three files**:
+A model's `CapabilitiesUI` bitmask is decided in two places:
 
-- `src/shared/infer-capabilities.ts`
-- `src/core/capabilities.ts`
-- `src/capabilities.ts`
+1. **`<type>/models.ts`** — `listModels` sets `capabilities` on every
+   model it returns, and `reasoning: true` for reasoning models (usually
+   an id substring test — DeepSeek keys off `reasoner`). This is what a
+   newly added profile gets. One that can't tell models apart returns the
+   broad default, as `deepseek/models.ts` does.
+2. **`src/shared/infer-capabilities.ts`** — `inferCapabilities(providerType,
+   modelId)`, a single `if (providerType === …)` chain that backfills
+   profiles stored before capabilities were tracked
+   (`backfillCapabilities` in `ui/store/create-profiles-store.ts`). An
+   unknown type falls through to `Chat | Vision | Tools`.
+   `src/capabilities.ts` and `src/core/capabilities.ts` only re-export it —
+   never edit those two.
 
-Nothing enforces parity — `src/tests/capabilities.test.ts` exercises only
-the `src/capabilities.ts` copy, and the comment at the foot of that file
-records that these copies have already drifted once. If your provider
-needs a capability rule beyond the broad
-`Chat | Vision | Tools` default, **edit all three** and diff them
-afterwards:
-
-```
-for f in src/shared/infer-capabilities.ts src/core/capabilities.ts src/capabilities.ts; do
-  sed -n '/function inferCapabilities/,/^}/p' "$f" | md5
-done
-```
-
-Three identical hashes means you didn't miss one.
-
-## Model capabilities
-
-`listModels` sets `capabilities` per model with the `CapabilitiesUI`
-bitmask, and `reasoning: true` for reasoning models (usually an id
-substring test — DeepSeek keys off `reasoner`). Providers that can't
-introspect capabilities from the API use the broad default.
+Rules that read only the model id belong in the shared chain, and
+`models.ts` calls it — OpenAI, Groq and xAI do, after their separate
+copies drifted apart. Anthropic, Together and Zhipu still keep a copy in
+`models.ts` that matches their shared branch; change both, or move them
+over. Rules that read catalogue metadata (Gemini, Mistral, OpenRouter)
+stay in `models.ts`, with the shared branch as the id-only fallback. A
+new provider has no profiles stored before capabilities existed, so its
+rules can live in its own `models.ts` alone.
 
 ## Verify
 

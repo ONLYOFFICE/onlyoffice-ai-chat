@@ -1,15 +1,18 @@
-.ͼ2 .cm-gutters,
-.ͼ2 .cm-activeLineGutter {
+/* The selectors below target CodeMirror's generated theme classes, which
+   every CodeMirror on the page shares. They are scoped to this editor's
+   mount so a host's own editor keeps its colours. */
+.aui-config-editor .ͼ2 .cm-gutters,
+.aui-config-editor .ͼ2 .cm-activeLineGutter {
   background-color: var(--background-normal) !important;
   color: var(--text-secondary) !important;
   border: 0px solid var(--border-divider) !important;
 }
 
-.ͼe,
-.ͼ2 .cm-line {
+.aui-config-editor .ͼe,
+.aui-config-editor .ͼ2 .cm-line {
   color: var(--text-normal) !important;
 }
 
-.ͼ2 .cm-activeLine {
+.aui-config-editor .ͼ2 .cm-activeLine {
   background-color: transparent !important;
 }

@@ -40,6 +40,10 @@ describe("openai/models/inferCapabilities", () => {
       CapabilitiesUI.Chat | CapabilitiesUI.Vision
     );
   });
+
+  it("flags an id ending in -image as Image", () => {
+    expect(inferCapabilities("gpt-5-image")).toBe(CapabilitiesUI.Image);
+  });
 });
 
 describe("openai/models/listModels", () => {

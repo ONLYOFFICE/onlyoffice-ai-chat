@@ -7,6 +7,7 @@ import {
   type PropsWithChildren,
   type ReactNode,
 } from "react";
+import { isToolCallSettled } from "../../../core/services/ai/stream";
 import { ASK_USER_TOOL } from "../../../shared/ask-user";
 import {
   isProgramPart,
@@ -216,7 +217,7 @@ export const ToolGroup = ({
         // still streaming and this run is its tail — the next call may be
         // on its way.
         isRunning={
-          (awaitsResults && parts.some((part) => part.result === undefined)) ||
+          (awaitsResults && parts.some((part) => !isToolCallSettled(part))) ||
           (isTail && isMessageRunning && endIndex === content.length - 1)
         }
         hasError={parts.some(hasErrorResult)}

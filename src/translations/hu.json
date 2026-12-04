@@ -104,6 +104,7 @@
   "InvalidJsonFormat": "Érvénytelen JSON-formátum",
   "LocalServersNotSupportedInWebEditor": "A helyi MCP szerverek nem támogatottak a webes szerkesztőben. Kérjük, csak HTTP szervereket használjon.",
   "Thinking": "Gondolkodás",
+  "ThoughtFor": "Gondolkodás: {{duration}}",
   "ExtendedThinking": "Meghosszabbított gondolkodás",
   "ExtendedThinkingDescription": "Ez a modell fejlettebb következtetést használ, ami növelheti a költségeket.",
   "ExtendedThinkingAlwaysOn": "Ez a modell mindig gondolkodik, és ez nem kapcsolható ki.",

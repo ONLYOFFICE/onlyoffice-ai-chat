@@ -19,10 +19,18 @@
 
 ## Packaging contract
 
-- New runtime imports go in `peerDependencies`, **not** `dependencies` — only `lodash.clonedeep` is a real dependency. Vite externalizes both, so a misplaced `npm i --save` builds fine and silently forces the package on every consumer.
-- Provider SDKs and any optional UI dependency also need an entry in `peerDependenciesMeta` marking them `optional: true`.
-- The widget must never emit global CSS. Everything under Tailwind's `@layer base` is rewritten to scope under `.aui-root` by `scripts/scope-preflight.mjs` at build time — don't add selectors that assume they own the host page.
-- To hand a build to a consuming app without a version bump in git history: `npm run pack:pre -- --preid <label> <n>`.
+- New runtime imports go in `peerDependencies`, **not** `dependencies` — never `npm i --save` a runtime package. Details, the CSS scoping rule, and why a merge into `master` publishes to npm: `.claude/rules/packaging.md`.
+- The widget must never emit global CSS.
+
+## Rules and checks
+
+`.claude/rules/` holds path-scoped rules that load when matching files are touched: `packaging.md`, `generated-artifacts.md` (which committed files must be regenerated, and how), `source-checks.md` (what the tests and lint actually enforce).
+
+Nothing runs on commit, and CI runs no tests. Before calling a change done:
+
+```
+npm run typecheck && npm run lint && npm run test:run
+```
 
 ## Code Style
 

@@ -104,6 +104,7 @@
   "InvalidJsonFormat": "无效的 JSON 格式",
   "LocalServersNotSupportedInWebEditor": "Web 编辑器不支持本地 MCP 服务器，请仅使用 HTTP 服务器。",
   "Thinking": "思考中",
+  "ThoughtFor": "已思考 {{duration}}",
   "ExtendedThinking": "深度思考",
   "ExtendedThinkingDescription": "此模型采用深度推理，可能会增加成本。",
   "ExtendedThinkingAlwaysOn": "此模型始终进行思考，无法关闭。",

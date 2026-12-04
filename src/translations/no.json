@@ -104,6 +104,7 @@
   "InvalidJsonFormat": "Ugyldig JSON-format",
   "LocalServersNotSupportedInWebEditor": "Lokale MCP-servere støttes ikke i nettredigereren. Bruk kun HTTP-servere.",
   "Thinking": "Tenking",
+  "ThoughtFor": "Tenkte i {{duration}}",
   "ExtendedThinking": "Utvidet tenking",
   "ExtendedThinkingDescription": "Denne modellen bruker avansert resonnering, noe som kan øke kostnadene.",
   "ExtendedThinkingAlwaysOn": "Denne modellen tenker alltid og kan ikke slås av.",
