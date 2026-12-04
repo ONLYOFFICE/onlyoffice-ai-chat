@@ -579,14 +579,25 @@ still fired. `onProgress` draws steps under the card while
   `{ cancelled: true }` when it rejects) and the model is not asked. Pass
   `signal` on to whatever `run` awaits.
 - The page is reloaded during `run`: the call stays without a result in
-  storage and is shown as interrupted, not as running.
+  storage and is shown as interrupted, not as running. A host that draws
+  its own list from storage passes each message through
+  `closeInterruptedHostCalls` for the same effect (exported from the
+  package root with `HOST_CALL_TOOL_NAME`, `readHostCall` and
+  `isHostCallPart`).
+- Another thread is opened while the host decides or while `run` runs:
+  the call still runs and its result is stored, the closing reply is not
+  asked for.
+- Stop while the host decides, or while the tools are read after it
+  passed: nothing is requested and the message is not stored.
 - Regenerating a reply made this way asks the agent, not the hook.
 
 Nothing of this reaches the agent's cached request head: the call is in
 no tool list and the prompts are in no agent prompt. When a later
 message goes to the agent, a finished host call is sent as a line of
 text, `[Tool "<title>" ran. Arguments: … Result: …]`, the result cut at
-4000 characters.
+4000 characters. The reply of a bare request is marked
+(`metadata.custom.bareRound`, or the host call it holds), and compaction
+does not take its token usage for the size of the thread.
 
 `servers.callTools` takes three options for such a call next to
 `onprogress` (`ToolCallOptions`; host tool groups ignore them):

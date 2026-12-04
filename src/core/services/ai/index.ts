@@ -38,6 +38,7 @@ export type {
   SendCustomInput,
   SendInput,
   SendResult,
+  SeedCall,
   SendStreamInput,
   ToolCallData,
 } from "./types";

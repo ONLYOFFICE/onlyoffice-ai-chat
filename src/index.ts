@@ -229,6 +229,7 @@ export type {
   SendCustomInput,
   SendInput,
   SendResult,
+  SeedCall,
   SendStreamInput,
   ToOpenAIStreamOptions,
   ThreadsEngineDeps,
@@ -325,6 +326,16 @@ export {
   type ToolCallOptions,
   type ToolProgressArtifact,
 } from "./shared/tool-progress";
+// A call the host runs for a message it intercepted (`interceptSend`): how
+// it is stored, and how a list drawn from storage closes an interrupted one.
+export {
+  HOST_CALL_KEY,
+  HOST_CALL_TOOL_NAME,
+  closeInterruptedHostCalls,
+  isHostCallPart,
+  readHostCall,
+  type HostCallMeta,
+} from "./shared/host-call";
 
 // ---------------------------------------------------------------------------
 // Clarifying questions (the built-in `ask_user_question` tool) — for a
