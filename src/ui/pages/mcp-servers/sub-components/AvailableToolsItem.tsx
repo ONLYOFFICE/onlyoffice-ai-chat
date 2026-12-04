@@ -101,7 +101,7 @@ const AvailableToolsItem = ({
       <div
         data-testid="mcp-server-header"
         className={cn(
-          "h-[var(--servers-available-tools-item-height,32px)] px-[var(--servers-available-tools-item-padding-x,8px)] rounded-[var(--servers-available-tools-item-border-radius)] flex items-center justify-between",
+          "h-[var(--servers-available-tools-item-height,32px)] px-[var(--servers-available-tools-item-padding-x,8px)] rounded-[var(--servers-available-tools-item-border-radius,4px)] flex items-center justify-between",
           isLoadingAction ? "" : "cursor-pointer",
           "bg-[var(--servers-available-tools-item-background-color)]",
           "active:bg-[var(--servers-available-tools-item-active-background-color)]",
@@ -170,7 +170,7 @@ const AvailableToolsItem = ({
             "mt-[var(--servers-available-tools-logs-margin-top,4px)]",
             "max-h-[var(--servers-available-tools-logs-max-height,300px)]",
             "overflow-y-auto select-text",
-            "rounded-[var(--servers-available-tools-item-border-radius)]",
+            "rounded-[var(--servers-available-tools-item-border-radius,4px)]",
             "bg-[var(--servers-available-tools-item-background-color)]",
             "p-[var(--servers-available-tools-logs-padding,8px)]"
           )}
@@ -200,7 +200,7 @@ const AvailableToolsItem = ({
                 data-testid="mcp-tool"
                 data-tool-name={tool.name}
                 className={cn(
-                  "rounded-[var(--servers-available-tools-item-border-radius)] cursor-pointer flex flex-col hover:bg-[var(--servers-available-tools-item-hover-background-color)] ps-[var(--servers-available-tools-tool-padding-start,28px)] pe-[var(--servers-available-tools-tool-padding-end,8px)] h-[var(--servers-available-tools-tool-height,26px)]"
+                  "rounded-[var(--servers-available-tools-item-border-radius,4px)] cursor-pointer flex flex-col hover:bg-[var(--servers-available-tools-item-hover-background-color)] ps-[var(--servers-available-tools-tool-padding-start,28px)] pe-[var(--servers-available-tools-tool-padding-end,8px)] h-[var(--servers-available-tools-tool-height,26px)]"
                 )}
                 onClick={() => {
                   changeToolStatus(name, tool.name, !tool.enabled);

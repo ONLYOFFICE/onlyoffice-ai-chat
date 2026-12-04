@@ -24,11 +24,13 @@
    specific theme ids, so it works for every built-in theme and for
    custom host themes alike. Without a match, tokens fall back to shiki's
    inline `color: light-dark(...)`, which resolves to the light palette
-   (no one sets `color-scheme`) and looks unhighlighted on dark themes. */
-[data-theme-type="light"] .line span {
+   (no one sets `color-scheme`) and looks unhighlighted on dark themes.
+   `.aui-shiki-base` keeps it to the widget's code blocks: the theme wrapper
+   can hold host content in headless mode, and shiki's `.line` is common. */
+[data-theme-type="light"] .aui-shiki-base .line span {
   color: var(--shiki-light) !important;
 }
 
-[data-theme-type="dark"] .line span {
+[data-theme-type="dark"] .aui-shiki-base .line span {
   color: var(--shiki-dark) !important;
 }

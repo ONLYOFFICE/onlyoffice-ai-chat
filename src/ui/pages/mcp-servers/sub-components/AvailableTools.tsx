@@ -74,7 +74,7 @@ const AvailableTools = ({
       className={cn(
         "available-tools w-full flex flex-col",
         bordered &&
-          "border-[length:var(--servers-available-tools-border-width)] border-[var(--servers-available-tools-border-color)] rounded-[var(--servers-available-tools-border-radius)]"
+          "border-[length:var(--servers-available-tools-border-width,1px)] border-[var(--servers-available-tools-border-color)] rounded-[var(--servers-available-tools-border-radius,8px)]"
       )}
     >
       {withHeader ? (
