@@ -57,6 +57,14 @@ export interface ToolCallOptions {
    * an `AbortError`. A source that is not an MCP server ignores it.
    */
   signal?: AbortSignal;
+  /**
+   * How long the call may run in total, in milliseconds, whatever progress
+   * it reports. Replaces the 10-minute ceiling of a stdio MCP call, for a
+   * job known to take longer; the 30-second wait for the next sign of life
+   * stays. Anything but a positive finite number keeps the default. Only a
+   * stdio MCP server has such a ceiling: other sources ignore it.
+   */
+  maxTimeoutMs?: number;
 }
 
 /** The shape the tool-call part's `artifact` carries while the call runs. */

@@ -1316,6 +1316,83 @@ describe("CustomServers", () => {
       });
     });
 
+    it("runs past the default ceiling up to the caller's maxTimeoutMs", async () => {
+      const promise = customServers.callToolFromMCP(
+        "test",
+        "read_file",
+        {},
+        { onprogress: vi.fn(), maxTimeoutMs: 20 * 60 * 1000 }
+      );
+      const request = sentRequest();
+      const proc = customServers.customServersProcesses.test;
+      let settled = false;
+      const rejected = expect(
+        promise.finally(() => {
+          settled = true;
+        })
+      ).rejects.toThrow("Timeout");
+
+      // 12.5 minutes of steady progress: past the default 10.
+      for (let i = 1; i <= 30; i++) {
+        vi.advanceTimersByTime(25000);
+        proc.onprocess(0, progress(request.id, i, `step ${i}`));
+      }
+      await Promise.resolve();
+      expect(settled).toBe(false);
+
+      // On to 20 minutes: the caller's own ceiling ends it.
+      for (let i = 31; i <= 49; i++) {
+        vi.advanceTimersByTime(25000);
+        proc.onprocess(0, progress(request.id, i, `step ${i}`));
+      }
+
+      await rejected;
+      expect(stdinMessages().at(-1)).toEqual({
+        jsonrpc: "2.0",
+        method: "notifications/cancelled",
+        params: { requestId: request.id, reason: "Request timed out" },
+      });
+    });
+
+    it("still gives a silent call up after 30 seconds under a longer maxTimeoutMs", async () => {
+      const promise = customServers.callToolFromMCP(
+        "test",
+        "read_file",
+        {},
+        { onprogress: vi.fn(), maxTimeoutMs: 60 * 60 * 1000 }
+      );
+      const rejected = expect(promise).rejects.toThrow("Timeout");
+      vi.advanceTimersByTime(30000);
+      await rejected;
+    });
+
+    it("keeps the default ceiling for a maxTimeoutMs that is no duration", async () => {
+      const promise = customServers.callToolFromMCP(
+        "test",
+        "read_file",
+        {},
+        { onprogress: vi.fn(), maxTimeoutMs: 0 }
+      );
+      const request = sentRequest();
+      const proc = customServers.customServersProcesses.test;
+      let settled = false;
+      const rejected = expect(
+        promise.finally(() => {
+          settled = true;
+        })
+      ).rejects.toThrow("Timeout");
+
+      vi.advanceTimersByTime(25000);
+      proc.onprocess(0, progress(request.id, 1, "step 1"));
+      await Promise.resolve();
+      expect(settled).toBe(false);
+      for (let i = 2; i <= 25; i++) {
+        vi.advanceTimersByTime(25000);
+        proc.onprocess(0, progress(request.id, i, `step ${i}`));
+      }
+      await rejected;
+    });
+
     it("drops a call whose request could not be written, without cancelling it", async () => {
       const proc = customServers.customServersProcesses.test;
       const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;

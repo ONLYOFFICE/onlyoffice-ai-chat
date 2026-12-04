@@ -498,6 +498,9 @@ const adapter: ToolsAdapter = {
 A stdio call follows the MCP timeout rules: the 30-second wait restarts
 on each progress notification but never runs past 10 minutes in total,
 and a call that times out is cancelled with `notifications/cancelled`.
+A caller that knows its job takes longer moves the total with
+`maxTimeoutMs` (below); the 30-second wait stays, so such a tool has to
+keep reporting progress.
 
 The notifications travel on the pending tool-call part as
 `artifact: { progress: Progress[] }`, one entry per distinct `message`
@@ -539,6 +542,7 @@ are read. Stop works while it runs.
             onprogress: onProgress,
             unlisted: true,
             meta: { scenario: true },
+            maxTimeoutMs: 60 * 60 * 1000, // a long PDF takes more than 10 minutes
           }),
         summarize: (result) => ({
           mode: "replace",
@@ -599,7 +603,7 @@ text, `[Tool "<title>" ran. Arguments: … Result: …]`, the result cut at
 (`metadata.custom.bareRound`, or the host call it holds), and compaction
 does not take its token usage for the size of the thread.
 
-`servers.callTools` takes three options for such a call next to
+`servers.callTools` takes four options for such a call next to
 `onprogress` (`ToolCallOptions`; host tool groups ignore them):
 
 | Option | Effect on an MCP `tools/call` |
@@ -607,6 +611,7 @@ does not take its token usage for the size of the thread.
 | `meta` | merged into `params._meta` next to the `progressToken` |
 | `unlisted` | calls a tool the server did not list |
 | `signal` | cancels the call: stdio sends `notifications/cancelled`, HTTP aborts the request; the call rejects with an `AbortError` instead of returning an `{ error }` string |
+| `maxTimeoutMs` | stdio only: how long the call may run in total, instead of 10 minutes. Progress still has to arrive within every 30 seconds |
 
 ## Middleware
 

@@ -134,9 +134,18 @@ const commandForLog = (config: Record<string, unknown>) => {
 // How long a stdio tool call may stay silent before it is given up. A
 // progress notification restarts the wait (MCP lets a client reset the
 // timeout on progress), but never past the overall ceiling below, which MCP
-// asks clients to keep regardless of progress.
+// asks clients to keep regardless of progress. A caller that knows its job
+// runs longer moves the ceiling with `ToolCallOptions.maxTimeoutMs`.
 const STDIO_CALL_TIMEOUT_MS = 30000;
 const STDIO_CALL_MAX_TIMEOUT_MS = 10 * 60 * 1000;
+
+/** The overall ceiling of one stdio call: the caller's, if it is a usable one. */
+const stdioCallCeiling = (options: ToolCallOptions | undefined): number => {
+  const asked = options?.maxTimeoutMs;
+  return typeof asked === "number" && Number.isFinite(asked) && asked > 0
+    ? asked
+    : STDIO_CALL_MAX_TIMEOUT_MS;
+};
 
 const isHttpServer = (config: Record<string, unknown>): boolean => {
   return typeof config.url === "string";
@@ -1915,6 +1924,7 @@ class CustomServers {
     try {
       result = await new Promise((resolve, reject) => {
         const started = Date.now();
+        const ceiling = stdioCallCeiling(options);
         let timeout: ReturnType<typeof setTimeout> | undefined;
         // A call given up (past the wait, or cancelled by the caller) ends
         // as MCP asks: the server is told with `notifications/cancelled`,
@@ -1938,7 +1948,7 @@ class CustomServers {
         const onAbort = () => cancel("Request cancelled", abortError());
         const arm = () => {
           clearTimeout(timeout);
-          const left = STDIO_CALL_MAX_TIMEOUT_MS - (Date.now() - started);
+          const left = ceiling - (Date.now() - started);
           // A server waiting on its own request (the model's answer to
           // `sampling/createMessage`) is not idle: only the hard cap runs.
           const busy = (this.serverRequestsOpen[serverType] ?? 0) > 0;
