@@ -52,6 +52,7 @@ import {
   stampReplyVersions,
   versionsForRegenerate,
 } from "./reply-versions";
+import { pinBaseTools, readBaseTools, withBaseTools } from "./base-tools";
 import {
   type AdapterBatchItem,
   type AdapterRunContext,
@@ -302,6 +303,53 @@ export class AIEngine {
     });
   }
 
+  /**
+   * Keep the thread's base tools loaded (see `base-tools.ts`) for the
+   * servers named in {@link AIEngineDeps.baseToolServers}; nothing is
+   * read or changed when the host named none. A server the thread sees
+   * for the first time has its set stored on `thread.userMessage`, the
+   * message of the round, when the path has one.
+   *
+   * @param ctx - The context {@link buildToolContext} built.
+   * @param thread - The thread's stored messages, or its id to read them.
+   */
+  private async withBaseTools(
+    ctx: ToolContext,
+    thread: {
+      threadId: string;
+      history?: ReadonlyArray<ThreadMessageLike>;
+      userMessage?: ThreadMessageLike;
+    }
+  ): Promise<ToolContext> {
+    const value = this.deps.baseToolServers;
+    const servers = typeof value === "function" ? value() : (value ?? []);
+    if (servers.length === 0) return ctx;
+    const history =
+      thread.history ?? (await this.readAllMessages(thread.threadId));
+    const pinned = pinBaseTools(
+      ctx.mergedTools,
+      servers,
+      readBaseTools(history)
+    );
+    const message = thread.userMessage;
+    if (pinned.added && message?.id) {
+      // The round goes on without the record: the next one then settles
+      // the set again, on the tools the server lists by then.
+      try {
+        await this.deps.storage.messages.update(
+          message.id,
+          withBaseTools(message, pinned.added)
+        );
+      } catch (e) {
+        logger.error(
+          `[tools] base tools not stored for thread ${thread.threadId}`,
+          e
+        );
+      }
+    }
+    return { ...ctx, mergedTools: pinned.tools };
+  }
+
   /** Resolve the `disableBuiltinImageTool` switch (lazy or static). */
   private isBuiltinImageToolDisabled(): boolean {
     return resolveFlag(this.deps.disableBuiltinImageTool);
@@ -335,9 +383,9 @@ export class AIEngine {
    * An `allowedCallers` mark goes the same way: nothing here answers the
    * calls a program would make.
    */
-  private callerToolsArg(
-    tools: TMCPItem[] | undefined
-  ): { tools?: TMCPItem[] } {
+  private callerToolsArg(tools: TMCPItem[] | undefined): {
+    tools?: TMCPItem[];
+  } {
     if (!tools) return {};
     return {
       tools: this.callerTools(tools).map((tool) => {
@@ -465,6 +513,10 @@ export class AIEngine {
     let threadId = input.threadId ?? "";
     let titlePromise: Promise<string> | null = null;
     let priorMessages: ThreadMessageLike[] = [];
+    // What the thread held before this round, and the round's own stored
+    // message: where the thread's base tools are read from and kept.
+    let threadHistory: ThreadMessageLike[] = [];
+    let storedRoundMessage: ThreadMessageLike | undefined;
     const isNewThread = !threadId;
 
     // The user message as the request carries it: attachments inline. An
@@ -472,14 +524,16 @@ export class AIEngine {
     let requestUserMessage: ThreadMessageLike = userMessage;
 
     if (!isNewThread) {
+      threadHistory = await this.readAllMessages(threadId);
       priorMessages = stripUnresolvedToolCalls(
-        splitAtCompaction(await this.readAllMessages(threadId))
+        splitAtCompaction(threadHistory)
       ).filter(hasSendableContent);
       const storedUserMessage = await this.threads.appendUserMessage(
         threadId,
         userMessage,
         profileId
       );
+      storedRoundMessage = storedUserMessage;
       const messageId = storedUserMessage.id!;
       await this.attachments.linkToMessage(
         extractRefIdsFromMessage(userMessage),
@@ -535,6 +589,7 @@ export class AIEngine {
         threadId,
         userMessage
       );
+      storedRoundMessage = stored;
       if (stored.id) {
         await this.attachments.linkToMessage(
           extractRefIdsFromMessage(userMessage),
@@ -593,17 +648,20 @@ export class AIEngine {
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
     const toolCtx = await this.settleTools(
-      await buildToolContext(
-        this.deps.storage,
-        this.deps.toolsAdapter,
-        this.callerTools(input.actionArgs?.tools),
-        contextScope,
-        {
-          attachmentId: collectRefIds([...priorMessages, userMessage]),
-        },
-        this.getSystemServerTypes(),
-        this.isBuiltinImageToolDisabled(),
-        skills
+      await this.withBaseTools(
+        await buildToolContext(
+          this.deps.storage,
+          this.deps.toolsAdapter,
+          this.callerTools(input.actionArgs?.tools),
+          contextScope,
+          {
+            attachmentId: collectRefIds([...priorMessages, userMessage]),
+          },
+          this.getSystemServerTypes(),
+          this.isBuiltinImageToolDisabled(),
+          skills
+        ),
+        { threadId, history: threadHistory, userMessage: storedRoundMessage }
       ),
       profile,
       contextScope
@@ -1017,15 +1075,24 @@ export class AIEngine {
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
     const toolCtx = await this.settleTools(
-      await buildToolContext(
-        this.deps.storage,
-        this.deps.toolsAdapter,
-        this.callerTools(input.actionArgs?.tools),
-        contextScope,
-        { attachmentId: collectRefIds(priorMessages) },
-        this.getSystemServerTypes(),
-        this.isBuiltinImageToolDisabled(),
-        skills
+      await this.withBaseTools(
+        await buildToolContext(
+          this.deps.storage,
+          this.deps.toolsAdapter,
+          this.callerTools(input.actionArgs?.tools),
+          contextScope,
+          { attachmentId: collectRefIds(priorMessages) },
+          this.getSystemServerTypes(),
+          this.isBuiltinImageToolDisabled(),
+          skills
+        ),
+        // Only what the re-roll keeps: a set stored on a turn it drops
+        // goes with that turn.
+        {
+          threadId: input.threadId,
+          history: kept,
+          userMessage: kept[userIdx],
+        }
       ),
       profile,
       contextScope
@@ -1183,7 +1250,7 @@ export class AIEngine {
         const proxiedFetch = this.pickFetch(profile);
         // The context above was built before the profile was known.
         const searchCtx = await this.settleTools(
-          toolCtx,
+          await this.withBaseTools(toolCtx, { threadId: input.threadId }),
           profile,
           contextScope
         );
@@ -1285,15 +1352,18 @@ export class AIEngine {
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
     const toolCtx = await this.settleTools(
-      await buildToolContext(
-        this.deps.storage,
-        this.deps.toolsAdapter,
-        this.callerTools(input.actionArgs?.tools),
-        contextScope,
-        undefined,
-        this.getSystemServerTypes(),
-        this.isBuiltinImageToolDisabled(),
-        skills
+      await this.withBaseTools(
+        await buildToolContext(
+          this.deps.storage,
+          this.deps.toolsAdapter,
+          this.callerTools(input.actionArgs?.tools),
+          contextScope,
+          undefined,
+          this.getSystemServerTypes(),
+          this.isBuiltinImageToolDisabled(),
+          skills
+        ),
+        { threadId: input.threadId }
       ),
       profile,
       contextScope

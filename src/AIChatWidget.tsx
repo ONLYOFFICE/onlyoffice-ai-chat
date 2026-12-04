@@ -271,6 +271,13 @@ export interface AIChatWidgetProps {
    */
   programmaticToolCalling?: boolean;
   /**
+   * Names of the MCP servers whose starting tools stay loaded on a
+   * profile with tool search, where every other MCP tool waits behind
+   * the search. Sets `AIEngineDeps.baseToolServers` for the in-process
+   * engine; a remote engine is configured by its own host.
+   */
+  baseToolServers?: string[];
+  /**
    * Fold a thread that nears its model's context window into a summary
    * before the round (default on). `false` switches
    * `AIEngineDeps.compaction` off for the in-process engine; an object sets
@@ -478,6 +485,7 @@ export const AIChatWidget = React.forwardRef<
       toolProgress,
       parallelToolCalls,
       programmaticToolCalling,
+      baseToolServers,
       compaction,
       apiConfig,
       assistantActions,
@@ -613,6 +621,10 @@ export const AIChatWidget = React.forwardRef<
         : "";
     // The fields, not the prop: `compaction={{ threshold: 0.7 }}` is a new
     // object on every render and must not rebuild the stores either.
+    // The names, not the prop: an inline array is new on every render.
+    const baseToolServersKey = baseToolServers?.length
+      ? JSON.stringify(baseToolServers)
+      : undefined;
     const compactionKey =
       compaction === undefined
         ? undefined
@@ -698,6 +710,9 @@ export const AIChatWidget = React.forwardRef<
         ...(toolProgress ? { toolProgress: true } : {}),
         ...(parallelToolCalls ? { parallelToolCalls: true } : {}),
         ...(programmaticToolCalling ? { programmaticToolCalling: true } : {}),
+        ...(baseToolServersKey !== undefined
+          ? { baseToolServers: JSON.parse(baseToolServersKey) as string[] }
+          : {}),
         ...(compactionKey !== undefined
           ? { compaction: JSON.parse(compactionKey) as CompactionOptions }
           : {}),
@@ -786,6 +801,7 @@ export const AIChatWidget = React.forwardRef<
       toolProgress,
       parallelToolCalls,
       programmaticToolCalling,
+      baseToolServersKey,
       compactionKey,
     ]);
 

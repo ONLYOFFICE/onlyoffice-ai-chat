@@ -80,6 +80,20 @@ export type AIEngineDeps = {
   systemServerTypes?: string[] | (() => string[]);
 
   /**
+   * Server types (MCP server names) whose base tools stay loaded on a
+   * profile with tool search, where the tools of every other MCP server
+   * wait behind the search. The base tools of a thread are the ones such
+   * a server listed by the first round of the thread that saw it; the
+   * engine stores their names on that round's user message
+   * (`metadata.custom.baseTools`) and keeps exactly them in the cached
+   * head of every later request, so a server that lists more tools as
+   * the conversation goes does not invalidate it: the new ones are
+   * deferred. For a server whose starting tools are needed on nearly
+   * every round. Pass a function to resolve lazily; none by default.
+   */
+  baseToolServers?: string[] | (() => string[]);
+
+  /**
    * Custom fetch used in place of the global one whenever the resolved
    * profile has `useProxy: true`. The engine wires this into every
    * provider request (chat / title / regenerate / resume) for that
