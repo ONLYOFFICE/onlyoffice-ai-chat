@@ -90,6 +90,13 @@ type AIEngineDeps = {
   programmaticToolCalling?: boolean | (() => boolean);
 
   /**
+   * MCP servers whose starting tools stay loaded where every other MCP
+   * tool waits behind the provider's tool search — see "Deferred tools"
+   * in the built-in providers guide. Static or lazy; none by default.
+   */
+  baseToolServers?: string[] | (() => string[]);
+
+  /**
    * Switch the built-in `ask_user_question` tool off for every client:
    * the engine drops it from `actionArgs.tools` on every path (streamed,
    * one-shot `send`, `sendCustom`, regenerate, tool-call resume), so the
@@ -810,6 +817,7 @@ when reading or extending the engine.
 | [`tool-call.ts`](../../../src/core/services/ai/tool-call.ts)                    | `ToolCallPart`, `readToolCall`, `readToolCallArgs`, `replaceContentPart`, `patchToolCallArgs`, `patchToolCallResult`, `resumeChat` | Tool-call message-part helpers + `resumeChat` (persists result, resumes a fresh `processStream` merged into the same assistant bubble). |
 | [`tools.ts`](../../../src/core/services/ai/tools.ts)                            | `ToolContext`, `buildToolContext`, `executeAdapterTool`, `resolveToolSource`, `mergeToolsByName` | Tool-list aggregation and adapter-tool dispatch. Used by `sendWithStream` / `approveToolCall` / `denyToolCall`. |
 | [`compaction.ts`](../../../src/core/services/ai/compaction.ts)                  | `DEFAULT_COMPACTION`, `resolveCompactionOptions`, `resolveContextWindow`, `compactThread` | The compaction decision of one round: resolve the options and the window, run `compactHistory`, persist the summary, build the `context-compacted` event. |
+| [`base-tools.ts`](../../../src/core/services/ai/base-tools.ts) | `readBaseTools`, `withBaseTools`, `pinBaseTools` | The base tools of a thread (`metadata.custom.baseTools`): the tools a server named in `baseToolServers` listed by the thread's first round, kept loaded while the rest of its tools are deferred. |
 | [`reply-versions.ts`](../../../src/core/services/ai/reply-versions.ts)          | `getReplyVersions`, `getReplyVersionPosition`, `selectReplyVersion`, `findReplacedReply`, `versionsForRegenerate`, `stampReplyVersions` | The versions Regenerate keeps of a reply (`metadata.custom.replyVersions`): which row is replaced, what is kept, how a version is switched, and the delta-transport strip / carry helpers. |
 | [`sources/image-generation.ts`](../../../src/core/services/ai/sources/image-generation.ts) | `getImageGenerationTools`, `callImageGenerationTool`, `IMAGE_GENERATION_TYPE` | Built-in image-generation source — `getTools` gated by an explicit `ActionType.ImageGeneration` assignment; `callTool` resolves the profile + provider at call time. |
 | [`actions.ts`](../../../src/core/services/ai/actions.ts)                        | `runSync`, `drainToFinal`, `SYNC_ACTIONS` | Sync-action registry keyed by `ActionType`; helper that drains a stream to its terminal message. |

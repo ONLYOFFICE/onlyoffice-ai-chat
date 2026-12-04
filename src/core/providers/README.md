@@ -48,7 +48,8 @@ The engine's history compaction measures a thread against it.
 [`tool-search.ts`](./tool-search.ts) answers whether a profile's provider
 has a tool search of its own (`supportsToolSearch`), from the SDK-free
 per-model tables in `anthropic/tool-search.ts` and `openai/tool-search.ts`.
-The engine defers tools only where it says yes. The search is run by the
+The engine defers tools only where it says yes: every MCP tool, except
+the base tools of the servers a host names in `baseToolServers`. The search is run by the
 provider's API: each provider adds its search tool to a request that
 defers tools, stores a search as a `search_tools` part (see
 `shared/tool-search.ts`) and sends it back as its API expects. Details in

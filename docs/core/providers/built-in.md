@@ -384,11 +384,18 @@ context on every round. The engine decides per round:
   4.5 models on, and OpenAI over the Responses API from gpt-5.4 on
   (`supportsToolSearch`). On any other profile, the OpenAI-compatible
   providers included, every mark is cleared.
-- Only once the round carries 10 tools or more (`TOOL_SEARCH_THRESHOLD`).
-- The tools of MCP servers are deferred. Host tools (the ones that state
-  `requireApproval`) and the built-in groups — web search, image
-  generation, skills — stay loaded. A source that sets `deferLoading`
-  itself, either way, overrules that for its tool.
+- The tools of MCP servers are deferred, however few the round carries.
+  Host tools (the ones that state `requireApproval`) and the built-in
+  groups — web search, image generation, skills — stay loaded. A source
+  that sets `deferLoading` itself, either way, overrules that for its
+  tool.
+- The base tools of the servers named in `AIEngineDeps.baseToolServers`
+  stay loaded: the tools such a server listed by the first round of the
+  thread that saw it. The engine stores their names on that round's user
+  message (`metadata.custom.baseTools`) and keeps exactly them loaded on
+  every later round, so the cached head of the request does not change
+  when the server lists more tools as the conversation goes; the new
+  ones are deferred like any other MCP tool.
 
 The search is the provider's: the engine adds no tool of its own and runs
 nothing. The provider layer adds the search tool of its API to a request
@@ -410,6 +417,19 @@ out, and the calls of the tools it found go back as ordinary calls, so a
 thread moved to another model keeps working. A found tool that the
 request no longer defers (disabled or disconnected since) is dropped from
 the replay, so an old search cannot break later rounds.
+
+A tool that appears while a call runs (an MCP server that lists more
+tools after, say, opening a document) arrives deferred, and the model
+would not know to search for it. The consumer names such tools in
+`ApproveToolCallInput.addedTools` (the widget compares the tool list
+before and after every call it runs), the engine keeps them on the call's
+`artifact.toolsAdded`, and Anthropic gets a `tool_reference` block for
+each one after the call's `tool_result`, which loads the tool the way a
+search would. Up to 20 tools per call (`TOOLS_ADDED_LIMIT`); a larger
+change is left to the search. If the API answers such a request with a
+400, the provider sends it once more without the blocks and stops
+sending them to that model. OpenAI has no such block: there the new
+tools are found by the hosted search.
 
 As with programs, a `StorageAdapter` has to return `artifact` the way it
 was written.
