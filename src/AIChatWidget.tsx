@@ -405,6 +405,11 @@ export interface AIChatWidgetProps {
    */
   onToolCallApproveResult?: WidgetConfig["onToolCallApproveResult"];
   /**
+   * Lets the host answer a message itself: a short reply under its own
+   * prompt, or a call it runs. See {@link WidgetConfig.interceptSend}.
+   */
+  interceptSend?: WidgetConfig["interceptSend"];
+  /**
    * Rewrites the in-chat assistant error box's title, description, and
    * button — branch on the normalized payload's `code` and return the slots
    * to replace, or `null` to keep the defaults. See
@@ -508,6 +513,7 @@ export const AIChatWidget = React.forwardRef<
       onAddModel,
       onDiscardMcpChanges,
       onToolCallApproveResult,
+      interceptSend,
       formatChatError,
       logLevel,
       debugExport,
@@ -558,6 +564,7 @@ export const AIChatWidget = React.forwardRef<
         onAddModel,
         onDiscardMcpChanges,
         onToolCallApproveResult,
+        interceptSend,
         formatChatError,
         logLevel,
         debugExport,
@@ -605,6 +612,7 @@ export const AIChatWidget = React.forwardRef<
         onAddModel,
         onDiscardMcpChanges,
         onToolCallApproveResult,
+        interceptSend,
         formatChatError,
         logLevel,
         debugExport,

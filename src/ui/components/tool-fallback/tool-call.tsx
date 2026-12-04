@@ -6,6 +6,7 @@ import {
   isProgramPart,
   readProgramCaller,
 } from "../../../shared/programmatic-tools";
+import { HOST_CALL_TOOL_NAME, readHostCall } from "../../../shared/host-call";
 import { ToolFallback } from "./index";
 import { ProgramCard } from "./program-card";
 import { useIsInCollapsedToolGroup } from "./tool-group";
@@ -33,6 +34,10 @@ const ToolCall: ToolCallMessagePartComponent = (props) => {
   const content = useAuiState((s) => s.message.content);
   const { toolName, toolCallId, artifact } = props;
   const inCollapsedGroup = useIsInCollapsedToolGroup();
+  // A call the host ran itself is named by the host, not by a tool list.
+  const hostCallTitle = useAuiState((s) =>
+    toolName === HOST_CALL_TOOL_NAME ? readHostCall(s.message)?.title : undefined
+  );
 
   if (isProgramPart({ type: "tool-call", toolName, artifact })) {
     // A closed group shows only what its calls produced for the reader; a
@@ -61,7 +66,7 @@ const ToolCall: ToolCallMessagePartComponent = (props) => {
         part.toolCallId === caller &&
         isProgramPart(part)
     );
-  return isFolded ? null : <ToolFallback {...props} />;
+  return isFolded ? null : <ToolFallback {...props} label={hostCallTitle} />;
 };
 
 export { ToolCall };
