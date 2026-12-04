@@ -49,8 +49,9 @@ export const listModels = async (
   creds: ProviderCredentials
 ): Promise<Model[]> => {
   const response = (await client(creds).models.list()).data;
-  const defaultCaps =
-    CapabilitiesUI.Chat | CapabilitiesUI.Vision | CapabilitiesUI.Tools;
+  // The server rejects `tools` and takes `content` as a string only, so a
+  // model there can neither call a tool nor read a picture.
+  const defaultCaps = CapabilitiesUI.Chat;
 
   return response.map((m) => ({
     id: m.id,

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { CapabilitiesUI } from "../capabilities-ui";
-import { inferCapabilities } from "../infer-capabilities";
+import {
+  inferCapabilities,
+  withoutUnsupportedCapabilities,
+} from "../infer-capabilities";
 
 describe("inferCapabilities", () => {
   describe("openai", () => {
@@ -217,9 +220,34 @@ describe("inferCapabilities", () => {
       expect(inferCapabilities("ollama", "llama3.1")).toBe(expected);
       expect(inferCapabilities("lm-studio", "anything")).toBe(expected);
       expect(inferCapabilities("openaicompatible", "anything")).toBe(expected);
-      expect(inferCapabilities("gpt4all", "anything")).toBe(expected);
       expect(inferCapabilities("custom-provider", "model")).toBe(expected);
     });
+  });
+
+  describe("gpt4all", () => {
+    it("returns Chat only: the server takes no tools and no pictures", () => {
+      expect(inferCapabilities("gpt4all", "anything")).toBe(
+        CapabilitiesUI.Chat
+      );
+    });
+  });
+});
+
+describe("withoutUnsupportedCapabilities", () => {
+  const broad =
+    CapabilitiesUI.Chat | CapabilitiesUI.Vision | CapabilitiesUI.Tools;
+
+  it("drops Tools and Vision from a GPT4All mask", () => {
+    expect(withoutUnsupportedCapabilities("gpt4all", broad)).toBe(
+      CapabilitiesUI.Chat
+    );
+  });
+
+  it("leaves other providers' masks alone", () => {
+    expect(withoutUnsupportedCapabilities("ollama", broad)).toBe(broad);
+    expect(withoutUnsupportedCapabilities("custom-provider", broad)).toBe(
+      broad
+    );
   });
 
   it("normalises modelId to lowercase before matching", () => {

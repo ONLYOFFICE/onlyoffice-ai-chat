@@ -8,6 +8,7 @@ import {
   type ReasoningLevel,
 } from "../../shared/reasoning-level";
 import { CapabilitiesUI, inferCapabilities } from "../../capabilities";
+import { withoutUnsupportedCapabilities } from "../../shared/infer-capabilities";
 import type { StoreKeys } from "../../config";
 import type { TErrorData } from "../../shared/error-data";
 import type { ServerAPI } from "../providers/ApiProvider";
@@ -256,6 +257,12 @@ export function createProfilesStore(deps: {
       if (p.capabilities === null || p.capabilities === undefined) {
         p.capabilities = inferCapabilities(p.providerType, p.modelId);
       }
+      // A mask stored before the provider lost a capability (GPT4All's
+      // Tools and Vision) still claims it.
+      p.capabilities = withoutUnsupportedCapabilities(
+        p.providerType,
+        p.capabilities
+      );
     }
     return profiles;
   };

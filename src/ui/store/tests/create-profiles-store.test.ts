@@ -170,6 +170,19 @@ describe("createProfilesStore", () => {
     expect(s.getState().profiles[0].capabilities).toBe(0xff);
   });
 
+  it("init drops Tools and Vision from a stored GPT4All profile", async () => {
+    const chat = 0x01;
+    const stored = profile("1", {
+      providerType: "gpt4all",
+      capabilities: chat | 0x80 | 0x100,
+    });
+    const deps = makeDeps([stored, profile("2")]);
+    const s = createProfilesStore(deps);
+    await s.getState().init();
+    expect(s.getState().profiles[0].capabilities).toBe(chat);
+    expect(s.getState().profiles[1].capabilities).toBe(0xff);
+  });
+
   it("reloadProfiles refreshes profiles only", async () => {
     const deps = makeDeps([profile("1")]);
     const s = createProfilesStore(deps);

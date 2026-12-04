@@ -20,7 +20,11 @@ side adds `getName`, `getBaseUrl`, `checkProvider`, and
 OpenAI-compatible providers (DeepSeek, GPT4All, Groq, LM Studio,
 Ollama, OpenRouter, Together, xAI, Zhipu, OpenAICompatible,
 ONLYOFFICE) inherit the full pipeline from `OpenAIProvider` and
-override only static identity / model lookup.
+override only static identity / model lookup. GPT4All is the
+exception on the request side: its server rejects streaming, tools
+and structured messages, so it overrides `sendMessage` and
+`getCompletion` with one non-streaming text-only request and turns
+off the `/v1/responses` probe (see [`gpt4all/request.ts`](./gpt4all/request.ts)).
 
 ## Extended thinking depth
 
