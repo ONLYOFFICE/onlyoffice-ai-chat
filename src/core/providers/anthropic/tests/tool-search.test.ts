@@ -7,6 +7,7 @@ import {
   toToolSearchResult,
   withToolSearchData,
 } from "../../../../shared/tool-search";
+import { withToolsAdded } from "../../../../shared/tools-added";
 import { withToolsCacheControl } from "../cache-control";
 import { convertMessages } from "../messages";
 import { readStream } from "../stream";
@@ -336,5 +337,56 @@ describe("anthropic/stream — a search the API ran", () => {
     expect(
       (out[0].content as Array<{ type: string }>).map((b) => b.type)
     ).toEqual(["server_tool_use", "tool_search_tool_result"]);
+  });
+});
+
+describe("anthropic/messages — tools a call made available", () => {
+  const call = (extra: Record<string, unknown> = {}) => ({
+    type: "tool-call",
+    toolCallId: "toolu_1",
+    toolName: "open_document",
+    args: {},
+    argsText: "{}",
+    result: "opened",
+    artifact: withToolsAdded(undefined, ["add_chart", "loaded_tool"]),
+    ...extra,
+  });
+  const resultOf = (out: ReturnType<typeof convertMessages>) =>
+    (out[1].content as Array<{ content: unknown }>)[0].content;
+
+  it("references the deferred ones after the result", () => {
+    const out = convertMessages([reply(call())], {
+      deferredTools: new Set(["add_chart"]),
+    });
+    expect(resultOf(out)).toEqual([
+      { type: "text", text: "opened" },
+      { type: "tool_reference", tool_name: "add_chart" },
+    ]);
+  });
+
+  it("sends a blank result as the references alone", () => {
+    const out = convertMessages([reply(call({ result: " " }))], {
+      deferredTools: new Set(["add_chart"]),
+    });
+    expect(resultOf(out)).toEqual([
+      { type: "tool_reference", tool_name: "add_chart" },
+    ]);
+  });
+
+  it("sends the result as it is when told to leave the references out", () => {
+    const out = convertMessages([reply(call())], {
+      deferredTools: new Set(["add_chart"]),
+      toolReferences: false,
+    });
+    expect(resultOf(out)).toBe("opened");
+  });
+
+  it("sends the result as it is when the request defers none of them", () => {
+    expect(resultOf(convertMessages([reply(call())], {}))).toBe("opened");
+    expect(
+      resultOf(
+        convertMessages([reply(call())], { deferredTools: new Set(["x"]) })
+      )
+    ).toBe("opened");
   });
 });

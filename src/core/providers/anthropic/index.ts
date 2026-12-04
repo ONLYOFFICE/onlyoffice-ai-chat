@@ -26,7 +26,7 @@ import {
 import { createAnthropicClient } from "./client";
 import { anthropicInfo } from "./info";
 import { getAnthropicReasoningSupport } from "./reasoning";
-import { convertMessages } from "./messages";
+import { carriesToolReferences, convertMessages } from "./messages";
 import { listModels } from "./models";
 import { createErrorResponse, createStopResponse, readStream } from "./stream";
 import {
@@ -77,6 +77,14 @@ async function createWithThinking<T>(
 }
 
 /**
+ * Models that refused a request whose tool results carried
+ * `tool_reference` blocks and took the same request without them. The
+ * names of the tools a call made available are stored with the thread, so
+ * without this every later round would be refused the same way.
+ */
+const toolReferencesRefused = new Set<string>();
+
+/**
  * Anthropic's native Messages API client.
  *
  * Every request carries prompt-caching breakpoints (see
@@ -124,21 +132,19 @@ class AnthropicProvider extends AbstractBaseProvider {
         const turn = paused ? withPausedTurn(messages, paused) : messages;
         const container = programs ? findRunningContainer(turn) : undefined;
 
-        const stream = await createWithThinking(
-          model,
-          level,
-          support,
-          (thinking) =>
+        const convert = (toolReferences: boolean) =>
+          convertMessages(turn, {
+            parallelToolCalls: parallel,
+            deferredTools,
+            toolReferences,
+            programs,
+            paused: paused !== undefined,
+          });
+        const create = (converted: ReturnType<typeof convertMessages>) =>
+          createWithThinking(model, level, support, (thinking) =>
             this.client.messages.create(
               {
-                messages: withMessagesCacheControl(
-                  convertMessages(turn, {
-                    parallelToolCalls: parallel,
-                    deferredTools,
-                    programs,
-                    paused: paused !== undefined,
-                  })
-                ),
+                messages: withMessagesCacheControl(converted),
                 model,
                 system: withSystemCacheControl(systemPrompt),
                 tools: convertedTools.length > 0 ? convertedTools : undefined,
@@ -155,7 +161,28 @@ class AnthropicProvider extends AbstractBaseProvider {
               },
               { signal }
             )
-        );
+          );
+
+        // Nothing in the API's documentation says a result may carry
+        // `tool_reference` blocks next to its own content, or that any
+        // tool's result may. A 400 to a request that has them is answered
+        // by the same request without them, and a model that took that
+        // one is not sent the blocks again.
+        const first = convert(!toolReferencesRefused.has(model));
+        let stream: Awaited<ReturnType<typeof create>>;
+        try {
+          stream = await create(first);
+        } catch (error) {
+          if (getErrorStatus(error) !== 400 || !carriesToolReferences(first)) {
+            throw error;
+          }
+          logger.warn(
+            `Anthropic: ${model} refused a request with tool references, retrying without them`,
+            error
+          );
+          stream = await create(convert(false));
+          toolReferencesRefused.add(model);
+        }
 
         const end = yield* readStream(stream, paused);
         // Past the cap the reply ends on the program still running, and

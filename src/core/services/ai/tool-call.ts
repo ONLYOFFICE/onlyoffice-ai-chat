@@ -5,6 +5,7 @@ import type {
 } from "../../../shared/tool-progress";
 import type { ReadonlyJSONObject } from "assistant-stream/utils";
 import logger from "../../../shared/logger";
+import { withToolsAdded } from "../../../shared/tools-added";
 import { resolveAttachmentRefs } from "../../actions/attachment-resolution";
 import {
   drainPages,
@@ -229,6 +230,27 @@ export function patchToolCallResult(
   const original = readToolCall(message, idx);
   if (!original) return message;
   return replaceContentPart(message, idx, { ...original, result });
+}
+
+/**
+ * Put the tools a call made available on the tool-call at `idx` as
+ * `artifact.toolsAdded` (see `shared/tools-added`). No-op if the part at
+ * `idx` is not a tool-call or the list holds no name.
+ */
+export function patchToolCallToolsAdded(
+  message: ThreadMessageLike,
+  idx: number,
+  names: ReadonlyArray<unknown>
+): ThreadMessageLike {
+  const original = readToolCall(message, idx);
+  const added = names.filter(
+    (name): name is string => typeof name === "string"
+  );
+  if (!original || added.length === 0) return message;
+  return replaceContentPart(message, idx, {
+    ...original,
+    artifact: withToolsAdded(original.artifact, added),
+  });
 }
 
 /**

@@ -358,6 +358,73 @@ describe("AnthropicProvider", () => {
         });
       });
 
+      it("retries a 400 to tool references once without them and remembers it", async () => {
+        // A model id no other test touches: the answer is remembered
+        // module-wide.
+        const model = "claude-opus-5-5-20261101";
+        const tools = [
+          {
+            name: "add_chart",
+            description: "",
+            inputSchema: {},
+            deferLoading: true,
+          },
+        ];
+        const messages = [
+          {
+            role: "assistant",
+            content: [
+              {
+                type: "tool-call",
+                toolCallId: "toolu_1",
+                toolName: "open_document",
+                args: {},
+                argsText: "{}",
+                result: "opened",
+                artifact: { toolsAdded: ["add_chart"] },
+              },
+            ],
+          },
+        ] as unknown as ThreadMessageLike[];
+        const resultOf = (call: number) =>
+          messagesCreateMock.mock.calls[call]?.[0]?.messages[1].content[0]
+            .content;
+        messagesCreateMock
+          .mockRejectedValueOnce(
+            Object.assign(new Error("400"), {
+              status: 400,
+              error: { type: "error", error: { message: "invalid content" } },
+            })
+          )
+          .mockImplementation(async () =>
+            iter([makeEv({ type: "message_stop" })])
+          );
+        const p = new AnthropicProvider({
+          baseUrl: "https://api.anthropic.com",
+          apiKey: "sk",
+        });
+        const frames = await drain(
+          p.sendMessage({ messages, model, systemPrompt: "", tools })
+        );
+        expect(messagesCreateMock).toHaveBeenCalledTimes(2);
+        expect(resultOf(0)).toEqual([
+          { type: "text", text: "opened" },
+          { type: "tool_reference", tool_name: "add_chart" },
+        ]);
+        expect(JSON.stringify(resultOf(1))).not.toContain("tool_reference");
+        const last = frames.at(-1) as {
+          responseMessage: { status?: { type: string } };
+        };
+        expect(last.responseMessage.status?.type).not.toBe("incomplete");
+
+        // Remembered: the next round sends none.
+        await drain(
+          p.sendMessage({ messages, model, systemPrompt: "", tools })
+        );
+        expect(messagesCreateMock).toHaveBeenCalledTimes(3);
+        expect(JSON.stringify(resultOf(2))).not.toContain("tool_reference");
+      });
+
       it("does not retry other 400s", async () => {
         messagesCreateMock.mockRejectedValueOnce(
           Object.assign(new Error("400"), {

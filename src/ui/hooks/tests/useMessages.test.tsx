@@ -1248,9 +1248,10 @@ describe("useMessages.approveToolCall / denyToolCall", () => {
       args: { q: 1 },
     });
     stores.serversState.tools = [{ name: "stale" }];
-    stores.serversState.getUserTools.mockResolvedValueOnce([
-      { name: "fresh", serverType: "docs" },
-    ]);
+    // Read once before the call and once after it.
+    stores.serversState.getUserTools
+      .mockResolvedValueOnce([{ name: "stale" }])
+      .mockResolvedValueOnce([{ name: "fresh", serverType: "docs" }]);
     apiAi.approveToolCall.mockReturnValue(arr([]));
     const { result } = renderHook(() => useMessages({ isReady: true }));
     await act(async () => {
@@ -1260,8 +1261,11 @@ describe("useMessages.approveToolCall / denyToolCall", () => {
       waitForServers: false,
     });
     const input = apiAi.approveToolCall.mock.calls[0][0] as {
+      addedTools?: string[];
       actionArgs: { tools?: unknown };
     };
+    // The tool the call made available is named to the engine.
+    expect(input.addedTools).toEqual(["fresh"]);
     expect(input.actionArgs.tools).toEqual([
       { name: "fresh", serverType: "docs" },
       ASK_USER_TOOL_DEFINITION,

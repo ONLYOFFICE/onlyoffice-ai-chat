@@ -41,6 +41,7 @@ import { compactThread, resolveCompactionOptions } from "./compaction";
 import {
   loadPendingToolCall,
   patchToolCallArgs,
+  patchToolCallToolsAdded,
   readToolCall,
   resumeChat,
 } from "./tool-call";
@@ -1187,9 +1188,11 @@ export class AIEngine {
     // persisted history shows what actually ran.
     const pending: ApproveToolCallInput & PendingToolCallData = {
       ...input,
-      message: input.args
-        ? patchToolCallArgs(stored, input.idx, input.args)
-        : stored,
+      message: patchToolCallToolsAdded(
+        input.args ? patchToolCallArgs(stored, input.idx, input.args) : stored,
+        input.idx,
+        Array.isArray(input.addedTools) ? input.addedTools : []
+      ),
     };
     const contextScope = input.contextEntityId ?? input.entityId;
     // Resolved once here and handed to whichever branch resumes the chat, so

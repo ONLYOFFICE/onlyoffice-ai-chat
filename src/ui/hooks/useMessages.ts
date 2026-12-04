@@ -39,6 +39,7 @@ import {
 import { useWidgetConfig } from "../../widget-config";
 import { useStores } from "../store/context";
 import { useToolsContext } from "../tools/context";
+import { diffToolNames } from "../../shared/tools-added";
 import useRoundContextEntityId from "./useRoundContextEntityId";
 import logger from "../../shared/logger";
 import type { TMCPItem } from "../../shared/mcp-item";
@@ -152,6 +153,21 @@ function readStreamErrorEnvelope(event: unknown): string | null {
   return "message" in event && typeof event.message === "string"
     ? event.message
     : "";
+}
+
+/**
+ * The `addedTools` field of an approve: the tools listed after a call
+ * that were not listed before it. Empty object when nothing appeared.
+ */
+function addedToolsOf(
+  before: TMCPItem[] | undefined,
+  after: TMCPItem[] | undefined
+): { addedTools?: string[] } {
+  const addedTools = diffToolNames(
+    (before ?? []).map((tool) => tool.name),
+    (after ?? []).map((tool) => tool.name)
+  );
+  return addedTools.length > 0 ? { addedTools } : {};
 }
 
 /**
@@ -1265,6 +1281,9 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         const message = rewrittenArgs
           ? patchToolCallArgs(event.message, event.idx, rewrittenArgs)
           : event.message;
+        // What is listed before the call: a server may list more once
+        // it returns, and the round after it is told which ones.
+        const listedBefore = await currentTools();
         let result: unknown = await callToolWithProgress(
           serverType,
           bareName,
@@ -1361,6 +1380,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
           idx: event.idx,
           result,
           ...(rewrittenArgs ? { args: rewrittenArgs } : {}),
+          ...addedToolsOf(listedBefore, tools),
           ...resumeCommon(tools),
         });
         await processStream(next, event.threadId, {
@@ -1675,6 +1695,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
       const bareName = servers.toBareName(serverType, toolCall.toolName);
       const toolArgs = (toolCall.args ?? {}) as Record<string, unknown>;
 
+      const listedBefore = await currentTools();
       let result: unknown = await callToolWithProgress(
         serverType,
         bareName,
@@ -1735,6 +1756,7 @@ const useMessages = ({ isReady }: UseMessagesProps) => {
         result,
         allowAlways,
         ...(data.args ? { args: data.args } : {}),
+        ...addedToolsOf(listedBefore, tools),
         ...resumeCommon(tools, armRoundSignal()),
       });
       await processStream(stream, data.threadId, {

@@ -12,6 +12,7 @@ import {
   readToolSearchData,
   type ToolSearchData,
 } from "../../../shared/tool-search";
+import { readToolsAdded } from "../../../shared/tools-added";
 import {
   readProgramCaller,
   readProgramData,
@@ -152,6 +153,58 @@ const convertToolResultContent = (
 };
 
 /**
+ * The result of a call that made tools available, with a reference to
+ * each of them after it: the API loads a referenced tool into the
+ * model's context as its own tool search would, so the model can call
+ * the tool without searching for it first. Only a tool the request
+ * defers is referenced: the API refuses a reference to a tool missing
+ * from `tools`, and a loaded one needs none.
+ */
+const withToolReferences = (
+  content: ToolResultBlockParam["content"],
+  part: unknown,
+  deferred: ReadonlySet<string> | undefined
+): ToolResultBlockParam["content"] => {
+  if (!deferred?.size) return content;
+  const names = readToolsAdded(part).filter((name) => deferred.has(name));
+  if (names.length === 0) return content;
+  // The API refuses a text block of whitespace alone, which a plain
+  // string result may be.
+  const blocks =
+    typeof content === "string"
+      ? content.trim()
+        ? [{ type: "text" as const, text: content }]
+        : []
+      : (content ?? []);
+  return [
+    ...blocks,
+    ...names.map((name) => ({
+      type: "tool_reference" as const,
+      tool_name: name,
+    })),
+  ];
+};
+
+/**
+ * Whether any `tool_result` of the converted messages carries a
+ * `tool_reference` block put there by {@link withToolReferences}.
+ *
+ * @param messages - Messages as produced by {@link convertMessages}.
+ * @returns `true` when a request built from them announces a tool.
+ */
+export const carriesToolReferences = (messages: MessageParam[]): boolean =>
+  messages.some(
+    (message) =>
+      Array.isArray(message.content) &&
+      message.content.some(
+        (block) =>
+          block.type === "tool_result" &&
+          Array.isArray(block.content) &&
+          block.content.some((inner) => inner.type === "tool_reference")
+      )
+  );
+
+/**
  * The blocks a stored tool search goes back as: the `server_tool_use`
  * the model issued and the API's result, in the assistant turn they came
  * in. Only a tool the request still defers is referenced — the API
@@ -195,6 +248,13 @@ export type ConvertMessagesOptions = {
    * is sent back as it came; without, stored searches are left out.
    */
   deferredTools?: ReadonlySet<string>;
+  /**
+   * Whether the result of a call that made tools available names them in
+   * `tool_reference` blocks (default on). `false` sends such a result as
+   * it was stored: the request the provider falls back to when the API
+   * refuses the blocks.
+   */
+  toolReferences?: boolean;
   /**
    * Whether the request lets the model call tools in parallel
    * (`SendMessageArgs.parallelToolCalls`). Only then may consecutive tool
@@ -371,9 +431,7 @@ const convertAssistantMessage = (
         // The API ran the search inside the model's turn: its blocks
         // open the round after the calls already answered.
         if (hasToolUse) flush();
-        content.push(
-          ...convertToolSearch(part, search, options.deferredTools)
-        );
+        content.push(...convertToolSearch(part, search, options.deferredTools));
         continue;
       }
 
@@ -411,9 +469,16 @@ const convertAssistantMessage = (
       if (part.result) {
         toolResults.push({
           type: "tool_result",
+          // A program reads its calls' results as text only.
           content: caller
             ? convertProgramToolResult(part.result)
-            : convertToolResultContent(part.result),
+            : withToolReferences(
+                convertToolResultContent(part.result),
+                part,
+                options.toolReferences === false
+                  ? undefined
+                  : options.deferredTools
+              ),
           tool_use_id: part.toolCallId ?? "",
         });
       }

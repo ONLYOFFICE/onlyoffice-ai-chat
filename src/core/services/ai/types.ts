@@ -539,6 +539,15 @@ export type ApproveToolCallInput = ToolCallData & {
    * the request (DocSpace bug 84608).
    */
   args?: ReadonlyJSONObject;
+
+  /**
+   * Names of the tools that appeared while the call ran: its MCP server
+   * listed them after the call and not before. The engine keeps them on
+   * the stored call, and a provider that loads a deferred tool by
+   * reference (Anthropic) sends them back with the result, so the model
+   * can call them without a search. Leave it out when nothing appeared.
+   */
+  addedTools?: string[];
 };
 
 /**
