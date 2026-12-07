@@ -167,9 +167,9 @@ describe("SelectModel", () => {
     });
     render(<SelectModel />);
     const box = screen.getByTestId("combo-box");
-    // Chat Model (0x01 & 0x01 !== 0) + No Cap Model (no capabilities) +
-    // "Add model..." = 3
-    expect(box.getAttribute("data-item-count")).toBe("3");
+    // "Add model..." + its separator + Chat Model (0x01 & 0x01 !== 0) +
+    // No Cap Model (no capabilities) = 4
+    expect(box.getAttribute("data-item-count")).toBe("4");
   });
 
   it("includes profiles with combined capabilities that include Chat", () => {
@@ -179,7 +179,8 @@ describe("SelectModel", () => {
     });
     render(<SelectModel />);
     const box = screen.getByTestId("combo-box");
-    expect(box.getAttribute("data-item-count")).toBe("2");
+    // "Add model..." + its separator + Multi Model = 3
+    expect(box.getAttribute("data-item-count")).toBe("3");
   });
 });
 
@@ -259,14 +260,15 @@ describe("SelectModel profilePickerActions", () => {
     const items = renderWithActions([
       { id: "manage", text: "Manage models", onClick: () => {} },
     ]);
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(5);
     expect(items[0].text).toBe("AddModelMenuItem");
-    expect(items[1].text).toBe("GPT-4");
-    expect(items[2].isSeparator).toBe(true);
-    expect(items[3].text).toBe("Manage models");
+    expect(items[1].isSeparator).toBe(true);
+    expect(items[2].text).toBe("GPT-4");
+    expect(items[3].isSeparator).toBe(true);
+    expect(items[4].text).toBe("Manage models");
   });
 
-  it("renders no separator without actions", () => {
+  it("separates only the Add model row without actions", () => {
     setupStores({
       profiles: [{ id: "1", name: "GPT-4" }],
       currentProfile: { id: "1", name: "GPT-4" },
@@ -277,8 +279,9 @@ describe("SelectModel profilePickerActions", () => {
       </WidgetConfigProvider>
     );
     const items = lastComboBoxProps.items as DropDownItemProps[];
-    expect(items).toHaveLength(2);
-    expect(items.some((i) => i.isSeparator)).toBe(false);
+    expect(items.map((i) => i.text)).toEqual(["AddModelMenuItem", "", "GPT-4"]);
+    expect(items.filter((i) => i.isSeparator)).toHaveLength(1);
+    expect(items[1].isSeparator).toBe(true);
   });
 
   it("maps nested items to subMenu and suppresses the row's onClick", () => {
@@ -292,7 +295,7 @@ describe("SelectModel profilePickerActions", () => {
         items: [{ id: "a1", text: "Agent One", onClick: childClick }],
       },
     ]);
-    const row = items[3];
+    const row = items[4];
     expect(row.subMenu).toHaveLength(1);
     expect(row.subMenu?.[0].text).toBe("Agent One");
 
@@ -308,7 +311,7 @@ describe("SelectModel profilePickerActions", () => {
     const items = renderWithActions([
       { id: "manage", text: "Manage models", onClick },
     ]);
-    items[3].onClick(new Event("click"));
+    items[4].onClick(new Event("click"));
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
@@ -320,7 +323,7 @@ describe("SelectModel profilePickerActions", () => {
         items: [{ id: "a1", text: "Agent One", profileId: "1" }],
       },
     ]);
-    items[3].subMenu?.[0].onClick(new Event("click"));
+    items[4].subMenu?.[0].onClick(new Event("click"));
     expect(mockSetSessionChatProfile).toHaveBeenCalledWith({
       id: "1",
       name: "Agent One",
@@ -331,7 +334,7 @@ describe("SelectModel profilePickerActions", () => {
     const items = renderWithActions([
       { id: "a-gone", text: "Gone Agent", profileId: "missing" },
     ]);
-    items[3].onClick(new Event("click"));
+    items[4].onClick(new Event("click"));
     expect(mockSetSessionChatProfile).not.toHaveBeenCalled();
   });
 
@@ -352,8 +355,8 @@ describe("SelectModel profilePickerActions", () => {
       </WidgetConfigProvider>
     );
     const items = lastComboBoxProps.items as DropDownItemProps[];
-    expect(items[1].checked).toBe(false);
-    expect(items[3].checked).toBe(true);
+    expect(items[2].checked).toBe(false);
+    expect(items[4].checked).toBe(true);
     expect(lastComboBoxProps.value).toBe("Agent One");
   });
 
@@ -377,13 +380,13 @@ describe("SelectModel profilePickerActions", () => {
     );
     const items = lastComboBoxProps.items as DropDownItemProps[];
 
-    items[3].onClick(new Event("click"));
+    items[4].onClick(new Event("click"));
     expect(onProfilePickerSelect).toHaveBeenLastCalledWith(
       { id: "1", name: "Agent One" },
       "a1"
     );
 
-    items[1].onClick(new Event("click"));
+    items[2].onClick(new Event("click"));
     expect(onProfilePickerSelect).toHaveBeenLastCalledWith({
       id: "1",
       name: "GPT-4",
@@ -416,7 +419,7 @@ describe("SelectModel profilePickerActions", () => {
       </WidgetConfigProvider>
     );
     const items = lastComboBoxProps.items as DropDownItemProps[];
-    items[1].onClick(new Event("click"));
+    items[2].onClick(new Event("click"));
     expect(mockSetSessionChatProfile).toHaveBeenCalledWith(
       { id: "1", name: "GPT-4" },
       { persistAssignment: true }
@@ -437,7 +440,7 @@ describe("SelectModel profilePickerActions", () => {
       </WidgetConfigProvider>
     );
     const items = lastComboBoxProps.items as DropDownItemProps[];
-    items[2].onClick(new Event("click"));
+    items[3].onClick(new Event("click"));
     expect(mockSetSessionChatProfile).toHaveBeenCalledWith(
       { id: "2", name: "Claude" },
       { persistAssignment: true }
@@ -493,6 +496,7 @@ describe("SelectModel effort row", () => {
     // Only the profiles scroll; Effort is a footer row and stays in view.
     expect(items().map((i) => i.text)).toEqual([
       "AddModelMenuItem",
+      "",
       "GPT",
       "Claude",
     ]);
@@ -520,6 +524,7 @@ describe("SelectModel effort row", () => {
     );
     expect(items().map((i) => i.text)).toEqual([
       "AddModelMenuItem",
+      "",
       "GPT",
       "Claude",
       "",
@@ -540,6 +545,7 @@ describe("SelectModel effort row", () => {
     render(<SelectModel />);
     expect(items().map((i) => i.text)).toEqual([
       "AddModelMenuItem",
+      "",
       "GPT",
       "Claude",
     ]);
@@ -735,6 +741,7 @@ describe("SelectModel add model", () => {
       </WidgetConfigProvider>
     );
     expect(items().map((i) => i.text)).not.toContain("AddModelMenuItem");
+    expect(items().some((i) => i.isSeparator)).toBe(false);
   });
 
   it("keeps the row with the settings button hidden when the host adds models", () => {
@@ -748,7 +755,20 @@ describe("SelectModel add model", () => {
     expect(items().map((i) => i.text)).toContain("AddModelMenuItem");
   });
 
-  it("opens the dialog from the row below the profiles", () => {
+  it("leads the list, apart from the profiles by a separator", () => {
+    render(<SelectModel />);
+    expect(items()[0].text).toBe("AddModelMenuItem");
+    expect(items()[1].isSeparator).toBe(true);
+    expect(items()[2].text).toBe("GPT-4");
+  });
+
+  it("drops the separator when there is no profile below the row", () => {
+    setupStores({ profiles: [], currentProfile: null });
+    render(<SelectModel />);
+    expect(items().map((i) => i.text)).toEqual(["AddModelMenuItem"]);
+  });
+
+  it("opens the dialog from the row", () => {
     render(<SelectModel />);
     expect(screen.queryByTestId("add-model-dialog")).not.toBeInTheDocument();
     act(() => addRow().onClick(new Event("click")));
