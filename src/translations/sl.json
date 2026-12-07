@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Zahteva ni uspela: dostop do modela je zavrnjen",
   "ChatInterrupted.model_not_found": "Zahteva ni uspela: izbrani model ni na voljo",
   "ChatInterrupted.bad_request": "Zahteva ni uspela: model ni mogel obdelati zahteve",
+  "ChatInterrupted.context_length_exceeded": "Zahteva ni uspela: pogovor ne gre v kontekstno okno modela. Začnite nov klepet ali povečajte velikost konteksta modela",
   "ChatInterrupted.aborted": "Odgovor je ustavljen",
   "ChatInterrupted.unknown": "Odgovor je prekinjen zaradi napake",
   "ContextCompacted": "Prejšnja sporočila so bila strnjena v povzetek",

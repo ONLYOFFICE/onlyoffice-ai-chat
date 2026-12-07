@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "הבקשה נכשלה: הגישה למודל נדחתה",
   "ChatInterrupted.model_not_found": "הבקשה נכשלה: המודל שנבחר אינו זמין",
   "ChatInterrupted.bad_request": "הבקשה נכשלה: המודל לא הצליח לעבד את הבקשה",
+  "ChatInterrupted.context_length_exceeded": "הבקשה נכשלה: השיחה אינה נכנסת לחלון ההקשר של המודל. התחילו צ'אט חדש או הגדילו את גודל ההקשר של המודל",
   "ChatInterrupted.aborted": "התשובה נעצרה",
   "ChatInterrupted.unknown": "התשובה נקטעה בגלל שגיאה",
   "ContextCompacted": "ההודעות הקודמות כווצו לסיכום",

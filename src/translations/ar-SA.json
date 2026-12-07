@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "فشل الطلب: تم رفض الوصول إلى النموذج",
   "ChatInterrupted.model_not_found": "فشل الطلب: النموذج المحدد غير متاح",
   "ChatInterrupted.bad_request": "فشل الطلب: تعذّر على النموذج معالجة هذا الطلب",
+  "ChatInterrupted.context_length_exceeded": "فشل الطلب: المحادثة لا تتسع في نافذة السياق الخاصة بالنموذج. ابدأ محادثة جديدة أو زِد حجم سياق النموذج",
   "ChatInterrupted.aborted": "تم إيقاف الاستجابة",
   "ChatInterrupted.unknown": "توقفت الاستجابة بسبب خطأ",
   "ContextCompacted": "تم ضغط الرسائل السابقة في ملخص",

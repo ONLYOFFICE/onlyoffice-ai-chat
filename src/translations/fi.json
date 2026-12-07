@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Pyyntö epäonnistui: pääsy malliin evättiin",
   "ChatInterrupted.model_not_found": "Pyyntö epäonnistui: valittu malli ei ole käytettävissä",
   "ChatInterrupted.bad_request": "Pyyntö epäonnistui: malli ei pystynyt käsittelemään pyyntöä",
+  "ChatInterrupted.context_length_exceeded": "Pyyntö epäonnistui: keskustelu ei mahdu mallin kontekstiikkunaan. Aloita uusi keskustelu tai kasvata mallin kontekstin kokoa",
   "ChatInterrupted.aborted": "Vastaus pysäytettiin",
   "ChatInterrupted.unknown": "Vastaus keskeytyi virheen vuoksi",
   "ContextCompacted": "Aiemmat viestit on tiivistetty yhteenvedoksi",

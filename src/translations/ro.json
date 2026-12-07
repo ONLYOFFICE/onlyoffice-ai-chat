@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Solicitarea a eșuat: accesul la model a fost refuzat",
   "ChatInterrupted.model_not_found": "Solicitarea a eșuat: modelul selectat nu este disponibil",
   "ChatInterrupted.bad_request": "Solicitarea a eșuat: modelul nu a putut procesa solicitarea",
+  "ChatInterrupted.context_length_exceeded": "Solicitarea a eșuat: conversația nu încape în fereastra de context a modelului. Începeți un chat nou sau măriți dimensiunea contextului modelului",
   "ChatInterrupted.aborted": "Răspuns oprit",
   "ChatInterrupted.unknown": "Răspuns întrerupt din cauza unei erori",
   "ContextCompacted": "Mesajele anterioare au fost condensate într-un rezumat",

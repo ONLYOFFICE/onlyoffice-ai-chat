@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "İstek başarısız oldu: modele erişim reddedildi",
   "ChatInterrupted.model_not_found": "İstek başarısız oldu: seçilen model kullanılamıyor",
   "ChatInterrupted.bad_request": "İstek başarısız oldu: model bu isteği işleyemedi",
+  "ChatInterrupted.context_length_exceeded": "İstek başarısız oldu: konuşma modelin bağlam penceresine sığmıyor. Yeni bir sohbet başlatın veya modelin bağlam boyutunu artırın",
   "ChatInterrupted.aborted": "Yanıt durduruldu",
   "ChatInterrupted.unknown": "Yanıt bir hata nedeniyle kesildi",
   "ContextCompacted": "Önceki iletiler bir özete sıkıştırıldı",

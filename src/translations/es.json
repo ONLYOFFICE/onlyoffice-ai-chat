@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "La solicitud ha fallado: se ha denegado el acceso al modelo",
   "ChatInterrupted.model_not_found": "La solicitud ha fallado: el modelo seleccionado no está disponible",
   "ChatInterrupted.bad_request": "La solicitud ha fallado: el modelo no ha podido procesar la solicitud",
+  "ChatInterrupted.context_length_exceeded": "La solicitud ha fallado: la conversación no cabe en la ventana de contexto del modelo. Inicie un nuevo chat o aumente el tamaño de contexto del modelo",
   "ChatInterrupted.aborted": "Respuesta detenida",
   "ChatInterrupted.unknown": "Respuesta interrumpida por un error",
   "ContextCompacted": "Los mensajes anteriores se han condensado en un resumen",

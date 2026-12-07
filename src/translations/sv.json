@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Förfrågan misslyckades: åtkomst till modellen nekades",
   "ChatInterrupted.model_not_found": "Förfrågan misslyckades: den valda modellen är inte tillgänglig",
   "ChatInterrupted.bad_request": "Förfrågan misslyckades: modellen kunde inte behandla förfrågan",
+  "ChatInterrupted.context_length_exceeded": "Förfrågan misslyckades: konversationen får inte plats i modellens kontextfönster. Starta en ny chatt eller öka modellens kontextstorlek",
   "ChatInterrupted.aborted": "Svaret stoppades",
   "ChatInterrupted.unknown": "Svaret avbröts på grund av ett fel",
   "ContextCompacted": "Tidigare meddelanden har komprimerats till en sammanfattning",

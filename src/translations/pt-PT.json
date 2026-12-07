@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "O pedido falhou: o acesso ao modelo foi negado",
   "ChatInterrupted.model_not_found": "O pedido falhou: o modelo selecionado não está disponível",
   "ChatInterrupted.bad_request": "O pedido falhou: o modelo não conseguiu processar o pedido",
+  "ChatInterrupted.context_length_exceeded": "O pedido falhou: a conversa não cabe na janela de contexto do modelo. Inicie um novo chat ou aumente o tamanho do contexto do modelo",
   "ChatInterrupted.aborted": "Resposta parada",
   "ChatInterrupted.unknown": "Resposta interrompida devido a um erro",
   "ContextCompacted": "As mensagens anteriores foram condensadas num resumo",

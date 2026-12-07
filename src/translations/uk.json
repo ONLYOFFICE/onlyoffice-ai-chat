@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Запит не виконано: немає доступу до моделі",
   "ChatInterrupted.model_not_found": "Запит не виконано: вибрана модель недоступна",
   "ChatInterrupted.bad_request": "Запит не виконано: модель не змогла обробити запит",
+  "ChatInterrupted.context_length_exceeded": "Запит не виконано: діалог не вміщується у вікно контексту моделі. Почніть новий чат або збільште розмір контексту моделі",
   "ChatInterrupted.aborted": "Відповідь зупинено",
   "ChatInterrupted.unknown": "Відповідь перервано через помилку",
   "ContextCompacted": "Попередні повідомлення стиснуто в підсумок",

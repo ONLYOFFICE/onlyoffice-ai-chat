@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Захтев није успео: приступ моделу је одбијен",
   "ChatInterrupted.model_not_found": "Захтев није успео: изабрани модел није доступан",
   "ChatInterrupted.bad_request": "Захтев није успео: модел није могао да обради захтев",
+  "ChatInterrupted.context_length_exceeded": "Захтев није успео: разговор не стаје у контекстни прозор модела. Започните ново ћаскање или повећајте величину контекста модела",
   "ChatInterrupted.aborted": "Одговор је заустављен",
   "ChatInterrupted.unknown": "Одговор је прекинут због грешке",
   "ContextCompacted": "Раније поруке су сажете у резиме",

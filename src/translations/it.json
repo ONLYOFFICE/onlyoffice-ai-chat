@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Richiesta non riuscita: accesso al modello negato",
   "ChatInterrupted.model_not_found": "Richiesta non riuscita: il modello selezionato non è disponibile",
   "ChatInterrupted.bad_request": "Richiesta non riuscita: il modello non è riuscito a elaborare la richiesta",
+  "ChatInterrupted.context_length_exceeded": "Richiesta non riuscita: la conversazione non rientra nella finestra di contesto del modello. Avvia una nuova chat o aumenta la dimensione del contesto del modello",
   "ChatInterrupted.aborted": "Risposta interrotta dall'utente",
   "ChatInterrupted.unknown": "Risposta interrotta da un errore",
   "ContextCompacted": "I messaggi precedenti sono stati condensati in un riepilogo",

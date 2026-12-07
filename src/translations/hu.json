@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "A kérés sikertelen: a modellhez való hozzáférés megtagadva",
   "ChatInterrupted.model_not_found": "A kérés sikertelen: a kiválasztott modell nem érhető el",
   "ChatInterrupted.bad_request": "A kérés sikertelen: a modell nem tudta feldolgozni a kérést",
+  "ChatInterrupted.context_length_exceeded": "A kérés sikertelen: a beszélgetés nem fér el a modell kontextusablakában. Kezdjen új csevegést, vagy növelje a modell kontextusméretét",
   "ChatInterrupted.aborted": "A válasz leállítva",
   "ChatInterrupted.unknown": "A válasz hiba miatt megszakadt",
   "ContextCompacted": "A korábbi üzenetek összefoglalóvá lettek tömörítve",

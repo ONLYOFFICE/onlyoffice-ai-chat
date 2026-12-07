@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Anfrage fehlgeschlagen: Zugriff auf das Modell verweigert",
   "ChatInterrupted.model_not_found": "Anfrage fehlgeschlagen: Das ausgewählte Modell ist nicht verfügbar",
   "ChatInterrupted.bad_request": "Anfrage fehlgeschlagen: Das Modell konnte die Anfrage nicht verarbeiten",
+  "ChatInterrupted.context_length_exceeded": "Anfrage fehlgeschlagen: Die Unterhaltung passt nicht in das Kontextfenster des Modells. Starten Sie einen neuen Chat oder erhöhen Sie die Kontextgröße des Modells",
   "ChatInterrupted.aborted": "Antwort angehalten",
   "ChatInterrupted.unknown": "Antwort wegen eines Fehlers unterbrochen",
   "ContextCompacted": "Frühere Nachrichten wurden zu einer Zusammenfassung verdichtet",

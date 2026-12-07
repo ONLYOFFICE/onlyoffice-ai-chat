@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Запыт не выкананы: няма доступу да мадэлі",
   "ChatInterrupted.model_not_found": "Запыт не выкананы: выбраная мадэль недаступная",
   "ChatInterrupted.bad_request": "Запыт не выкананы: мадэль не змагла апрацаваць запыт",
+  "ChatInterrupted.context_length_exceeded": "Запыт не выкананы: дыялог не змяшчаецца ў акно кантэксту мадэлі. Пачніце новы чат або павялічце памер кантэксту мадэлі",
   "ChatInterrupted.aborted": "Адказ спынены",
   "ChatInterrupted.unknown": "Адказ перапынены з-за памылкі",
   "ContextCompacted": "Ранейшыя паведамленні сціснуты ў кароткі змест",

@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "La sol·licitud ha fallat: s'ha denegat l'accés al model",
   "ChatInterrupted.model_not_found": "La sol·licitud ha fallat: el model seleccionat no està disponible",
   "ChatInterrupted.bad_request": "La sol·licitud ha fallat: el model no ha pogut processar la sol·licitud",
+  "ChatInterrupted.context_length_exceeded": "La sol·licitud ha fallat: la conversa no cap a la finestra de context del model. Inicieu un xat nou o augmenteu la mida del context del model",
   "ChatInterrupted.aborted": "Resposta aturada",
   "ChatInterrupted.unknown": "Resposta interrompuda per un error",
   "ContextCompacted": "Els missatges anteriors s'han condensat en un resum",

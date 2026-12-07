@@ -139,9 +139,9 @@ description is the error code.
 Branch on `payload.code`, never on the provider's message text. The
 codes are the canonical set `toChatError` produces — `"auth"`,
 `"model_not_found"`, `"rate_limit"`, `"timeout"`, `"network"`,
-`"bad_request"`, `"server"`, `"not_found"`, `"insufficient_funds"`,
-`"aborted"`, `"unknown"` — plus any provider-specific string an SDK
-supplies verbatim.
+`"bad_request"`, `"context_length_exceeded"`, `"server"`, `"not_found"`,
+`"insufficient_funds"`, `"aborted"`, `"unknown"` — plus any
+provider-specific string an SDK supplies verbatim.
 
 ```tsx
 <AIChatWidget

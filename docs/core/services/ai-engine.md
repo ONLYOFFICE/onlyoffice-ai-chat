@@ -303,6 +303,7 @@ Canonical `code` values:
 | `timeout` | HTTP 408, or any error whose message mentions "timeout" |
 | `network` | `TypeError: fetch failed` / network-class failures |
 | `bad_request` | HTTP 400 |
+| `context_length_exceeded` | `context_length_exceeded` code, or a provider's "request exceeds the context window" text, whatever the status |
 | `server` | HTTP ≥ 500 |
 | `not_found` | HTTP 404 (non-model) |
 | `aborted` | `AbortError` (caller-supplied signal) |

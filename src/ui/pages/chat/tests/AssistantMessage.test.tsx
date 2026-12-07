@@ -548,7 +548,12 @@ describe("AssistantMessage", () => {
     });
 
     it("is not offered for errors a repeat cannot fix", () => {
-      for (const code of ["auth", "model_not_found", "bad_request"]) {
+      for (const code of [
+        "auth",
+        "model_not_found",
+        "bad_request",
+        "context_length_exceeded",
+      ]) {
         mockMessageStatus = {
           type: "incomplete",
           reason: "error",

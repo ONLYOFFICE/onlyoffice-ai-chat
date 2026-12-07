@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Kërkesa dështoi: qasja te modeli u refuzua",
   "ChatInterrupted.model_not_found": "Kërkesa dështoi: modeli i zgjedhur nuk është i disponueshëm",
   "ChatInterrupted.bad_request": "Kërkesa dështoi: modeli nuk mundi ta përpunonte kërkesën",
+  "ChatInterrupted.context_length_exceeded": "Kërkesa dështoi: biseda nuk përshtatet në dritaren e kontekstit të modelit. Filloni një bisedë të re ose rritni madhësinë e kontekstit të modelit",
   "ChatInterrupted.aborted": "Përgjigjja u ndal",
   "ChatInterrupted.unknown": "Përgjigjja u ndërpre nga një gabim",
   "ContextCompacted": "Mesazhet e mëparshme u përmblodhën",

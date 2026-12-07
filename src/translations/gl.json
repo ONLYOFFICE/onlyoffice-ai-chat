@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Produciuse un erro na solicitude: denegouse o acceso ao modelo",
   "ChatInterrupted.model_not_found": "Produciuse un erro na solicitude: o modelo seleccionado non está dispoñible",
   "ChatInterrupted.bad_request": "Produciuse un erro na solicitude: o modelo non puido procesar a solicitude",
+  "ChatInterrupted.context_length_exceeded": "Produciuse un erro na solicitude: a conversa non cabe na xanela de contexto do modelo. Inicie un novo chat ou aumente o tamaño do contexto do modelo",
   "ChatInterrupted.aborted": "Resposta detida",
   "ChatInterrupted.unknown": "Resposta interrompida por un erro",
   "ContextCompacted": "As mensaxes anteriores condensáronse nun resumo",

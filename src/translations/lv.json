@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Pieprasījums neizdevās: piekļuve modelim liegta",
   "ChatInterrupted.model_not_found": "Pieprasījums neizdevās: atlasītais modelis nav pieejams",
   "ChatInterrupted.bad_request": "Pieprasījums neizdevās: modelis nevarēja apstrādāt pieprasījumu",
+  "ChatInterrupted.context_length_exceeded": "Pieprasījums neizdevās: saruna neietilpst modeļa konteksta logā. Sāciet jaunu tērzēšanu vai palieliniet modeļa konteksta izmēru",
   "ChatInterrupted.aborted": "Atbilde apturēta",
   "ChatInterrupted.unknown": "Atbilde pārtraukta kļūdas dēļ",
   "ContextCompacted": "Agrākie ziņojumi tika saspiesti kopsavilkumā",

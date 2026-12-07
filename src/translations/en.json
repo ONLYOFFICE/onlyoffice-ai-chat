@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Request failed: access to the model was denied",
   "ChatInterrupted.model_not_found": "Request failed: the selected model is unavailable",
   "ChatInterrupted.bad_request": "Request failed: the model could not process this request",
+  "ChatInterrupted.context_length_exceeded": "Request failed: the conversation does not fit into the model's context window. Start a new chat or increase the model's context size",
   "ChatInterrupted.aborted": "Response stopped",
   "ChatInterrupted.unknown": "Response interrupted by an error",
   "ContextCompacted": "Earlier messages were compacted into a summary",

@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Permintaan gagal: akses ke model ditolak",
   "ChatInterrupted.model_not_found": "Permintaan gagal: model yang dipilih tidak tersedia",
   "ChatInterrupted.bad_request": "Permintaan gagal: model tidak dapat memproses permintaan ini",
+  "ChatInterrupted.context_length_exceeded": "Permintaan gagal: percakapan tidak muat di jendela konteks model. Mulai obrolan baru atau perbesar ukuran konteks model",
   "ChatInterrupted.aborted": "Respons dihentikan",
   "ChatInterrupted.unknown": "Respons terputus karena kesalahan",
   "ContextCompacted": "Pesan sebelumnya telah dipadatkan menjadi ringkasan",

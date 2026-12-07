@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Požiadavka zlyhala: prístup k modelu bol zamietnutý",
   "ChatInterrupted.model_not_found": "Požiadavka zlyhala: vybraný model nie je dostupný",
   "ChatInterrupted.bad_request": "Požiadavka zlyhala: model nedokázal spracovať požiadavku",
+  "ChatInterrupted.context_length_exceeded": "Požiadavka zlyhala: konverzácia sa nezmestí do kontextového okna modelu. Začnite nový chat alebo zväčšite veľkosť kontextu modelu",
   "ChatInterrupted.aborted": "Odpoveď zastavená",
   "ChatInterrupted.unknown": "Odpoveď prerušená pre chybu",
   "ContextCompacted": "Staršie správy boli zhrnuté do súhrnu",

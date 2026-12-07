@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "請求失敗：存取模型遭拒",
   "ChatInterrupted.model_not_found": "請求失敗：所選模型無法使用",
   "ChatInterrupted.bad_request": "請求失敗：模型無法處理此請求",
+  "ChatInterrupted.context_length_exceeded": "請求失敗：對話超出了模型的上下文視窗。請開始新的聊天或增加模型的上下文大小",
   "ChatInterrupted.aborted": "回應已停止",
   "ChatInterrupted.unknown": "回應因錯誤而中斷",
   "ContextCompacted": "較早的訊息已壓縮為摘要",

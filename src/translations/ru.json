@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Запрос не выполнен: нет доступа к модели",
   "ChatInterrupted.model_not_found": "Запрос не выполнен: выбранная модель недоступна",
   "ChatInterrupted.bad_request": "Запрос не выполнен: модель не смогла обработать запрос",
+  "ChatInterrupted.context_length_exceeded": "Запрос не выполнен: диалог не помещается в окно контекста модели. Начните новый чат или увеличьте размер контекста модели",
   "ChatInterrupted.aborted": "Ответ остановлен",
   "ChatInterrupted.unknown": "Ответ прерван из-за ошибки",
   "ContextCompacted": "Ранние сообщения сжаты в краткое содержание",

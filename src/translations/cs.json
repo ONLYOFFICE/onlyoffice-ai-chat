@@ -196,6 +196,7 @@
   "ChatInterrupted.auth": "Požadavek se nezdařil: přístup k modelu byl odepřen",
   "ChatInterrupted.model_not_found": "Požadavek se nezdařil: vybraný model není dostupný",
   "ChatInterrupted.bad_request": "Požadavek se nezdařil: model nedokázal požadavek zpracovat",
+  "ChatInterrupted.context_length_exceeded": "Požadavek se nezdařil: konverzace se nevejde do kontextového okna modelu. Začněte nový chat nebo zvětšete velikost kontextu modelu",
   "ChatInterrupted.aborted": "Odpověď zastavena",
   "ChatInterrupted.unknown": "Odpověď přerušena kvůli chybě",
   "ContextCompacted": "Dřívější zprávy byly zhuštěny do shrnutí",

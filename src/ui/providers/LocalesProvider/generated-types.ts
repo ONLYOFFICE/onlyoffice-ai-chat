@@ -32,6 +32,7 @@ export type TranslationKey =
   | "ChatInterrupted.aborted"
   | "ChatInterrupted.auth"
   | "ChatInterrupted.bad_request"
+  | "ChatInterrupted.context_length_exceeded"
   | "ChatInterrupted.insufficient_funds"
   | "ChatInterrupted.model_not_found"
   | "ChatInterrupted.network"
