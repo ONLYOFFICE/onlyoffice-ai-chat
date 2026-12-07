@@ -145,7 +145,7 @@
   "AIModelsDescription": "اپنا AI ذریعہ جوڑیں — کسی فراہم کنندہ کی API کی یا مقامی ماڈل کے ذریعے",
   "ConnectAIModel": "AI ماڈل جوڑیں",
   "AddModel": "ماڈل شامل کریں",
-  "SortLabel": "ترتیب:",
+  "ModelsCount": "ماڈلز: {{count}}",
   "SortDateAdded": "شامل کرنے کی تاریخ",
   "SortDateAddedNewestFirst": "شامل کرنے کی تاریخ (پہلے نئی)",
   "SortName": "نام",

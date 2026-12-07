@@ -145,7 +145,7 @@
   "AIModelsDescription": "Kết nối nguồn AI của riêng bạn — qua API key từ nhà cung cấp hoặc mô hình tự lưu trữ",
   "ConnectAIModel": "Kết nối mô hình AI",
   "AddModel": "Thêm mô hình",
-  "SortLabel": "Sắp xếp:",
+  "ModelsCount": "Mô hình: {{count}}",
   "SortDateAdded": "Ngày thêm",
   "SortDateAddedNewestFirst": "Ngày thêm (mới nhất trước)",
   "SortName": "Tên",

@@ -145,7 +145,7 @@
   "AIModelsDescription": "Συνδέστε τη δική σας πηγή AI — είτε μέσω κλειδιού API από πάροχο είτε μέσω τοπικά φιλοξενούμενου μοντέλου",
   "ConnectAIModel": "Σύνδεση μοντέλου AI",
   "AddModel": "Προσθήκη μοντέλου",
-  "SortLabel": "Ταξινόμηση:",
+  "ModelsCount": "Μοντέλα: {{count}}",
   "SortDateAdded": "Ημερομηνία προσθήκης",
   "SortDateAddedNewestFirst": "Ημερομηνία προσθήκης (πρώτα τα νεότερα)",
   "SortName": "Όνομα",

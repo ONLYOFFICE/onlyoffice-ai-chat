@@ -145,7 +145,7 @@
   "AIModelsDescription": "Anslut din egen AI-källa — antingen via API-nyckel från en leverantör eller en lokalt hostad modell",
   "ConnectAIModel": "Anslut AI-modell",
   "AddModel": "Lägg till modell",
-  "SortLabel": "Sortera:",
+  "ModelsCount": "Modeller: {{count}}",
   "SortDateAdded": "Datum tillagd",
   "SortDateAddedNewestFirst": "Datum tillagd (nyaste först)",
   "SortName": "Namn",

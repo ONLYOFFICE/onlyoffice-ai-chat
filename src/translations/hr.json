@@ -145,7 +145,7 @@
   "AIModelsDescription": "Povežite vlastiti AI izvor — putem API ključa pružatelja ili lokalno hostiranog modela",
   "ConnectAIModel": "Poveži AI model",
   "AddModel": "Dodaj model",
-  "SortLabel": "Poredaj:",
+  "ModelsCount": "Modela: {{count}}",
   "SortDateAdded": "Datum dodavanja",
   "SortDateAddedNewestFirst": "Datum dodavanja (najnoviji prvo)",
   "SortName": "Naziv",

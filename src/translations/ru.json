@@ -145,7 +145,7 @@
   "AIModelsDescription": "Подключите собственный AI-источник — через API-ключ провайдера или локально развёрнутую модель",
   "ConnectAIModel": "Подключить AI-модель",
   "AddModel": "Добавить модель",
-  "SortLabel": "Сортировка:",
+  "ModelsCount": "Моделей: {{count}}",
   "SortDateAdded": "Дата добавления",
   "SortDateAddedNewestFirst": "Дата добавления (сначала новые)",
   "SortName": "Название",

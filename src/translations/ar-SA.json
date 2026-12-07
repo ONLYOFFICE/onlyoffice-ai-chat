@@ -145,7 +145,7 @@
   "AIModelsDescription": "اربط مصدر الذكاء الاصطناعي الخاص بك — إما عبر مفتاح API من مزود أو نموذج مستضاف محليًا",
   "ConnectAIModel": "ربط نموذج ذكاء اصطناعي",
   "AddModel": "إضافة نموذج",
-  "SortLabel": "الفرز:",
+  "ModelsCount": "النماذج: {{count}}",
   "SortDateAdded": "تاريخ الإضافة",
   "SortDateAddedNewestFirst": "تاريخ الإضافة (الأحدث أولاً)",
   "SortName": "الاسم",

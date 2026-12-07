@@ -145,7 +145,7 @@
   "AIModelsDescription": "חבר מקור AI משלך — באמצעות מפתח API מספק או מודל מאורח מקומי",
   "ConnectAIModel": "חבר מודל AI",
   "AddModel": "הוסף מודל",
-  "SortLabel": "מיון:",
+  "ModelsCount": "מודלים: {{count}}",
   "SortDateAdded": "תאריך הוספה",
   "SortDateAddedNewestFirst": "תאריך הוספה (החדשים קודם)",
   "SortName": "שם",

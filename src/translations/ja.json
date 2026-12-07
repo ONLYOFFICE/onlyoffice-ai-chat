@@ -145,7 +145,7 @@
   "AIModelsDescription": "プロバイダーの API キーまたはローカルホストモデルを使って独自の AI ソースを接続します",
   "ConnectAIModel": "AI モデルを接続",
   "AddModel": "モデルを追加",
-  "SortLabel": "並べ替え:",
+  "ModelsCount": "モデル: {{count}}",
   "SortDateAdded": "追加日",
   "SortDateAddedNewestFirst": "追加日（新しい順）",
   "SortName": "名前",

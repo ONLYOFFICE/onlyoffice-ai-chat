@@ -145,7 +145,7 @@
   "AIModelsDescription": "Conecte a súa propia fonte de IA: mediante clave de API dun provedor ou un modelo aloxado localmente",
   "ConnectAIModel": "Conectar modelo de IA",
   "AddModel": "Engadir modelo",
-  "SortLabel": "Ordenar:",
+  "ModelsCount": "Modelos: {{count}}",
   "SortDateAdded": "Data de engadido",
   "SortDateAddedNewestFirst": "Data de engadido (primeiro os máis recentes)",
   "SortName": "Nome",

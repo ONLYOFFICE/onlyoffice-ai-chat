@@ -26,7 +26,10 @@ const resetStore = (profiles: unknown[] = allProfiles) => {
 resetStore();
 
 vi.mock("../../../providers/LocalesProvider", () => ({
-  useI18n: () => ({ t: (k: string) => k, locale: "en" }),
+  useI18n: () => ({
+    t: (k: string) => (k === "ModelsCount" ? "{{count}} models" : k),
+    locale: "en",
+  }),
 }));
 
 vi.mock("../../../../core/providers", () => ({
@@ -180,11 +183,11 @@ describe("Models", () => {
       expect(renderedIds()).toEqual(["model-p1", "model-p2"]);
     });
 
-    it("names the picked order in the trigger and ticks it in the menu", () => {
+    it("names the picked order in the trigger, uncaptioned, and ticks it in the menu", () => {
       render(<Models />);
-      expect(screen.getByTestId("ai-models-sort-trigger")).toHaveTextContent(
-        "SortLabel SortDateAdded"
-      );
+      expect(
+        screen.getByTestId("ai-models-sort-trigger").textContent?.trim()
+      ).toBe("SortDateAdded");
       expect(screen.getByTestId("ai-models-sort-date-added")).toHaveAttribute(
         "data-checked",
         "true"
@@ -208,6 +211,28 @@ describe("Models", () => {
       resetStore([allProfiles[0]]);
       render(<Models />);
       expect(screen.queryByTestId("ai-models-sort")).toBeNull();
+    });
+
+    it("puts the order beside the model count, apart from the buttons", () => {
+      render(<Models />);
+      const header = screen.getByTestId("ai-models-list-header");
+      expect(screen.getByTestId("ai-models-count")).toHaveTextContent(
+        "2 models"
+      );
+      expect(header).toContainElement(screen.getByTestId("ai-models-sort"));
+      expect(header).not.toContainElement(screen.getByTestId("add-btn"));
+    });
+
+    it("keeps the list header while the Add card is open", () => {
+      render(<Models />);
+      fireEvent.click(screen.getByTestId("add-btn"));
+      expect(screen.getByTestId("ai-models-list-header")).toBeInTheDocument();
+    });
+
+    it("shows no list header without models", () => {
+      resetStore([]);
+      render(<Models />);
+      expect(screen.queryByTestId("ai-models-list-header")).toBeNull();
     });
   });
 });

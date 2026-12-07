@@ -145,7 +145,7 @@
   "AIModelsDescription": "Verbind uw eigen AI-bron — via een API-sleutel van een provider of een lokaal gehost model",
   "ConnectAIModel": "AI-model verbinden",
   "AddModel": "Model toevoegen",
-  "SortLabel": "Sorteren:",
+  "ModelsCount": "Modellen: {{count}}",
   "SortDateAdded": "Datum toegevoegd",
   "SortDateAddedNewestFirst": "Datum toegevoegd (nieuwste eerst)",
   "SortName": "Naam",

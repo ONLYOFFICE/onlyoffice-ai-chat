@@ -145,7 +145,7 @@
   "AIModelsDescription": "Yhdistä oma AI-lähde — joko API-avaimella palveluntarjoajalta tai paikallisesti isännöidyllä mallilla",
   "ConnectAIModel": "Yhdistä AI-malli",
   "AddModel": "Lisää malli",
-  "SortLabel": "Lajittelu:",
+  "ModelsCount": "Malleja: {{count}}",
   "SortDateAdded": "Lisäyspäivä",
   "SortDateAddedNewestFirst": "Lisäyspäivä (uusimmat ensin)",
   "SortName": "Nimi",

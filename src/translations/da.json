@@ -145,7 +145,7 @@
   "AIModelsDescription": "Tilslut din egen AI-kilde — enten via API-nøgle fra en udbyder eller en lokalt hostet model",
   "ConnectAIModel": "Tilslut AI-model",
   "AddModel": "Tilføj model",
-  "SortLabel": "Sortér:",
+  "ModelsCount": "Modeller: {{count}}",
   "SortDateAdded": "Dato tilføjet",
   "SortDateAddedNewestFirst": "Dato tilføjet (nyeste først)",
   "SortName": "Navn",

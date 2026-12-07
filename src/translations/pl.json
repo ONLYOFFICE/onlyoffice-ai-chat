@@ -145,7 +145,7 @@
   "AIModelsDescription": "Połącz własne źródło AI — za pomocą klucza API od dostawcy lub lokalnie hostowanego modelu",
   "ConnectAIModel": "Połącz model AI",
   "AddModel": "Dodaj model",
-  "SortLabel": "Sortuj:",
+  "ModelsCount": "Modele: {{count}}",
   "SortDateAdded": "Data dodania",
   "SortDateAddedNewestFirst": "Data dodania (od najnowszych)",
   "SortName": "Nazwa",

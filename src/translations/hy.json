@@ -145,7 +145,7 @@
   "AIModelsDescription": "Կապեք ձեր AI աղբյուրը՝ կա՛մ մատակարարի API բանալիով, կա՛մ տեղական մոդելով",
   "ConnectAIModel": "Կապել AI մոդել",
   "AddModel": "Ավելացնել մոդել",
-  "SortLabel": "Դասավորել՝",
+  "ModelsCount": "Մոդելներ՝ {{count}}",
   "SortDateAdded": "Ավելացման ամսաթիվ",
   "SortDateAddedNewestFirst": "Ավելացման ամսաթիվ (նախ՝ նորերը)",
   "SortName": "Անուն",

@@ -145,7 +145,7 @@
   "AIModelsDescription": "Повежите сопствени AI извор — путем API кључа провајдера или локално хостованог модела",
   "ConnectAIModel": "Повежи AI модел",
   "AddModel": "Додај модел",
-  "SortLabel": "Сортирај:",
+  "ModelsCount": "Модела: {{count}}",
   "SortDateAdded": "Датум додавања",
   "SortDateAddedNewestFirst": "Датум додавања (прво најновији)",
   "SortName": "Назив",

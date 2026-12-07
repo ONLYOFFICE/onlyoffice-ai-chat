@@ -145,7 +145,7 @@
   "AIModelsDescription": "Connect your own AI source — either via API key from a provider or a locally hosted model",
   "ConnectAIModel": "Connect AI Model",
   "AddModel": "Add Model",
-  "SortLabel": "Sort:",
+  "ModelsCount": "{{count}} models",
   "SortDateAdded": "Date added",
   "SortDateAddedNewestFirst": "Date added (newest first)",
   "SortName": "Name",

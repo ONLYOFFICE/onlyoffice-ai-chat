@@ -52,9 +52,6 @@ export const Models = ({ isAddModelCardHorizontal }: ModelsProps) => {
           isHorizontal={isAddModelCardHorizontal}
         />
       ) : (
-        // Wraps rather than shrinks: the buttons' explicit min-width lets flex
-        // squeeze their labels onto two lines, so in a narrow panel the sort
-        // control drops to a line of its own, still pushed to the end.
         <div className="flex flex-wrap items-center gap-[var(--ai-models-actions-gap,8px)]">
           <Button
             data-testid="ai-models-add-button"
@@ -71,11 +68,27 @@ export const Models = ({ isAddModelCardHorizontal }: ModelsProps) => {
               {t("CustomProviders")}
             </Button>
           )}
+        </div>
+      )}
+
+      {/* The list's own header: always a line of its own above the list,
+          never beside the action buttons. */}
+      {profiles.length > 0 && (
+        <div
+          data-testid="ai-models-list-header"
+          className="flex items-center gap-[var(--ai-models-actions-gap,8px)]"
+        >
+          <span
+            data-testid="ai-models-count"
+            className="min-w-0 truncate text-[var(--text-secondary)]"
+          >
+            {t("ModelsCount").replace("{{count}}", String(profiles.length))}
+          </span>
           {/* A single model has no order to pick. */}
           {profiles.length > 1 && (
             <ComboBox
-              className="ms-auto"
-              valuePrefix={t("SortLabel")}
+              className="ms-auto shrink-0"
+              withoutBg
               value={t(SORT_LABELS[modelsSort].short)}
               items={MODELS_SORTS.map((sort) => ({
                 text: t(SORT_LABELS[sort].full),

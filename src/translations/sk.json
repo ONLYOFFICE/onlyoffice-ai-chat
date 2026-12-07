@@ -145,7 +145,7 @@
   "AIModelsDescription": "Pripojte vlastný zdroj AI — buď cez API kľúč od poskytovateľa, alebo lokálne hosťovaný model",
   "ConnectAIModel": "Pripojiť AI model",
   "AddModel": "Pridať model",
-  "SortLabel": "Zoradiť:",
+  "ModelsCount": "Modely: {{count}}",
   "SortDateAdded": "Dátum pridania",
   "SortDateAddedNewestFirst": "Dátum pridania (najnovšie ako prvé)",
   "SortName": "Názov",

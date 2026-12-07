@@ -145,7 +145,7 @@
   "AIModelsDescription": "Connetti la tua sorgente AI — tramite chiave API di un provider o un modello ospitato localmente",
   "ConnectAIModel": "Connetti modello AI",
   "AddModel": "Aggiungi modello",
-  "SortLabel": "Ordina:",
+  "ModelsCount": "Modelli: {{count}}",
   "SortDateAdded": "Data di aggiunta",
   "SortDateAddedNewestFirst": "Data di aggiunta (prima i più recenti)",
   "SortName": "Nome",

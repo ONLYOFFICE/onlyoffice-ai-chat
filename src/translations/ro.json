@@ -145,7 +145,7 @@
   "AIModelsDescription": "Conectați propria sursă AI — fie prin cheie API de la un furnizor, fie printr-un model găzduit local",
   "ConnectAIModel": "Conectați un model AI",
   "AddModel": "Adaugă model",
-  "SortLabel": "Sortare:",
+  "ModelsCount": "Modele: {{count}}",
   "SortDateAdded": "Data adăugării",
   "SortDateAddedNewestFirst": "Data adăugării (cele mai noi primele)",
   "SortName": "Nume",

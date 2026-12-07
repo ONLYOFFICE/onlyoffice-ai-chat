@@ -145,7 +145,7 @@
   "AIModelsDescription": "Connecteu la vostra pròpia font d'IA, ja sigui mitjançant una clau API d'un proveïdor o un model allotjat localment",
   "ConnectAIModel": "Connecta un model d'IA",
   "AddModel": "Afegeix un model",
-  "SortLabel": "Ordena:",
+  "ModelsCount": "Models: {{count}}",
   "SortDateAdded": "Data d'addició",
   "SortDateAddedNewestFirst": "Data d'addició (primer les més noves)",
   "SortName": "Nom",

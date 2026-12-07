@@ -145,7 +145,7 @@
   "AIModelsDescription": "Csatolja saját AI-forrását — API-kulcson keresztül egy szolgáltatótól vagy helyben üzemeltetett modellként",
   "ConnectAIModel": "AI modell csatolása",
   "AddModel": "Modell hozzáadása",
-  "SortLabel": "Rendezés:",
+  "ModelsCount": "Modellek: {{count}}",
   "SortDateAdded": "Hozzáadás dátuma",
   "SortDateAddedNewestFirst": "Hozzáadás dátuma (legújabb elöl)",
   "SortName": "Név",
