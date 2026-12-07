@@ -78,10 +78,16 @@ const convertUserMessage = (msg: ThreadMessageLike): Messages[] => {
  * Translate one assistant-role `ThreadMessageLike` into a Mistral
  * `assistant` entry, folding reasoning and tool-calls into the SDK's
  * nested shapes.
+ *
+ * A resolved tool call also emits its `tool` entry right after the assistant
+ * message: Mistral rejects the next request with `Not the same number of
+ * function calls and responses` when a call arrives without its answer, and
+ * the engine stores that answer on the assistant's own tool-call part.
  */
 const convertAssistantMessage = (msg: ThreadMessageLike): Messages[] => {
   const content: AssistantMessage["content"] = [];
   const toolCalls: AssistantMessage["toolCalls"] = [];
+  const toolResults: Messages[] = [];
 
   if (typeof msg.content === "string") {
     content.push({ type: "text", text: msg.content });
@@ -95,15 +101,29 @@ const convertAssistantMessage = (msg: ThreadMessageLike): Messages[] => {
           thinking: [{ type: "text", text: part.text }],
         });
       } else if (part.type === "tool-call") {
+        // `parentId` is set by the stream parser, `toolCallId` by every other
+        // producer; the SDK turns a missing id into the literal "null", which
+        // Mistral rejects once two calls share it.
+        const toolCallId = part.parentId || part.toolCallId || "";
         toolCalls.push({
           type: "function",
-          id: part.parentId,
+          id: toolCallId,
           function: {
             name: part.toolName,
-            arguments:
-              part.argsText || part.args ? JSON.stringify(part.args) : "",
+            arguments: part.argsText || JSON.stringify(part.args ?? {}),
           },
         });
+        if (part.result !== undefined && part.result !== null) {
+          toolResults.push({
+            role: "tool",
+            toolCallId,
+            name: part.toolName,
+            content:
+              typeof part.result === "string"
+                ? part.result
+                : JSON.stringify(part.result),
+          });
+        }
       }
     }
   }
@@ -114,6 +134,7 @@ const convertAssistantMessage = (msg: ThreadMessageLike): Messages[] => {
       content,
       toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
     },
+    ...toolResults,
   ];
 };
 
