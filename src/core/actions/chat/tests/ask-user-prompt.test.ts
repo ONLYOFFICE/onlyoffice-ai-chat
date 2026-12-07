@@ -3,7 +3,7 @@ import { ASK_USER_TOOL_DEFINITION } from "../../../../shared/ask-user";
 import {
   ASK_USER_PROMPT_SECTION,
   appendAskUserSection,
-  withoutLoneAskUserTool,
+  withoutUnfitAskUserTool,
 } from "../ask-user-prompt";
 
 describe("appendAskUserSection", () => {
@@ -24,24 +24,67 @@ describe("appendAskUserSection", () => {
       ])
     ).toBe("Base");
   });
+
+  it("leaves the prompt alone on a local-model profile", () => {
+    const ollama = { providerType: "ollama", canUseTool: true } as never;
+    const search = { name: "search", description: "", inputSchema: {} };
+    expect(
+      appendAskUserSection(
+        "Base",
+        withoutUnfitAskUserTool(ollama, [search, ASK_USER_TOOL_DEFINITION])
+      )
+    ).toBe("Base");
+    expect(
+      appendAskUserSection(
+        "Base",
+        withoutUnfitAskUserTool(ollama, [ASK_USER_TOOL_DEFINITION])
+      )
+    ).toBe("Base");
+  });
 });
 
-describe("withoutLoneAskUserTool", () => {
+describe("withoutUnfitAskUserTool", () => {
   const search = { name: "search", description: "", inputSchema: {} };
-  const native = { canUseTool: true } as never;
-  const textOnly = { canUseTool: false } as never;
+  const native = { providerType: "openai", canUseTool: true } as never;
+  const textOnly = { providerType: "openai", canUseTool: false } as never;
+  const anthropic = { providerType: "anthropic", canUseTool: true } as never;
+  const ollama = { providerType: "ollama", canUseTool: true } as never;
+  const lmStudio = { providerType: "lm-studio", canUseTool: true } as never;
 
   it("drops the tool when it alone would switch a model onto the text protocol", () => {
     expect(
-      withoutLoneAskUserTool(textOnly, [ASK_USER_TOOL_DEFINITION])
+      withoutUnfitAskUserTool(textOnly, [ASK_USER_TOOL_DEFINITION])
     ).toBeUndefined();
   });
 
   it("keeps it beside other tools, and on a model with native tool calling", () => {
     const both = [search, ASK_USER_TOOL_DEFINITION];
-    expect(withoutLoneAskUserTool(textOnly, both)).toBe(both);
+    expect(withoutUnfitAskUserTool(textOnly, both)).toBe(both);
     const alone = [ASK_USER_TOOL_DEFINITION];
-    expect(withoutLoneAskUserTool(native, alone)).toBe(alone);
-    expect(withoutLoneAskUserTool(textOnly, undefined)).toBeUndefined();
+    expect(withoutUnfitAskUserTool(native, alone)).toBe(alone);
+    expect(withoutUnfitAskUserTool(native, both)).toBe(both);
+    expect(withoutUnfitAskUserTool(anthropic, alone)).toBe(alone);
+    expect(withoutUnfitAskUserTool(anthropic, both)).toBe(both);
+    expect(withoutUnfitAskUserTool(textOnly, undefined)).toBeUndefined();
+  });
+
+  it("drops the built-in tool on Ollama and LM Studio, keeping the others", () => {
+    const both = [search, ASK_USER_TOOL_DEFINITION];
+    expect(withoutUnfitAskUserTool(ollama, both)).toEqual([search]);
+    expect(withoutUnfitAskUserTool(lmStudio, both)).toEqual([search]);
+  });
+
+  it("leaves no tools on Ollama when the built-in one was the only tool", () => {
+    expect(
+      withoutUnfitAskUserTool(ollama, [ASK_USER_TOOL_DEFINITION])
+    ).toBeUndefined();
+  });
+
+  it("keeps an MCP server tool of the same name on Ollama", () => {
+    const serverTool = { ...ASK_USER_TOOL_DEFINITION, serverType: "custom" };
+    const tools = [search, serverTool];
+    expect(withoutUnfitAskUserTool(ollama, tools)).toBe(tools);
+    const alone = [serverTool];
+    expect(withoutUnfitAskUserTool(ollama, alone)).toBe(alone);
   });
 });
