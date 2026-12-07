@@ -3,6 +3,7 @@ import type {
   CompletionEvent,
   DeltaMessage,
 } from "@mistralai/mistralai/models/components";
+import type { ReadonlyJSONObject } from "assistant-stream/utils";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { toChatError } from "../../services/ai/error";
 
@@ -45,37 +46,77 @@ export const createStopResponse = (): ThreadMessageLike =>
 // ---------------------------------------------------------------------------
 
 /**
- * Append a tool-call part from an incoming delta. Mistral sends
- * tool-call arguments as a single payload (not streamed per-token), so
- * each delta is a complete tool call.
+ * Accumulated tool-call slots, keyed by `delta.toolCalls[].index`.
+ *
+ * Mistral streams the arguments of one call as fragments across several
+ * deltas, so the slot keeps the argument text until the call is complete.
+ */
+export type ToolCallSlots = Map<
+  number,
+  { id: string; name: string; args: string }
+>;
+
+/** Message content once it is known to be a part array. */
+type MessageParts = Exclude<ThreadMessageLike["content"], string>;
+
+/** Best-effort argument parse: a fragment is not valid JSON yet. */
+const parseArgs = (text: string): ReadonlyJSONObject => {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed && typeof parsed === "object"
+      ? (parsed as ReadonlyJSONObject)
+      : {};
+  } catch {
+    return {};
+  }
+};
+
+/**
+ * Append tool-call parts from an incoming delta.
+ *
+ * Mistral streams tool-call arguments as fragments, not as one complete
+ * payload: `{"text":` and `"hi"}` arrive in separate deltas. They are therefore
+ * accumulated per `index` and parsed only once complete — parsing each delta on
+ * its own threw `Unterminated string in JSON` and killed the turn.
+ *
+ * @param slots - Accumulator shared by all deltas of one response.
  */
 export const handleToolCall = (
   delta: DeltaMessage,
-  responseMessage: ThreadMessageLike
+  responseMessage: ThreadMessageLike,
+  slots: ToolCallSlots = new Map()
 ): ThreadMessageLike => {
   if (!delta.toolCalls?.length) return responseMessage;
   if (typeof responseMessage.content === "string") return responseMessage;
 
-  const toolCall = delta.toolCalls[0];
-  const toolCallId = toolCall.id || "";
-  const argsText = toolCall.function?.arguments || "{}";
+  for (const toolCall of delta.toolCalls) {
+    const index = toolCall.index ?? 0;
+    const slot = slots.get(index) ?? { id: "", name: "", args: "" };
+    if (toolCall.id) slot.id = toolCall.id;
+    if (toolCall.function?.name) slot.name = toolCall.function.name;
+    const fragment = toolCall.function?.arguments;
+    if (typeof fragment === "string") slot.args += fragment;
+    slots.set(index, slot);
+  }
 
-  const toolCallPart: ThreadMessageLike["content"] = [
-    {
-      type: "tool-call",
-      toolCallId,
-      toolName: toolCall.function?.name || "",
-      args: typeof argsText === "string" ? JSON.parse(argsText) : argsText,
-      argsText:
-        typeof argsText === "string" ? argsText : JSON.stringify(argsText),
-      result: "",
-      parentId: toolCallId,
-    },
-  ];
+  // Rebuilt from the slots, so a snapshot carries one part per call with the
+  // arguments as far as they have arrived — not one part per fragment.
+  const otherParts = responseMessage.content.filter(
+    (part) => part.type !== "tool-call"
+  );
+  const toolCallParts: MessageParts = [...slots.values()].map((slot) => ({
+    type: "tool-call",
+    toolCallId: slot.id,
+    toolName: slot.name,
+    args: parseArgs(slot.args),
+    argsText: slot.args,
+    result: "",
+    parentId: slot.id,
+  }));
 
   return {
     ...responseMessage,
-    content: [...responseMessage.content, ...toolCallPart],
+    content: [...otherParts, ...toolCallParts],
   };
 };
 
@@ -139,6 +180,7 @@ export async function* processStream(
   signal?: AbortSignal
 ): AsyncGenerator<SendMessageResult> {
   let responseMessage = createEmptyResponse();
+  const toolCallSlots: ToolCallSlots = new Map();
 
   for await (const event of stream) {
     if (signal?.aborted) {
@@ -151,7 +193,7 @@ export async function* processStream(
 
     const delta = choice.delta;
     const prev = responseMessage;
-    responseMessage = handleToolCall(delta, responseMessage);
+    responseMessage = handleToolCall(delta, responseMessage, toolCallSlots);
     responseMessage = handleTextContent(delta, responseMessage);
 
     if (choice.finishReason) {

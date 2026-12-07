@@ -10,6 +10,7 @@ import {
   handleToolCall,
   processStream,
 } from "../stream";
+import type { ToolCallSlots } from "../stream";
 
 const makeEvent = (
   delta: Record<string, unknown>,
@@ -128,6 +129,40 @@ describe("mistral/stream/handleToolCall", () => {
         seed
       )
     ).toBe(seed);
+  });
+
+  it("merges streamed argument fragments into a single part", () => {
+    const slots: ToolCallSlots = new Map();
+    const first = handleToolCall(
+      {
+        toolCalls: [
+          {
+            index: 0,
+            id: "t1",
+            function: { name: "insert", arguments: '{"text":' },
+          },
+        ],
+      } as unknown as never,
+      emptyMsg(),
+      slots
+    );
+    const out = handleToolCall(
+      {
+        toolCalls: [{ index: 0, function: { arguments: '"hi"}' } }],
+      } as unknown as never,
+      first,
+      slots
+    );
+    const calls = (
+      out.content as unknown as Array<{
+        type: string;
+        args: unknown;
+        argsText: string;
+      }>
+    ).filter((part) => part.type === "tool-call");
+    expect(calls).toHaveLength(1);
+    expect(calls[0].args).toEqual({ text: "hi" });
+    expect(calls[0].argsText).toBe('{"text":"hi"}');
   });
 });
 

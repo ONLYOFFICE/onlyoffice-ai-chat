@@ -121,5 +121,31 @@ describe("mistral/messages/convertMessages", () => {
       expect(call?.id).toBe("p");
       expect(call?.function?.name).toBe("search");
     });
+
+    it("emits the tool result right after the assistant message", () => {
+      const out = convertMessages([
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "t",
+              parentId: "p",
+              toolName: "search",
+              args: { a: 1 },
+              argsText: '{"a":1}',
+              result: "ok",
+            },
+          ],
+        } as ThreadMessageLike,
+      ]);
+      expect(out.map((m) => m.role)).toEqual(["assistant", "tool"]);
+      const call = (out[0] as { toolCalls?: Array<{ function: unknown }> })
+        .toolCalls?.[0] as { function: { arguments: string } };
+      expect(call.function.arguments).toBe('{"a":1}');
+      const tool = out[1] as { content: string; toolCallId?: string };
+      expect(tool.content).toBe("ok");
+      expect(tool.toolCallId).toBe("p");
+    });
   });
 });
