@@ -1,13 +1,18 @@
-.composer-root {
+/* Every selector here starts at `:where(.aui-root)`: this file ships as
+   written (only `@layer base` is rewritten at build time), and bare class
+   names like `.composer-root` would also style a host element that happens
+   to share one. `:where()` keeps the specificity of the bare selector. */
+
+:where(.aui-root) .composer-root {
   border-color: var(--chat-composer-border-color);
   background: var(--chat-composer-background-color);
 }
 
-.composer-root:hover {
+:where(.aui-root) .composer-root:hover {
   border-color: var(--chat-composer-hover-border-color);
 }
 
-.composer-root:focus-within {
+:where(.aui-root) .composer-root:focus-within {
   border-color: var(--chat-composer-active-border-color);
 }
 
@@ -17,16 +22,35 @@
    adjusts `scrollTop` for the same growth in the same frame, so both write
    the offset at once and the text visibly jumps instead of scrolling. The
    runtime owns the position here — turn the browser's half off. */
-.thread-viewport {
+:where(.aui-root) .thread-viewport {
   overflow-anchor: none;
 }
 
-.scroll-to-bottom {
+/* Keep the thread column centred on the same line as the composer when a
+   classic scrollbar appears. The column is centred in the scroll container,
+   the composer in the full panel; the scrollbar (at the inline end) takes
+   `--thread-scrollbar-width` (see `TrackScrollbarWidth`) out of the
+   container and shifted the column by half of it. Padding the inline start
+   by the same width centres the column again. The percentage resolves
+   against the panel width, so the padding never exceeds the free space
+   beside a full-width column: in a narrow panel the column keeps its start
+   edge on the composer's and only gives up the scrollbar's width at the
+   end. */
+:where(.aui-root) .thread-viewport,
+:where(.aui-root) .chat-viewport--empty {
+  padding-inline-start: clamp(
+    0px,
+    (100% - var(--thread-max-width)) / 2,
+    var(--thread-scrollbar-width, 0px)
+  );
+}
+
+:where(.aui-root) .scroll-to-bottom {
   bottom: var(--chat-scroll-to-bottom-gap);
   padding-inline: var(--chat-scroll-to-bottom-edge-inset);
 }
 
-.scroll-to-bottom-btn {
+:where(.aui-root) .scroll-to-bottom-btn {
   width: var(--chat-scroll-to-bottom-width);
   height: var(--chat-scroll-to-bottom-height);
   border-radius: var(--chat-scroll-to-bottom-border-radius);
@@ -41,14 +65,14 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.scroll-to-bottom-btn:focus,
-.scroll-to-bottom-btn:focus-visible {
+:where(.aui-root) .scroll-to-bottom-btn:focus,
+:where(.aui-root) .scroll-to-bottom-btn:focus-visible {
   outline: none;
 }
 
 /* Fade the thread content into the panel background at the top and bottom
    edges of the message area. */
-.thread-fade {
+:where(.aui-root) .thread-fade {
   position: absolute;
   inset-inline-start: 0;
   inset-inline-end: 0;
@@ -61,7 +85,7 @@
   background-clip: content-box;
 }
 
-.thread-fade-top {
+:where(.aui-root) .thread-fade-top {
   top: 0;
   height: var(--chat-thread-fade-height-top);
   background-image: linear-gradient(
@@ -71,7 +95,7 @@
   );
 }
 
-.thread-fade-bottom {
+:where(.aui-root) .thread-fade-bottom {
   bottom: 0;
   height: var(--chat-thread-fade-height-bottom);
   /* Per Figma the bottom fade stops at 60% opacity (not fully transparent):
@@ -83,7 +107,7 @@
   );
 }
 
-.composer-input {
+:where(.aui-root) .composer-input {
   /* Font size / weight are overridable via tokens; the `inherit` fallbacks
      keep the default behavior of following the widget's font scale. */
   font-size: var(--chat-input-font-size, inherit);
@@ -99,7 +123,7 @@
 }
 
 /* A skill called by name ("/name"), in the draft and in a sent message. */
-.aui-skill-ref {
+:where(.aui-root) .aui-skill-ref {
   color: var(--chat-skill-ref-color, var(--text-link));
 }
 
@@ -107,7 +131,7 @@
    cannot colour part of its text, so while a skill is called the input's
    own text is transparent and this copy shows through. It mirrors the
    input's box, font and wrapping, hence the shared `composer-input`. */
-.composer-input-highlights {
+:where(.aui-root) .composer-input-highlights {
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
@@ -118,19 +142,21 @@
   user-select: none;
 }
 
-.composer-input-highlighted {
+:where(.aui-root) .composer-input-highlighted {
   position: relative;
   color: transparent;
   caret-color: var(--chat-composer-text-color);
   background: transparent;
 }
 
-.composer-input::placeholder {
+:where(.aui-root) .composer-input::placeholder {
   color: var(--chat-composer-placeholder-color);
 }
 
-/* Disable streaming caret/dot */
-.aui-md[data-status="running"]::after,
-.aui-md[data-status="running"] > *:last-child::after {
+/* Disable streaming caret/dot. `.aui-md` is assistant-ui's own class, so a
+   host that renders assistant-ui itself would lose its caret without the
+   root in front. */
+:where(.aui-root) .aui-md[data-status="running"]::after,
+:where(.aui-root) .aui-md[data-status="running"] > *:last-child::after {
   display: none !important;
 }

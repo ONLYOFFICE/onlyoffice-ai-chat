@@ -22,24 +22,46 @@ Do not ask when the request is already clear enough to act on, when you can deci
 If the user closes the questions without answering, do not guess: stop and wait for their next message.`;
 
 /**
- * Drop the `ask_user_question` tool from a round of a model without
- * native tool calling when it is the round's only tool. On such a model
- * every tool runs through the text tool protocol, which is not worth
- * switching a plain chat round onto for this one tool. When other tools
- * already need the protocol, the question tool stays with them.
+ * Providers whose profiles never get the built-in `ask_user_question` tool.
+ * They serve small local models, which call the tool where no question is
+ * needed (even on a plain "Say hi") and write the call in a format the
+ * server does not turn into `tool_calls`, so the raw JSON reaches the chat
+ * as the reply's text.
+ */
+const NO_ASK_USER_PROVIDERS: ReadonlySet<string> = new Set([
+  "ollama",
+  "lm-studio",
+]);
+
+/**
+ * Drop the built-in `ask_user_question` tool from a round whose model is
+ * not fit to use it:
+ *
+ * - a profile of a local-model provider (`NO_ASK_USER_PROVIDERS`) never
+ *   gets it; an MCP server tool of the same name (it carries a
+ *   `serverType`) stays;
+ * - a model without native tool calling loses it when it is the round's
+ *   only tool. On such a model every tool runs through the text tool
+ *   protocol, which is not worth switching a plain chat round onto for
+ *   this one tool. When other tools already need the protocol, the
+ *   question tool stays with them.
  *
  * @param profile - The round's profile.
  * @param tools - Tools offered to the model this round.
- * @returns `tools` unchanged, or `undefined` when only the question tool
- *   was offered to a model without native tool calling.
+ * @returns `tools` unchanged, the list without the built-in question tool,
+ *   or `undefined` when no tool is left.
  */
-export function withoutLoneAskUserTool(
+export function withoutUnfitAskUserTool(
   profile: ActionArgs["profile"],
   tools: TMCPItem[] | undefined
 ): TMCPItem[] | undefined {
-  if (!tools || tools.length === 0 || !isFallbackProfile(profile)) {
-    return tools;
+  if (!tools || tools.length === 0) return tools;
+  if (NO_ASK_USER_PROVIDERS.has(profile.providerType)) {
+    const kept = tools.filter((tool) => !isBuiltinAskUserTool(tool));
+    if (kept.length === tools.length) return tools;
+    return kept.length > 0 ? kept : undefined;
   }
+  if (!isFallbackProfile(profile)) return tools;
   return tools.every(isBuiltinAskUserTool) ? undefined : tools;
 }
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 
 const mockSaveAsFile = vi.fn().mockResolvedValue(undefined);
 let mockPlatformFile: unknown = null;
@@ -21,9 +21,23 @@ let mockCopyToClipboard: unknown = undefined;
 let mockMessageMetadata: unknown = undefined;
 const mockSelectReplyVersion = vi.fn();
 let mockAssistantLogo: unknown = undefined;
+// The `status` assistant-ui hands a reasoning part: `complete` for any part
+// but the message's last.
+let mockReasoningStatus: unknown = undefined;
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
+}));
+
+vi.mock("../../../providers/LocalesProvider", () => ({
+  useI18n: () => ({
+    // A real template for the one key whose placeholder the UI fills in.
+    t: (k: string) => (k === "ThoughtFor" ? "Thought for {{duration}}" : k),
+    locale: "en",
+    changeLocale: vi.fn(),
+    isRTL: false,
+    direction: "ltr" as const,
+  }),
 }));
 
 vi.mock("../../../store/context", () => ({
@@ -109,6 +123,7 @@ vi.mock("@assistant-ui/react", () => ({
                     text: c.text,
                     type: c.type,
                     parentId: mockMessageParentId,
+                    status: mockReasoningStatus,
                   } as Record<string, unknown>)}
                 />
               );
@@ -352,6 +367,7 @@ describe("AssistantMessage", () => {
     mockCopyToClipboard = undefined;
     mockMessageMetadata = undefined;
     mockAssistantLogo = undefined;
+    mockReasoningStatus = undefined;
   });
 
   it("renders without crash", () => {
@@ -532,7 +548,12 @@ describe("AssistantMessage", () => {
     });
 
     it("is not offered for errors a repeat cannot fix", () => {
-      for (const code of ["auth", "model_not_found", "bad_request"]) {
+      for (const code of [
+        "auth",
+        "model_not_found",
+        "bad_request",
+        "context_length_exceeded",
+      ]) {
         mockMessageStatus = {
           type: "incomplete",
           reason: "error",
@@ -1063,6 +1084,7 @@ describe("AssistantMessage", () => {
 
     it("trails the label with running dots while the block streams", () => {
       mockMessageParentId = undefined as unknown as string;
+      mockIsStreamRunning = true;
       mockMessageContent = [{ type: "reasoning", text: "Thinking..." }];
       render(<AssistantMessage />);
       expect(screen.getByTestId("loading-dots")).toBeInTheDocument();
@@ -1085,8 +1107,150 @@ describe("AssistantMessage", () => {
       ).toBeUndefined();
     });
 
+    it("treats an unsigned block as resolved once the reply stops streaming", () => {
+      // Stop mid-thought, or a provider that never stamps a signature.
+      mockMessageParentId = undefined as unknown as string;
+      mockIsStreamRunning = false;
+      mockMessageContent = [{ type: "reasoning", text: "Thinking..." }];
+      render(<AssistantMessage />);
+      expect(screen.queryByTestId("loading-dots")).not.toBeInTheDocument();
+      expect(screen.getByText("Thinking")).toBeInTheDocument();
+    });
+
+    it("types the dots out one by one", () => {
+      vi.useFakeTimers();
+      try {
+        mockMessageParentId = undefined as unknown as string;
+        mockIsStreamRunning = true;
+        mockMessageContent = [{ type: "reasoning", text: "Thinking..." }];
+        render(<AssistantMessage />);
+        const visibleDots = () =>
+          Array.from(screen.getByTestId("loading-dots").children).filter(
+            (el) => !el.classList.contains("invisible")
+          ).length;
+        expect(visibleDots()).toBe(1);
+        act(() => void vi.advanceTimersByTime(400));
+        expect(visibleDots()).toBe(2);
+        act(() => void vi.advanceTimersByTime(400));
+        expect(visibleDots()).toBe(3);
+        act(() => void vi.advanceTimersByTime(400));
+        expect(visibleDots()).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("shows the elapsed time while thinking and the total once done", () => {
+      vi.useFakeTimers();
+      try {
+        mockMessageParentId = undefined as unknown as string;
+        mockIsStreamRunning = true;
+        mockMessageContent = [{ type: "reasoning", text: "Thinking..." }];
+        const { rerender } = render(<AssistantMessage />);
+        // Nothing to show in the first second.
+        expect(
+          screen.queryByTestId("assistant-reasoning-elapsed")
+        ).not.toBeInTheDocument();
+
+        act(() => void vi.advanceTimersByTime(12_000));
+        expect(
+          screen.getByTestId("assistant-reasoning-elapsed").textContent
+        ).toMatch(/^12\s?s$/);
+
+        act(() => void vi.advanceTimersByTime(60_000));
+        expect(
+          screen.getByTestId("assistant-reasoning-elapsed").textContent
+        ).toMatch(/^1\s?m(in)?\s12\s?s$/);
+
+        mockMessageParentId = "sig";
+        // The store mocks are not reactive and the component is memoized:
+        // a changed throwaway prop is what makes it read them again.
+        rerender(<AssistantMessage {...({ rev: 1 } as object)} />);
+        expect(screen.queryByTestId("loading-dots")).not.toBeInTheDocument();
+        expect(
+          screen.getByTestId("assistant-reasoning-label").textContent
+        ).toMatch(/^Thought for 1\s?m(in)?\s12\s?s$/);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("stops the clock once a part follows the unsigned block", () => {
+      // Gemini / Mistral never sign a reasoning part: the answer text
+      // streaming after it is what ends the thinking.
+      vi.useFakeTimers();
+      try {
+        mockMessageParentId = undefined as unknown as string;
+        mockIsStreamRunning = true;
+        mockReasoningStatus = { type: "running" };
+        mockMessageContent = [{ type: "reasoning", text: "Thinking..." }];
+        const { rerender } = render(<AssistantMessage />);
+        act(() => void vi.advanceTimersByTime(3_000));
+
+        mockReasoningStatus = { type: "complete" };
+        rerender(<AssistantMessage {...({ rev: 1 } as object)} />);
+        act(() => void vi.advanceTimersByTime(40_000));
+        expect(screen.queryByTestId("loading-dots")).not.toBeInTheDocument();
+        expect(
+          screen.getByTestId("assistant-reasoning-label").textContent
+        ).toMatch(/^Thought for 3\s?s$/);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("settles the total anew when the block runs again after a pause", () => {
+      vi.useFakeTimers();
+      // The reasoning part is memoized and the store mock is not reactive:
+      // a fresh `status` object is what makes it read the store again.
+      const rerenderWith = (
+        rerender: (ui: React.ReactElement) => void,
+        rev: number
+      ) => {
+        mockReasoningStatus = { type: "running" };
+        rerender(<AssistantMessage {...({ rev } as object)} />);
+      };
+      try {
+        mockMessageParentId = undefined as unknown as string;
+        mockIsStreamRunning = true;
+        mockReasoningStatus = { type: "running" };
+        mockMessageContent = [{ type: "reasoning", text: "Thinking..." }];
+        const { rerender } = render(<AssistantMessage />);
+        act(() => void vi.advanceTimersByTime(5_000));
+
+        // A pause, such as a round waiting on the approval dialog.
+        mockIsStreamRunning = false;
+        rerenderWith(rerender, 1);
+        expect(
+          screen.getByTestId("assistant-reasoning-label").textContent
+        ).toMatch(/^Thought for 5\s?s$/);
+
+        act(() => void vi.advanceTimersByTime(10_000));
+        mockIsStreamRunning = true;
+        rerenderWith(rerender, 2);
+        act(() => void vi.advanceTimersByTime(2_000));
+        mockIsStreamRunning = false;
+        rerenderWith(rerender, 3);
+        expect(
+          screen.getByTestId("assistant-reasoning-label").textContent
+        ).toMatch(/^Thought for 17\s?s$/);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("keeps the plain label for a block loaded already resolved", () => {
+      mockMessageParentId = "sig";
+      mockMessageContent = [{ type: "reasoning", text: "Thinking..." }];
+      render(<AssistantMessage />);
+      expect(
+        screen.getByTestId("assistant-reasoning-label").textContent
+      ).toBe("Thinking");
+    });
+
     it("can be expanded while it is still streaming", () => {
       mockMessageParentId = undefined as unknown as string;
+      mockIsStreamRunning = true;
       mockMessageContent = [
         { type: "reasoning", text: "Thinking about stuff..." },
       ];

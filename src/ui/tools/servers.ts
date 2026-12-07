@@ -1,6 +1,7 @@
 import type { ChatEventBus } from "../providers/EventsProvider";
 import type { PlatformAdapter } from "../providers/PlatformProvider/types";
 import type { TMCPItem } from "../../types";
+import type { McpSampler } from "../../shared/mcp-sampling";
 import logger from "../../shared/logger";
 import { stripToolIntent } from "../../shared/tool-intent";
 import type { ToolCallOptions } from "../../shared/tool-progress";
@@ -83,6 +84,9 @@ class Servers {
           )
         : await this.customServers.callToolFromMCP(type, name, cleanArgs);
     } catch (error) {
+      // A call cancelled through `options.signal` is not a tool failure:
+      // it goes up, so the caller knows it was stopped.
+      if (options?.signal?.aborted) throw error;
       const message = error instanceof Error ? error.message : String(error);
       logger.warn("[mcp] tool call failed", { type, name, error: message });
       return JSON.stringify({ error: message });
@@ -137,6 +141,15 @@ class Servers {
 
   deleteCustomServer = (type: string) => {
     this.customServers.deleteCustomServer(type);
+  };
+
+  /**
+   * Give the stdio MCP servers a model to ask: with a sampler set, the
+   * client advertises `sampling` and answers `sampling/createMessage`.
+   * Call before the servers are started.
+   */
+  setSampler = (sampler: McpSampler | undefined) => {
+    this.customServers.setSampler(sampler);
   };
 
   /**

@@ -246,10 +246,44 @@ describe("ChatPage (Thread)", () => {
       messageState.isStreamRunning = false;
     });
 
-    it("surfaces when the stream goes idle", () => {
+    const afterToolResult = [
+      {
+        role: "assistant",
+        content: [
+          { type: "text", text: "Let me look." },
+          { type: "tool-call", toolName: "read", args: {}, result: "ok" },
+        ],
+      },
+    ];
+
+    it("surfaces when the stream goes idle after a tool result", () => {
+      vi.useFakeTimers();
+      streamIdle(afterToolResult);
+      render(<Thread />);
+      act(() => vi.advanceTimersByTime(400));
+      expect(
+        screen.getByTestId("chat-analyzing-indicator")
+      ).toBeInTheDocument();
+    });
+
+    it("stays hidden in a pause while the reply's text is being written", () => {
+      // Dropping it under the text and lifting it with the next chunk
+      // made the thread jump a line up and back down.
       vi.useFakeTimers();
       streamIdle([
-        { role: "assistant", content: [{ type: "text", text: "Hi" }] },
+        { role: "assistant", content: [{ type: "text", text: "Earth, Mars" }] },
+      ]);
+      render(<Thread />);
+      act(() => vi.advanceTimersByTime(5000));
+      expect(
+        screen.queryByTestId("chat-analyzing-indicator")
+      ).not.toBeInTheDocument();
+    });
+
+    it("still surfaces under an empty text part", () => {
+      vi.useFakeTimers();
+      streamIdle([
+        { role: "assistant", content: [{ type: "text", text: "" }] },
       ]);
       render(<Thread />);
       act(() => vi.advanceTimersByTime(400));
@@ -269,11 +303,9 @@ describe("ChatPage (Thread)", () => {
       ).toBeInTheDocument();
     });
 
-    it("waits 400ms before showing between chunks of a reply", () => {
+    it("waits 400ms before showing between steps of a reply", () => {
       vi.useFakeTimers();
-      streamIdle([
-        { role: "assistant", content: [{ type: "text", text: "Hi" }] },
-      ]);
+      streamIdle(afterToolResult);
       render(<Thread />);
       expect(
         screen.queryByTestId("chat-analyzing-indicator")

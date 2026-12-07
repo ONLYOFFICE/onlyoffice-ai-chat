@@ -1,4 +1,5 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
+import { isBareReply } from "../../../shared/host-call";
 import { readStepUsage } from "../../providers/usage";
 import type { StepUsage } from "../../providers/usage";
 
@@ -203,6 +204,9 @@ function timeOf(message: ThreadMessageLike): number | undefined {
 
 /** The usage of an assistant message's last provider round, if it carries one. */
 function usageOf(message: ThreadMessageLike): StepUsage | undefined {
+  // A bare round's request is a short one beside the conversation: its
+  // usage is not the size of the thread, so the message is estimated.
+  if (isBareReply(message)) return undefined;
   const steps = message.metadata?.steps;
   return readStepUsage(steps?.[steps.length - 1]?.usage);
 }

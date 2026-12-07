@@ -1,3 +1,4 @@
+import { closeInterruptedHostCalls } from "../../shared/host-call";
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type { AppContext } from "../../app-context";
@@ -214,14 +215,17 @@ export function createMessageStore(deps: {
    * of {@link PAGE_SIZE} (bounded requests, same complete result);
    * otherwise one unbounded read — the pre-pagination behavior.
    */
-  const readAllMessages = (threadId: string): Promise<ThreadMessageLike[]> =>
-    paginated()
-      ? drainPages(
+  const readAllMessages = async (
+    threadId: string
+  ): Promise<ThreadMessageLike[]> =>
+    (paginated()
+      ? await drainPages(
           (count, cursor) => api.threads.readMessages(threadId, count, cursor),
           messagesCursorOf,
           (m) => m.id ?? ""
         )
-      : api.threads.readMessages(threadId);
+      : await api.threads.readMessages(threadId)
+    ).map(closeInterruptedHostCalls);
 
   /**
    * Open the thread on its newest page instead of loading everything: a
@@ -250,12 +254,15 @@ export function createMessageStore(deps: {
     // scramble it, so check before trusting the direction.
     if (!isDescendingPage(page)) {
       if (page.length < PAGE_SIZE) {
-        return { messages: page, hasMoreOlder: false };
+        return {
+          messages: page.map(closeInterruptedHostCalls),
+          hasMoreOlder: false,
+        };
       }
       return { messages: await readAllMessages(threadId), hasMoreOlder: false };
     }
     return {
-      messages: [...page].reverse(),
+      messages: [...page].reverse().map(closeInterruptedHostCalls),
       hasMoreOlder: page.length === PAGE_SIZE,
     };
   };
@@ -396,7 +403,9 @@ export function createMessageStore(deps: {
           // window belongs to a list that is no longer shown.
           if (get()._currentThreadId !== threadId) return;
           const known = new Set(get().messages.map((m) => m.id));
-          const fresh = page.filter((m) => !known.has(m.id));
+          const fresh = page
+            .filter((m) => !known.has(m.id))
+            .map(closeInterruptedHostCalls);
           set((state) => ({
             // The page runs newest-first; the list is chronological.
             messages: [...[...fresh].reverse(), ...state.messages],

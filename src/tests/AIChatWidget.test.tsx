@@ -26,10 +26,12 @@ vi.mock("../shared/logger", () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-// Servers class - needs hostToolSource.setGroups and dispose (called on unmount)
+// Servers class - needs hostToolSource.setGroups, setSampler (called while
+// the widget is built) and dispose (called on unmount)
 vi.mock("../ui/tools/servers", () => ({
   default: class MockServers {
     hostToolSource = { setGroups: vi.fn() };
+    setSampler = vi.fn();
     dispose = vi.fn();
   },
 }));

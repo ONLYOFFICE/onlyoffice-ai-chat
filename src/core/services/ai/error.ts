@@ -12,8 +12,8 @@ export type ChatErrorPayload = {
   /**
    * Stable machine-readable code. One of a canonical set —
    * `"auth"`, `"model_not_found"`, `"rate_limit"`, `"timeout"`,
-   * `"network"`, `"bad_request"`, `"server"`, `"not_found"`,
-   * `"insufficient_funds"`, `"aborted"`, `"unknown"` — or a
+   * `"network"`, `"bad_request"`, `"context_length_exceeded"`, `"server"`,
+   * `"not_found"`, `"insufficient_funds"`, `"aborted"`, `"unknown"` — or a
    * provider-specific string when the SDK supplies one verbatim.
    */
   code: string;
@@ -56,6 +56,37 @@ function isModelNotFoundMessage(message: string): boolean {
 }
 
 /**
+ * The phrasings providers use when the request is larger than the model's
+ * context window. Ollama answers `/v1/responses` with a 400 and llama.cpp's
+ * `request (4404 tokens) exceeds the available context size (4096 tokens)`;
+ * without this the note read as a generic "could not process this request"
+ * and the cause was only in the tooltip.
+ */
+const CONTEXT_OVERFLOW_PATTERNS: readonly RegExp[] = [
+  // Ollama, llama.cpp server
+  /exceeds? the available context size/i,
+  // OpenAI, DeepSeek, OpenRouter, Together, vLLM ("maximum context length
+  // is N tokens"); Mistral ("too large for model with N maximum context length")
+  /maximum context length/i,
+  // xAI
+  /maximum prompt length is/i,
+  // Anthropic
+  /prompt is too long/i,
+  /exceeds? (?:the )?context (?:limit|window)/i,
+  // Gemini
+  /input token count.{0,40}exceeds the maximum number of tokens/i,
+  // LM Studio
+  /context length of only/i,
+  /greater than the context length/i,
+  /context (?:size|length|window) (?:has been )?exceeded/i,
+];
+
+/** Whether an error's text says the request overflowed the context window. */
+function isContextOverflowMessage(message: string): boolean {
+  return CONTEXT_OVERFLOW_PATTERNS.some((p) => p.test(message));
+}
+
+/**
  * Map a JS `Error` (typically an SDK API error) to a stable
  * {@link ChatErrorPayload.code}. Covers the OpenAI / Anthropic /
  * GenAI shape (`status` + `code` + nested `error.type`) and a few
@@ -70,6 +101,14 @@ function classifyErrorCode(err: Error): string {
   const apiType = apiErr.type ?? apiErr.error?.type ?? null;
 
   if (status === 401 || status === 403) return "auth";
+  // Checked whatever the status: it comes as a 400 from most providers, but
+  // some local servers answer 500 and proxies may drop the status entirely.
+  if (
+    apiCode === "context_length_exceeded" ||
+    isContextOverflowMessage(err.message)
+  ) {
+    return "context_length_exceeded";
+  }
   if (status === 404) {
     return /model/i.test(err.message) ? "model_not_found" : "not_found";
   }

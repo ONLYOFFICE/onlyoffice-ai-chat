@@ -89,10 +89,12 @@ const functionCallArgsDone = (
     sequence_number: ++seq,
   }) as ResponseStreamEvent;
 
-const completed = (usage?: {
-  input_tokens: number;
-  output_tokens: number;
-}): ResponseStreamEvent =>
+const completed = (
+  usage?: {
+    input_tokens: number;
+    output_tokens: number;
+  } & Record<string, unknown>
+): ResponseStreamEvent =>
   ({
     type: "response.completed",
     response: (usage ? { usage } : {}) as never,
@@ -275,6 +277,30 @@ describe("processResponsesStream", () => {
     if (!("isEnd" in final)) throw new Error("expected terminal");
     expect(final.responseMessage.metadata?.steps).toEqual([
       { usage: { inputTokens: 9, outputTokens: 3 } },
+    ]);
+  });
+
+  it("records the cached and reasoning counts of response.usage", async () => {
+    const results = await collect(
+      processResponsesStream(
+        iter([
+          textDelta("hi"),
+          completed({
+            input_tokens: 50,
+            output_tokens: 9,
+            input_tokens_details: { cached_tokens: 40, cache_write_tokens: 0 },
+            output_tokens_details: { reasoning_tokens: 4 },
+          }),
+        ])
+      )
+    );
+    const final = lastTerminal(results);
+    if (!("isEnd" in final)) throw new Error("expected terminal");
+    expect(final.responseMessage.metadata?.steps).toEqual([
+      {
+        usage: { inputTokens: 50, outputTokens: 9 },
+        stats: { cacheReadTokens: 40, cacheWriteTokens: 0, reasoningTokens: 4 },
+      },
     ]);
   });
 

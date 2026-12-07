@@ -139,9 +139,9 @@ description is the error code.
 Branch on `payload.code`, never on the provider's message text. The
 codes are the canonical set `toChatError` produces — `"auth"`,
 `"model_not_found"`, `"rate_limit"`, `"timeout"`, `"network"`,
-`"bad_request"`, `"server"`, `"not_found"`, `"insufficient_funds"`,
-`"aborted"`, `"unknown"` — plus any provider-specific string an SDK
-supplies verbatim.
+`"bad_request"`, `"context_length_exceeded"`, `"server"`, `"not_found"`,
+`"insufficient_funds"`, `"aborted"`, `"unknown"` — plus any
+provider-specific string an SDK supplies verbatim.
 
 ```tsx
 <AIChatWidget
@@ -270,6 +270,37 @@ const platform: PlatformAdapter = {
 `onDownload` is a function and does not cross a window boundary: pass a
 flag to the window and have it ask the opener, which still holds the
 `ImageViewerRequest`, to run the download.
+
+### Request statistics under a reply (`debugUsage`)
+
+A debugging aid for whoever tunes prompts, caching or cost. With
+`debugUsage` on, every assistant reply shows what its requests spent:
+
+```
+↑ 12,480 (cache 11,200) · ↓ 843 (reasoning 512) · $0.012300 · 4.2 s (first token 800 ms) · claude-…
+```
+
+`↑` is the prompt, `↓` the output; the cached and reasoning counts are
+parts of those two, not additions. A reply that took several provider
+rounds (tool calls) shows a headline — the last round's prompt (the context size) with the output, cost and time of all rounds added up — and unfolds into one line per round.
+The same figures go to the Markdown export after each reply and, one line
+per round with the provider's raw usage object, to the log at `debug`
+level.
+
+```tsx
+<AIChatWidget debugUsage />
+// or, without a widget prop:
+import { setUsageDebug } from "@onlyoffice/ai-chat";
+setUsageDebug(true);
+```
+
+The figures are recorded on every reply whether the flag is on or not
+(see [usage statistics](../core/providers/built-in.md#usage-statistics)),
+so switching it on also shows them for replies already in the thread.
+A reply whose provider reported no usage shows nothing. The desktop
+editor's debug build turns the mode on by itself, as it does for
+`debugExport`. New strings: `UsageStats`, `UsageCacheRead`,
+`UsageCacheWrite`, `UsageReasoning`, `UsageFirstToken`, `UsageRound`.
 
 ## What is exported, and from where
 

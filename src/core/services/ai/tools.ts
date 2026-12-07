@@ -12,6 +12,12 @@ import type { ActionArgs } from "../../actions/types";
 import type { StorageAdapter } from "../../storage";
 import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
 import type { ToolsAdapter } from "../../tools-adapter";
+import { deferTools } from "../../../shared/tool-search";
+import { supportsToolSearch } from "../../providers/tool-search";
+import { supportsProgrammaticTools } from "../../providers/programmatic-tools";
+import { ASK_USER_TOOL } from "../../../shared/ask-user";
+import { isAllowAlwaysListed } from "../tools/allow-always";
+import { readToolPermissionMode, resolveAutoAllow } from "../tools/auto-allow";
 import type { Profile } from "../../types";
 import {
   callWebSearchTool,
@@ -159,6 +165,128 @@ export async function buildToolContext(
     adapterToolNames: new Set(adapterTools.map((t) => t.name)),
     systemToolNames,
   };
+}
+
+/** The built-in groups: their tools are few and stay loaded. */
+const ALWAYS_LOADED_TYPES: ReadonlySet<string> = new Set([
+  WEB_SEARCH_TYPE,
+  IMAGE_GENERATION_TYPE,
+  SKILLS_TYPE,
+]);
+
+/**
+ * Settle which tools of a round are held back until the provider's own
+ * tool search finds them, now that the profile is known. On a profile
+ * whose provider has such a search, the tools of MCP servers are deferred
+ * (all but the ones marked to stay loaded, see `base-tools.ts`); the
+ * provider layer adds the search tool of its API to the request. On any other profile every
+ * `deferLoading` mark is cleared, so a source that set one cannot hide a
+ * tool from a model that has no way to find it.
+ *
+ * @param ctx - The context {@link buildToolContext} built.
+ * @param profile - The profile of the round.
+ * @returns A context whose `mergedTools` carry the final marks.
+ */
+export function withToolSearch(
+  ctx: ToolContext,
+  profile: Parameters<typeof supportsToolSearch>[0]
+): ToolContext {
+  if (!supportsToolSearch(profile)) {
+    const cleared = ctx.mergedTools.map((tool) =>
+      tool.deferLoading === undefined ? tool : withoutDefer(tool)
+    );
+    return { ...ctx, mergedTools: cleared };
+  }
+  return {
+    ...ctx,
+    mergedTools: deferTools(ctx.mergedTools, ALWAYS_LOADED_TYPES),
+  };
+}
+
+function withoutDefer(tool: TMCPItem): TMCPItem {
+  const { deferLoading, ...rest } = tool;
+  void deferLoading;
+  return rest;
+}
+
+/**
+ * Tools no program may call, whatever the permission mode: a question to
+ * the user would hold the program until somebody answers.
+ */
+const DIRECT_ONLY_TOOLS: ReadonlySet<string> = new Set([ASK_USER_TOOL]);
+
+/** Groups whose results are pictures; a program reads text only. */
+const DIRECT_ONLY_TYPES: ReadonlySet<string> = new Set([IMAGE_GENERATION_TYPE]);
+
+/** Where {@link withProgrammaticTools} reads the permission state. */
+export type ProgrammaticToolsScope = {
+  /** The host's switch, `AIEngineDeps.programmaticToolCalling`. */
+  enabled: boolean;
+  storage: StorageAdapter;
+  entityId?: string;
+  defaultToolPermissionMode?: ToolPermissionMode;
+};
+
+/**
+ * Settle which tools of a round a program may call (see
+ * `shared/programmatic-tools`). With the host's switch on and a profile
+ * whose provider runs programs, those are the tools that would run
+ * without the approval dialog right now — the verdict of
+ * {@link resolveAutoAllow} under the user's permission mode — because a
+ * program waiting on a dialog is a program timing out. Under "ask" that
+ * is no tool at all, and programs stay off. In every other case the
+ * marks are cleared, a source's own included.
+ *
+ * @param ctx - The context of the round, after {@link withToolSearch}.
+ * @param profile - The profile of the round.
+ * @param scope - The switch and where to read the permission state.
+ * @returns A context whose `mergedTools` carry the final marks.
+ */
+export async function withProgrammaticTools(
+  ctx: ToolContext,
+  profile: Parameters<typeof supportsProgrammaticTools>[0],
+  scope: ProgrammaticToolsScope
+): Promise<ToolContext> {
+  const supported = scope.enabled && supportsProgrammaticTools(profile);
+  if (!supported) {
+    if (!ctx.mergedTools.some((tool) => tool.allowedCallers !== undefined)) {
+      return ctx;
+    }
+    return { ...ctx, mergedTools: ctx.mergedTools.map(withoutCallers) };
+  }
+  const [allowList, mode] = await Promise.all([
+    scope.storage.toolPrefs.readAllowAlways(scope.entityId),
+    readToolPermissionMode(
+      scope.storage,
+      scope.entityId,
+      scope.defaultToolPermissionMode
+    ),
+  ]);
+  const mergedTools = ctx.mergedTools.map((tool): TMCPItem => {
+    const open =
+      !DIRECT_ONLY_TOOLS.has(tool.name) &&
+      !(tool.serverType && DIRECT_ONLY_TYPES.has(tool.serverType)) &&
+      resolveAutoAllow(mode, {
+        allowListed: isAllowAlwaysListed(
+          allowList,
+          tool.serverType,
+          tool.name
+        ),
+        requireApproval: tool.requireApproval,
+        annotations: tool.annotations,
+      });
+    return open
+      ? { ...tool, allowedCallers: ["direct", "programmatic"] }
+      : withoutCallers(tool);
+  });
+  return { ...ctx, mergedTools };
+}
+
+function withoutCallers(tool: TMCPItem): TMCPItem {
+  if (tool.allowedCallers === undefined) return tool;
+  const { allowedCallers, ...rest } = tool;
+  void allowedCallers;
+  return rest;
 }
 
 /**

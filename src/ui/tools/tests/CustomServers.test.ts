@@ -734,7 +734,10 @@ describe("CustomServers", () => {
         .then(() => (released = true));
 
       // The listing is refused: the handshake runs again.
-      send({ id: lastListId(), error: { code: -32602, message: "no session" } });
+      send({
+        id: lastListId(),
+        error: { code: -32602, message: "no session" },
+      });
       await Promise.resolve();
       expect(released).toBe(false);
       expect(methodsSent(stdinMock).at(-1)).toBe("initialize");
@@ -1313,6 +1316,83 @@ describe("CustomServers", () => {
       });
     });
 
+    it("runs past the default ceiling up to the caller's maxTimeoutMs", async () => {
+      const promise = customServers.callToolFromMCP(
+        "test",
+        "read_file",
+        {},
+        { onprogress: vi.fn(), maxTimeoutMs: 20 * 60 * 1000 }
+      );
+      const request = sentRequest();
+      const proc = customServers.customServersProcesses.test;
+      let settled = false;
+      const rejected = expect(
+        promise.finally(() => {
+          settled = true;
+        })
+      ).rejects.toThrow("Timeout");
+
+      // 12.5 minutes of steady progress: past the default 10.
+      for (let i = 1; i <= 30; i++) {
+        vi.advanceTimersByTime(25000);
+        proc.onprocess(0, progress(request.id, i, `step ${i}`));
+      }
+      await Promise.resolve();
+      expect(settled).toBe(false);
+
+      // On to 20 minutes: the caller's own ceiling ends it.
+      for (let i = 31; i <= 49; i++) {
+        vi.advanceTimersByTime(25000);
+        proc.onprocess(0, progress(request.id, i, `step ${i}`));
+      }
+
+      await rejected;
+      expect(stdinMessages().at(-1)).toEqual({
+        jsonrpc: "2.0",
+        method: "notifications/cancelled",
+        params: { requestId: request.id, reason: "Request timed out" },
+      });
+    });
+
+    it("still gives a silent call up after 30 seconds under a longer maxTimeoutMs", async () => {
+      const promise = customServers.callToolFromMCP(
+        "test",
+        "read_file",
+        {},
+        { onprogress: vi.fn(), maxTimeoutMs: 60 * 60 * 1000 }
+      );
+      const rejected = expect(promise).rejects.toThrow("Timeout");
+      vi.advanceTimersByTime(30000);
+      await rejected;
+    });
+
+    it("keeps the default ceiling for a maxTimeoutMs that is no duration", async () => {
+      const promise = customServers.callToolFromMCP(
+        "test",
+        "read_file",
+        {},
+        { onprogress: vi.fn(), maxTimeoutMs: 0 }
+      );
+      const request = sentRequest();
+      const proc = customServers.customServersProcesses.test;
+      let settled = false;
+      const rejected = expect(
+        promise.finally(() => {
+          settled = true;
+        })
+      ).rejects.toThrow("Timeout");
+
+      vi.advanceTimersByTime(25000);
+      proc.onprocess(0, progress(request.id, 1, "step 1"));
+      await Promise.resolve();
+      expect(settled).toBe(false);
+      for (let i = 2; i <= 25; i++) {
+        vi.advanceTimersByTime(25000);
+        proc.onprocess(0, progress(request.id, i, `step ${i}`));
+      }
+      await rejected;
+    });
+
     it("drops a call whose request could not be written, without cancelling it", async () => {
       const proc = customServers.customServersProcesses.test;
       const stdinMock = proc.stdin as unknown as ReturnType<typeof vi.fn>;
@@ -1369,6 +1449,169 @@ describe("CustomServers", () => {
       expect(onprogress.mock.calls).toEqual([
         [{ progress: 0.5, message: "Searching" }],
       ]);
+    });
+
+    describe("call options", () => {
+      const answer = (id: string) =>
+        customServers.customServersProcesses.test.onprocess(
+          0,
+          JSON.stringify({ jsonrpc: "2.0", id, result: {} })
+        );
+      const httpBody = () =>
+        JSON.parse(mockFetch.mock.calls.at(-1)?.[1].body as string);
+      const httpAnswer = () =>
+        mockFetch.mockImplementation(async (_url: string, init: RequestInit) =>
+          createMockResponse({
+            jsonrpc: "2.0",
+            id: JSON.parse(init.body as string).id,
+            result: {},
+          })
+        );
+
+      it("merges meta with the progress token on stdio", async () => {
+        const promise = customServers.callToolFromMCP(
+          "test",
+          "read_file",
+          {},
+          { onprogress: vi.fn(), meta: { scenario: true, progressToken: "x" } }
+        );
+        const request = sentRequest();
+        expect(request.params._meta).toEqual({
+          scenario: true,
+          progressToken: request.id,
+        });
+        answer(request.id);
+        await promise;
+      });
+
+      it("sends meta alone on stdio when no progress is asked", async () => {
+        const promise = customServers.callToolFromMCP(
+          "test",
+          "read_file",
+          {},
+          { meta: { scenario: true } }
+        );
+        const request = sentRequest();
+        expect(request.params._meta).toEqual({ scenario: true });
+        answer(request.id);
+        await promise;
+      });
+
+      it("merges meta with the progress token over HTTP", async () => {
+        httpAnswer();
+        await customServers.callToolFromMCP(
+          "httpTest",
+          "search",
+          {},
+          { onprogress: vi.fn(), meta: { scenario: true } }
+        );
+        const body = httpBody();
+        expect(body.params._meta).toEqual({
+          scenario: true,
+          progressToken: body.id,
+        });
+      });
+
+      it("calls an unlisted stdio tool only when asked to", async () => {
+        await expect(
+          customServers.callToolFromMCP("test", "hidden", {})
+        ).rejects.toThrow("Tool hidden not found");
+
+        const promise = customServers.callToolFromMCP(
+          "test",
+          "hidden",
+          {},
+          { unlisted: true }
+        );
+        const request = sentRequest();
+        expect(request.params.name).toBe("hidden");
+        answer(request.id);
+        await expect(promise).resolves.toBe("{}");
+      });
+
+      it("calls an unlisted HTTP tool only when asked to", async () => {
+        httpAnswer();
+        await expect(
+          customServers.callToolFromMCP("httpTest", "hidden", {})
+        ).rejects.toThrow("Tool hidden not found");
+        await expect(
+          customServers.callToolFromMCP(
+            "httpTest",
+            "hidden",
+            {},
+            { unlisted: true }
+          )
+        ).resolves.toBe("{}");
+        expect(httpBody().params.name).toBe("hidden");
+      });
+
+      it("cancels a stdio call on abort", async () => {
+        const controller = new AbortController();
+        const promise = customServers.callToolFromMCP(
+          "test",
+          "read_file",
+          {},
+          { signal: controller.signal }
+        );
+        const request = sentRequest();
+        const rejected = expect(promise).rejects.toMatchObject({
+          name: "AbortError",
+        });
+        controller.abort();
+        await rejected;
+
+        expect(stdinMessages().at(-1)).toEqual({
+          jsonrpc: "2.0",
+          method: "notifications/cancelled",
+          params: { requestId: request.id, reason: "Request cancelled" },
+        });
+        // The wait is over: nothing times out later.
+        vi.advanceTimersByTime(60000);
+        expect(
+          stdinMessages().filter(
+            (msg) => msg.method === "notifications/cancelled"
+          )
+        ).toHaveLength(1);
+      });
+
+      it("does not send a stdio call whose signal is already aborted", async () => {
+        const controller = new AbortController();
+        controller.abort();
+        await expect(
+          customServers.callToolFromMCP(
+            "test",
+            "read_file",
+            {},
+            { signal: controller.signal }
+          )
+        ).rejects.toMatchObject({ name: "AbortError" });
+        expect(sentRequest()).toBeUndefined();
+      });
+
+      it("passes the signal to an HTTP call and rejects with AbortError", async () => {
+        const controller = new AbortController();
+        mockFetch.mockImplementation(
+          (_url: string, init: RequestInit) =>
+            new Promise((_resolve, reject) => {
+              init.signal?.addEventListener("abort", () =>
+                reject(new Error("fetch failed"))
+              );
+            })
+        );
+        const promise = customServers.callToolFromMCP(
+          "httpTest",
+          "search",
+          {},
+          { signal: controller.signal }
+        );
+        const rejected = expect(promise).rejects.toMatchObject({
+          name: "AbortError",
+        });
+        await Promise.resolve();
+        expect(mockFetch.mock.calls.at(-1)?.[1].signal).toBe(controller.signal);
+        controller.abort();
+        await rejected;
+      });
     });
   });
 
@@ -2134,7 +2377,7 @@ describe("CustomServers", () => {
         "test",
         0,
         `${JSON.stringify({ jsonrpc: "2.0", id: 7, method: "ping" })}\n` +
-          `${JSON.stringify({ jsonrpc: "2.0", id: 8, method: "sampling/createMessage" })}\n`
+          `${JSON.stringify({ jsonrpc: "2.0", id: 8, method: "roots/list" })}\n`
       );
 
       const replies = stdinMock.mock.calls.map((c: string[]) =>
@@ -2145,12 +2388,315 @@ describe("CustomServers", () => {
         {
           jsonrpc: "2.0",
           id: 8,
+          error: { code: -32601, message: "Method not found: roots/list" },
+        },
+      ]);
+    });
+  });
+
+  describe("sampling/createMessage", () => {
+    const samplingRequest = (id: string | number, params?: unknown) =>
+      `${JSON.stringify({
+        jsonrpc: "2.0",
+        id,
+        method: "sampling/createMessage",
+        ...(params === undefined ? {} : { params }),
+      })}\n`;
+
+    const translation = {
+      systemPrompt: "Translate into Russian",
+      messages: [
+        { role: "user", content: { type: "text", text: '{"1":"Hello"}' } },
+      ],
+      maxTokens: 4096,
+      includeContext: "none",
+      metadata: { actionType: "Translation" },
+    };
+
+    const startStdio = () => {
+      customServers.setCustomServers({
+        mcpServers: { test: { command: "node", args: ["server.js"] } },
+      });
+      customServers.startCustomServers();
+      const proc = customServers.customServersProcesses["test"];
+      const stdinMock = proc.stdin as ReturnType<typeof vi.fn>;
+      return { proc, stdinMock };
+    };
+
+    // Responses only: the unanswered `initialize` keeps being re-sent on
+    // the same stdin while the timers run.
+    const repliesOf = (stdinMock: ReturnType<typeof vi.fn>) =>
+      stdinMock.mock.calls
+        .map((c: string[]) => JSON.parse(c[0]))
+        .filter((m: { method?: string }) => m.method === undefined);
+
+    it("should not advertise sampling without a sampler and refuse the request", () => {
+      const { stdinMock } = startStdio();
+      const init = JSON.parse(stdinMock.mock.calls[0][0]);
+      expect(init.method).toBe("initialize");
+      expect(init.params.capabilities).toEqual({});
+
+      stdinMock.mockClear();
+      customServers.onProcess("test", 0, samplingRequest(8, translation));
+      expect(repliesOf(stdinMock)).toEqual([
+        {
+          jsonrpc: "2.0",
+          id: 8,
           error: {
             code: -32601,
             message: "Method not found: sampling/createMessage",
           },
         },
       ]);
+    });
+
+    it("should advertise sampling on stdio initialize once a sampler is set", () => {
+      customServers.setSampler(vi.fn());
+      const { stdinMock } = startStdio();
+      const init = JSON.parse(stdinMock.mock.calls[0][0]);
+      expect(init.params.capabilities).toEqual({ sampling: {} });
+    });
+
+    it("should run the request through the sampler and answer under its id", async () => {
+      const sampler = vi
+        .fn()
+        .mockResolvedValue({ text: '{"1":"Привет"}', model: "some-model" });
+      customServers.setSampler(sampler);
+      const { stdinMock } = startStdio();
+      stdinMock.mockClear();
+
+      customServers.onProcess(
+        "test",
+        0,
+        samplingRequest("dbt-s-1", translation)
+      );
+      await vi.runAllTimersAsync();
+
+      expect(sampler).toHaveBeenCalledWith({
+        systemPrompt: "Translate into Russian",
+        text: '{"1":"Hello"}',
+        maxTokens: 4096,
+        actionType: "Translation",
+      });
+      expect(repliesOf(stdinMock)).toEqual([
+        {
+          jsonrpc: "2.0",
+          id: "dbt-s-1",
+          result: {
+            role: "assistant",
+            content: { type: "text", text: '{"1":"Привет"}' },
+            model: "some-model",
+            stopReason: "endTurn",
+          },
+        },
+      ]);
+    });
+
+    it("should answer a failed sampler with an internal error", async () => {
+      customServers.setSampler(
+        vi.fn().mockRejectedValue(new Error("No profile assigned"))
+      );
+      const { stdinMock } = startStdio();
+      stdinMock.mockClear();
+
+      customServers.onProcess("test", 0, samplingRequest(3, translation));
+      await vi.runAllTimersAsync();
+
+      expect(repliesOf(stdinMock)).toEqual([
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          error: { code: -32603, message: "No profile assigned" },
+        },
+      ]);
+    });
+
+    it("should answer a sampler that throws synchronously", async () => {
+      customServers.setSampler(() => {
+        throw new Error("boom");
+      });
+      const { stdinMock } = startStdio();
+      stdinMock.mockClear();
+
+      customServers.onProcess("test", 0, samplingRequest(4, translation));
+      await vi.runAllTimersAsync();
+
+      expect(repliesOf(stdinMock)).toEqual([
+        { jsonrpc: "2.0", id: 4, error: { code: -32603, message: "boom" } },
+      ]);
+    });
+
+    it("should refuse a request without message text as invalid params", async () => {
+      const sampler = vi.fn();
+      customServers.setSampler(sampler);
+      const { stdinMock } = startStdio();
+      stdinMock.mockClear();
+
+      customServers.onProcess("test", 0, samplingRequest(5));
+      customServers.onProcess(
+        "test",
+        0,
+        samplingRequest(6, {
+          messages: [{ role: "user", content: { type: "image", data: "…" } }],
+        })
+      );
+      await vi.runAllTimersAsync();
+
+      expect(sampler).not.toHaveBeenCalled();
+      expect(
+        repliesOf(stdinMock).map(
+          (r: { id: number; error: { code: number } }) => [r.id, r.error.code]
+        )
+      ).toEqual([
+        [5, -32602],
+        [6, -32602],
+      ]);
+    });
+
+    it("should keep a tool call waiting while its sampling request runs", async () => {
+      let finish: (value: { text: string }) => void = () => undefined;
+      customServers.setSampler(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          })
+      );
+      startStdio();
+      customServers.tools["test"] = [
+        { name: "translate" },
+      ] as unknown as (typeof customServers.tools)[string];
+
+      let outcome = "pending";
+      customServers.callToolFromStdioMCP("test", "translate", {}).then(
+        () => (outcome = "resolved"),
+        (error: Error) => (outcome = error.message)
+      );
+      customServers.onProcess("test", 0, samplingRequest(1, translation));
+
+      // Well past the 30 s idle timeout: the model is still answering.
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(outcome).toBe("pending");
+
+      // Answered: the idle timeout runs again from here.
+      finish({ text: "done" });
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(outcome).toBe("pending");
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(outcome).toBe("Timeout waiting for tool response from test");
+    });
+
+    it("should still give a tool call up at the hard cap during sampling", async () => {
+      customServers.setSampler(() => new Promise(() => undefined));
+      startStdio();
+      customServers.tools["test"] = [
+        { name: "translate" },
+      ] as unknown as (typeof customServers.tools)[string];
+
+      let outcome = "pending";
+      customServers.callToolFromStdioMCP("test", "translate", {}).then(
+        () => (outcome = "resolved"),
+        (error: Error) => (outcome = error.message)
+      );
+      customServers.onProcess("test", 0, samplingRequest(1, translation));
+
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000 + 1000);
+      expect(outcome).toBe("Timeout waiting for tool response from test");
+    });
+
+    it("should not run the sampler for a request inside an HTTP response", async () => {
+      const sampler = vi.fn().mockResolvedValue({ text: "x" });
+      customServers.setSampler(sampler);
+      const body = [
+        {
+          jsonrpc: "2.0",
+          id: "s-1",
+          method: "sampling/createMessage",
+          params: translation,
+        },
+        {
+          jsonrpc: "2.0",
+          id: "init-remote",
+          result: { protocolVersion: "2025-06-18", capabilities: {} },
+        },
+      ]
+        .map((m) => `event: message\ndata: ${JSON.stringify(m)}\n\n`)
+        .join("");
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        text: () => Promise.resolve(body),
+      });
+
+      customServers.setCustomServers({
+        mcpServers: { remote: { url: "https://example.com/mcp" } },
+      });
+      customServers.startCustomServers();
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(mockFetch).toHaveBeenCalled();
+      expect(sampler).not.toHaveBeenCalled();
+    });
+
+    it("should not run the sampler for an HTTP response while a stdio process is left under the name", async () => {
+      const sampler = vi.fn().mockResolvedValue({ text: "x" });
+      customServers.setSampler(sampler);
+      // The server ran as stdio, then its entry was changed to a `url`.
+      const { stdinMock } = startStdio();
+      stdinMock.mockClear();
+      const body = [
+        {
+          jsonrpc: "2.0",
+          id: "s-1",
+          method: "sampling/createMessage",
+          params: translation,
+        },
+        {
+          jsonrpc: "2.0",
+          id: "init-test",
+          result: { protocolVersion: "2025-06-18", capabilities: {} },
+        },
+      ]
+        .map((m) => `event: message\ndata: ${JSON.stringify(m)}\n\n`)
+        .join("");
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        text: () => Promise.resolve(body),
+      });
+
+      customServers.setCustomServers({
+        mcpServers: { test: { url: "https://example.com/mcp" } },
+      });
+      customServers.startCustomServers();
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(mockFetch).toHaveBeenCalled();
+      expect(sampler).not.toHaveBeenCalled();
+      expect(repliesOf(stdinMock)).toEqual([]);
+    });
+
+    it("should drop an answer that arrives after the server was restarted", async () => {
+      let finish: (value: { text: string }) => void = () => undefined;
+      customServers.setSampler(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          })
+      );
+      startStdio();
+      customServers.onProcess("test", 0, samplingRequest(9, translation));
+      await vi.advanceTimersByTimeAsync(0);
+
+      customServers.restartCustomServer("test");
+      const restarted = customServers.customServersProcesses["test"];
+      const stdinMock = restarted.stdin as ReturnType<typeof vi.fn>;
+      finish({ text: "late" });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const ids = repliesOf(stdinMock).map((r: { id?: unknown }) => r.id);
+      expect(ids).not.toContain(9);
     });
   });
 
@@ -2698,7 +3244,10 @@ describe("CustomServers", () => {
             JSON.stringify({
               jsonrpc: "2.0",
               id: "x",
-              error: { code: -32000, message: "https://docs.example.com/a/b gone" },
+              error: {
+                code: -32000,
+                message: "https://docs.example.com/a/b gone",
+              },
             })
           ),
       });

@@ -80,6 +80,20 @@ export type AIEngineDeps = {
   systemServerTypes?: string[] | (() => string[]);
 
   /**
+   * Server types (MCP server names) whose base tools stay loaded on a
+   * profile with tool search, where the tools of every other MCP server
+   * wait behind the search. The base tools of a thread are the ones such
+   * a server listed by the first round of the thread that saw it; the
+   * engine stores their names on that round's user message
+   * (`metadata.custom.baseTools`) and keeps exactly them in the cached
+   * head of every later request, so a server that lists more tools as
+   * the conversation goes does not invalidate it: the new ones are
+   * deferred. For a server whose starting tools are needed on nearly
+   * every round. Pass a function to resolve lazily; none by default.
+   */
+  baseToolServers?: string[] | (() => string[]);
+
+  /**
    * Custom fetch used in place of the global one whenever the resolved
    * profile has `useProxy: true`. The engine wires this into every
    * provider request (chat / title / regenerate / resume) for that
@@ -164,6 +178,19 @@ export type AIEngineDeps = {
    * function to resolve lazily.
    */
   parallelToolCalls?: boolean | (() => boolean);
+
+  /**
+   * Let the model write a program that calls the round's tools (default
+   * false): the provider runs the code in its own sandbox, the engine
+   * answers the calls it makes, and only the program's output reaches the
+   * model's context. Applies to a profile whose provider runs programs
+   * (Anthropic, OpenAI through the Responses API) and to the tools that
+   * run without an approval dialog under the user's permission mode;
+   * elsewhere it changes nothing. Off by default because the model's code
+   * and the tool results it handles are processed on the provider's
+   * side. Pass a function to resolve lazily.
+   */
+  programmaticToolCalling?: boolean | (() => boolean);
 
   /**
    * Global cursor-pagination switch. When enabled, every full-history
@@ -301,6 +328,37 @@ export type SendStreamInput = {
    * longer exists in storage.
    */
   profileId?: string;
+
+  /**
+   * Run the round bare: a short request beside the conversation, for a
+   * host that answers a message itself (see `WidgetConfig.interceptSend`).
+   * The request carries the system prompt of `actionArgs.prompt` alone
+   * (no ask-user section, server notes, skills index or `prompt.context`),
+   * no tools, no thread id (so the provider pins no session to it) and one
+   * message: the user message of the round, its attachments by name. The
+   * thread's history is neither read nor compacted. Everything else
+   * (thread creation, the stored user message, the title) is as usual.
+   */
+  bare?: boolean;
+
+  /**
+   * Open the reply with a call the host runs itself instead of asking the
+   * model: the engine stores an assistant message holding one `tool-call`
+   * part (`HOST_CALL_TOOL_NAME`, the title in `metadata.custom.hostCall`)
+   * and pauses on `tool-call-pending` flagged `hostCall`. No provider
+   * request is made; the round is bare whether or not {@link bare} is set.
+   * The consumer runs the call and resumes through
+   * {@link AIEngine.approveToolCall}.
+   */
+  seedCall?: SeedCall;
+};
+
+/** The host call a round opens with, see {@link SendStreamInput.seedCall}. */
+export type SeedCall = {
+  /** The name on the call's card. */
+  title: string;
+  /** The arguments the card shows and the host's function receives. */
+  args: Record<string, unknown>;
 };
 
 /**
@@ -512,6 +570,24 @@ export type ApproveToolCallInput = ToolCallData & {
    * the request (DocSpace bug 84608).
    */
   args?: ReadonlyJSONObject;
+
+  /**
+   * Names of the tools that appeared while the call ran: its MCP server
+   * listed them after the call and not before. The engine keeps them on
+   * the stored call, and a provider that loads a deferred tool by
+   * reference (Anthropic) sends them back with the result, so the model
+   * can call them without a search. Leave it out when nothing appeared.
+   */
+  addedTools?: string[];
+
+  /**
+   * Resume with a bare round, see {@link SendStreamInput.bare}: the system
+   * prompt of `actionArgs.prompt` alone, no tools, no thread id, and the
+   * round's user message as the only message. The reply is still written
+   * into the message that holds the call. Used after a host call, whose
+   * result the host puts into the prompt itself.
+   */
+  bare?: boolean;
 };
 
 /**
@@ -607,6 +683,13 @@ export type ChatEvent =
        * `result` needed) / `denyToolCall`. The engine runs it in-engine.
        */
       serverExecuted?: boolean;
+      /**
+       * Set for the call a round was opened with through
+       * {@link SendStreamInput.seedCall}: no tool list names it, so the
+       * consumer runs the host's own function for it, without an approval
+       * dialog or tool middleware.
+       */
+      hostCall?: boolean;
     }
   | {
       type: "thread-title";

@@ -1,4 +1,5 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
+import type { ReadonlyJSONObject } from "assistant-stream/utils";
 import { ActionType } from "../../../shared/action-type";
 import logger from "../../../shared/logger";
 import type { SendMessageResult } from "../../../shared/send-message-args";
@@ -17,7 +18,7 @@ import {
 } from "../../storage";
 import { AttachmentsEngine } from "../attachments";
 import { chat } from "../../actions/chat";
-import { compactionMetaOf, splitAtCompaction } from "../../actions/compaction";
+import { compactionMetaOf } from "../../actions/compaction";
 import { generateTitle } from "../../actions/title";
 import type { SourceScope } from "../../../shared/source-meta";
 import type { ActionArgs } from "../../actions/types";
@@ -30,17 +31,23 @@ import {
   type OpenAIStreamChunk,
   toOpenAIChatCompletionStream,
 } from "./openai-format";
+import { processStream, resolvePendingToolCalls } from "./stream";
 import {
-  hasSendableContent,
-  processStream,
-  resolvePendingToolCalls,
-  stripUnresolvedToolCalls,
-} from "./stream";
+  bareActionArgs,
+  stampBareRound,
+  toBareMessages,
+  toRequestHistory,
+} from "./request-history";
+import {
+  HOST_CALL_KEY,
+  HOST_CALL_TOOL_NAME,
+} from "../../../shared/host-call";
 import { allowAlwaysToken, isAllowAlwaysListed } from "../tools/allow-always";
 import { compactThread, resolveCompactionOptions } from "./compaction";
 import {
   loadPendingToolCall,
   patchToolCallArgs,
+  patchToolCallToolsAdded,
   readToolCall,
   resumeChat,
 } from "./tool-call";
@@ -52,10 +59,13 @@ import {
   stampReplyVersions,
   versionsForRegenerate,
 } from "./reply-versions";
+import { pinBaseTools, readBaseTools, withBaseTools } from "./base-tools";
 import {
   type AdapterBatchItem,
   type AdapterRunContext,
   buildToolContext,
+  withProgrammaticTools,
+  withToolSearch,
   executeAdapterTool,
   executeAdapterTools,
   resolveToolSource,
@@ -69,6 +79,7 @@ import type {
   ChatEvent,
   DenyToolCallInput,
   RegenerateStreamInput,
+  SeedCall,
   SendCustomInput,
   SendInput,
   SendStreamInput,
@@ -282,6 +293,71 @@ export class AIEngine {
     return resolveFlag(this.deps.parallelToolCalls);
   }
 
+  /**
+   * Finish a round's tool context once its profile is known: which tools
+   * wait behind the provider's tool search, then which ones a program
+   * may call.
+   */
+  private settleTools(
+    ctx: ToolContext,
+    profile: Parameters<typeof withProgrammaticTools>[1],
+    entityId: string | undefined
+  ): Promise<ToolContext> {
+    return withProgrammaticTools(withToolSearch(ctx, profile), profile, {
+      enabled: resolveFlag(this.deps.programmaticToolCalling),
+      storage: this.deps.storage,
+      entityId,
+      defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
+    });
+  }
+
+  /**
+   * Keep the thread's base tools loaded (see `base-tools.ts`) for the
+   * servers named in {@link AIEngineDeps.baseToolServers}; nothing is
+   * read or changed when the host named none. A server the thread sees
+   * for the first time has its set stored on `thread.userMessage`, the
+   * message of the round, when the path has one.
+   *
+   * @param ctx - The context {@link buildToolContext} built.
+   * @param thread - The thread's stored messages, or its id to read them.
+   */
+  private async withBaseTools(
+    ctx: ToolContext,
+    thread: {
+      threadId: string;
+      history?: ReadonlyArray<ThreadMessageLike>;
+      userMessage?: ThreadMessageLike;
+    }
+  ): Promise<ToolContext> {
+    const value = this.deps.baseToolServers;
+    const servers = typeof value === "function" ? value() : (value ?? []);
+    if (servers.length === 0) return ctx;
+    const history =
+      thread.history ?? (await this.readAllMessages(thread.threadId));
+    const pinned = pinBaseTools(
+      ctx.mergedTools,
+      servers,
+      readBaseTools(history)
+    );
+    const message = thread.userMessage;
+    if (pinned.added && message?.id) {
+      // The round goes on without the record: the next one then settles
+      // the set again, on the tools the server lists by then.
+      try {
+        await this.deps.storage.messages.update(
+          message.id,
+          withBaseTools(message, pinned.added)
+        );
+      } catch (e) {
+        logger.error(
+          `[tools] base tools not stored for thread ${thread.threadId}`,
+          e
+        );
+      }
+    }
+    return { ...ctx, mergedTools: pinned.tools };
+  }
+
   /** Resolve the `disableBuiltinImageTool` switch (lazy or static). */
   private isBuiltinImageToolDisabled(): boolean {
     return resolveFlag(this.deps.disableBuiltinImageTool);
@@ -308,11 +384,31 @@ export class AIEngine {
    * {@link callerTools} for the paths that pass `actionArgs` through as
    * given (`send`, `sendCustom`): `{ tools }` when the caller sent tools,
    * nothing otherwise, so an absent list stays absent.
+   *
+   * A `deferLoading` mark is dropped here: these one-shot paths do not
+   * settle the marks against the profile, so a tool a caller marked could
+   * reach a provider that has no search to find it with.
+   * An `allowedCallers` mark goes the same way: nothing here answers the
+   * calls a program would make.
    */
-  private callerToolsArg(
-    tools: TMCPItem[] | undefined
-  ): { tools?: TMCPItem[] } {
-    return tools ? { tools: this.callerTools(tools) } : {};
+  private callerToolsArg(tools: TMCPItem[] | undefined): {
+    tools?: TMCPItem[];
+  } {
+    if (!tools) return {};
+    return {
+      tools: this.callerTools(tools).map((tool) => {
+        if (
+          tool.deferLoading === undefined &&
+          tool.allowedCallers === undefined
+        ) {
+          return tool;
+        }
+        const { deferLoading, allowedCallers, ...rest } = tool;
+        void deferLoading;
+        void allowedCallers;
+        return rest;
+      }),
+    };
   }
 
   /**
@@ -425,21 +521,30 @@ export class AIEngine {
     let threadId = input.threadId ?? "";
     let titlePromise: Promise<string> | null = null;
     let priorMessages: ThreadMessageLike[] = [];
+    // What the thread held before this round, and the round's own stored
+    // message: where the thread's base tools are read from and kept.
+    let threadHistory: ThreadMessageLike[] = [];
+    let storedRoundMessage: ThreadMessageLike | undefined;
     const isNewThread = !threadId;
 
     // The user message as the request carries it: attachments inline. An
     // existing thread hydrates it early, for compaction to measure.
     let requestUserMessage: ThreadMessageLike = userMessage;
+    // A bare round sends the user message alone: the history is not read
+    // and nothing is compacted (the summary request carries the thread id).
+    const bare = input.bare === true || input.seedCall !== undefined;
 
     if (!isNewThread) {
-      priorMessages = stripUnresolvedToolCalls(
-        splitAtCompaction(await this.readAllMessages(threadId))
-      ).filter(hasSendableContent);
+      if (!bare) {
+        threadHistory = await this.readAllMessages(threadId);
+        priorMessages = toRequestHistory(threadHistory);
+      }
       const storedUserMessage = await this.threads.appendUserMessage(
         threadId,
         userMessage,
         profileId
       );
+      storedRoundMessage = storedUserMessage;
       const messageId = storedUserMessage.id!;
       await this.attachments.linkToMessage(
         extractRefIdsFromMessage(userMessage),
@@ -459,27 +564,29 @@ export class AIEngine {
       // request below. The summary lands after the stored user message,
       // which is why the request is cut on `coversUntil` rather than on its
       // position.
-      [requestUserMessage] = await resolveAttachmentRefs(
-        [userMessage],
-        this.deps.storage.attachments
-      );
-      const compacted = await compactThread({
-        storage: this.deps.storage,
-        threadId,
-        actionArgs: {
-          ...input.actionArgs,
-          profile,
+      if (!bare) {
+        [requestUserMessage] = await resolveAttachmentRefs(
+          [userMessage],
+          this.deps.storage.attachments
+        );
+        const compacted = await compactThread({
+          storage: this.deps.storage,
           threadId,
-          ...meta,
-          fetch: this.pickFetch(profile),
-        },
-        messages: priorMessages,
-        pending: [requestUserMessage],
-        pickFetch: (p) => this.pickFetch(p),
-        options: resolveCompactionOptions(this.deps.compaction),
-      });
-      if (compacted.event) yield compacted.event;
-      priorMessages = compacted.messages;
+          actionArgs: {
+            ...input.actionArgs,
+            profile,
+            threadId,
+            ...meta,
+            fetch: this.pickFetch(profile),
+          },
+          messages: priorMessages,
+          pending: [requestUserMessage],
+          pickFetch: (p) => this.pickFetch(p),
+          options: resolveCompactionOptions(this.deps.compaction),
+        });
+        if (compacted.event) yield compacted.event;
+        priorMessages = compacted.messages;
+      }
     } else {
       // Create the thread up-front with a placeholder title so the stream
       // has a stable id to persist messages against. Generate the real
@@ -495,6 +602,7 @@ export class AIEngine {
         threadId,
         userMessage
       );
+      storedRoundMessage = stored;
       if (stored.id) {
         await this.attachments.linkToMessage(
           extractRefIdsFromMessage(userMessage),
@@ -546,23 +654,69 @@ export class AIEngine {
         });
     }
 
+    if (bare) {
+      const bareEvents = input.seedCall
+        ? this.seedHostCall(threadId, input.seedCall)
+        : processStream(
+            stampBareRound(
+              chat({
+                ...bareActionArgs(input.actionArgs),
+                profile,
+                messages: toBareMessages(userMessage),
+                ...meta,
+                fetch: this.pickFetch(profile),
+              })
+            ),
+            {
+              storage: this.deps.storage,
+              threadId,
+              profile,
+              profileId,
+              isReasoning: input.actionArgs?.isReasoning,
+              reasoningLevel: input.actionArgs?.reasoningLevel,
+              signal: input.actionArgs?.signal,
+              entityId: contextScope,
+              persistIntervalMs: this.deps.persistIntervalMs,
+              defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
+            }
+          );
+      if (titlePromise) {
+        yield* this.mergeTitleEvents(
+          bareEvents,
+          titlePromise,
+          threadId,
+          profileId
+        );
+      } else {
+        yield* bareEvents;
+      }
+      return;
+    }
+
     // The room's skills travel with the request; the index rides the prompt
     // override, the tool the tool list, and both are absent when nothing is
     // enabled.
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
-    const toolCtx = await buildToolContext(
-      this.deps.storage,
-      this.deps.toolsAdapter,
-      this.callerTools(input.actionArgs?.tools),
-      contextScope,
-      {
-        attachmentId: collectRefIds([...priorMessages, userMessage]),
-      },
-      this.getSystemServerTypes(),
-      this.isBuiltinImageToolDisabled(),
-      skills
+    const toolCtx = await this.settleTools(
+      await this.withBaseTools(
+        await buildToolContext(
+          this.deps.storage,
+          this.deps.toolsAdapter,
+          this.callerTools(input.actionArgs?.tools),
+          contextScope,
+          {
+            attachmentId: collectRefIds([...priorMessages, userMessage]),
+          },
+          this.getSystemServerTypes(),
+          this.isBuiltinImageToolDisabled(),
+          skills
+        ),
+        { threadId, history: threadHistory, userMessage: storedRoundMessage }
+      ),
+      profile,
+      contextScope
     );
 
     const proxiedFetch = this.pickFetch(profile);
@@ -633,6 +787,44 @@ export class AIEngine {
     } else {
       yield* chatEvents;
     }
+  }
+
+  /**
+   * Open a reply with a host call (see {@link SendStreamInput.seedCall}):
+   * store an assistant message that holds the call and pause on it. No
+   * provider is asked; the consumer runs the call and resumes the round
+   * through {@link approveToolCall}.
+   */
+  private async *seedHostCall(
+    threadId: string,
+    seedCall: SeedCall
+  ): AsyncGenerator<ChatEvent> {
+    const message: ThreadMessageLike = {
+      role: "assistant",
+      content: [
+        {
+          type: "tool-call",
+          toolCallId: `${HOST_CALL_TOOL_NAME}_${crypto.randomUUID()}`,
+          toolName: HOST_CALL_TOOL_NAME,
+          args: seedCall.args as ReadonlyJSONObject,
+          argsText: JSON.stringify(seedCall.args),
+        },
+      ],
+      metadata: { custom: { [HOST_CALL_KEY]: { title: seedCall.title } } },
+    };
+    const stored = await this.deps.storage.messages.create(threadId, message);
+    const messageId = stored.id ?? "";
+    const withId: ThreadMessageLike = { ...message, id: messageId };
+    yield { type: "message-start", message: withId, messageId };
+    yield {
+      type: "tool-call-pending",
+      message: withId,
+      idx: 0,
+      messageId,
+      threadId,
+      autoAllow: true,
+      hostCall: true,
+    };
   }
 
   /**
@@ -935,9 +1127,7 @@ export class AIEngine {
     }
     const versions = versionsForRegenerate(replaced);
 
-    let priorMessages = stripUnresolvedToolCalls(
-      splitAtCompaction([...kept, ...keptSummaries])
-    ).filter(hasSendableContent);
+    let priorMessages = toRequestHistory([...kept, ...keptSummaries]);
 
     // Same measure as on a fresh round: the re-rolled user message is held
     // out of the measured history and appended after it, exactly as
@@ -972,15 +1162,28 @@ export class AIEngine {
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
 
-    const toolCtx = await buildToolContext(
-      this.deps.storage,
-      this.deps.toolsAdapter,
-      this.callerTools(input.actionArgs?.tools),
-      contextScope,
-      { attachmentId: collectRefIds(priorMessages) },
-      this.getSystemServerTypes(),
-      this.isBuiltinImageToolDisabled(),
-      skills
+    const toolCtx = await this.settleTools(
+      await this.withBaseTools(
+        await buildToolContext(
+          this.deps.storage,
+          this.deps.toolsAdapter,
+          this.callerTools(input.actionArgs?.tools),
+          contextScope,
+          { attachmentId: collectRefIds(priorMessages) },
+          this.getSystemServerTypes(),
+          this.isBuiltinImageToolDisabled(),
+          skills
+        ),
+        // Only what the re-roll keeps: a set stored on a turn it drops
+        // goes with that turn.
+        {
+          threadId: input.threadId,
+          history: kept,
+          userMessage: kept[userIdx],
+        }
+      ),
+      profile,
+      contextScope
     );
 
     const proxiedFetch = this.pickFetch(profile);
@@ -1072,9 +1275,11 @@ export class AIEngine {
     // persisted history shows what actually ran.
     const pending: ApproveToolCallInput & PendingToolCallData = {
       ...input,
-      message: input.args
-        ? patchToolCallArgs(stored, input.idx, input.args)
-        : stored,
+      message: patchToolCallToolsAdded(
+        input.args ? patchToolCallArgs(stored, input.idx, input.args) : stored,
+        input.idx,
+        Array.isArray(input.addedTools) ? input.addedTools : []
+      ),
     };
     const contextScope = input.contextEntityId ?? input.entityId;
     // Resolved once here and handed to whichever branch resumes the chat, so
@@ -1083,6 +1288,12 @@ export class AIEngine {
       { entityId: contextScope, threadId: input.threadId },
       input.actionArgs
     );
+    if (input.bare) {
+      // No tool list is built: a bare round offers none, and the call it
+      // resumes is the host's own, which no list names.
+      yield* this.resumeBare(pending, input.result, meta ?? {});
+      return;
+    }
     const toolCall = readToolCall(pending.message, pending.idx);
     const systemServerTypes = this.getSystemServerTypes();
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
@@ -1133,10 +1344,16 @@ export class AIEngine {
       );
       if (toolCtx.systemToolNames.has(toolCall.toolName)) {
         const proxiedFetch = this.pickFetch(profile);
+        // The context above was built before the profile was known.
+        const searchCtx = await this.settleTools(
+          await this.withBaseTools(toolCtx, { threadId: input.threadId }),
+          profile,
+          contextScope
+        );
         const runCtx: AdapterRunContext = {
           profile,
           profileId,
-          tools: toolCtx.mergedTools,
+          tools: searchCtx.mergedTools,
           prompt: withSkillsIndex(input.actionArgs?.prompt, skills),
           toolInstructions: input.actionArgs?.toolInstructions,
           skills,
@@ -1167,7 +1384,7 @@ export class AIEngine {
           },
           runCtx
         );
-        yield* this.runChatStream(resumed, toolCtx, runCtx);
+        yield* this.runChatStream(resumed, searchCtx, runCtx);
         return;
       }
     }
@@ -1230,15 +1447,22 @@ export class AIEngine {
 
     const skills = resolveRoomSkills(input.actionArgs?.contextRooms);
     const prompt = withSkillsIndex(input.actionArgs?.prompt, skills);
-    const toolCtx = await buildToolContext(
-      this.deps.storage,
-      this.deps.toolsAdapter,
-      this.callerTools(input.actionArgs?.tools),
-      contextScope,
-      undefined,
-      this.getSystemServerTypes(),
-      this.isBuiltinImageToolDisabled(),
-      skills
+    const toolCtx = await this.settleTools(
+      await this.withBaseTools(
+        await buildToolContext(
+          this.deps.storage,
+          this.deps.toolsAdapter,
+          this.callerTools(input.actionArgs?.tools),
+          contextScope,
+          undefined,
+          this.getSystemServerTypes(),
+          this.isBuiltinImageToolDisabled(),
+          skills
+        ),
+        { threadId: input.threadId }
+      ),
+      profile,
+      contextScope
     );
     const proxiedFetch = this.pickFetch(profile);
     const runCtx: AdapterRunContext = {
@@ -1292,6 +1516,50 @@ export class AIEngine {
     );
 
     yield* this.runChatStream(resumed, toolCtx, runCtx);
+  }
+
+  /**
+   * Persist `result` and resume with a bare round (see
+   * {@link ApproveToolCallInput.bare}): no tools, so nothing of the reply
+   * needs the routing of {@link runChatStream}.
+   */
+  private async *resumeBare(
+    input: PendingToolCallData,
+    result: unknown,
+    meta: RoundMeta
+  ): AsyncGenerator<ChatEvent> {
+    const contextScope = input.contextEntityId ?? input.entityId;
+    const { profile, profileId } = await this.resolveChatProfile(
+      input.profileId,
+      contextScope,
+      input.threadId
+    );
+    const bareArgs = bareActionArgs(input.actionArgs);
+    yield* resumeChat(
+      {
+        storage: this.deps.storage,
+        pagination: this.deps.pagination,
+        persistIntervalMs: this.deps.persistIntervalMs,
+        defaultToolPermissionMode: this.deps.defaultToolPermissionMode,
+      },
+      {
+        threadId: input.threadId,
+        messageId: input.messageId,
+        idx: input.idx,
+        message: input.message,
+        result,
+        profile,
+        profileId,
+        isReasoning: bareArgs.isReasoning,
+        reasoningLevel: bareArgs.reasoningLevel,
+        signal: bareArgs.signal,
+        prompt: bareArgs.prompt,
+        entityId: contextScope,
+        entityMeta: meta,
+        fetch: this.pickFetch(profile),
+        bare: true,
+      }
+    );
   }
 
   /**

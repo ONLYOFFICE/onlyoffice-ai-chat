@@ -2,6 +2,7 @@ import type { ThreadMessageLike } from "@assistant-ui/react";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { collectRefIds } from "../../actions/attachment-resolution";
 import { isCompactionMessage } from "../../actions/compaction/history";
+import { isToolCallSettled } from "./stream";
 
 /**
  * Key under `metadata.custom` that carries an assistant reply's earlier
@@ -184,7 +185,7 @@ export function isArchivableReply(
   const content = message.content;
   if (
     Array.isArray(content) &&
-    content.some((part) => part.type === "tool-call" && part.result === undefined)
+    content.some((part) => part.type === "tool-call" && !isToolCallSettled(part))
   ) {
     return false;
   }

@@ -50,6 +50,15 @@ export function augmentToolWithIntent(tool: TMCPItem): TMCPItem {
 
   return {
     ...tool,
+    // An example has to fit the schema it illustrates, and the schema now
+    // requires the intent: Anthropic refuses a request whose example
+    // misses a required argument.
+    ...(tool.inputExamples && {
+      inputExamples: tool.inputExamples.map((example) => ({
+        [TOOL_INTENT_FIELD]: `Calling ${tool.name}…`,
+        ...example,
+      })),
+    }),
     inputSchema: {
       ...schema,
       properties: { [TOOL_INTENT_FIELD]: INTENT_PROPERTY, ...rest },

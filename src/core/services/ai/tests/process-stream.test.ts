@@ -887,12 +887,20 @@ describe("processStream", () => {
       message: ThreadMessageLike;
     };
     expect(last.type).toBe("message-end");
+    // The engine stamps the round's timing on the step the provider made.
     expect(last.message.metadata?.steps).toEqual([
-      { usage: { inputTokens: 7, outputTokens: 2 } },
+      {
+        usage: { inputTokens: 7, outputTokens: 2 },
+        stats: {
+          durationMs: expect.any(Number),
+          firstTokenMs: expect.any(Number),
+        },
+      },
     ]);
+    // What is stored is what the event carried, timing included.
     expect(update).toHaveBeenLastCalledWith(
       "m1",
-      expect.objectContaining({ metadata: final.metadata })
+      expect.objectContaining({ metadata: last.message.metadata })
     );
   });
 
@@ -1031,11 +1039,18 @@ describe("processStream", () => {
     expect(delta.message.metadata?.steps).toEqual([
       { usage: { inputTokens: 1, outputTokens: 2 } },
     ]);
+    // Only the resumed round is timed: the base's step is an earlier round.
     expect(last.message.metadata).toEqual({
       custom: { keep: true },
       steps: [
         { usage: { inputTokens: 1, outputTokens: 2 } },
-        { usage: { inputTokens: 3, outputTokens: 4 } },
+        {
+          usage: { inputTokens: 3, outputTokens: 4 },
+          stats: {
+            durationMs: expect.any(Number),
+            firstTokenMs: expect.any(Number),
+          },
+        },
       ],
     });
   });

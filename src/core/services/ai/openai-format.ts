@@ -78,6 +78,7 @@ function toOpenAIErrorType(code: string | undefined): string {
     case "rate_limit":
       return "rate_limit_error";
     case "bad_request":
+    case "context_length_exceeded":
     case "model_not_found":
     case "not_found":
       return "invalid_request_error";

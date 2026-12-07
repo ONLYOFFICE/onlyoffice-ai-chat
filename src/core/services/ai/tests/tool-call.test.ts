@@ -108,6 +108,16 @@ describe("tool-call helpers", () => {
       expect((out.content as ToolCallPart[])[0].toolName).toBe("echo");
     });
 
+    // The OpenAI and Mistral converters send `argsText`: a stale one would
+    // put the original arguments next to the rewritten call's result.
+    it("keeps argsText in step with the rewritten args", () => {
+      const m = message([
+        toolCallPart({ args: { a: 1 }, argsText: '{"a":1}' }),
+      ]);
+      const out = patchToolCallArgs(m, 0, { a: 2 });
+      expect((out.content as ToolCallPart[])[0].argsText).toBe('{"a":2}');
+    });
+
     it("returns the same message when there is no tool-call at idx", () => {
       const m = message([{ type: "text", text: "x" }]);
       expect(patchToolCallArgs(m, 0, {})).toBe(m);

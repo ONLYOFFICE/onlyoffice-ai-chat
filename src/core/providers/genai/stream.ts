@@ -5,8 +5,8 @@ import type {
 import type { GenerateContentResponse } from "@google/genai";
 import type { SendMessageResult } from "../../../shared/send-message-args";
 import { toChatError } from "../../services/ai/error";
-import { toStepUsage, withStepUsage } from "../usage";
-import type { StepUsage } from "../usage";
+import { statsFromGemini, toStepUsage, withStepUsage } from "../usage";
+import type { StepStats, StepUsage } from "../usage";
 
 // ---------------------------------------------------------------------------
 // Response factories
@@ -187,6 +187,7 @@ export async function* processStream(
   // last one seen is the round's figure. Thinking tokens are billed as
   // output but reported separately, so they are folded into completion.
   let usage: StepUsage | null = null;
+  let stats: StepStats | null = null;
 
   for await (const chunk of stream) {
     if (signal?.aborted) {
@@ -200,6 +201,7 @@ export async function* processStream(
           meta.promptTokenCount,
           meta.candidatesTokenCount + (meta.thoughtsTokenCount ?? 0)
         ) ?? usage;
+      stats = statsFromGemini(meta, chunk.modelVersion) ?? stats;
     }
     const prev = responseMessage;
     responseMessage = processChunk(responseMessage, chunk);
@@ -208,5 +210,8 @@ export async function* processStream(
     if (responseMessage !== prev) yield responseMessage;
   }
 
-  yield { isEnd: true, responseMessage: withStepUsage(responseMessage, usage) };
+  yield {
+    isEnd: true,
+    responseMessage: withStepUsage(responseMessage, usage, stats),
+  };
 }

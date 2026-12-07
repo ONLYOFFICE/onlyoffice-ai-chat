@@ -45,6 +45,10 @@ export {
   type ChatErrorContext,
   type ChatErrorOverride,
   type ComposerNotice,
+  type HostCall,
+  type HostCallRunContext,
+  type InterceptSendContext,
+  type InterceptSendResult,
   type ToolCallApproveContext,
   type PromptDraft,
   type PromptFolderInfo,
@@ -225,6 +229,7 @@ export type {
   SendCustomInput,
   SendInput,
   SendResult,
+  SeedCall,
   SendStreamInput,
   ToOpenAIStreamOptions,
   ThreadsEngineDeps,
@@ -321,6 +326,16 @@ export {
   type ToolCallOptions,
   type ToolProgressArtifact,
 } from "./shared/tool-progress";
+// A call the host runs for a message it intercepted (`interceptSend`): how
+// it is stored, and how a list drawn from storage closes an interrupted one.
+export {
+  HOST_CALL_KEY,
+  HOST_CALL_TOOL_NAME,
+  closeInterruptedHostCalls,
+  isHostCallPart,
+  readHostCall,
+  type HostCallMeta,
+} from "./shared/host-call";
 
 // ---------------------------------------------------------------------------
 // Clarifying questions (the built-in `ask_user_question` tool) — for a
@@ -427,8 +442,19 @@ export {
 // Tools
 // ---------------------------------------------------------------------------
 
-export { ToolsProvider, useToolsContext, Servers } from "./ui/tools";
+export {
+  ToolsProvider,
+  useToolsContext,
+  Servers,
+  createMcpSampler,
+} from "./ui/tools";
 export type { HostTool, HostToolGroup, ToolSource } from "./ui/tools";
+// MCP sampling: what `Servers.setSampler` takes, for a host with its own.
+export type {
+  McpSampler,
+  McpSamplingReply,
+  McpSamplingRequest,
+} from "./shared/mcp-sampling";
 
 // ---------------------------------------------------------------------------
 // Types — Domain Models
@@ -723,6 +749,23 @@ export {
   isXps,
   sanitizeProviderName,
 } from "./shared/utils";
+
+// ---------------------------------------------------------------------------
+// Usage statistics — what each provider round spent, recorded on
+// `metadata.steps[]` of an assistant message. `setUsageDebug` (or the
+// widget's `debugUsage` config) shows them in the UI, the export and the log.
+// ---------------------------------------------------------------------------
+
+export {
+  formatStepRecord,
+  getUsageDebug,
+  readStepRecords,
+  setUsageDebug,
+  summarizeStepRecords,
+  type StepRecord,
+  type StepStats,
+  type StepUsage,
+} from "./core/providers/usage";
 
 // ---------------------------------------------------------------------------
 // Logging — module-global level control (also settable via the widget's

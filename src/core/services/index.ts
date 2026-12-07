@@ -43,6 +43,7 @@ export type {
   SendCustomInput,
   SendInput,
   SendResult,
+  SeedCall,
   SendStreamInput,
   ToOpenAIStreamOptions,
   ToolCallData,

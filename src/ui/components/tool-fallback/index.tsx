@@ -1,5 +1,5 @@
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
-import { useEffect, useState } from "react";
+import { type ComponentProps, type FC, useEffect, useState } from "react";
 import { useApi } from "../../providers/ApiProvider";
 import { useI18n } from "../../providers/LocalesProvider";
 import { useToolCallSource } from "./use-tool-source";
@@ -8,6 +8,10 @@ import {
   readToolIntent,
   stripToolIntent,
 } from "../../../shared/tool-intent";
+import {
+  readToolSearchData,
+  readToolSearchQuery,
+} from "../../../shared/tool-search";
 import { cn } from "../../../shared/utils";
 import { Icon } from "../icon";
 import { LoadingDots } from "../loading-dots";
@@ -17,6 +21,7 @@ import { ImageGeneratingPlaceholder } from "./image-generating";
 import { ProgressThread } from "./progress-thread";
 import { readToolProgress } from "../../../shared/tool-progress";
 import { GeneratedImage } from "../generated-image";
+import { useIsInCollapsedToolGroup, useIsInToolGroup } from "./tool-group";
 import {
   collectResultImages,
   redactResultImages,
@@ -33,15 +38,49 @@ const INTENT_COLOR = "var(--text-tertiary)";
 // Pictures rendered under one tool card.
 const MAX_SHOWN_IMAGES = 5;
 
-export const ToolFallback: ToolCallMessagePartComponent = ({
+const LABEL_CLASS =
+  "flex flex-row items-center justify-between text-[var(--chat-message-tool-call-header-color)] font-bold";
+const PRE_CLASS =
+  "max-h-[200px] overflow-y-auto whitespace-pre-wrap text-[var(--chat-message-tool-call-pre-color)] border border-[var(--chat-message-tool-call-pre-border-color)] bg-[var(--chat-message-tool-call-pre-background-color)] px-[8px] py-[2px] rounded-[4px]";
+// Inside a ToolGroup: muted "Arguments:" / "Result:" labels over a roomier,
+// pretty-printed code box — see the grouped tool-call mockup.
+const GROUP_LABEL_CLASS =
+  "mb-[4px] flex flex-row items-center justify-between font-normal text-[var(--text-tertiary)]";
+const GROUP_PRE_CLASS =
+  "max-h-[200px] overflow-y-auto whitespace-pre-wrap break-words font-mono text-[var(--chat-message-tool-call-pre-color)] border border-[var(--chat-message-tool-call-pre-border-color)] bg-[var(--chat-message-tool-call-pre-background-color)] px-[8px] py-[6px] rounded-[6px]";
+
+/** Indent JSON for reading; anything that isn't JSON is shown as is. */
+const prettyJson = (text: string): string => {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text;
+  }
+};
+
+/** The props of a tool-call part, plus the name a caller gives the card. */
+export type ToolFallbackProps = ComponentProps<ToolCallMessagePartComponent> & {
+  /**
+   * Names the card in place of the tool: a call the host ran itself has no
+   * tool behind it (see `shared/host-call`).
+   */
+  label?: string;
+};
+
+export const ToolFallback: FC<ToolFallbackProps> = ({
   toolName,
   toolCallId,
   argsText,
   result,
   artifact,
+  label,
 }) => {
   const { t, isRTL } = useI18n();
   const api = useApi();
+  // Inside a ToolGroup the call renders as a compact list row: no glyph,
+  // chevron pinned to the row's end, details opening in place.
+  const inGroup = useIsInToolGroup();
+  const inCollapsedGroup = useIsInCollapsedToolGroup();
 
   const [isCollapsed, setIsCollapsed] = useState(true);
   const { isCopied: isArgsCopied, copyToClipboard: copyArgs } =
@@ -51,12 +90,9 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
 
   // "Source" shown in the expanded card — resolved the way the MCP Servers
   // page names its cards (see `useToolCallSource`).
-  const {
-    type: serverType,
-    name,
-    displayName,
-    sourceLabel,
-  } = useToolCallSource(toolName);
+  const source = useToolCallSource(toolName);
+  const { type: serverType, name, sourceLabel } = source;
+  const displayName = label ?? source.displayName;
   const { toolResultRenderers } = useWidgetConfig();
   // The host's renderer of this tool, by the name the model called or by
   // the bare one; the full name wins.
@@ -196,7 +232,21 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
   // name then moves into the expanded body so it stays available (the approval
   // dialog and debugging both need it). A trailing ellipsis the model wrote is
   // dropped: the running dots already carry the "still working" cue.
-  const chipLabel = toolIntent?.replace(/[.…\s]+$/, "") || undefined;
+  //
+  // A search for deferred tools is run by the provider through a tool of its
+  // own, whose schema has no place for the intent: the row says what it is
+  // and what the model looked for.
+  const isToolSearch =
+    readToolSearchData({ type: "tool-call", toolName, artifact }) !== undefined;
+  const searchLabel = isToolSearch
+    ? [t("ToolSearch"), readToolSearchQuery(argsObject)]
+        .filter(Boolean)
+        .join(" · ")
+    : undefined;
+  const chipLabel =
+    label ??
+    searchLabel ??
+    (toolIntent?.replace(/[.…\s]+$/, "") || undefined);
 
   const imageSlot =
     imageSources.length > 0 ? (
@@ -249,16 +299,30 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
     imageSlot
   );
 
+  // A closed group hides the row, not what the call produced: the pictures
+  // (or the host's own rendering) stay on screen under the "N actions" line.
+  // The row keeps one shape whatever the group does — same root, same
+  // wrapper around the result — so opening or closing the group never
+  // remounts a picture or a host's renderer. Closed, the root is
+  // `display: contents`: a call with nothing to show takes no room.
   return (
     <div
-      data-testid="tool-call"
+      data-testid={inCollapsedGroup ? "tool-call-result-slot" : "tool-call"}
       data-tool-name={name}
-      className="my-[8px] flex w-full flex-col gap-[8px]"
+      data-in-group={inGroup || undefined}
+      className={
+        inCollapsedGroup
+          ? "contents"
+          : inGroup
+            ? "flex w-full flex-col py-[10px]"
+            : "my-[8px] flex w-full flex-col gap-[8px]"
+      }
     >
       <div
         data-testid="tool-call-header"
+        // A class, not the `hidden` attribute: `flex` would win over it.
         className={cn(
-          "flex items-center gap-[10px]",
+          inCollapsedGroup ? "hidden" : "flex items-center gap-[10px]",
           (!isLoading || crawlUrl) && "cursor-pointer"
         )}
         onClick={() => {
@@ -280,14 +344,14 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
             by the toggle chevron replacing the running dots. */}
         {parsedResult?.data?.error ? (
           <Icon name="status.error" size={16} noColor />
-        ) : isWebSearch ? (
+        ) : inGroup ? null : isWebSearch ? (
           <Icon name="btn-web-search" size={24} color={INTENT_COLOR} />
         ) : (
           <Icon name="code" size={24} color={INTENT_COLOR} isStroke />
         )}
         <span
           data-testid="tool-call-label"
-          className="min-w-0 truncate font-normal text-[var(--text-tertiary)]"
+          className={`min-w-0 truncate font-normal ${inGroup ? "flex-1 text-[var(--chat-message-tool-call-header-color)]" : "text-[var(--text-tertiary)]"}`}
         >
           {isWebSearch
             ? webSearchName
@@ -313,14 +377,22 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           </span>
         )}
       </div>
-      {progress.length > 0 ? <ProgressThread entries={progress} /> : null}
-      {!isCollapsed ? (
+      {progress.length > 0 && !inCollapsedGroup ? (
+        <ProgressThread entries={progress} />
+      ) : null}
+      {!isCollapsed && !inCollapsedGroup ? (
         <div
           data-testid="tool-call-body"
-          className="flex flex-col gap-[8px] mt-[8px] px-[12px] py-[8px] bg-[var(--chat-message-tool-call-body-background-color)] rounded-[12px]"
+          className={
+            inGroup
+              ? "flex flex-col gap-[12px] mt-[4px]"
+              : "flex flex-col gap-[8px] mt-[8px] px-[12px] py-[8px] bg-[var(--chat-message-tool-call-body-background-color)] rounded-[12px]"
+          }
         >
           <div className="flex flex-col gap-[4px]">
+            {/* In a group the row header already names the call. */}
             <p
+              hidden={inGroup}
               data-testid="tool-call-title"
               className="truncate font-bold text-[var(--chat-message-tool-call-header-color)]"
             >
@@ -335,8 +407,10 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           </div>
           {isWebSearch ? null : (
             <div className="">
-              <p className="flex flex-row items-center justify-between text-[var(--chat-message-tool-call-header-color)] font-bold">
-                {t("ToolCallArguments")}
+              <p className={inGroup ? GROUP_LABEL_CLASS : LABEL_CLASS}>
+                {inGroup
+                  ? `${t("ToolGroupArguments")}:`
+                  : t("ToolCallArguments")}
                 <span
                   data-testid="tool-call-copy-arguments-button"
                   onClick={() => copyArgs(argsTextFinal ? argsTextFinal : "{}")}
@@ -345,16 +419,20 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
                   <Icon
                     name={isArgsCopied ? "checked" : "btn-copy"}
                     size={24}
-                    color={TOOL_CALL_COLOR}
+                    color={inGroup ? INTENT_COLOR : TOOL_CALL_COLOR}
                     isStroke
                   />
                 </span>
               </p>
               <pre
                 data-testid="tool-call-arguments"
-                className="max-h-[200px] overflow-y-auto whitespace-pre-wrap text-[var(--chat-message-tool-call-pre-color)] border border-[var(--chat-message-tool-call-pre-border-color)] bg-[var(--chat-message-tool-call-pre-background-color)] px-[8px] py-[2px] rounded-[4px]"
+                className={inGroup ? GROUP_PRE_CLASS : PRE_CLASS}
               >
-                {argsTextFinal ? argsTextFinal : "{}"}
+                {inGroup
+                  ? prettyJson(argsTextFinal || "{}")
+                  : argsTextFinal
+                    ? argsTextFinal
+                    : "{}"}
               </pre>
             </div>
           )}
@@ -435,8 +513,8 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
                 </div>
               ) : (
                 <>
-                  <p className="flex flex-row items-center justify-between text-[var(--chat-message-tool-call-header-color)] font-bold">
-                    {t("ToolCallResult")}
+                  <p className={inGroup ? GROUP_LABEL_CLASS : LABEL_CLASS}>
+                    {inGroup ? `${t("ToolGroupResult")}:` : t("ToolCallResult")}
                     <span
                       data-testid="tool-call-copy-result-button"
                       onClick={() =>
@@ -451,16 +529,24 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
                       <Icon
                         name={isResultCopied ? "checked" : "btn-copy"}
                         size={24}
-                        color={TOOL_CALL_COLOR}
+                        color={inGroup ? INTENT_COLOR : TOOL_CALL_COLOR}
                         isStroke
                       />
                     </span>
                   </p>
                   <pre
                     data-testid="tool-call-result"
-                    className="max-h-[200px] overflow-y-auto whitespace-pre-wrap text-[var(--chat-message-tool-call-pre-color)] border border-[var(--chat-message-tool-call-pre-border-color)] bg-[var(--chat-message-tool-call-pre-background-color)] px-[8px] py-[2px] rounded-[4px]"
+                    className={inGroup ? GROUP_PRE_CLASS : PRE_CLASS}
                   >
-                    {displayResult}
+                    {/* A group's row shows the result indented. It is
+                        built from the result parsed above; `displayResult`
+                        is that already whenever it was re-serialized. */}
+                    {inGroup &&
+                    typeof result === "string" &&
+                    displayResult === result &&
+                    parsedResult !== result
+                      ? JSON.stringify(parsedResult, null, 2)
+                      : displayResult}
                   </pre>
                 </>
               )}
@@ -468,7 +554,11 @@ export const ToolFallback: ToolCallMessagePartComponent = ({
           )}
         </div>
       ) : null}
-      {resultSlot}
+      {/* `empty:hidden`: a host renderer that draws nothing must not leave
+          a gap behind. */}
+      <div className={cn("empty:hidden", inGroup && "mt-[8px]")}>
+        {resultSlot}
+      </div>
     </div>
   );
 };

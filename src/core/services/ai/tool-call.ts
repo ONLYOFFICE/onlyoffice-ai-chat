@@ -5,6 +5,7 @@ import type {
 } from "../../../shared/tool-progress";
 import type { ReadonlyJSONObject } from "assistant-stream/utils";
 import logger from "../../../shared/logger";
+import { withToolsAdded } from "../../../shared/tools-added";
 import { resolveAttachmentRefs } from "../../actions/attachment-resolution";
 import {
   drainPages,
@@ -12,19 +13,21 @@ import {
   messagesCursorOf,
 } from "../../storage";
 import { chat } from "../../actions/chat";
-import { splitAtCompaction } from "../../actions/compaction";
 import type { ActionArgs } from "../../actions/types";
 import type { ReasoningLevel } from "../../../shared/reasoning-level";
 import type { StorageAdapter } from "../../storage";
 import type { ToolPermissionMode } from "../../../shared/tool-permission-mode";
 import type { Profile } from "../../types";
 import {
-  hasSendableContent,
   isToolCallSettled,
   processStream,
   resolvePendingToolCalls,
-  stripUnresolvedToolCalls,
 } from "./stream";
+import {
+  lastUserMessage,
+  toBareMessages,
+  toRequestHistory,
+} from "./request-history";
 import type { ChatEvent } from "./types";
 import {
   isMcpImageBlock,
@@ -204,8 +207,13 @@ export function replaceContentPart(
 }
 
 /**
- * Patch only the `args` field of the tool-call at `idx`, leaving every
- * other field untouched. No-op if the part at `idx` is not a tool-call.
+ * Replace the arguments of the tool-call at `idx` — `args` and its raw
+ * `argsText` together — leaving every other field untouched. No-op if the
+ * part at `idx` is not a tool-call.
+ *
+ * `argsText` must follow: the OpenAI and Mistral converters send it, not
+ * `args`, as the call's arguments, so a stale one would show the model the
+ * original call next to the result of the rewritten one.
  */
 export function patchToolCallArgs(
   message: ThreadMessageLike,
@@ -214,7 +222,11 @@ export function patchToolCallArgs(
 ): ThreadMessageLike {
   const original = readToolCall(message, idx);
   if (!original) return message;
-  return replaceContentPart(message, idx, { ...original, args });
+  return replaceContentPart(message, idx, {
+    ...original,
+    args,
+    argsText: JSON.stringify(args),
+  });
 }
 
 /**
@@ -232,6 +244,27 @@ export function patchToolCallResult(
 }
 
 /**
+ * Put the tools a call made available on the tool-call at `idx` as
+ * `artifact.toolsAdded` (see `shared/tools-added`). No-op if the part at
+ * `idx` is not a tool-call or the list holds no name.
+ */
+export function patchToolCallToolsAdded(
+  message: ThreadMessageLike,
+  idx: number,
+  names: ReadonlyArray<unknown>
+): ThreadMessageLike {
+  const original = readToolCall(message, idx);
+  const added = names.filter(
+    (name): name is string => typeof name === "string"
+  );
+  if (!original || added.length === 0) return message;
+  return replaceContentPart(message, idx, {
+    ...original,
+    artifact: withToolsAdded(original.artifact, added),
+  });
+}
+
+/**
  * Put the progress of a running call on the tool-call at `idx` as
  * `artifact.progress` (see `shared/tool-progress`). No-op if the part at
  * `idx` is not a tool-call.
@@ -243,7 +276,12 @@ export function patchToolCallProgress(
 ): ThreadMessageLike {
   const original = readToolCall(message, idx);
   if (!original) return message;
-  const artifact: ToolProgressArtifact = { progress: [...progress] };
+  // Next to whatever the part already keeps there: a call issued by a
+  // program is tied to it through its artifact.
+  const artifact: ToolProgressArtifact = {
+    ...(original.artifact as object | undefined),
+    progress: [...progress],
+  };
   return replaceContentPart(message, idx, { ...original, artifact });
 }
 
@@ -431,6 +469,13 @@ export async function* resumeChat(
     entityMeta?: Pick<ActionArgs, "entityId" | "entityTitle" | "source">;
     /** Proxy fetch — mirrors {@link ActionArgs.fetch}. */
     fetch?: ActionArgs["fetch"];
+    /**
+     * Resume with a bare round (see `ApproveToolCallInput.bare`): the
+     * request carries the round's user message alone, no tools and no
+     * thread id. The caller passes `prompt` already stripped (see
+     * `bareActionArgs`) and neither `tools` nor `toolInstructions`.
+     */
+    bare?: boolean;
   }
 ): AsyncGenerator<ChatEvent> {
   if (!readToolCall(input.message, input.idx)) return;
@@ -487,7 +532,9 @@ export async function* resumeChat(
   // Not after Stop: the rest of the answer must not run (a write tool
   // would still change the document). The round below is then ended by
   // the aborted signal, as it was when one result led straight to it.
-  const [next] = input.signal?.aborted
+  // A bare round resumes a call no model made: nothing else is pending.
+  const [next] =
+    input.signal?.aborted || input.bare
     ? []
     : await resolvePendingToolCalls(
         ctx.storage,
@@ -510,24 +557,26 @@ export async function* resumeChat(
     return;
   }
 
-  const history = stripUnresolvedToolCalls(
-    splitAtCompaction(
-      isPaginationEnabled(ctx.pagination)
-        ? await drainPages(
-            (count, cursor) =>
-              ctx.storage.messages.readByThread(input.threadId, count, cursor),
-            messagesCursorOf,
-            (m) => m.id ?? ""
-          )
-        : await ctx.storage.messages.readByThread(input.threadId)
-    )
-  ).filter(hasSendableContent);
+  const stored = isPaginationEnabled(ctx.pagination)
+    ? await drainPages(
+        (count, cursor) =>
+          ctx.storage.messages.readByThread(input.threadId, count, cursor),
+        messagesCursorOf,
+        (m) => m.id ?? ""
+      )
+    : await ctx.storage.messages.readByThread(input.threadId);
 
   const actionArgs: ActionArgs = {
     ...input.entityMeta,
     profile: input.profile,
-    threadId: input.threadId,
-    messages: await resolveAttachmentRefs(history, ctx.storage.attachments),
+    // Left out of a bare round: the provider pins a session to it.
+    ...(input.bare ? {} : { threadId: input.threadId }),
+    messages: input.bare
+      ? toBareMessages(lastUserMessage(stored))
+      : await resolveAttachmentRefs(
+          toRequestHistory(stored),
+          ctx.storage.attachments
+        ),
     tools: input.tools,
     parallelToolCalls: ctx.parallelToolCalls,
     prompt: input.prompt,

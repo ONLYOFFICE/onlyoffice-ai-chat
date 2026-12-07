@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import type { ThreadMessageLike } from "@assistant-ui/react";
 import { isAbortError } from "../../../shared/abort";
 import type { TErrorData } from "../../../shared/error-data";
 import logger from "../../../shared/logger";
@@ -25,13 +26,9 @@ import {
 import { createAnthropicClient } from "./client";
 import { anthropicInfo } from "./info";
 import { getAnthropicReasoningSupport } from "./reasoning";
-import { convertMessages } from "./messages";
+import { carriesToolReferences, convertMessages } from "./messages";
 import { listModels } from "./models";
-import {
-  createErrorResponse,
-  createStopResponse,
-  processStream,
-} from "./stream";
+import { createErrorResponse, createStopResponse, readStream } from "./stream";
 import {
   isBetweenToolsRejection,
   rememberBetweenToolsOff,
@@ -40,6 +37,14 @@ import {
   THINKING_MAX_TOKENS,
 } from "./thinking";
 import { convertTools } from "./tools";
+import {
+  findRunningContainer,
+  isOpenToPrograms,
+  MAX_PAUSED_TURNS,
+  repickStrictTools,
+  withPausedTurn,
+} from "./programmatic-tools";
+import { isDeferredTool } from "../../../shared/tool-search";
 
 /**
  * Run one `messages.create` built from the thinking fields of `model`.
@@ -72,6 +77,14 @@ async function createWithThinking<T>(
 }
 
 /**
+ * Models that refused a request whose tool results carried
+ * `tool_reference` blocks and took the same request without them. The
+ * names of the tools a call made available are stored with the thread, so
+ * without this every later round would be refused the same way.
+ */
+const toolReferencesRefused = new Set<string>();
+
+/**
  * Anthropic's native Messages API client.
  *
  * Every request carries prompt-caching breakpoints (see
@@ -99,36 +112,94 @@ class AnthropicProvider extends AbstractBaseProvider {
     const level = effectiveReasoningLevel(resolveReasoningLevel(args), support);
 
     try {
-      const convertedTools = withToolsCacheControl(convertTools(tools ?? []));
-
-      const stream = await createWithThinking(
-        model,
-        level,
-        support,
-        (thinking) =>
-          this.client.messages.create(
-            {
-              messages: withMessagesCacheControl(
-                convertMessages(messages, { parallelToolCalls })
-              ),
-              model,
-              system: withSystemCacheControl(systemPrompt),
-              tools: convertedTools.length > 0 ? convertedTools : undefined,
-              stream: true,
-              max_tokens: level !== "off" ? THINKING_MAX_TOKENS : 30000,
-              ...(convertedTools.length > 0 && {
-                tool_choice: {
-                  disable_parallel_tool_use: parallelToolCalls !== true,
-                  type: "auto",
-                },
-              }),
-              ...thinking,
-            },
-            { signal }
-          )
+      // The API refuses a request that opens tools to programs and
+      // forbids parallel calls: a program issues its calls as it likes.
+      const programs = (tools ?? []).some(isOpenToPrograms);
+      const convertedTools = withToolsCacheControl(
+        convertTools(repickStrictTools(tools ?? []))
       );
+      const deferredTools = new Set(
+        (tools ?? []).filter(isDeferredTool).map((tool) => tool.name)
+      );
+      const parallel = parallelToolCalls === true || programs;
 
-      yield* processStream(stream);
+      // A program that runs long makes the API pause the turn instead of
+      // holding the response open. The reply is not over then: the same
+      // request goes out again with the paused response at its end, until
+      // the turn ends some other way.
+      let paused: ThreadMessageLike | undefined;
+      for (let round = 0; ; round++) {
+        const turn = paused ? withPausedTurn(messages, paused) : messages;
+        const container = programs ? findRunningContainer(turn) : undefined;
+
+        const convert = (toolReferences: boolean) =>
+          convertMessages(turn, {
+            parallelToolCalls: parallel,
+            deferredTools,
+            toolReferences,
+            programs,
+            paused: paused !== undefined,
+          });
+        const create = (converted: ReturnType<typeof convertMessages>) =>
+          createWithThinking(model, level, support, (thinking) =>
+            this.client.messages.create(
+              {
+                messages: withMessagesCacheControl(converted),
+                model,
+                system: withSystemCacheControl(systemPrompt),
+                tools: convertedTools.length > 0 ? convertedTools : undefined,
+                stream: true,
+                max_tokens: level !== "off" ? THINKING_MAX_TOKENS : 30000,
+                ...(convertedTools.length > 0 && {
+                  tool_choice: {
+                    disable_parallel_tool_use: !parallel,
+                    type: "auto",
+                  },
+                }),
+                ...(container ? { container } : {}),
+                ...thinking,
+              },
+              { signal }
+            )
+          );
+
+        // Nothing in the API's documentation says a result may carry
+        // `tool_reference` blocks next to its own content, or that any
+        // tool's result may. A 400 to a request that has them is answered
+        // by the same request without them, and a model that took that
+        // one is not sent the blocks again.
+        const first = convert(!toolReferencesRefused.has(model));
+        let stream: Awaited<ReturnType<typeof create>>;
+        try {
+          stream = await create(first);
+        } catch (error) {
+          if (getErrorStatus(error) !== 400 || !carriesToolReferences(first)) {
+            throw error;
+          }
+          logger.warn(
+            `Anthropic: ${model} refused a request with tool references, retrying without them`,
+            error
+          );
+          stream = await create(convert(false));
+          toolReferencesRefused.add(model);
+        }
+
+        const end = yield* readStream(stream, paused);
+        // Past the cap the reply ends on the program still running, and
+        // the engine records it as one that did not finish. So does a
+        // pause that brought nothing: the request that continues it would
+        // be the one just sent, the same tool results included, and
+        // would only be billed again for the same pause.
+        if (!end.paused || end.empty || round === MAX_PAUSED_TURNS) {
+          yield { isEnd: true, responseMessage: end.message };
+          return;
+        }
+        paused = end.message;
+        // The round's usage step rides on the reply from here on: a stop
+        // or an error in the next round ends on the last snapshot, and
+        // the round already billed must be in it.
+        yield paused;
+      }
     } catch (error) {
       if (isAbortError(error, signal)) {
         yield { isEnd: true, responseMessage: createStopResponse() };

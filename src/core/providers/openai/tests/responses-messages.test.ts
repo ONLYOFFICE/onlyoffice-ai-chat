@@ -323,6 +323,9 @@ describe("openai/responses-messages/convertToolsToResponses", () => {
       { name: "a", description: "", inputSchema: {} },
       { name: "b", description: "", inputSchema: {}, strict: true },
     ]);
-    expect(out.map((t) => t.strict)).toEqual([false, true]);
+    expect(out.map((t) => (t as { strict?: boolean }).strict)).toEqual([
+      false,
+      true,
+    ]);
   });
 });

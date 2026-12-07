@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo } from "react";
 import { setLogLevel, type LogLevel } from "./shared/logger";
 import { setVerboseExport } from "./utils";
+import { setUsageDebug } from "./core/providers/usage";
 import type { SystemPromptOverride } from "./core/actions";
 import type { AssistantAction } from "./ui/pages/chat/assistant-actions";
 import type { ComposerAction } from "./ui/pages/chat/composer-actions";
@@ -15,6 +16,11 @@ import type { ProviderType } from "./shared/provider-type";
 import type { SettingsTab } from "./ui/store/create-router-store";
 import type { ImageViewerRequest } from "./ui/components/image-viewer";
 import type { ThreadSourceList } from "./ui/store/create-clouds-store";
+import type { ThreadMessageLike } from "@assistant-ui/react";
+import type { TAttachmentRef } from "./types";
+import type { ProgressCallback } from "./shared/tool-progress";
+import type Servers from "./ui/tools/servers";
+import type { ServerAPI } from "./ui/providers/ApiProvider";
 
 export interface WidgetConfig {
   /**
@@ -76,8 +82,10 @@ export interface WidgetConfig {
   /**
    * Skip the cloud level of the built-in Skill sets and Knowledge bases
    * lists: the rooms of every cloud are listed at their first level, each
-   * still carrying its cloud when picked. For a host that is one cloud to the
-   * widget the account row would be a step with a single choice.
+   * still carrying its cloud when picked, and the skill list
+   * ({@link WidgetConfig.composerSkillList} and the slash menu) draws no
+   * cloud rows over its sets. For a host that is one cloud to the widget the
+   * account row would be a step with a single choice.
    */
   hideContextClouds?: boolean;
   /**
@@ -448,8 +456,8 @@ export interface WidgetConfig {
    * its own (neither {@link WidgetConfig.onManageSkillSets} nor
    * {@link WidgetConfig.onPickContextRooms}): the list also offers the
    * engine's sets that are not connected yet (`getContextFolders`), after
-   * the connected ones, each labelled by its cloud when there are several
-   * and {@link WidgetConfig.hideContextClouds} is off. A click connects one
+   * the connected ones of their cloud, under that cloud's row unless
+   * {@link WidgetConfig.hideContextClouds} is on. A click connects one
    * and its skills come under it. Off by default: a host that leaves the
    * pickers out to lock the chat's sets (an agent's, for one who may not
    * change them) must not get them offered.
@@ -884,6 +892,33 @@ export interface WidgetConfig {
     ctx: ToolCallApproveContext
   ) => void | Promise<void>;
   /**
+   * Lets the host answer a message itself instead of handing it to the
+   * agent. Asked once per message the user sends, after the `beforeSend`
+   * middleware and after the user's bubble is on screen, before any tool
+   * is read or any request is made. Stop works while it runs
+   * (`ctx.signal`).
+   *
+   * - `null`, or a throw (logged): the message goes to the agent exactly
+   *   as it does without the hook.
+   * - `{ reply }`: one short request to the model with this system prompt
+   *   and the user's message alone (attachments by name): no tools, no
+   *   history, no thread id. For a clarifying question.
+   * - `{ call }`: no request to the model. The chat shows a tool card
+   *   named `call.title`, runs `call.run`, then asks the model for a short
+   *   closing reply with the prompt `call.summarize(result)` returns, the
+   *   same bare way.
+   *
+   * Neither answer adds anything to the agent's tools or system prompt, so
+   * a later message the host does not take starts the agent as in any
+   * other thread; the agent reads a finished call as a line of text.
+   * Regenerating a reply made this way asks the agent, not the hook.
+   *
+   * @see InterceptSendResult
+   */
+  interceptSend?: (
+    ctx: InterceptSendContext
+  ) => Promise<InterceptSendResult | null>;
+  /**
    * Rewrites the text and the action of the note under an interrupted
    * answer ("Response interrupted: ..."). Called before the widget renders,
    * with the normalized {@link ChatErrorPayload} — branch on `payload.code`
@@ -967,6 +1002,29 @@ export interface WidgetConfig {
    * the User-Agent — and `debugExport: false` does not switch that off.
    */
   debugExport?: boolean;
+  /**
+   * Usage debug mode: when `true`, every assistant reply shows what its
+   * requests spent — prompt and output tokens, how much of the prompt was
+   * read from or written to the provider's cache, reasoning tokens, the
+   * price where the provider reports one (OpenRouter, xAI), the time to
+   * the first token and the whole round. The same figures are written to
+   * the debug export and, one line per provider round, to the log, where
+   * the provider's raw usage object rides along.
+   *
+   * The figures themselves are recorded on every reply regardless of this
+   * flag (`metadata.steps[].stats`), so turning it on also shows them for
+   * replies that are already in the thread. Only the raw usage object is
+   * kept solely while the mode is on.
+   *
+   * Applies globally (the providers and the serializers are module-level,
+   * like the logger), not per widget instance. When omitted, the current
+   * state is left untouched, so a host that calls the exported
+   * `setUsageDebug` directly is not overridden.
+   *
+   * As with {@link WidgetConfig.debugExport}, the desktop editor's debug
+   * build turns the mode on by itself, and `false` does not switch that off.
+   */
+  debugUsage?: boolean;
 }
 
 /** Prompt fields exchanged with the host's create/edit windows. */
@@ -1066,6 +1124,70 @@ export interface ChatErrorAction {
   onClick?: () => void;
 }
 
+/** What {@link WidgetConfig.interceptSend} is asked with. */
+export interface InterceptSendContext {
+  /** The thread the message goes to, `""` for a new chat. */
+  threadId: string;
+  /** The message text, as the `beforeSend` middleware left it. */
+  text: string;
+  /** The files attached to the message, after `beforeSend`. */
+  files: TAttachmentRef[];
+  /** The images attached to the message, after `beforeSend`. */
+  images: TAttachmentRef[];
+  /** The messages on screen before this one, oldest first. */
+  history: ThreadMessageLike[];
+  /** The profile the round runs on. */
+  profileId: string;
+  /** Aborted when the user presses Stop. */
+  signal: AbortSignal;
+}
+
+/** What {@link HostCall.run} gets next to the arguments. */
+export interface HostCallRunContext {
+  /** Aborted when the user presses Stop; pass it to whatever `run` awaits. */
+  signal: AbortSignal;
+  /**
+   * Reports a step, drawn under the call's card while it runs. Drawn only
+   * with {@link WidgetConfig.toolProgress} on; otherwise it does nothing.
+   */
+  onProgress: ProgressCallback;
+  /** The widget's tool aggregator, e.g. to call an MCP tool directly. */
+  servers: Servers;
+  /** The widget's API, e.g. `api.ai.sendCustom` for a request of the host's own. */
+  api: ServerAPI;
+}
+
+/** A call the host runs for a message it intercepted. */
+export interface HostCall {
+  /** The name on the call's card. */
+  title: string;
+  /** Shown on the card as the call's arguments and handed to {@link run}. */
+  args: Record<string, unknown>;
+  /**
+   * Does the work. What it resolves with is stored as the call's result.
+   * A throw ends the round with an error and an `{ error }` result; the
+   * model is not asked. After Stop the result is stored and the model is
+   * not asked either.
+   */
+  run: (
+    args: Record<string, unknown>,
+    ctx: HostCallRunContext
+  ) => Promise<unknown>;
+  /**
+   * The system prompt of the closing reply. The request carries nothing of
+   * the result but what this prompt says about it.
+   */
+  summarize: (result: unknown) => SystemPromptOverride;
+}
+
+/**
+ * The host's answer to {@link WidgetConfig.interceptSend}: a short reply
+ * from the model under the host's prompt, or a call the host runs itself.
+ */
+export type InterceptSendResult =
+  | { reply: SystemPromptOverride }
+  | { call: HostCall };
+
 /** Context for the tool call whose result is passed to {@link WidgetConfig.onToolCallApproveResult}. */
 export interface ToolCallApproveContext {
   toolName: string;
@@ -1097,6 +1219,10 @@ export const WidgetConfigProvider = ({
   // the export serializers are module-level and must already agree with the
   // config before any action bar can fire.
   if (value.debugExport !== undefined) setVerboseExport(value.debugExport);
+
+  // And for the usage debug mode, which the providers read while a reply
+  // streams and the message footer reads on render.
+  if (value.debugUsage !== undefined) setUsageDebug(value.debugUsage);
 
   return (
     <WidgetConfigContext.Provider value={value}>

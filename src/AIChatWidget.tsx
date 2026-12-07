@@ -52,6 +52,7 @@ import type { ThemeTokens } from "./ui/providers/ThemeProvider";
 import { StoresProvider, useStores } from "./ui/store/context";
 import { createStores } from "./ui/store/create-stores";
 import { ToolsProvider, useToolsContext } from "./ui/tools/context";
+import { createMcpSampler } from "./ui/tools/sampling";
 import Servers from "./ui/tools/servers";
 import type { ToolsAdapter } from "./core/tools-adapter";
 import type { HostToolGroup } from "./ui/tools/types";
@@ -262,6 +263,21 @@ export interface AIChatWidgetProps {
    */
   parallelToolCalls?: boolean;
   /**
+   * Let the model write a program that calls the round's tools (default
+   * false). Switches `AIEngineDeps.programmaticToolCalling` on for the
+   * in-process engine; a remote engine is switched on by its own host.
+   * Only the tools that run without an approval dialog are opened to
+   * programs, and only on a profile whose provider runs them.
+   */
+  programmaticToolCalling?: boolean;
+  /**
+   * Names of the MCP servers whose starting tools stay loaded on a
+   * profile with tool search, where every other MCP tool waits behind
+   * the search. Sets `AIEngineDeps.baseToolServers` for the in-process
+   * engine; a remote engine is configured by its own host.
+   */
+  baseToolServers?: string[];
+  /**
    * Fold a thread that nears its model's context window into a summary
    * before the round (default on). `false` switches
    * `AIEngineDeps.compaction` off for the in-process engine; an object sets
@@ -389,6 +405,11 @@ export interface AIChatWidgetProps {
    */
   onToolCallApproveResult?: WidgetConfig["onToolCallApproveResult"];
   /**
+   * Lets the host answer a message itself: a short reply under its own
+   * prompt, or a call it runs. See {@link WidgetConfig.interceptSend}.
+   */
+  interceptSend?: WidgetConfig["interceptSend"];
+  /**
    * Rewrites the in-chat assistant error box's title, description, and
    * button — branch on the normalized payload's `code` and return the slots
    * to replace, or `null` to keep the defaults. See
@@ -408,6 +429,12 @@ export interface AIChatWidgetProps {
    * See {@link WidgetConfig.debugExport}.
    */
   debugExport?: WidgetConfig["debugExport"];
+  /**
+   * Show each reply's request statistics — tokens, cache, reasoning, the
+   * price a provider reported, timing — under the reply, in the debug
+   * export and in the log. See {@link WidgetConfig.debugUsage}.
+   */
+  debugUsage?: WidgetConfig["debugUsage"];
 }
 
 export const AIChatWidget = React.forwardRef<
@@ -462,6 +489,8 @@ export const AIChatWidget = React.forwardRef<
       modelsSortScope,
       toolProgress,
       parallelToolCalls,
+      programmaticToolCalling,
+      baseToolServers,
       compaction,
       apiConfig,
       assistantActions,
@@ -484,9 +513,11 @@ export const AIChatWidget = React.forwardRef<
       onAddModel,
       onDiscardMcpChanges,
       onToolCallApproveResult,
+      interceptSend,
       formatChatError,
       logLevel,
       debugExport,
+      debugUsage,
     },
     ref
   ) => {
@@ -533,9 +564,11 @@ export const AIChatWidget = React.forwardRef<
         onAddModel,
         onDiscardMcpChanges,
         onToolCallApproveResult,
+        interceptSend,
         formatChatError,
         logLevel,
         debugExport,
+        debugUsage,
       }),
       [
         hideProfilePicker,
@@ -579,9 +612,11 @@ export const AIChatWidget = React.forwardRef<
         onAddModel,
         onDiscardMcpChanges,
         onToolCallApproveResult,
+        interceptSend,
         formatChatError,
         logLevel,
         debugExport,
+        debugUsage,
       ]
     );
 
@@ -594,6 +629,10 @@ export const AIChatWidget = React.forwardRef<
         : "";
     // The fields, not the prop: `compaction={{ threshold: 0.7 }}` is a new
     // object on every render and must not rebuild the stores either.
+    // The names, not the prop: an inline array is new on every render.
+    const baseToolServersKey = baseToolServers?.length
+      ? JSON.stringify(baseToolServers)
+      : undefined;
     const compactionKey =
       compaction === undefined
         ? undefined
@@ -678,6 +717,10 @@ export const AIChatWidget = React.forwardRef<
         ...(enablePagination ? { pagination: true } : {}),
         ...(toolProgress ? { toolProgress: true } : {}),
         ...(parallelToolCalls ? { parallelToolCalls: true } : {}),
+        ...(programmaticToolCalling ? { programmaticToolCalling: true } : {}),
+        ...(baseToolServersKey !== undefined
+          ? { baseToolServers: JSON.parse(baseToolServersKey) as string[] }
+          : {}),
         ...(compactionKey !== undefined
           ? { compaction: JSON.parse(compactionKey) as CompactionOptions }
           : {}),
@@ -722,6 +765,8 @@ export const AIChatWidget = React.forwardRef<
           settingsRef.current.set(key, value),
         remove: (key: string) => settingsRef.current.remove(key),
       };
+      // Before any server is started: `sampling` is stated at `initialize`.
+      servers.setSampler(createMcpSampler(api, entityId));
       const stores = createStores({
         keys: storeKeys,
         ctx,
@@ -763,6 +808,8 @@ export const AIChatWidget = React.forwardRef<
       modelsSortScope,
       toolProgress,
       parallelToolCalls,
+      programmaticToolCalling,
+      baseToolServersKey,
       compactionKey,
     ]);
 

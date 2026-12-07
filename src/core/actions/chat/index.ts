@@ -10,9 +10,13 @@ import { systemPrompt } from "./prompt";
 import { appendServerInstructions } from "./server-instructions";
 import {
   appendAskUserSection,
-  withoutLoneAskUserTool,
+  withoutUnfitAskUserTool,
 } from "./ask-user-prompt";
-import { takesImages, withoutImages } from "./without-images";
+import {
+  takesImages,
+  withImageInputFallback,
+  withoutImages,
+} from "./without-images";
 
 /** `context` as the first text part of the thread's first user message. */
 export function withLeadingContext(
@@ -47,7 +51,7 @@ export function withLeadingContext(
 export async function* chat(
   args: ActionArgs
 ): AsyncGenerator<SendMessageResult> {
-  const tools = withoutLoneAskUserTool(args.profile, args.tools);
+  const tools = withoutUnfitAskUserTool(args.profile, args.tools);
   // Server notes go after the host's own override, so an override that
   // says "always answer in French" still has the last word over whatever
   // a registered MCP server decided to put in its `instructions`.
@@ -62,25 +66,29 @@ export async function* chat(
     : withoutImages(withContext);
 
   if (isFallbackProfile(args.profile) && (tools?.length ?? 0) > 0) {
-    yield* streamWithTextProtocol({ ...args, tools, messages }, baseSystem);
+    yield* withImageInputFallback(args.profile, messages, (round) =>
+      streamWithTextProtocol({ ...args, tools, messages: round }, baseSystem)
+    );
     return;
   }
 
   const provider = await providerFor(args);
   const intentTools = tools && augmentToolsWithIntent(tools);
-  yield* provider.sendMessage({
-    messages,
-    model: args.profile.modelId,
-    systemPrompt: baseSystem,
-    // strict only where the profile's probe saw the provider take it
-    tools:
-      intentTools && args.profile.strictTools
-        ? markStrictTools(intentTools)
-        : intentTools,
-    parallelToolCalls: args.parallelToolCalls,
-    withReasoning: args.isReasoning,
-    reasoningLevel: args.reasoningLevel,
-    useResponsesApi: args.profile.useResponsesApi === true,
-    signal: args.signal,
-  });
+  yield* withImageInputFallback(args.profile, messages, (round) =>
+    provider.sendMessage({
+      messages: round,
+      model: args.profile.modelId,
+      systemPrompt: baseSystem,
+      // strict only where the profile's probe saw the provider take it
+      tools:
+        intentTools && args.profile.strictTools
+          ? markStrictTools(intentTools)
+          : intentTools,
+      parallelToolCalls: args.parallelToolCalls,
+      withReasoning: args.isReasoning,
+      reasoningLevel: args.reasoningLevel,
+      useResponsesApi: args.profile.useResponsesApi === true,
+      signal: args.signal,
+    })
+  );
 }

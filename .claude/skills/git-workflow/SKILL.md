@@ -1,13 +1,14 @@
 ---
 name: git-workflow
-description: This repository's git etiquette — commit subject style (which changed in August 2026), branch naming, how version markers and external bug numbers appear in subjects, and the self-hosted Gitea merge-request flow. Load before writing a commit message or creating a branch.
+description: This repository's git etiquette — commit subject style, branch naming, how version markers and external bug numbers appear in subjects, and the self-hosted Gitea merge-request flow. Load before writing a commit message or creating a branch.
 ---
 
 # Git workflow
 
 Remote is **self-hosted Gitea**, not GitHub:
-`git@git.onlyoffice.com:ONLYOFFICE/onlyoffice-ai-chat.git`. The `gh` CLI
-does not apply here. `master` is the only long-lived branch.
+`https://git.onlyoffice.com/ONLYOFFICE/onlyoffice-ai-chat.git`. The `gh`
+CLI does not apply here. `master` is the published branch, but work does
+not land on it directly — see Branches.
 
 ## Commit subjects
 
@@ -20,30 +21,33 @@ fix: don't let a failed thread rename abort the reply
 chore: release 0.5.50
 ```
 
-The prefixes in use, by frequency over the last 400 commits:
+The prefixes in use, most common first:
 
-| Prefix | Uses | For |
-| --- | --- | --- |
-| `feat:` | 145 | new capability or public surface |
-| `fix:` | 98 | bug fix — this is the bugfix prefix; **`bug:` has never been used** |
-| `chore:` | 44 | releases, dependency and tooling upkeep |
-| `style:` | 4 | formatting-only, no behaviour change |
-| `refactor:` | 4 | restructuring with no behaviour change |
-| `test:` | 3 | tests only |
-| `docs:` | 2 | documentation only |
-| `perf:` | 1 | performance |
-| `build:` | 1 | build config |
+| Prefix | For |
+| --- | --- |
+| `fix:` | bug fix — this is the bugfix prefix; never `bug:` or `[bug]` |
+| `feat:` | new capability or public surface |
+| `chore:` | releases, dependency and tooling upkeep |
+| `docs:` | documentation only |
+| `refactor:` | restructuring with no behaviour change |
+| `test:` | tests only |
+| `revert:` | reverting an earlier commit |
+| `style:` | formatting-only, no behaviour change |
 
-Scopes (`feat(chat):`) are not used — the bare prefix only.
+`perf:` and `build:` are valid but rare.
 
-**A caveat when you read `git log`:** a run of about ten commits starting
-2026-08-14 dropped the prefix and used a bare capitalized imperative
-("Send plain-string content for text-only OpenAI messages"). That is
-drift, not a second convention — add the prefix to new work, and leave
-the old subjects alone.
+Scopes are optional, named after the UI area or subsystem: `composer` by
+far the most, then `messages`, `engine`, `chat`, `core`, a provider
+(`openai`, `anthropic`), `tools`. Use one when the change sits in a single
+such area; the bare prefix otherwise.
 
-Shape, measured across recent history: median subject length 53
-characters, max 80, **zero** subjects end with a period.
+**A caveat when you read `git log`:** some subjects carry no prefix — bare
+capitalized imperatives ("Send plain-string content for text-only OpenAI
+messages") and bare `Fix Bug NNNNN`. That is drift, not a second
+convention — add the prefix to new work, and leave the old subjects alone.
+
+Keep the subject short enough to read in a one-line log, and never end it
+with a period.
 
 ## Version markers and bug numbers
 
@@ -67,33 +71,40 @@ Never add a `Co-Authored-By` trailer.
 
 ## Branches
 
-Two prefixes are in use, plus the occasional bare topic name:
+Topic branches:
 
 ```
-feature/suggestions          feature/web-search-reset-button
-bugfix/dnd                   bugfix/ai-chat-error-reporting
-desktop-plugin-issues        (bare topic name — less common)
+feature/model-sort           feature/web-search-reset-button
+bugfix/ai-plugin             bugfix/bug-85623
+fix/agent-tools-and-cache    (less common than bugfix/)
 ```
 
-Prefer `feature/<kebab-topic>` and `bugfix/<kebab-topic>`. Branch off
-`master`.
+Prefer `feature/<kebab-topic>` and `bugfix/<kebab-topic>`.
+
+Work does not target `master` directly. It goes into the open **release
+branch** — `hotfix/v<version>` (e.g. `hotfix/v10.0.5`) — and a large
+feature may first collect smaller branches in an integration branch
+(`feature/new-ai-concept`, `feature/advanced-tools`). Branch off whichever
+of those the work belongs to; check `git branch -r` for the current
+release branch, and ask when it is not obvious.
 
 ## Merging
 
-Work lands through Gitea merge requests. The generated merge commit looks
+Work lands through Gitea pull requests. The generated merge commit looks
 like:
 
 ```
-Merge pull request 'fix: report failed hydration through onError instead of rejecting' (!11) from bugfix/ai-chat-error-reporting into master
+Merge pull request 'bugfix/ai-plugin' (#48) from bugfix/ai-plugin into hotfix/v10.0.5
 ```
 
-`!N` is the MR number. Long-running branches are periodically caught up
-with `Merge branch 'master' into <branch>` rather than rebased, so the
-history is intentionally non-linear — don't rewrite it.
+`#N` is the PR number. Long-running branches are periodically caught up
+with `Merge branch '<release branch>' into <branch>` rather than rebased,
+so the history is intentionally non-linear — don't rewrite it.
 
 ## Before committing
 
-There is no CI and no pre-commit hook — nothing runs automatically:
+There is no pre-commit hook, and CI only tags and publishes releases (see
+the `release` skill) — no tests or lint run automatically:
 
 ```
 npm run typecheck && npm run lint && npm run test:run
