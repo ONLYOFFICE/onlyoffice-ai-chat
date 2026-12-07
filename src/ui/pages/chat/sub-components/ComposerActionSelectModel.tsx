@@ -198,8 +198,13 @@ const SelectModel = ({ locked = false }: SelectModelProps) => {
       checked: p.id === currentProfile?.id && p.name === currentProfile?.name,
     }));
 
+    // "Add model..." is a command, not a model: it leads the list, where a
+    // long catalogue cannot push it out of view, and a separator keeps it
+    // apart from the rows that can be checked. With no model below it there
+    // is nothing to separate, so the separator goes.
     if (canAddModel) {
-      profileItems.push({
+      if (profileItems.length > 0) profileItems.unshift(SEPARATOR);
+      profileItems.unshift({
         text: t("AddModelMenuItem"),
         id: "add-model",
         "data-testid": "model-selector-add-model",
