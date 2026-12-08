@@ -241,6 +241,13 @@ describe("PerplexityProvider", () => {
     });
   });
 
+  it("refuses image generation instead of calling an endpoint that does not exist", async () => {
+    const p = new PerplexityProvider(creds);
+    await expect(
+      p.imageGeneration({ model: "openai/gpt-image-1", prompt: "a cat" })
+    ).rejects.toThrow(/does not support image generation/);
+  });
+
   it("delegates getProviderModels", async () => {
     modelsListMock.mockResolvedValueOnce({
       data: [{ id: "perplexity/sonar", created: 0 }],

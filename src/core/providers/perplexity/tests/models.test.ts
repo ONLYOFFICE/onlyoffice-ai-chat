@@ -31,6 +31,18 @@ describe("perplexity/models", () => {
     expect(out[0].provider).toBe("perplexity");
   });
 
+  it("leaves the models the Agent API cannot serve out of the list", async () => {
+    modelsListMock.mockResolvedValueOnce({
+      data: [
+        { id: "openai/gpt-image-1" },
+        { id: "openai/gpt-6.2-sol" },
+        { id: "google/imagen-4" },
+      ],
+    });
+    const out = await listModels({ baseUrl: "", apiKey: "sk" });
+    expect(out.map((m) => m.id)).toEqual(["openai/gpt-6.2-sol"]);
+  });
+
   it("marks every model but Sonar as reasoning", async () => {
     modelsListMock.mockResolvedValueOnce({
       data: [{ id: "perplexity/kimi-k3" }, { id: "perplexity/sonar" }],
@@ -50,13 +62,14 @@ describe("perplexity/models", () => {
       expect(inferCapabilities(id) & CapabilitiesUI.Vision).toBe(0);
       expect(inferCapabilities(id) & CapabilitiesUI.Tools).toBeTruthy();
     }
-    // image models stay out of the chat pickers
+    // the Agent API only chats: an image model has nothing left
     for (const id of [
       "openai/gpt-image-1",
+      "openai/dall-e-3",
       "xai/grok-imagine-image",
       "google/imagen-4",
     ]) {
-      expect(inferCapabilities(id)).toBe(CapabilitiesUI.Image);
+      expect(inferCapabilities(id)).toBe(0);
     }
     expect(inferCapabilities("xai/grok-2-vision")).toBe(
       CapabilitiesUI.Chat | CapabilitiesUI.Vision | CapabilitiesUI.Tools

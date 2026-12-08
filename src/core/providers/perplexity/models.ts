@@ -37,14 +37,19 @@ export const listModels = async (
   // `getContextWindow("perplexity", id)` sizes every id instead — the
   // hosted open models from `./context-window.ts`, the rest from the
   // shared id table.
-  return response.map((m) => ({
-    id: m.id,
-    name: m.id,
-    provider: "perplexity" as const,
-    reasoning: getPerplexityReasoningSupport(m.id).thinks,
-    capabilities: inferCapabilities(m.id),
-    ...(typeof m.created === "number" && m.created > 0
-      ? { created: m.created }
-      : {}),
-  }));
+  return (
+    response
+      .map((m) => ({
+        id: m.id,
+        name: m.id,
+        provider: "perplexity" as const,
+        reasoning: getPerplexityReasoningSupport(m.id).thinks,
+        capabilities: inferCapabilities(m.id),
+        ...(typeof m.created === "number" && m.created > 0
+          ? { created: m.created }
+          : {}),
+      }))
+      // An image or embeddings model has nothing the Agent API serves.
+      .filter((m) => m.capabilities !== 0)
+  );
 };

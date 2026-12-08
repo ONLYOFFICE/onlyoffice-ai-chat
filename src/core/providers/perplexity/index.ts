@@ -1,5 +1,6 @@
 import type OpenAI from "openai";
 import type { TErrorData } from "../../../shared/error-data";
+import type { ImageGenerationArgs } from "../../../shared/image-generation-args";
 import type { Model } from "../../../shared/model";
 import type { ProviderCredentials } from "../../../shared/provider-credentials";
 import {
@@ -114,6 +115,16 @@ class PerplexityProvider extends OpenAIProvider {
     const effort = effectiveReasoningLevel(level, support);
     if (effort === "off") return {};
     return { reasoning: { effort: perplexityEffortName(model, effort) } };
+  }
+
+  /**
+   * The Agent API has no image endpoint: the inherited call would POST to
+   * `/v1/images/generations` and get a 404 on every try. The model list
+   * leaves image models out; a profile that still points this action here
+   * gets an error that says why.
+   */
+  override async imageGeneration(_args: ImageGenerationArgs): Promise<string> {
+    throw new Error("Perplexity does not support image generation.");
   }
 
   static override getName(): string {

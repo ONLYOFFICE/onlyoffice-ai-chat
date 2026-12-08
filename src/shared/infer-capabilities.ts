@@ -99,15 +99,20 @@ export function inferCapabilities(
   // Perplexity's catalogue carries no capability metadata, so this branch
   // is also what `core/providers/perplexity/models.ts` classifies its
   // model list with. A routed `vendor/model` id is read through that
-  // vendor's own branch above — image models stay Image, a grok without
-  // `vision` stays text-only — and every chat model takes tools through
-  // the Agent API. Of the open models Perplexity hosts, Sonar and Kimi K3
-  // read images; the rest (DeepSeek, GLM, Nemotron) are text-only.
+  // vendor's own branch above — a grok without `vision` stays text-only —
+  // and every chat model takes tools through the Agent API. The Agent API
+  // only chats: it has no image, audio or embeddings endpoint, so those
+  // bits are dropped, and a model with nothing else left (`gpt-image-*`,
+  // `imagen-*`) gets 0, which the model list leaves out. Of the open
+  // models Perplexity hosts, Sonar and Kimi K3 read images; the rest
+  // (DeepSeek, GLM, Nemotron) are text-only.
   if (providerType === "perplexity") {
     const slash = id.indexOf("/");
     const vendor = PERPLEXITY_ROUTED_VENDORS[id.slice(0, slash)];
     if (slash > 0 && vendor) {
-      let caps = inferCapabilities(vendor, id.slice(slash + 1));
+      let caps =
+        inferCapabilities(vendor, id.slice(slash + 1)) &
+        (CapabilitiesUI.Chat | CapabilitiesUI.Vision);
       if (caps & CapabilitiesUI.Chat) caps |= CapabilitiesUI.Tools;
       if (PERPLEXITY_TEXT_ONLY.test(id)) caps &= ~CapabilitiesUI.Vision;
       return caps;
