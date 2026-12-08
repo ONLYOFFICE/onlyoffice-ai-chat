@@ -17,10 +17,14 @@ const PERPLEXITY_TEXT_ONLY = /gpt-oss|(?:^|\/)o[13]-mini/;
 /**
  * Perplexity ids, routed or hosted, that name a job the Agent API does not
  * serve: embeddings (`pplx-embed-*`, `gemini-embedding-*`), reranking,
- * speech (`*-tts`, `*-transcribe`, whisper), moderation, images.
+ * speech (`*-tts`, `*-transcribe`, whisper), moderation, images, audio and
+ * realtime sessions (`gpt-4o-audio-*`, `*-realtime-*`, Gemini Live),
+ * video and music (sora, veo, lyria), computer use. The short family
+ * names are matched as whole id segments, so a chat id that merely
+ * contains them (`olive`, `sorawind`) is not caught.
  */
 const PERPLEXITY_NOT_CHAT =
-  /embed|rerank|tts|whisper|transcri|speech|moderation|image|imagine/;
+  /embed|rerank|tts|whisper|transcri|speech|moderation|image|imagine|realtime|audio|computer-use|(?:^|[-/])(?:live|sora|veo|lyria)(?:-|$)/;
 
 /**
  * Infer capabilities from provider type and model ID.

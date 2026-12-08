@@ -79,12 +79,26 @@ describe("perplexity/models", () => {
       "openai/gpt-4o-mini-tts",
       "openai/gpt-4o-transcribe",
       "openai/omni-moderation-latest",
+      "openai/gpt-4o-realtime-preview",
+      "openai/gpt-4o-audio-preview",
+      "openai/sora-2",
+      "openai/computer-use-preview",
+      "google/veo-3",
+      "google/lyria-2",
+      "google/gemini-live-2.5-flash",
+      "google/gemini-2.5-flash-live",
     ]) {
       expect(inferCapabilities(id)).toBe(0);
     }
     expect(inferCapabilities("xai/grok-2-vision")).toBe(
       CapabilitiesUI.Chat | CapabilitiesUI.Vision | CapabilitiesUI.Tools
     );
+  });
+
+  it("does not catch a chat id that only contains a short family name", () => {
+    for (const id of ["perplexity/olive-chat", "perplexity/deliver-1"]) {
+      expect(inferCapabilities(id) & CapabilitiesUI.Chat).toBeTruthy();
+    }
   });
 
   it("gives Vision to the vision vendors' chat models, Sonar and Kimi K3", () => {
