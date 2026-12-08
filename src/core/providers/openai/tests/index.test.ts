@@ -549,7 +549,7 @@ describe("OpenAIProvider", () => {
 
     it("keeps chat completions available: not a responses-only provider", () => {
       const p = new OpenAIProvider({ baseUrl: "https://x", apiKey: "sk" });
-      expect(p.responsesOnly()).toBe(false);
+      expect(p.responsesOnly?.() === true).toBe(false);
       const external = new ExternalProvider({
         baseUrl: "https://x",
         basedOn: "openai",

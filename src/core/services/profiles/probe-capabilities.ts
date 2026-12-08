@@ -46,7 +46,7 @@ const responsesTransport = async (
   try {
     const Provider = await providerFor(profile.providerType);
     const provider = new Provider(creds);
-    // a duck-typed custom provider may lack the method
+    // optional: most providers leave it out
     if (provider.responsesOnly?.() === true) {
       return { responsesOnly: true, supportsResponses: true };
     }

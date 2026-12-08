@@ -47,6 +47,7 @@ const ROWS: ReadonlyArray<readonly [RegExp, number]> = [
   [/glm-4/i, 128_000],
   // Perplexity's own search models. The larger windows Perplexity gives
   // the open models it hosts are its own rows (`perplexity/context-window.ts`).
+  [/(?:^|\/)sonar-pro(?:-|$)/i, 200_000],
   [/(?:^|\/)sonar(?:-|$)/i, 128_000],
   // Meta, Qwen, Moonshot and the other open models usually served by
   // OpenRouter, Together, Groq, Ollama and LM Studio.

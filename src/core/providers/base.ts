@@ -52,10 +52,12 @@ export abstract class AbstractBaseProvider {
    * `useResponsesApi` says — a backend with no chat-completions endpoint
    * (Perplexity). The capability probe then tries that one transport
    * only: the chat-completions attempt would repeat the same request.
+   *
+   * Optional, like {@link imageGeneration}: absent means `false`, and a
+   * custom provider that matches this class's shape without extending it
+   * needs nothing new. Callers read it as `responsesOnly?.() === true`.
    */
-  responsesOnly(): boolean {
-    return false;
-  }
+  responsesOnly?(): boolean;
 
   /**
    * The reasoning support a request for `model` must be built against: the

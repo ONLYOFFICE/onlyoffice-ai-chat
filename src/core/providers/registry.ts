@@ -176,9 +176,10 @@ export const unregisterProvider = (type: string): void => {
  * Synchronously resolve a provider's lightweight identity (name + base URL)
  * without importing its SDK. Custom providers derive it from the registered
  * class's statics; built-ins read from the eager metadata table. A custom
- * registration under a built-in's type wins here as in every other lookup,
- * so a host that registered a type before it became built-in keeps its own
- * provider whole. Returns `undefined` for unknown types.
+ * registration under a built-in's type wins here as in every other lookup
+ * of this registry, so a host that registered a type before it became
+ * built-in keeps its own provider here. Returns `undefined` for unknown
+ * types.
  */
 export const getProviderMetadata = (
   type: string

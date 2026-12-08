@@ -89,7 +89,7 @@ class ExternalProvider extends AbstractBaseProvider {
   }
 
   responsesOnly(): boolean {
-    return this.inner.responsesOnly();
+    return this.inner.responsesOnly?.() === true;
   }
 
   static getName(): string {
