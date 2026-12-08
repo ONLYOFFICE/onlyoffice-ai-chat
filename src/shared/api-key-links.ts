@@ -15,6 +15,7 @@ const apiKeyLinks: Record<string, string> = {
   groq: "https://console.groq.com/keys",
   zhipu: "https://open.bigmodel.cn/usercenter/apikeys",
   stabilityai: "https://platform.stability.ai/account/keys",
+  perplexity: "https://www.perplexity.ai/account/api/keys",
 
   // Web search providers
   Exa: "https://dashboard.exa.ai/api-keys",

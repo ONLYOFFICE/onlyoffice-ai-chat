@@ -193,6 +193,7 @@ const PROVIDER_ICON_NAMES: Record<string, string> = {
   "lm-studio": "lm_studio",
   mistral: "mistral",
   ollama: "ollama",
+  perplexity: "perplexity",
   external: "custom_provider",
 };
 

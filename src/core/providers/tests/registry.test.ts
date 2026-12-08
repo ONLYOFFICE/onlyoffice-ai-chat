@@ -5,6 +5,7 @@ import { AbstractBaseProvider } from "../base";
 import type { BaseProvider } from "../registry";
 import {
   createProvider,
+  getContextWindow,
   getProviderMetadata,
   getProviderName,
   getReasoningSupport,
@@ -36,6 +37,7 @@ const builtinTypes: ProviderType[] = [
   "zhipu",
   "stabilityai",
   "gpt4all",
+  "perplexity",
 ];
 
 describe("Provider Registry", () => {
@@ -164,6 +166,51 @@ describe("Provider Registry", () => {
       unregisterProvider("custom-llm");
       expect(await loadProvider("custom-llm")).toBeUndefined();
       expect(isValidProviderType("custom-llm")).toBe(false);
+    });
+
+    it("does not take an Object.prototype member for a built-in's sizes", () => {
+      for (const type of ["constructor", "toString", "__proto__"]) {
+        expect(getContextWindow(type, "gpt-4o")).toBe(128_000);
+      }
+    });
+
+    it("returns a custom static's unknown as unknown, not a table guess", () => {
+      class SizedProvider extends CustomProvider {
+        static getContextWindow(model: string): number | undefined {
+          return model === "known" ? 32_000 : undefined;
+        }
+      }
+      registerProvider("custom-llm", SizedProvider);
+      expect(getContextWindow("custom-llm", "known")).toBe(32_000);
+      // the shared table knows this id, but the provider said "unknown"
+      expect(
+        getContextWindow("custom-llm", "meta-llama/llama-3.3-70b")
+      ).toBeUndefined();
+    });
+
+    it("lets a custom registration under a built-in's type override it whole", async () => {
+      registerProvider("perplexity", customCtor);
+      try {
+        expect(await loadProvider("perplexity")).toBe(customCtor);
+        expect(getProviderMetadata("perplexity")).toEqual({
+          name: "Custom",
+          baseUrl: "https://custom.ai",
+        });
+        expect(
+          getSupportedProviderTypes().filter((t) => t === "perplexity")
+        ).toHaveLength(1);
+        // no static of its own: the shared table, not the built-in's rows
+        expect(getContextWindow("perplexity", "deepseek/deepseek-v4-pro")).toBe(
+          128_000
+        );
+      } finally {
+        unregisterProvider("perplexity");
+      }
+      // the built-in answers again once the host lets go
+      expect(getProviderMetadata("perplexity")?.name).toBe("Perplexity");
+      expect(getContextWindow("perplexity", "deepseek/deepseek-v4-pro")).toBe(
+        1_048_576
+      );
     });
 
     it("leaves built-in providers intact", async () => {

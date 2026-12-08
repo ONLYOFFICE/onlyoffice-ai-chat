@@ -34,6 +34,35 @@ const takesStrict = async (
   )) === "called";
 
 /**
+ * What the provider says about the Responses API: whether it is its only
+ * transport, and whether it serves it at all. An unknown provider or a
+ * failed live probe leaves chat completions alone.
+ */
+const responsesTransport = async (
+  profile: Pick<Profile, "providerType" | "modelId">,
+  creds: ProviderCredentials,
+  externalSignal?: AbortSignal
+): Promise<{ responsesOnly: boolean; supportsResponses: boolean }> => {
+  try {
+    const Provider = await providerFor(profile.providerType);
+    const provider = new Provider(creds);
+    // optional: most providers leave it out
+    if (provider.responsesOnly?.() === true) {
+      return { responsesOnly: true, supportsResponses: true };
+    }
+    return {
+      responsesOnly: false,
+      supportsResponses: await provider.checkResponsesApi(
+        profile.modelId,
+        externalSignal
+      ),
+    };
+  } catch {
+    return { responsesOnly: false, supportsResponses: false };
+  }
+};
+
+/**
  * Single capability probe that resolves `canUseTool`, `useResponsesApi` and
  * whether reasoning can be switched off, together, so they can never
  * disagree (e.g. a reasoning model that supports tools only through the
@@ -48,6 +77,11 @@ const takesStrict = async (
  *   reject `tools` + `reasoning_effort` on chat completions.
  * - **B** — tool probe through chat completions (`/v1/chat/completions`),
  *   when A was skipped or failed. The classic path for everything else.
+ *
+ * A provider whose only transport is the Responses API
+ * (`AbstractBaseProvider.responsesOnly`, Perplexity) gets A alone, and
+ * comes back with `useResponsesApi: true` even when no tool was called —
+ * that is the transport every round of it takes.
  *
  * Each transport is probed with reasoning off, as a new chat starts. When
  * the provider rejects that and the model thinks, it is probed once more at
@@ -75,21 +109,24 @@ export async function probeCapabilities(
   creds: ProviderCredentials = credsOf(profile),
   externalSignal?: AbortSignal
 ): Promise<ProbedCapabilities> {
-  // Only providers that actually expose the OpenAI Responses API should pay
-  // for the Responses-transport tool probe. `checkResponsesApi` returns
-  // `false` without a network call for every non-OpenAI backend (base-class
-  // default), so we skip a probe that would otherwise 404 against
-  // `/v1/responses` on every profile save for the 15 other providers.
-  let supportsResponses: boolean;
-  try {
-    const Provider = await providerFor(profile.providerType);
-    supportsResponses = await new Provider(creds).checkResponsesApi(
-      profile.modelId,
-      externalSignal
-    );
-  } catch {
-    supportsResponses = false;
-  }
+  // Which transports the tool probe pays for, by what the provider says:
+  // - `responsesOnly()` (Perplexity): the Responses API alone — the
+  //   chat-completions attempt would repeat the same request;
+  // - `checkResponsesApi()` true (OpenAI and the subclasses that keep its
+  //   live probe): the Responses API first, then chat completions;
+  // - otherwise (the base-class `false`, answered without a request):
+  //   chat completions alone, sparing a probe that would 404 against
+  //   `/v1/responses` on every profile save.
+  const { responsesOnly, supportsResponses } = await responsesTransport(
+    profile,
+    creds,
+    externalSignal
+  );
+  const transports = responsesOnly
+    ? [true]
+    : supportsResponses
+      ? [true, false]
+      : [false];
 
   const support = profileReasoningSupport(profile);
   // with no depths listed every depth is plain "on"
@@ -98,7 +135,6 @@ export async function probeCapabilities(
       ? (support.depths[0] ?? "low")
       : undefined;
 
-  const transports = supportsResponses ? [true, false] : [false];
   for (const useResponsesApi of transports) {
     const off = await probeToolCapability(
       profile,
@@ -137,5 +173,6 @@ export async function probeCapabilities(
       }
     }
   }
-  return { canUseTool: false, useResponsesApi: false };
+  // the transport a responses-only provider uses whether or not tools work
+  return { canUseTool: false, useResponsesApi: responsesOnly };
 }

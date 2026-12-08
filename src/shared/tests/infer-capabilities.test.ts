@@ -231,6 +231,20 @@ describe("inferCapabilities", () => {
       );
     });
   });
+
+  describe("perplexity", () => {
+    it("backfills a stored text-only model without Vision", () => {
+      expect(
+        inferCapabilities("perplexity", "perplexity/nemotron-3.5-super")
+      ).toBe(CapabilitiesUI.Chat | CapabilitiesUI.Tools);
+    });
+
+    it("backfills a routed vendor's model with Vision", () => {
+      expect(
+        inferCapabilities("perplexity", "anthropic/claude-sonnet-5-5")
+      ).toBe(CapabilitiesUI.Chat | CapabilitiesUI.Vision | CapabilitiesUI.Tools);
+    });
+  });
 });
 
 describe("withoutUnsupportedCapabilities", () => {

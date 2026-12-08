@@ -38,11 +38,21 @@ export const OPENAI_NO_ENV_OPTIONS = {
  *   client is built with a placeholder and the `Authorization` header is
  *   dropped entirely, so OpenAI-compatible endpoints that don't require
  *   auth work without ever receiving a bogus bearer token.
+ * @param omitHeaders - Headers the SDK adds on its own that this backend
+ *   must not receive (a browser endpoint whose CORS allow-list lacks
+ *   them). Each is dropped unless `creds.headers` sets it.
  * @returns A ready-to-use `OpenAI` client.
  */
-export const createOpenAIClient = (creds: ProviderCredentials): OpenAI => {
+export const createOpenAIClient = (
+  creds: ProviderCredentials,
+  omitHeaders: readonly string[] = []
+): OpenAI => {
+  // null deletes a header the SDK would add
+  const headers: Record<string, string | null> = Object.fromEntries(
+    omitHeaders.map((name) => [name, null])
+  );
   // Caller-supplied headers win over anything the SDK derives.
-  const headers: Record<string, string | null> = { ...creds.headers };
+  Object.assign(headers, creds.headers);
   // No key and no explicit Authorization → strip the header entirely so the
   // SDK never sends the placeholder bearer (null deletes it).
   const hasAuthHeader = Object.keys(headers).some(

@@ -11,6 +11,7 @@ import {
   probeCredsLog,
   PROFILE_STUB_TYPE,
   registerStubProvider,
+  responsesOnlyMock,
   sendMessageProbeMock,
   unregisterStubProvider,
 } from "./test-utils";
@@ -21,6 +22,8 @@ beforeEach(() => {
   getProviderModelsMock.mockReset();
   sendMessageProbeMock.mockReset();
   sendMessageProbeMock.mockReturnValue(false);
+  responsesOnlyMock.mockReset();
+  responsesOnlyMock.mockReturnValue(false);
   probeCredsLog.length = 0;
   vi.spyOn(crypto, "randomUUID").mockReturnValue(
     "00000000-0000-0000-0000-000000000001"
@@ -275,6 +278,30 @@ describe("ProfilesEngine probes (canUseTool + useResponsesApi)", () => {
     const saved = snapshot().profiles[0];
     expect(saved.canUseTool).toBe(true);
     expect(saved.useResponsesApi).toBe(false);
+  });
+
+  it("probes a Responses-only provider on that transport alone", async () => {
+    checkProviderMock.mockResolvedValueOnce(true);
+    responsesOnlyMock.mockReturnValueOnce(true);
+    sendMessageProbeMock.mockReturnValue(false);
+    const { storage, snapshot } = makeStorage();
+    const engine = new ProfilesEngine({ storage });
+
+    const result = await engine.create({
+      name: "p",
+      providerType: PROFILE_STUB_TYPE,
+      baseUrl: "https://x",
+      key: "k",
+      modelId: "m",
+    });
+
+    expect(result.success).toBe(true);
+    const saved = snapshot().profiles[0];
+    expect(saved.canUseTool).toBe(false);
+    // the transport the provider will actually use, even without tools
+    expect(saved.useResponsesApi).toBe(true);
+    expect(sendMessageProbeMock).toHaveBeenCalledTimes(1);
+    expect(sendMessageProbeMock.mock.calls[0]?.[0]?.useResponsesApi).toBe(true);
   });
 
   it("sets both false when the model calls no tools on either transport", async () => {

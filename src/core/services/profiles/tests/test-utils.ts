@@ -27,6 +27,9 @@ export const sendMessageProbeMock = vi.fn(
   (_args: SendMessageArgs): boolean | "rejected" => false
 );
 
+/** What the stub's `responsesOnly` answers; `false` by default. */
+export const responsesOnlyMock = vi.fn((): boolean => false);
+
 /** Credentials the probe constructed the stub with, newest first. */
 export const probeCredsLog: ProviderCredentials[] = [];
 
@@ -68,6 +71,9 @@ export class StubProfileProvider extends AbstractBaseProvider {
   // probe on this, and the base default (`false`) would otherwise skip it.
   async checkResponsesApi(): Promise<boolean> {
     return true;
+  }
+  override responsesOnly(): boolean {
+    return responsesOnlyMock();
   }
   static getName(): string {
     return "Profile Stub";
