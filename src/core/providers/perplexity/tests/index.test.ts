@@ -187,11 +187,12 @@ describe("PerplexityProvider", () => {
       }
     );
 
-    it("asks once, without the SDK's retries", async () => {
+    it("asks once, briefly, without the SDK's retries or its long timeout", async () => {
       responsesCreateMock.mockRejectedValueOnce(httpError(503));
       await PerplexityProvider.checkProvider(creds);
       expect(responsesCreateMock.mock.calls[0]?.[1]).toEqual({
         maxRetries: 0,
+        timeout: 15_000,
       });
     });
 

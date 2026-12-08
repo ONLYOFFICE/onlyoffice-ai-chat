@@ -35,7 +35,10 @@ const VENDOR_TABLES: Record<string, (model: string) => ReasoningSupport> = {
  * Google and xAI answer an unknown id with no depth to send already.
  */
 const VENDOR_KNOWS: Record<string, (bare: string) => boolean> = {
-  anthropic: (bare) => parseClaudeModel(bare) !== undefined,
+  // `claude-3-7-sonnet` is the older id shape the parser leaves out on
+  // purpose, but the first Claude that thinks
+  anthropic: (bare) =>
+    parseClaudeModel(bare) !== undefined || /claude-3-7/.test(bare),
   openai: (bare) => /gpt-5|gpt-6|gpt-oss|codex|^o[1-9](?:-|$)/.test(bare),
 };
 
@@ -76,13 +79,19 @@ export function getPerplexityReasoningSupport(
   model: string
 ): ReasoningSupport {
   const { vendor, bare } = splitId(model);
-  const table = VENDOR_TABLES[vendor];
+  // own keys only: a catalogue prefix such as `constructor` must not find
+  // Object.prototype's members
+  const table = Object.hasOwn(VENDOR_TABLES, vendor)
+    ? VENDOR_TABLES[vendor]
+    : undefined;
   if (!table) {
     return HOSTED_REASONING.test(bare)
       ? reasoningSupport(REASONING_DEPTHS, { canDisable: false })
       : NO_REASONING_SUPPORT;
   }
-  if (VENDOR_KNOWS[vendor]?.(bare) === false) return NO_REASONING_SUPPORT;
+  if (Object.hasOwn(VENDOR_KNOWS, vendor) && !VENDOR_KNOWS[vendor](bare)) {
+    return NO_REASONING_SUPPORT;
+  }
   const support = table(bare);
   if (!support.thinks) return support;
   return reasoningSupport(support.depths, {

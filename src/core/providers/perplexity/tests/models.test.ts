@@ -95,6 +95,14 @@ describe("perplexity/models", () => {
     );
   });
 
+  it("does not take an Object.prototype member for a routed vendor", () => {
+    for (const id of ["constructor/x", "__proto__/x", "toString/x"]) {
+      expect(inferCapabilities(id)).toBe(
+        CapabilitiesUI.Chat | CapabilitiesUI.Tools
+      );
+    }
+  });
+
   it("does not catch a chat id that only contains a short family name", () => {
     for (const id of ["perplexity/olive-chat", "perplexity/deliver-1"]) {
       expect(inferCapabilities(id) & CapabilitiesUI.Chat).toBeTruthy();

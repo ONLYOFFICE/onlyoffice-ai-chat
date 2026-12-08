@@ -31,6 +31,21 @@ describe("getPerplexityReasoningSupport", () => {
     );
   });
 
+  it("knows Claude 3.7 Sonnet, the older id shape, as a thinking model", () => {
+    expect(
+      getPerplexityReasoningSupport("anthropic/claude-3-7-sonnet").thinks
+    ).toBe(true);
+    expect(
+      getPerplexityReasoningSupport("anthropic/claude-3-5-sonnet")
+    ).toEqual(NO_REASONING_SUPPORT);
+  });
+
+  it("does not take an Object.prototype member for a vendor table", () => {
+    for (const id of ["constructor/x", "__proto__/x", "toString/x"]) {
+      expect(getPerplexityReasoningSupport(id)).toEqual(NO_REASONING_SUPPORT);
+    }
+  });
+
   it("takes an id its vendor's table does not know as not reasoning", () => {
     // OpenAI's and Anthropic's catch-alls would offer off, which here is a depth
     for (const id of ["openai/some-new-model", "anthropic/claude-next"]) {

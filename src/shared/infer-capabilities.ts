@@ -124,7 +124,12 @@ export function inferCapabilities(
     // moderation on OpenAI) because their own APIs serve them.
     if (PERPLEXITY_NOT_CHAT.test(id)) return 0;
     const slash = id.indexOf("/");
-    const vendor = PERPLEXITY_ROUTED_VENDORS[id.slice(0, slash)];
+    const prefix = id.slice(0, slash);
+    // own keys only: a prefix such as `constructor` must not find
+    // Object.prototype's members
+    const vendor = Object.hasOwn(PERPLEXITY_ROUTED_VENDORS, prefix)
+      ? PERPLEXITY_ROUTED_VENDORS[prefix]
+      : undefined;
     if (slash > 0 && vendor) {
       let caps =
         inferCapabilities(vendor, id.slice(slash + 1)) &

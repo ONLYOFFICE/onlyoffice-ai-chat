@@ -27,6 +27,9 @@ import {
   perplexityEffortName,
 } from "./reasoning";
 
+/** How long the key check waits for an answer before it calls the URL unreachable. */
+const KEY_CHECK_TIMEOUT_MS = 15_000;
+
 /** Whether an SDK error carries a JSON answer, by its `content-type`. */
 const isJsonAnswer = (error: unknown): boolean => {
   const headers = (error as { headers?: { get?: (name: string) => unknown } })
@@ -156,11 +159,13 @@ class PerplexityProvider extends OpenAIProvider {
     if (!creds.apiKey && !hasAuthHeader) return ProviderErrors.emptyKey();
     const client = createPerplexityClient(creds);
     try {
-      // One attempt answers the question: the SDK's retries would keep the
-      // form waiting on a rate limit, an outage or a CORS refusal.
+      // One short attempt answers the question: the SDK's retries, and its
+      // 10-minute timeout on a connection that never answers, would keep
+      // the form waiting on a rate limit, an outage, a CORS refusal or a
+      // proxy that drops the packets.
       await client.responses.create(
         {} as OpenAI.Responses.ResponseCreateParamsNonStreaming,
-        { maxRetries: 0 }
+        { maxRetries: 0, timeout: KEY_CHECK_TIMEOUT_MS }
       );
       // The API never takes an empty request: whatever accepted it is not
       // Perplexity (a catch-all page, a proxy).
