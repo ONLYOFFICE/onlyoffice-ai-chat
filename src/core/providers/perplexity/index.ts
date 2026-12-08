@@ -27,6 +27,18 @@ import {
   perplexityEffortName,
 } from "./reasoning";
 
+/** Host of {@link perplexityInfo.baseUrl}; the genuine endpoint. */
+const PERPLEXITY_HOST = new URL(perplexityInfo.baseUrl).hostname;
+
+/** Whether `baseUrl` is Perplexity's own API host. Anything unparsable is "no". */
+const isPerplexityHost = (baseUrl: string): boolean => {
+  try {
+    return new URL(baseUrl).hostname === PERPLEXITY_HOST;
+  } catch {
+    return false;
+  }
+};
+
 /** How long the key check waits for an answer before it calls the URL unreachable. */
 const KEY_CHECK_TIMEOUT_MS = 15_000;
 
@@ -89,12 +101,15 @@ class PerplexityProvider extends OpenAIProvider {
 
   /**
    * The Agent API documents `prompt_cache_key`; the thread id keeps one
-   * conversation on the same cache, as on OpenAI's own host.
+   * conversation on the same cache, as on OpenAI's own host. Sent to
+   * Perplexity's own host only, for the parent's reason: an edited base
+   * URL (a corporate proxy, a gateway) may reject a field it does not know.
    */
   protected override cacheKeyFields(): Record<string, unknown> {
-    return this.creds.sessionId
-      ? { prompt_cache_key: this.creds.sessionId }
-      : {};
+    if (!this.creds.sessionId || !isPerplexityHost(this.creds.baseUrl)) {
+      return {};
+    }
+    return { prompt_cache_key: this.creds.sessionId };
   }
 
   /**

@@ -168,6 +168,12 @@ describe("Provider Registry", () => {
       expect(isValidProviderType("custom-llm")).toBe(false);
     });
 
+    it("does not take an Object.prototype member for a built-in's sizes", () => {
+      for (const type of ["constructor", "toString", "__proto__"]) {
+        expect(getContextWindow(type, "gpt-4o")).toBe(128_000);
+      }
+    });
+
     it("returns a custom static's unknown as unknown, not a table guess", () => {
       class SizedProvider extends CustomProvider {
         static getContextWindow(model: string): number | undefined {

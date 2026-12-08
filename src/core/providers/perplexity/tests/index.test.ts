@@ -83,6 +83,25 @@ describe("PerplexityProvider", () => {
     expect(payload.prompt_cache_key).toBe("thread-1");
   });
 
+  it("keeps prompt_cache_key off a base URL that is not Perplexity's", async () => {
+    responsesCreateMock.mockResolvedValueOnce(responsesIter([completed()]));
+    const p = new PerplexityProvider({
+      baseUrl: "https://proxy.corp.example/perplexity/v1",
+      apiKey: "pplx-key",
+      sessionId: "thread-1",
+    });
+    await drain(
+      p.sendMessage({
+        messages: [{ role: "user", content: "Q" }],
+        model: "anthropic/claude-sonnet-5-5",
+        systemPrompt: "",
+      })
+    );
+    expect(responsesCreateMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      "prompt_cache_key"
+    );
+  });
+
   it("sends a one-shot prompt to the Responses API too", async () => {
     responsesCreateMock.mockResolvedValueOnce({ output_text: "answer" });
     const p = new PerplexityProvider(creds);

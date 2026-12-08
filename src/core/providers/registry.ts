@@ -241,7 +241,11 @@ export const getContextWindow = (
       ? custom.getContextWindow(model)
       : contextWindowOf(model);
   }
-  const builtin = builtinContextWindow[type as ProviderType];
+  // own keys only: a type such as `constructor` must not find
+  // Object.prototype's members
+  const builtin = Object.hasOwn(builtinContextWindow, type)
+    ? builtinContextWindow[type as ProviderType]
+    : undefined;
   return builtin ? builtin(model) : contextWindowOf(model);
 };
 
