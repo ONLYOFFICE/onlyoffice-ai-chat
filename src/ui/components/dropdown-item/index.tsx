@@ -580,7 +580,13 @@ const DropDownItem = ({
     return (
       <Tooltip>
         <TooltipTrigger asChild>{itemContent}</TooltipTrigger>
-        <TooltipContent side={undefined} sideOffset={4}>
+        <TooltipContent
+          side={undefined}
+          sideOffset={4}
+          // A long unbroken value (a file path) wraps instead of running
+          // off the screen.
+          className="max-w-[272px] whitespace-normal break-words"
+        >
           {tooltipText}
         </TooltipContent>
       </Tooltip>
