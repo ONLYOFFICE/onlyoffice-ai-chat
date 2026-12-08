@@ -5,6 +5,7 @@ import { AbstractBaseProvider } from "../base";
 import type { BaseProvider } from "../registry";
 import {
   createProvider,
+  getContextWindow,
   getProviderMetadata,
   getProviderName,
   getReasoningSupport,
@@ -178,11 +179,18 @@ describe("Provider Registry", () => {
         expect(
           getSupportedProviderTypes().filter((t) => t === "perplexity")
         ).toHaveLength(1);
+        // no static of its own: the shared table, not the built-in's rows
+        expect(getContextWindow("perplexity", "deepseek/deepseek-v4-pro")).toBe(
+          128_000
+        );
       } finally {
         unregisterProvider("perplexity");
       }
       // the built-in answers again once the host lets go
       expect(getProviderMetadata("perplexity")?.name).toBe("Perplexity");
+      expect(getContextWindow("perplexity", "deepseek/deepseek-v4-pro")).toBe(
+        1_048_576
+      );
     });
 
     it("leaves built-in providers intact", async () => {

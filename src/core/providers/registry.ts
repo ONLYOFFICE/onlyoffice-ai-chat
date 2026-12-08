@@ -231,7 +231,9 @@ export const getContextWindow = (
   model: string
 ): number | undefined => {
   const custom = customProviders.get(type);
-  if (custom?.getContextWindow) return custom.getContextWindow(model);
+  // A custom registration overrides a built-in of the same type whole: one
+  // without the static gets the shared table, never the built-in's rows.
+  if (custom) return custom.getContextWindow?.(model) ?? contextWindowOf(model);
   const builtin = builtinContextWindow[type as ProviderType];
   return builtin ? builtin(model) : contextWindowOf(model);
 };
