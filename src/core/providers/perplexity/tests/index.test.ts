@@ -44,6 +44,17 @@ const httpError = (status: number, contentType = "application/json") =>
     headers: new Headers({ "content-type": contentType }),
   });
 
+/**
+ * An SDK error from a transport that dropped the upstream headers: only
+ * the body the SDK parsed (`error`, unset when it was not JSON) is left.
+ */
+const headerlessError = (status: number, body?: unknown) =>
+  Object.assign(new Error(`status ${status}`), {
+    status,
+    headers: new Headers(),
+    error: body,
+  });
+
 describe("PerplexityProvider", () => {
   beforeEach(() => {
     chatCreateMock.mockReset();
@@ -227,6 +238,41 @@ describe("PerplexityProvider", () => {
       expect(await PerplexityProvider.checkProvider(creds)).toEqual(
         ProviderErrors.invalidUrl()
       );
+    });
+
+    describe("through a transport that drops the upstream headers", () => {
+      it.each([400, 422])(
+        "accepts the key on a JSON validation error (%i)",
+        async (status) => {
+          responsesCreateMock.mockRejectedValueOnce(
+            headerlessError(status, { message: "input is required" })
+          );
+          expect(await PerplexityProvider.checkProvider(creds)).toBe(true);
+        }
+      );
+
+      it("takes a 400 whose body is not JSON for a wrong URL", async () => {
+        responsesCreateMock.mockRejectedValueOnce(headerlessError(400));
+        expect(await PerplexityProvider.checkProvider(creds)).toEqual(
+          ProviderErrors.invalidUrl()
+        );
+      });
+
+      it("rejects the key on a JSON 403", async () => {
+        responsesCreateMock.mockRejectedValueOnce(
+          headerlessError(403, { message: "forbidden" })
+        );
+        expect(await PerplexityProvider.checkProvider(creds)).toEqual(
+          ProviderErrors.invalidKey("status 403")
+        );
+      });
+
+      it("does not blame the key for a 403 whose body is not JSON", async () => {
+        responsesCreateMock.mockRejectedValueOnce(headerlessError(403));
+        expect(await PerplexityProvider.checkProvider(creds)).toEqual(
+          ProviderErrors.connectionFailed()
+        );
+      });
     });
 
     it.each([401, 403])("rejects the key on %i", async (status) => {

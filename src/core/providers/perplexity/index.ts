@@ -42,12 +42,21 @@ const isPerplexityHost = (baseUrl: string): boolean => {
 /** How long the key check waits for an answer before it calls the URL unreachable. */
 const KEY_CHECK_TIMEOUT_MS = 15_000;
 
-/** Whether an SDK error carries a JSON answer, by its `content-type`. */
+/**
+ * Whether an SDK error carries a JSON answer. The `content-type` decides
+ * when it is there; a host transport (a proxy, the desktop bridge) may
+ * rebuild the response without upstream headers, and then the body does:
+ * the SDK parses every error body and leaves `error` unset only when it
+ * is not JSON (a page, an empty answer).
+ */
 const isJsonAnswer = (error: unknown): boolean => {
-  const headers = (error as { headers?: { get?: (name: string) => unknown } })
-    .headers;
+  const { headers, error: body } = error as {
+    headers?: { get?: (name: string) => unknown };
+    error?: unknown;
+  };
   const type = headers?.get?.("content-type");
-  return typeof type === "string" && type.includes("json");
+  if (typeof type === "string" && type !== "") return type.includes("json");
+  return body !== undefined && body !== null;
 };
 
 /**
