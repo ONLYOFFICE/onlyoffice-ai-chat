@@ -148,7 +148,12 @@ class PerplexityProvider extends OpenAIProvider {
   static override async checkProvider(
     creds: ProviderCredentials
   ): Promise<boolean | TErrorData> {
-    if (!creds.apiKey) return ProviderErrors.emptyKey();
+    // The key may come as the profile's own Authorization header, which
+    // the client sends as is.
+    const hasAuthHeader = Object.keys(creds.headers ?? {}).some(
+      (name) => name.toLowerCase() === "authorization"
+    );
+    if (!creds.apiKey && !hasAuthHeader) return ProviderErrors.emptyKey();
     const client = createPerplexityClient(creds);
     try {
       // One attempt answers the question: the SDK's retries would keep the

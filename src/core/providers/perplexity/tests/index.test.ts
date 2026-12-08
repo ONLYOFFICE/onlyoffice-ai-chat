@@ -152,6 +152,17 @@ describe("PerplexityProvider", () => {
   });
 
   describe("checkProvider", () => {
+    it("checks a key that comes as the profile's Authorization header", async () => {
+      responsesCreateMock.mockRejectedValueOnce(httpError(400));
+      expect(
+        await PerplexityProvider.checkProvider({
+          baseUrl: perplexityInfo.baseUrl,
+          headers: { authorization: "Bearer pplx-key" },
+        })
+      ).toBe(true);
+      expect(responsesCreateMock).toHaveBeenCalledTimes(1);
+    });
+
     it("takes an endpoint that accepts an empty request for a wrong URL", async () => {
       responsesCreateMock.mockResolvedValueOnce({});
       expect(await PerplexityProvider.checkProvider(creds)).toEqual(

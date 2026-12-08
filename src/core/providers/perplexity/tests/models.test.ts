@@ -37,10 +37,16 @@ describe("perplexity/models", () => {
         { id: "openai/gpt-image-1" },
         { id: "openai/gpt-6.2-sol" },
         { id: "google/imagen-4" },
+        { id: "perplexity/pplx-embed-v1-4b" },
+        { id: "perplexity/some-new-chat-model" },
       ],
     });
     const out = await listModels({ baseUrl: "", apiKey: "sk" });
-    expect(out.map((m) => m.id)).toEqual(["openai/gpt-6.2-sol"]);
+    expect(out.map((m) => m.id)).toEqual([
+      "openai/gpt-6.2-sol",
+      // an unknown hosted chat model is still offered
+      "perplexity/some-new-chat-model",
+    ]);
   });
 
   it("marks every model but Sonar as reasoning", async () => {
