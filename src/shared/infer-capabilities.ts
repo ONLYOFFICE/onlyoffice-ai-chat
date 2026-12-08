@@ -15,11 +15,12 @@ const PERPLEXITY_ROUTED_VENDORS: Partial<Record<string, string>> = {
 const PERPLEXITY_TEXT_ONLY = /gpt-oss|(?:^|\/)o[13]-mini/;
 
 /**
- * Hosted Perplexity ids that name a job the Agent API does not serve:
- * embeddings (`pplx-embed-*`), reranking, speech, images.
+ * Perplexity ids, routed or hosted, that name a job the Agent API does not
+ * serve: embeddings (`pplx-embed-*`, `gemini-embedding-*`), reranking,
+ * speech (`*-tts`, `*-transcribe`, whisper), moderation, images.
  */
 const PERPLEXITY_NOT_CHAT =
-  /embed|rerank|tts|whisper|transcri|speech|image|imagine/;
+  /embed|rerank|tts|whisper|transcri|speech|moderation|image|imagine/;
 
 /**
  * Infer capabilities from provider type and model ID.
@@ -114,6 +115,10 @@ export function inferCapabilities(
   // models Perplexity hosts, Sonar and Kimi K3 read images; the rest
   // (DeepSeek, GLM, Nemotron) are text-only.
   if (providerType === "perplexity") {
+    // An id that names a non-chat job gets 0, routed or hosted: the
+    // vendor branches miss most of these (embeddings on Gemini, speech and
+    // moderation on OpenAI) because their own APIs serve them.
+    if (PERPLEXITY_NOT_CHAT.test(id)) return 0;
     const slash = id.indexOf("/");
     const vendor = PERPLEXITY_ROUTED_VENDORS[id.slice(0, slash)];
     if (slash > 0 && vendor) {
@@ -124,10 +129,8 @@ export function inferCapabilities(
       if (PERPLEXITY_TEXT_ONLY.test(id)) caps &= ~CapabilitiesUI.Vision;
       return caps;
     }
-    // A hosted id that names a non-chat job gets 0, as a routed image
-    // model does. Any other unknown id stays a chat model, so a chat model
+    // Any other unknown hosted id stays a chat model, so a chat model
     // Perplexity adds later still shows up.
-    if (PERPLEXITY_NOT_CHAT.test(id)) return 0;
     return /(?:^|\/)sonar(?:-|$)|kimi-k3/.test(id)
       ? CapabilitiesUI.Chat | CapabilitiesUI.Vision | CapabilitiesUI.Tools
       : CapabilitiesUI.Chat | CapabilitiesUI.Tools;

@@ -168,6 +168,20 @@ describe("Provider Registry", () => {
       expect(isValidProviderType("custom-llm")).toBe(false);
     });
 
+    it("returns a custom static's unknown as unknown, not a table guess", () => {
+      class SizedProvider extends CustomProvider {
+        static getContextWindow(model: string): number | undefined {
+          return model === "known" ? 32_000 : undefined;
+        }
+      }
+      registerProvider("custom-llm", SizedProvider);
+      expect(getContextWindow("custom-llm", "known")).toBe(32_000);
+      // the shared table knows this id, but the provider said "unknown"
+      expect(
+        getContextWindow("custom-llm", "meta-llama/llama-3.3-70b")
+      ).toBeUndefined();
+    });
+
     it("lets a custom registration under a built-in's type override it whole", async () => {
       registerProvider("perplexity", customCtor);
       try {

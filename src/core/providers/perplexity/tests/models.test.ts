@@ -68,12 +68,17 @@ describe("perplexity/models", () => {
       expect(inferCapabilities(id) & CapabilitiesUI.Vision).toBe(0);
       expect(inferCapabilities(id) & CapabilitiesUI.Tools).toBeTruthy();
     }
-    // the Agent API only chats: an image model has nothing left
+    // the Agent API only chats: a non-chat model has nothing left
     for (const id of [
       "openai/gpt-image-1",
       "openai/dall-e-3",
       "xai/grok-imagine-image",
       "google/imagen-4",
+      "google/gemini-embedding-001",
+      "openai/text-embedding-3-large",
+      "openai/gpt-4o-mini-tts",
+      "openai/gpt-4o-transcribe",
+      "openai/omni-moderation-latest",
     ]) {
       expect(inferCapabilities(id)).toBe(0);
     }
