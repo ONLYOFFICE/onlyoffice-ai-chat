@@ -316,7 +316,8 @@ export const createTestProvider = (
     | "xai"
     | "openrouter"
     | "ollama"
-    | "lm-studio",
+    | "lm-studio"
+    | "perplexity",
   name: overrides?.name ?? type,
   key: overrides?.key ?? "test-key",
   baseUrl: overrides?.baseUrl ?? `https://api.${type}.com/v1`,

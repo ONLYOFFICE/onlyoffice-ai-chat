@@ -88,6 +88,10 @@ class ExternalProvider extends AbstractBaseProvider {
     return this.inner.checkResponsesApi(modelId, signal);
   }
 
+  responsesOnly(): boolean {
+    return this.inner.responsesOnly();
+  }
+
   static getName(): string {
     return externalInfo.name;
   }

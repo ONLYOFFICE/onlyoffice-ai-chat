@@ -34,16 +34,26 @@ export abstract class AbstractBaseProvider {
 
   /**
    * Probe whether this provider/model needs the OpenAI Responses API
-   * (`/v1/responses`) instead of Chat Completions. Default `false` —
-   * only the genuine OpenAI provider overrides this with a live request.
-   * All other subclasses (third-party OpenAI-compatible endpoints) keep
-   * the default and never issue a probe request, since their backends
-   * do not implement the Responses API.
+   * (`/v1/responses`) instead of Chat Completions. Default `false`,
+   * answered without a request. Subclasses that serve that API opt in:
+   * the OpenAI provider (and the subclasses keeping its live request)
+   * probe the endpoint, Perplexity answers `true` outright — see
+   * {@link responsesOnly}.
    */
   async checkResponsesApi(
     _modelId: string,
     _signal?: AbortSignal
   ): Promise<boolean> {
+    return false;
+  }
+
+  /**
+   * Whether every round goes through the Responses API whatever
+   * `useResponsesApi` says — a backend with no chat-completions endpoint
+   * (Perplexity). The capability probe then tries that one transport
+   * only: the chat-completions attempt would repeat the same request.
+   */
+  responsesOnly(): boolean {
     return false;
   }
 

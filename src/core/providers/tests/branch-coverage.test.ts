@@ -11,6 +11,7 @@ import {
   inferCapabilities as groqInferCapabilities,
   listModels as groqListModels,
 } from "../groq/models";
+import { listModels as perplexityListModels } from "../perplexity/models";
 import { listModels as xaiListModels } from "../xai/models";
 import {
   inferCapabilities as zhipuInferCapabilities,
@@ -32,6 +33,12 @@ describe("provider listModels — defaults to baseUrl when caller passes empty",
   it("deepseek defaults baseUrl", async () => {
     modelsListMock.mockResolvedValueOnce({ data: [{ id: "x" }] });
     const out = await deepseekListModels({ baseUrl: "", apiKey: "sk" });
+    expect(out).toHaveLength(1);
+  });
+
+  it("perplexity defaults baseUrl", async () => {
+    modelsListMock.mockResolvedValueOnce({ data: [{ id: "perplexity/sonar" }] });
+    const out = await perplexityListModels({ baseUrl: "", apiKey: "sk" });
     expect(out).toHaveLength(1);
   });
 

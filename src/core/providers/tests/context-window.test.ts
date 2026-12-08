@@ -20,6 +20,12 @@ describe("contextWindowOf", () => {
     expect(contextWindowOf("mistral-large-latest")).toBe(128_000);
     expect(contextWindowOf("open-mixtral-8x7b")).toBe(32_768);
     expect(contextWindowOf("meta-llama/llama-3.3-70b-instruct")).toBe(128_000);
+    expect(contextWindowOf("perplexity/sonar")).toBe(128_000);
+    expect(contextWindowOf("sonar-pro")).toBe(128_000);
+    expect(contextWindowOf("personal-sonarqube")).toBeUndefined();
+    // Perplexity's larger windows are not the shared table's
+    expect(contextWindowOf("deepseek-v4-pro")).toBe(128_000);
+    expect(contextWindowOf("z-ai/glm-5.3")).toBe(128_000);
   });
 
   it("tells the small legacy windows apart from their successors", () => {

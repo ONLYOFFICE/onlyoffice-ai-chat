@@ -1,5 +1,19 @@
 import { CapabilitiesUI } from "./capabilities-ui";
 
+/** The vendor prefixes of Perplexity ids, by the branch that classes them. */
+const PERPLEXITY_ROUTED_VENDORS: Partial<Record<string, string>> = {
+  anthropic: "anthropic",
+  google: "genai",
+  openai: "openai",
+  xai: "xai",
+};
+
+/**
+ * Routed models the vendor branches would give Vision but that read text
+ * only: OpenAI's open-weight gpt-oss and the o1 / o3 minis.
+ */
+const PERPLEXITY_TEXT_ONLY = /gpt-oss|(?:^|\/)o[13]-mini/;
+
 /**
  * Infer capabilities from provider type and model ID.
  * Used to backfill profiles created before capabilities were tracked.
@@ -81,6 +95,27 @@ export function inferCapabilities(
 
   // See UNSUPPORTED_CAPABILITIES below.
   if (providerType === "gpt4all") return CapabilitiesUI.Chat;
+
+  // Perplexity's catalogue carries no capability metadata, so this branch
+  // is also what `core/providers/perplexity/models.ts` classifies its
+  // model list with. A routed `vendor/model` id is read through that
+  // vendor's own branch above — image models stay Image, a grok without
+  // `vision` stays text-only — and every chat model takes tools through
+  // the Agent API. Of the open models Perplexity hosts, Sonar and Kimi K3
+  // read images; the rest (DeepSeek, GLM, Nemotron) are text-only.
+  if (providerType === "perplexity") {
+    const slash = id.indexOf("/");
+    const vendor = PERPLEXITY_ROUTED_VENDORS[id.slice(0, slash)];
+    if (slash > 0 && vendor) {
+      let caps = inferCapabilities(vendor, id.slice(slash + 1));
+      if (caps & CapabilitiesUI.Chat) caps |= CapabilitiesUI.Tools;
+      if (PERPLEXITY_TEXT_ONLY.test(id)) caps &= ~CapabilitiesUI.Vision;
+      return caps;
+    }
+    return /(?:^|\/)sonar(?:-|$)|kimi-k3/.test(id)
+      ? CapabilitiesUI.Chat | CapabilitiesUI.Vision | CapabilitiesUI.Tools
+      : CapabilitiesUI.Chat | CapabilitiesUI.Tools;
+  }
 
   // together, openrouter — can't infer without API metadata, use broad default
   // deepseek, ollama, lm-studio, openaicompatible — broad default

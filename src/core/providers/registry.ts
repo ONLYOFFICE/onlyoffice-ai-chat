@@ -25,6 +25,7 @@ import { onlyOfficeInfo } from "./onlyoffice/info";
 import { openaiInfo } from "./openai/info";
 import { openaicompatibleInfo } from "./openaicompatible/info";
 import { openrouterInfo } from "./openrouter/info";
+import { perplexityInfo } from "./perplexity/info";
 import { stabilityaiInfo } from "./stabilityai/info";
 import { togetherInfo } from "./together/info";
 import { xaiInfo } from "./xai/info";
@@ -39,6 +40,9 @@ import { getGroqReasoningSupport } from "./groq/reasoning";
 import { getMistralReasoningSupport } from "./mistral/reasoning";
 import { getOpenAIReasoningSupport } from "./openai/reasoning";
 import { getOpenRouterReasoningSupport } from "./openrouter/reasoning";
+import { getPerplexityReasoningSupport } from "./perplexity/reasoning";
+// SDK-free as well: a provider's own context-window rows.
+import { getPerplexityContextWindow } from "./perplexity/context-window";
 import { getXAIReasoningSupport } from "./xai/reasoning";
 import { getZhipuReasoningSupport } from "./zhipu/reasoning";
 
@@ -78,6 +82,7 @@ const builtinMetadata: Partial<Record<ProviderType, ProviderMetadata>> = {
   "lm-studio": { name: lmStudioInfo.name, baseUrl: lmStudioInfo.baseUrl },
   zhipu: { name: zhipuInfo.name, baseUrl: zhipuInfo.baseUrl },
   gpt4all: { name: gpt4allInfo.name, baseUrl: gpt4allInfo.baseUrl },
+  perplexity: { name: perplexityInfo.name, baseUrl: perplexityInfo.baseUrl },
   openaicompatible: {
     name: openaicompatibleInfo.name,
     baseUrl: openaicompatibleInfo.baseUrl,
@@ -110,13 +115,14 @@ const builtinReasoning: Partial<
   "lm-studio": getOpenAIReasoningSupport,
   zhipu: getZhipuReasoningSupport,
   gpt4all: getOpenAIReasoningSupport,
+  perplexity: getPerplexityReasoningSupport,
   openaicompatible: getOpenAIReasoningSupport,
   onlyoffice: getOpenRouterReasoningSupport,
 };
 
 // Lazy class loaders — each vendor SDK is imported only when its provider is
 // actually instantiated, so a consumer that uses one provider no longer
-// bundles the SDKs of the other 16 (and a server can install just the SDK it
+// bundles the SDKs of the other 17 (and a server can install just the SDK it
 // uses without the eager registry crashing on a missing optional peer).
 // Order mirrors `builtinMetadata` so `getSupportedProviderTypes` is stable.
 const builtinLoaders: Partial<Record<ProviderType, ProviderLoader>> = {
@@ -134,6 +140,7 @@ const builtinLoaders: Partial<Record<ProviderType, ProviderLoader>> = {
   "lm-studio": () => import("./lm-studio").then((m) => m.LMStudioProvider),
   zhipu: () => import("./zhipu").then((m) => m.ZhipuProvider),
   gpt4all: () => import("./gpt4all").then((m) => m.GPT4AllProvider),
+  perplexity: () => import("./perplexity").then((m) => m.PerplexityProvider),
   openaicompatible: () =>
     import("./openaicompatible").then((m) => m.OpenAICompatibleProvider),
   onlyoffice: () => import("./onlyoffice").then((m) => m.OnlyOfficeProvider),
@@ -167,17 +174,19 @@ export const unregisterProvider = (type: string): void => {
 
 /**
  * Synchronously resolve a provider's lightweight identity (name + base URL)
- * without importing its SDK. Built-ins read from the eager metadata table;
- * custom providers derive it from the registered class's statics. Returns
- * `undefined` for unknown types.
+ * without importing its SDK. Custom providers derive it from the registered
+ * class's statics; built-ins read from the eager metadata table. A custom
+ * registration under a built-in's type wins here as in every other lookup,
+ * so a host that registered a type before it became built-in keeps its own
+ * provider whole. Returns `undefined` for unknown types.
  */
 export const getProviderMetadata = (
   type: string
 ): ProviderMetadata | undefined => {
-  const builtin = builtinMetadata[type as ProviderType];
-  if (builtin) return builtin;
   const custom = customProviders.get(type);
   if (custom) return { name: custom.getName(), baseUrl: custom.getBaseUrl() };
+  const builtin = builtinMetadata[type as ProviderType];
+  if (builtin) return builtin;
   return undefined;
 };
 
@@ -200,12 +209,22 @@ export const getReasoningSupport = (
   return builtin ? builtin(model) : FULL_REASONING_SUPPORT;
 };
 
+// Built-ins that size some models differently from the shared table — a
+// host serving a family with a larger window than other hosts do. Each
+// falls back to the shared table itself.
+const builtinContextWindow: Partial<
+  Record<ProviderType, (model: string) => number | undefined>
+> = {
+  perplexity: getPerplexityContextWindow,
+};
+
 /**
  * Synchronously answer a model's context window in tokens, without
  * importing the provider's SDK: a custom provider through its optional
- * static `getContextWindow`, every built-in from the shared id-based table.
- * `undefined` for an id neither knows — the caller picks its own default.
- * For an `external` profile pass `Profile.basedOn` as the type.
+ * static `getContextWindow`, a built-in with its own sizes through
+ * `builtinContextWindow`, every other built-in from the shared id-based
+ * table. `undefined` for an id neither knows — the caller picks its own
+ * default. For an `external` profile pass `Profile.basedOn` as the type.
  */
 export const getContextWindow = (
   type: string,
@@ -213,7 +232,8 @@ export const getContextWindow = (
 ): number | undefined => {
   const custom = customProviders.get(type);
   if (custom?.getContextWindow) return custom.getContextWindow(model);
-  return contextWindowOf(model);
+  const builtin = builtinContextWindow[type as ProviderType];
+  return builtin ? builtin(model) : contextWindowOf(model);
 };
 
 /** Display name for a provider type, falling back to the raw type string. */
@@ -243,8 +263,13 @@ export const isValidProviderType = (type: string): boolean => {
   return type in builtinLoaders || customProviders.has(type);
 };
 
+/**
+ * Every type a profile can use, built-ins first in registry order. A custom
+ * registration under a built-in's type overrides it rather than adding a
+ * second entry, so each type is listed once.
+ */
 export const getSupportedProviderTypes = (): string[] => {
-  return [...Object.keys(builtinLoaders), ...customProviders.keys()];
+  return [...new Set([...Object.keys(builtinLoaders), ...customProviders.keys()])];
 };
 
 /**

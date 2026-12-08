@@ -1,5 +1,5 @@
 /**
- * Union of all 17 built-in AI provider type identifiers.
+ * Union of all 18 built-in AI provider type identifiers.
  *
  * The `"external"` provider has no built-in transport — it delegates
  * every HTTP request to `PlatformAdapter.externalFetch` and parses the
@@ -23,5 +23,6 @@ export type BuiltinProviderType =
   | "zhipu"
   | "stabilityai"
   | "gpt4all"
+  | "perplexity"
   | "onlyoffice"
   | "external";

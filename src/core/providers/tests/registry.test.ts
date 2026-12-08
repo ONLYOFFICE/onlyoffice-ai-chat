@@ -36,6 +36,7 @@ const builtinTypes: ProviderType[] = [
   "zhipu",
   "stabilityai",
   "gpt4all",
+  "perplexity",
 ];
 
 describe("Provider Registry", () => {
@@ -164,6 +165,24 @@ describe("Provider Registry", () => {
       unregisterProvider("custom-llm");
       expect(await loadProvider("custom-llm")).toBeUndefined();
       expect(isValidProviderType("custom-llm")).toBe(false);
+    });
+
+    it("lets a custom registration under a built-in's type override it whole", async () => {
+      registerProvider("perplexity", customCtor);
+      try {
+        expect(await loadProvider("perplexity")).toBe(customCtor);
+        expect(getProviderMetadata("perplexity")).toEqual({
+          name: "Custom",
+          baseUrl: "https://custom.ai",
+        });
+        expect(
+          getSupportedProviderTypes().filter((t) => t === "perplexity")
+        ).toHaveLength(1);
+      } finally {
+        unregisterProvider("perplexity");
+      }
+      // the built-in answers again once the host lets go
+      expect(getProviderMetadata("perplexity")?.name).toBe("Perplexity");
     });
 
     it("leaves built-in providers intact", async () => {
