@@ -357,29 +357,39 @@ const DropDownItem = ({
     </span>
   );
 
-  // The label only gains a tooltip once `truncate` actually clips it. The
-  // trigger's `data-slot` is overridden so `isAboutClick` doesn't mistake a
-  // click on the label for a click on the row's about/help button.
-  const label =
-    withTruncateTooltip && !tooltipText && isLabelTruncated ? (
-      <Tooltip>
-        <TooltipTrigger asChild data-slot="dropdown-item-label">
-          {labelText}
-        </TooltipTrigger>
-        <TooltipContent
-          side="bottom"
-          align="start"
-          sideOffset={4}
-          className="max-w-[272px] whitespace-normal break-words"
-        >
-          {text}
-        </TooltipContent>
-      </Tooltip>
-    ) : (
-      labelText
-    );
+  // `tooltipText` always gets a tooltip; otherwise the label gains one only
+  // once `truncate` actually clips it. Either way it hangs on the label, not
+  // the row: Radix focuses a menu row the moment the pointer moves onto it,
+  // and a tooltip opens on its trigger's focus with no hover delay, so on the
+  // row it would flash on every row the pointer crossed. Below the label, it
+  // leaves the row above (often a same-named file) in view. The trigger's
+  // `data-slot` is overridden so `isAboutClick` doesn't mistake a click on the
+  // label for a click on the row's about/help button.
+  const labelTooltip =
+    tooltipText ?? (withTruncateTooltip && isLabelTruncated ? text : null);
+  const label = labelTooltip ? (
+    <Tooltip>
+      <TooltipTrigger asChild data-slot="dropdown-item-label">
+        {labelText}
+      </TooltipTrigger>
+      <TooltipContent
+        side="bottom"
+        align="start"
+        sideOffset={4}
+        // A long unbroken value (a file path) wraps instead of running off
+        // the screen; the content keeps its line breaks.
+        className="max-w-[272px] break-words"
+      >
+        {/* The content takes its direction from the UI language: in an RTL
+            locale a path's leading "/" would jump to the other end. */}
+        <span dir="auto">{labelTooltip}</span>
+      </TooltipContent>
+    </Tooltip>
+  ) : (
+    labelText
+  );
 
-  const itemContent = (
+  return (
     <Item
       className={cn(
         "dropdown-menu-item group",
@@ -575,19 +585,6 @@ const DropDownItem = ({
       ) : null}
     </Item>
   );
-
-  if (tooltipText) {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>{itemContent}</TooltipTrigger>
-        <TooltipContent side={undefined} sideOffset={4}>
-          {tooltipText}
-        </TooltipContent>
-      </Tooltip>
-    );
-  }
-
-  return itemContent;
 };
 
 export { DropDownItem };

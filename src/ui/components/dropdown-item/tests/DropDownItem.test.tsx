@@ -123,11 +123,20 @@ vi.mock("../../tooltip", () => ({
   TooltipContent: ({
     children,
     isAbout,
+    side,
+    className,
   }: {
     children: React.ReactNode;
     isAbout?: boolean;
+    side?: string;
+    className?: string;
   }) => (
-    <div data-testid="tooltip-content" data-about={isAbout}>
+    <div
+      data-testid="tooltip-content"
+      data-about={isAbout}
+      data-side={side}
+      className={className}
+    >
       {children}
     </div>
   ),
@@ -447,6 +456,31 @@ describe("DropDownItem", () => {
     );
     expect(screen.getByTestId("tooltip")).toBeInTheDocument();
     expect(screen.getByText("Help text")).toBeInTheDocument();
+  });
+
+  // A recent file's full path.
+  it("hangs the tooltipText tooltip on the label, below it, wrapped and direction-neutral", () => {
+    renderInDropdownContext(
+      <DropDownItem
+        text="loan-contract.pdf"
+        onClick={vi.fn()}
+        tooltipText="/Users/me/Docs/loan-contract.pdf"
+      />
+    );
+    // On the row, Radix's focus-on-hover would open it with no delay.
+    const trigger = screen.getByTestId("tooltip-trigger");
+    expect(trigger).not.toContainElement(screen.getByRole("menuitem"));
+    expect(trigger).toHaveTextContent("loan-contract.pdf");
+
+    const content = screen.getByTestId("tooltip-content");
+    expect(content).toHaveAttribute("data-side", "bottom");
+    expect(content).toHaveClass("max-w-[272px]", "break-words");
+    // Line breaks in the text survive: the shared `whitespace-pre-line` stays.
+    expect(content).not.toHaveClass("whitespace-normal");
+    expect(screen.getByText("/Users/me/Docs/loan-contract.pdf")).toHaveAttribute(
+      "dir",
+      "auto"
+    );
   });
 
   it("does not wrap in tooltip when tooltipText is absent", () => {
