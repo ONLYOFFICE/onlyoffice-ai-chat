@@ -90,6 +90,10 @@ export type DropDownItemProps = {
 
   checked?: boolean;
 
+  /**
+   * Tooltip shown on the row's label (not the whole row), below it, wrapped
+   * at 272px — e.g. a recent file's full path.
+   */
   tooltipText?: string;
   /**
    * Show the full `text` in a tooltip when the label is clipped by its
