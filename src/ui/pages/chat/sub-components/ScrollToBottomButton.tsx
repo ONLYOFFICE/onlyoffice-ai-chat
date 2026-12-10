@@ -37,10 +37,9 @@ export const ScrollToBottomButton = ({ viewportRef }: ScrollToBottomButtonProps)
           {...(hasContentBelow ? {} : { disabled: true })}
         >
           <Icon
-            name="dropdown-toggle"
+            name="chevron"
             color="var(--icon-normal)"
-            width={16}
-            height={24}
+            size={24}
             isStroke
           />
         </button>

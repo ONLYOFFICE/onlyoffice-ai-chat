@@ -4,7 +4,6 @@
 export type IconName =
   | "arrow"
   | "arrow.bottom"
-  | "arrow.bottom.big"
   | "arrow.right"
   | "arrow.top"
   | "ask-ai"
@@ -47,7 +46,6 @@ export type IconName =
   | "code.small"
   | "djvu"
   | "documents"
-  | "dropdown-toggle"
   | "eye"
   | "eye.closed"
   | "image-generation"
