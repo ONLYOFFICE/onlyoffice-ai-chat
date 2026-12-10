@@ -773,6 +773,8 @@ type ComposerSourceListProps = {
   /** What the assistant does with the sources of the list. */
   hint: string;
   rows: ComposerSourceRow[];
+  /** Said above the "Manage ..." row while the list holds no source. */
+  empty?: string;
 };
 
 const sourceIcon = (
@@ -811,6 +813,7 @@ export const ComposerSourceList = ({
   title,
   hint,
   rows,
+  empty,
 }: ComposerSourceListProps) => (
   <div
     data-testid={`attachment-menu-${section}-list`}
@@ -822,6 +825,14 @@ export const ComposerSourceList = ({
       testId={`attachment-menu-${section}`}
     />
     <div className="flex min-h-0 flex-col overflow-y-auto">
+      {empty && rows.every((row) => row.isManage) ? (
+        <p
+          data-testid={`attachment-menu-${section}-empty`}
+          className={`px-[var(--chat-skills-menu-padding-x,12px)] py-[6px] ${ROW_TEXT} text-[var(--text-secondary)]`}
+        >
+          {empty}
+        </p>
+      ) : null}
       {rows.map((row) => {
         // Menu items, so the arrows, Enter / Space and typeahead reach the
         // rows as they reach the dropdown's own. The row decides itself

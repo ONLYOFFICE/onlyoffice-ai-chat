@@ -51,6 +51,7 @@ export type TranslationKey =
   | "CreatingImage"
   | "CustomProviders"
   | "DataSources"
+  | "DataSourcesEmpty"
   | "DataSourcesHint"
   | "DefaultModel"
   | "Delete"

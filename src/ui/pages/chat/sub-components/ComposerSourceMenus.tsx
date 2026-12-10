@@ -294,7 +294,8 @@ const useSourceMenus = (closeMenu: () => void) => {
     text: string,
     icon: string,
     items: ComposerMenuItem[],
-    hint: string
+    hint: string,
+    empty?: string
   ): DropDownItemProps | null => {
     if (items.length === 0) return null;
     if (items.some((item) => item.isSeparator || item.items?.length))
@@ -338,6 +339,7 @@ const useSourceMenus = (closeMenu: () => void) => {
           title={text}
           hint={hint}
           rows={rows}
+          empty={empty}
         />
       ),
       subMenuMaxWidth: SKILL_LIST_MAX_WIDTH,
@@ -639,7 +641,8 @@ const useSourceMenus = (closeMenu: () => void) => {
       dataSourcesText,
       dataSourcesIcon,
       composerDataSources,
-      dataSourcesHint
+      dataSourcesHint,
+      t("DataSourcesEmpty")
     );
   } else if (selectedFolderContexts.length > 0) {
     const footer: DropDownItemProps[] = [];

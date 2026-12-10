@@ -208,6 +208,41 @@ describe("useSourceMenus", () => {
       expect(manage.className).not.toContain("font-semibold");
     });
 
+    it("says the Working folders list is empty above its Manage row, and only there", async () => {
+      const manage = { id: "m", text: "Manage", tone: "link" as const };
+      const { knowledge, dataSources } = await renderMenus({
+        composerKnowledge: [manage],
+        composerDataSources: [manage],
+      });
+      render(
+        inMenu(
+          <>
+            {knowledge?.subMenuContent}
+            {dataSources?.subMenuContent}
+          </>
+        )
+      );
+      expect(
+        screen.getByTestId("attachment-menu-data-sources-empty")
+      ).toHaveTextContent("DataSourcesEmpty");
+      expect(
+        screen.queryByTestId("attachment-menu-knowledge-empty")
+      ).not.toBeInTheDocument();
+    });
+
+    it("says nothing about an empty list once a folder is connected", async () => {
+      const { dataSources } = await renderMenus({
+        composerDataSources: [
+          { id: "a", text: "Reports" },
+          { id: "m", text: "Manage", tone: "link" },
+        ],
+      });
+      render(inMenu(dataSources?.subMenuContent));
+      expect(
+        screen.queryByTestId("attachment-menu-data-sources-empty")
+      ).not.toBeInTheDocument();
+    });
+
     it("closes the menu and runs the row's click", async () => {
       const onClick = vi.fn();
       const { knowledge } = await renderMenus({
