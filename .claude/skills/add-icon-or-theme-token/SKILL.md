@@ -35,8 +35,9 @@ Two things about the naming:
   is no `_light`/`_dark` suffix here. Add your PNG to both folders under
   the same name, or the icon breaks in one theme. The gap stays hidden
   under the default `iconFormat: "svg"` whenever an SVG of the same name
-  exists, and shows only once a host switches to `"png"`, so compare the
-  two listings: `diff <(ls src/assets/light) <(ls src/assets/dark)`.
+  exists, and shows only once a host switches to `"png"`.
+  `src/tests/icon-assets-parity.test.ts` catches it: every root SVG needs
+  the full PNG density set in both folders.
 - **Density variants collapse.** The generator strips an `@<n>x` suffix,
   so `arrow.bottom.png`, `arrow.bottom@1.25x.png` and
   `arrow.bottom@1.5x.png` all contribute the single name `arrow.bottom`.
