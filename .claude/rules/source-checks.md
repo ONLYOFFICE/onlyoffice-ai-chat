@@ -31,6 +31,15 @@ translation files. It fails when:
 The duplicate check scans line by line, so keep the locale files flat with
 one key per line.
 
+`src/tests/icon-assets-parity.test.ts` is the only check on the raster icon
+sets. The default `iconFormat: "svg"` hides a missing PNG, so it surfaces only
+when a host switches to `"png"`. It fails when:
+
+- a root `src/assets/*.svg` has no PNG in `light/` or `dark/`;
+- a PNG lacks one of its density variants (`@1.25x` … `@2x`);
+- `light/` and `dark/` (or `providers/light/` and `providers/dark/`) do not
+  hold the same file names.
+
 ## Lint: warnings do not fail
 
 `no-console` and `@typescript-eslint/no-explicit-any` — the `CLAUDE.md` rules

@@ -1,5 +1,31 @@
 import { CapabilitiesUI } from "./capabilities-ui";
 
+/** The vendor prefixes of Perplexity ids, by the branch that classes them. */
+const PERPLEXITY_ROUTED_VENDORS: Partial<Record<string, string>> = {
+  anthropic: "anthropic",
+  google: "genai",
+  openai: "openai",
+  xai: "xai",
+};
+
+/**
+ * Routed models the vendor branches would give Vision but that read text
+ * only: OpenAI's open-weight gpt-oss and the o1 / o3 minis.
+ */
+const PERPLEXITY_TEXT_ONLY = /gpt-oss|(?:^|\/)o[13]-mini/;
+
+/**
+ * Perplexity ids, routed or hosted, that name a job the Agent API does not
+ * serve: embeddings (`pplx-embed-*`, `gemini-embedding-*`), reranking,
+ * speech (`*-tts`, `*-transcribe`, whisper), moderation, images, audio and
+ * realtime sessions (`gpt-4o-audio-*`, `*-realtime-*`, Gemini Live),
+ * video and music (sora, veo, lyria), computer use. The short family
+ * names are matched as whole id segments, so a chat id that merely
+ * contains them (`olive`, `sorawind`) is not caught.
+ */
+const PERPLEXITY_NOT_CHAT =
+  /embed|rerank|tts|whisper|transcri|speech|moderation|image|imagine|realtime|audio|computer-use|(?:^|[-/])(?:live|sora|veo|lyria)(?:-|$)/;
+
 /**
  * Infer capabilities from provider type and model ID.
  * Used to backfill profiles created before capabilities were tracked.
@@ -81,6 +107,43 @@ export function inferCapabilities(
 
   // See UNSUPPORTED_CAPABILITIES below.
   if (providerType === "gpt4all") return CapabilitiesUI.Chat;
+
+  // Perplexity's catalogue carries no capability metadata, so this branch
+  // is also what `core/providers/perplexity/models.ts` classifies its
+  // model list with. A routed `vendor/model` id is read through that
+  // vendor's own branch above — a grok without `vision` stays text-only —
+  // and every chat model takes tools through the Agent API. The Agent API
+  // only chats: it has no image, audio or embeddings endpoint, so those
+  // bits are dropped, and a model with nothing else left (`gpt-image-*`,
+  // `imagen-*`) gets 0, which the model list leaves out. Of the open
+  // models Perplexity hosts, Sonar and Kimi K3 read images; the rest
+  // (DeepSeek, GLM, Nemotron) are text-only.
+  if (providerType === "perplexity") {
+    // An id that names a non-chat job gets 0, routed or hosted: the
+    // vendor branches miss most of these (embeddings on Gemini, speech and
+    // moderation on OpenAI) because their own APIs serve them.
+    if (PERPLEXITY_NOT_CHAT.test(id)) return 0;
+    const slash = id.indexOf("/");
+    const prefix = id.slice(0, slash);
+    // own keys only: a prefix such as `constructor` must not find
+    // Object.prototype's members
+    const vendor = Object.hasOwn(PERPLEXITY_ROUTED_VENDORS, prefix)
+      ? PERPLEXITY_ROUTED_VENDORS[prefix]
+      : undefined;
+    if (slash > 0 && vendor) {
+      let caps =
+        inferCapabilities(vendor, id.slice(slash + 1)) &
+        (CapabilitiesUI.Chat | CapabilitiesUI.Vision);
+      if (caps & CapabilitiesUI.Chat) caps |= CapabilitiesUI.Tools;
+      if (PERPLEXITY_TEXT_ONLY.test(id)) caps &= ~CapabilitiesUI.Vision;
+      return caps;
+    }
+    // Any other unknown hosted id stays a chat model, so a chat model
+    // Perplexity adds later still shows up.
+    return /(?:^|\/)sonar(?:-|$)|kimi-k3/.test(id)
+      ? CapabilitiesUI.Chat | CapabilitiesUI.Vision | CapabilitiesUI.Tools
+      : CapabilitiesUI.Chat | CapabilitiesUI.Tools;
+  }
 
   // together, openrouter — can't infer without API metadata, use broad default
   // deepseek, ollama, lm-studio, openaicompatible — broad default

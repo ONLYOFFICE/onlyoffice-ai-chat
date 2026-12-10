@@ -351,6 +351,9 @@ const ComposerActionAttachment = () => {
                   : (file.path.split("/").pop() ?? ""),
                 key: file.path,
                 id: file.path,
+                // The row shows only the file name: files with the same name
+                // from different folders are told apart by the full path.
+                tooltipText: file.path,
                 "data-testid": "attachment-menu-recent-file",
                 icon: (
                   <IconButton

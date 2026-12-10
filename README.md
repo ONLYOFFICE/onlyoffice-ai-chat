@@ -1,10 +1,10 @@
 # @onlyoffice/ai-chat
 
-Headless AI chat widget library for React with 17 built-in providers, MCP tool support, 41 locales, 7 themes, and pluggable adapters.
+Headless AI chat widget library for React with 18 built-in providers, MCP tool support, 41 locales, 7 themes, and pluggable adapters.
 
 ## Features
 
-- **16 AI Providers** — Anthropic, OpenAI, Google GenAI, Mistral, Ollama, LM Studio, Groq, DeepSeek, xAI, OpenRouter, Together, StabilityAI, Zhipu, GPT4All, OpenAI-compatible, ONLYOFFICE AI
+- **17 AI Providers** — Anthropic, OpenAI, Google GenAI, Mistral, Ollama, LM Studio, Groq, DeepSeek, xAI, OpenRouter, Together, StabilityAI, Zhipu, GPT4All, Perplexity, OpenAI-compatible, ONLYOFFICE AI
 - **MCP Tools** — Host tools, web search (Exa API), custom MCP servers (HTTP + STDIO)
 - **Adapter Pattern** — Pluggable storage, settings, and platform adapters
 - **41 Locales** — Full i18n with RTL support
@@ -136,7 +136,7 @@ See [Adapters](docs/adapters.md) for full implementation examples.
 
 ## Providers
 
-17 built-in AI providers, plus runtime registration of custom ones:
+18 built-in AI providers, plus runtime registration of custom ones:
 
 ```ts
 import { registerProvider } from "@onlyoffice/ai-chat/providers";
@@ -160,6 +160,7 @@ registerProvider("my-custom", new MyCustomProvider());
 | StabilityAI | `stabilityai` | Custom |
 | Zhipu | `zhipu` | `openai` (compatible) |
 | GPT4All | `gpt4all` | `openai` (compatible) |
+| Perplexity | `perplexity` | `openai` (Responses API) |
 | OpenAI Compatible | `openaicompatible` | `openai` |
 | ONLYOFFICE AI | `onlyoffice` | `openai` (compatible) |
 
@@ -377,7 +378,7 @@ Available subpaths: `/core`, `/providers`, `/services`, `/storage`, `/middleware
 | [Adapters](docs/adapters.md) | `StorageAdapter`, `SettingsAdapter`, `PlatformAdapter` contracts |
 | [Headless Usage](docs/headless-usage.md) | Use `core/` engines without the widget UI |
 | [Core services](docs/core/services/README.md) | Nine engine classes — `AIEngine`, `ProfilesEngine`, … |
-| [Core providers](docs/core/providers/README.md) | `AbstractBaseProvider`, registry, 17 built-in providers |
+| [Core providers](docs/core/providers/README.md) | `AbstractBaseProvider`, registry, 18 built-in providers |
 | [Core storage](docs/core/storage/README.md) | `StorageAdapter` and the eleven domain sub-storages |
 | [Core actions](docs/core/actions/README.md) | One-shot actions (chat, summarization, translation, OCR, …) |
 | [Core middleware](docs/core/middleware/README.md) | `ChatMiddleware` pipeline + `MiddlewareRunner` |

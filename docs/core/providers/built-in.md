@@ -2,7 +2,7 @@
 
 > Sources: [`src/core/providers/<name>/`](../../../src/core/providers)
 
-The library ships with 17 built-in provider implementations,
+The library ships with 18 built-in provider implementations,
 registered import-time in
 [`registry.ts`](../../../src/core/providers/registry.ts). All
 satisfy the [contract](./providers.md#the-contract) defined in
@@ -20,6 +20,7 @@ satisfy the [contract](./providers.md#the-contract) defined in
 | `onlyoffice`        | ONLYOFFICE AI     | host-supplied (transformed)                            | `OpenAIProvider`       | ✅ (custom SSE) | ✅          | ✅        | ✅    |
 | `deepseek`          | DeepSeek          | `https://api.deepseek.com`                              | `OpenAIProvider`       | ✅           | ✅            | ✅        | ✅    |
 | `gpt4all`           | GPT4All           | `http://localhost:4891/v1`                             | `OpenAIProvider`       | ✅ (one non-streaming request) | ✅ | ✅        |       |
+| `perplexity`        | Perplexity        | `https://api.perplexity.ai/v1`                         | `OpenAIProvider`       | ✅ (Responses API) | ✅      |           | ✅    |
 | `groq`              | Groq              | `https://api.groq.com/openai/v1`                       | `OpenAIProvider`       | ✅           | ✅            | ✅        | ✅    |
 | `lm-studio`         | LM Studio         | `http://localhost:1234/v1`                             | `OpenAIProvider`       | ✅           | ✅            | ✅        | ✅    |
 | `ollama`            | Ollama            | `http://localhost:11434/v1`                            | `OpenAIProvider`       | ✅           | ✅            | ✅        | ✅    |
@@ -54,6 +55,29 @@ satisfy the [contract](./providers.md#the-contract) defined in
 > sees `sendMessage` yield. Its models are listed as Chat only, and a
 > stored GPT4All profile loses Tools and Vision when the profiles
 > store loads it.
+
+> **Perplexity** speaks only its Agent API (`POST /v1/responses`, an
+> alias of `/v1/agent`) — Sonar Chat Completions was retired on
+> 2026-09-27. The provider answers the Responses probe with `true`
+> without a request and forces `useResponsesApi` on every round, so a
+> stored profile never falls back to `/chat/completions`; its
+> `responsesOnly()` makes the capability probe skip the chat-completions
+> attempt, which would only repeat the same request. Model ids are
+> `vendor/model`: the routed vendors (`openai/…`, `anthropic/…`,
+> `google/…`, `xai/…`) and the open models Perplexity hosts, some as
+> `perplexity/…` and some under their maker's prefix
+> (`moonshotai/kimi-k3`). The hosted models' reasoning, Vision and
+> context-window rules match by family, whatever the prefix; their
+> larger windows are served for Perplexity profiles only
+> (`perplexity/context-window.ts`, through the registry's
+> `getContextWindow`). The docs declare no authentication on
+> `GET /v1/models`, so the key check sends an empty
+> `POST /v1/responses` instead (401 / 403 = bad key, a validation error
+> = good key, nothing billed). Its CORS
+> allow-list is a fixed set of headers without the OpenAI SDK's
+> `X-Stainless-*` telemetry, so the client drops them
+> (`perplexity/client.ts`); otherwise a browser refuses the preflight
+> and every call ends in "Connection error.".
 
 ---
 
@@ -516,6 +540,7 @@ from, in order:
 | Source | Providers |
 | --- | --- |
 | The catalogue's `context_length`, carried as `Model.contextWindow` and copied onto the profile when it is saved | OpenRouter, ONLYOFFICE |
+| Perplexity's own rows in [`perplexity/context-window.ts`](../../../src/core/providers/perplexity/context-window.ts) — the open models it hosts (Kimi K3, Nemotron 3.5, DeepSeek V4 Pro, GLM 5.3), which it serves with larger windows than other hosts; matched by family, whatever the id's prefix | Perplexity only |
 | The id-based table in [`context-window.ts`](../../../src/core/providers/context-window.ts) — Claude, GPT, Gemini, Grok, DeepSeek, Mistral, GLM, Llama, Qwen, Kimi and the other open models, matched by pattern so `vendor/model` and the bare id land on the same row | every provider, for a profile saved before the field existed or whose catalogue carries no size |
 | `CompactionOptions.defaultContextWindow` (128k unless the host says otherwise) | a model in neither — typically a local server's custom model |
 
@@ -554,6 +579,9 @@ sending a value the API would reject:
 | xAI grok-4.5+ | `reasoning_effort` | `low` (cannot stop) | `low` | `medium` | `high` | `xhigh` (4.6+) else `high` |
 | xAI grok-3-mini | `reasoning_effort` | `low` (cannot stop) | `low` | `high` | `high` | `high` |
 | xAI grok-4 / 4.1 / code-fast | — | omitted (reject the parameter) | — | — | — | — |
+| Perplexity `openai/*`, `anthropic/*`, `google/*`, `xai/*` | `reasoning.effort` (Responses API) | the vendor's lowest depth (no `none` on Perplexity's scale) | depths of the vendor's own row above | | | `max`, or `xhigh` where the vendor's own row stops there |
+| Perplexity-hosted reasoning models (GLM 5, DeepSeek V4, Kimi K3, Nemotron 3.5) | `reasoning.effort` (Responses API) | `low` (cannot stop) | `low` | `medium` | `high` | `max` |
+| Perplexity Sonar and any other hosted id | — | omitted (taken not to reason) | — | — | — | — |
 | Zhipu GLM-4.5+ | `thinking.type` | `disabled` | `enabled` | `enabled` | `enabled` | `enabled` |
 | Mistral | model swap | original model | Magistral | Magistral | Magistral | Magistral |
 
@@ -562,7 +590,9 @@ value goes into `reasoning.effort`, and OpenAI-family providers also ask
 for `reasoning.summary: "auto"` so the thinking streams. Groq, OpenRouter
 and ONLYOFFICE never use that transport — they skip the probe and steer
 probed profiles back to `/chat/completions` (Groq's Responses API rejects
-`reasoning.summary`). xAI keeps its own table there as well. Any other
+`reasoning.summary`). xAI keeps its own table there as well. Perplexity
+is the reverse case: it uses only that transport and never asks for
+`reasoning.summary`, which its `reasoning` object does not have. Any other
 endpoint that answers 400 on `reasoning.summary` is retried once without
 it and then remembered for the session.
 

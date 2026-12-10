@@ -69,6 +69,64 @@ describe("toChatError", () => {
     });
   });
 
+  describe("context window overflow", () => {
+    const classify = (message: string, extra: object = { status: 400 }) =>
+      toChatError(Object.assign(new Error(message), extra)).code;
+
+    it("recognises the providers' overflow phrasings", () => {
+      for (const message of [
+        // Ollama /v1/responses
+        "400 request (4404 tokens) exceeds the available context size (4096 tokens), try increasing it",
+        // llama.cpp server
+        "the request exceeds the available context size, try increasing it",
+        // OpenAI, DeepSeek, OpenRouter
+        "This model's maximum context length is 8192 tokens. However, your messages resulted in 9000 tokens.",
+        // Mistral
+        "Prompt contains 40000 tokens and 0 draft tokens, too large for model with 32768 maximum context length",
+        // xAI
+        "This model's maximum prompt length is 131072 but the request contains 150000 tokens.",
+        // Anthropic
+        "prompt is too long: 210000 tokens > 200000 maximum",
+        "input length and `max_tokens` exceed context limit: 199000 + 8192 > 200000",
+        // Gemini
+        "The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).",
+        // LM Studio
+        "Trying to keep the first 5000 tokens when context the overflows. However, the model is loaded with context length of only 4096 tokens, which is not enough.",
+        "The number of tokens to keep from the initial prompt is greater than the context length.",
+        "Context size has been exceeded.",
+      ]) {
+        expect(classify(message), message).toBe("context_length_exceeded");
+      }
+    });
+
+    it("trusts an explicit context_length_exceeded code", () => {
+      expect(
+        classify("Please reduce the length of the messages or completion.", {
+          status: 400,
+          code: "context_length_exceeded",
+        })
+      ).toBe("context_length_exceeded");
+    });
+
+    it("recognises the text when the status is not a 400 or is missing", () => {
+      expect(
+        classify("exceeds the available context size", { status: 500 })
+      ).toBe("context_length_exceeded");
+      expect(classify("prompt is too long: 210000 tokens", {})).toBe(
+        "context_length_exceeded"
+      );
+    });
+
+    it("leaves a per-minute token rate limit alone", () => {
+      expect(
+        classify(
+          "Request too large for gpt-4o on tokens per min (TPM): Limit 30000, Requested 45000.",
+          { status: 429 }
+        )
+      ).toBe("rate_limit");
+    });
+  });
+
   it("classifies 402 as insufficient_funds", () => {
     const err = Object.assign(
       new Error("402 — insufficient funds to complete this request"),

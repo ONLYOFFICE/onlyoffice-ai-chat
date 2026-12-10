@@ -37,6 +37,9 @@ abstract class AbstractBaseProvider {
   abstract sendMessageSync(args: SendMessageSyncArgs): Promise<string>;
 
   imageGeneration?(args: ImageGenerationArgs): Promise<string>;
+
+  checkResponsesApi(modelId: string, signal?: AbortSignal): Promise<boolean>;
+  responsesOnly?(): boolean;
 }
 ```
 
@@ -45,6 +48,8 @@ abstract class AbstractBaseProvider {
 | `sendMessage`         | ✅       | streaming chat — `chat`, `custom` actions |
 | `sendMessageSync`     | ✅       | one-shot — `summarize`, `translate`, `analyzeText`, `recognizeText`, `describeImage`, `generateImage`, `generateTitle`, `customSync` actions |
 | `imageGeneration`     |          | optional — direct image-API providers (Stability AI, OpenAI's `images.generate`, Google AI's Imagen / Gemini image models) |
+| `checkResponsesApi`   |          | the capability probe — whether the model takes the OpenAI Responses API (`/v1/responses`). The base class answers `false` without a request; the OpenAI provider probes the endpoint |
+| `responsesOnly`       |          | optional — the capability probe. `true` for a backend with no chat-completions endpoint (Perplexity): the probe tries the Responses transport alone, since a chat-completions attempt would repeat the same request, and saves `useResponsesApi: true` even when no tool is called. Absent means `false` |
 
 The only piece of instance state is `creds`. The SDK client (when
 the provider needs one) is created in the constructor and stored
@@ -73,7 +78,7 @@ interface ProviderConstructor {
 | `getName`             | UI labels |
 | `getBaseUrl`          | Form defaults in the profile editor |
 | `getReasoningSupport` | The composer's Extended thinking controls — which depths to offer for the model, whether to show the toggle at all. Optional; omitted means "thinks at every depth, can be switched off". Read synchronously through `getReasoningSupport(type, model)` from the registry. |
-| `getContextWindow`    | The engine's history compaction — the model's context window in tokens. Optional; omitted (every built-in) means the shared id-based table in [`context-window.ts`](../../../src/core/providers/context-window.ts) answers. Read synchronously through `getContextWindow(type, model)` from the registry; `undefined` means "unknown" and the engine uses its configured default. |
+| `getContextWindow`    | The engine's history compaction — the model's context window in tokens. Optional; omitted (every built-in) means the shared id-based table in [`context-window.ts`](../../../src/core/providers/context-window.ts) answers — except for Perplexity, whose own rows for the open models it hosts ([`perplexity/context-window.ts`](../../../src/core/providers/perplexity/context-window.ts)) answer first. Read synchronously through `getContextWindow(type, model)` from the registry; `undefined` means "unknown" and the engine uses its configured default. |
 
 Returning `true` from `checkProvider` means "credentials are
 valid". Returning a `TErrorData` (`{ field, message }`) tells the
@@ -146,8 +151,12 @@ owns those response-shape factories.
 
 > Source: [`registry.ts`](../../../src/core/providers/registry.ts)
 
-A flat, in-memory registry keyed by provider type string. Built-in
-providers are checked first; custom ones are layered on top.
+A flat, in-memory registry keyed by provider type string. A custom
+provider registered under a built-in's type overrides that built-in in
+every registry lookup — `loadProvider`, `getProviderMetadata`,
+`getReasoningSupport`, `getContextWindow` — and the type is listed once
+by `getSupportedProviderTypes`. Unregistering it brings the built-in
+back.
 
 ### Public API
 
@@ -194,13 +203,22 @@ const builtinProviders: Record<ProviderType, ProviderConstructor> = {
   zhipu: ZhipuProvider,
   stabilityai: StabilityAIProvider,
   gpt4all: GPT4AllProvider,
+  perplexity: PerplexityProvider,
 };
 ```
 
 Built-ins are import-time registrations — they're always
 available, you don't call `registerProvider` for them. Custom
 providers go into a separate `Map<string, ProviderConstructor>`
-that `getProvider` checks as a fallback.
+that every lookup checks first, so a custom registration under a
+built-in's type takes its place (see above). A custom class
+without a static `getContextWindow` then gets the shared id table,
+not the built-in's own rows.
+
+Tables keyed by the type name outside the registry do not know
+about the override and still apply the built-in's rules: the
+capabilities backfilled onto stored profiles that have none
+(`inferCapabilities`), the API-key link and the provider logo.
 
 ### Type aliases
 

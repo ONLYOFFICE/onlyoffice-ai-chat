@@ -10,7 +10,7 @@ import { systemPrompt } from "./prompt";
 import { appendServerInstructions } from "./server-instructions";
 import {
   appendAskUserSection,
-  withoutLoneAskUserTool,
+  withoutUnfitAskUserTool,
 } from "./ask-user-prompt";
 import {
   takesImages,
@@ -51,7 +51,7 @@ export function withLeadingContext(
 export async function* chat(
   args: ActionArgs
 ): AsyncGenerator<SendMessageResult> {
-  const tools = withoutLoneAskUserTool(args.profile, args.tools);
+  const tools = withoutUnfitAskUserTool(args.profile, args.tools);
   // Server notes go after the host's own override, so an override that
   // says "always answer in French" still has the last word over whatever
   // a registered MCP server decided to put in its `instructions`.

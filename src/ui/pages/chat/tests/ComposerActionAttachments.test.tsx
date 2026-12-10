@@ -580,6 +580,33 @@ describe("ComposerActionAttachment", () => {
       });
     });
 
+    it("shows the full path in the tooltip of each recent file", async () => {
+      mockGetRecentFiles.mockResolvedValue(
+        JSON.stringify({
+          files: [
+            { path: "C:\\Test1\\loan-contract.pdf", type: 513 },
+            { path: "C:\\Test2\\loan-contract.pdf", type: 513 },
+          ],
+        })
+      );
+      await act(async () => {
+        render(<ComposerActionAttachment />);
+      });
+      await waitFor(() => {
+        const items = mockDropdownItems as {
+          text: string;
+          subMenu?: { text: string; tooltipText?: string }[];
+        }[];
+        const recentItem = items.find((i) => i.text === "RecentFiles");
+        expect(
+          recentItem?.subMenu?.map((i) => [i.text, i.tooltipText])
+        ).toEqual([
+          ["loan-contract.pdf", "C:\\Test1\\loan-contract.pdf"],
+          ["loan-contract.pdf", "C:\\Test2\\loan-contract.pdf"],
+        ]);
+      });
+    });
+
     it("handles invalid JSON from getRecentFiles", async () => {
       mockGetRecentFiles.mockResolvedValue("not-json");
       await act(async () => {

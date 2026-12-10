@@ -2,7 +2,7 @@
 
 Stateless thin clients that translate our internal call shape
 (`SendMessageArgs`, `SendMessageSyncArgs`, `ImageGenerationArgs`)
-into a concrete provider SDK call. 17 built-in providers ship out
+into a concrete provider SDK call. 18 built-in providers ship out
 of the box, plus a runtime registry for adding your own.
 
 | Layer                                    | File                          | Purpose |
@@ -25,6 +25,10 @@ exception on the request side: its server rejects streaming, tools
 and structured messages, so it overrides `sendMessage` and
 `getCompletion` with one non-streaming text-only request and turns
 off the `/v1/responses` probe (see [`gpt4all/request.ts`](./gpt4all/request.ts)).
+Perplexity is the opposite exception: its Agent API has no
+chat-completions endpoint, so it forces `useResponsesApi` on every
+round and reports `responsesOnly()`, which keeps the capability probe
+on that one transport (see [`perplexity/index.ts`](./perplexity/index.ts)).
 
 ## Extended thinking depth
 
@@ -35,7 +39,7 @@ folder's SDK-free `reasoning.ts` (`get<Provider>ReasoningSupport`),
 which the registry serves synchronously to the composer as
 `getReasoningSupport(type, model)` and the request builders clamp to. The OpenAI family does it in
 `reasoningRequestFields` / `reasoningResponsesFields` (overridden by
-OpenRouter, Groq, DeepSeek, xAI, Zhipu); Anthropic and Google in their
+OpenRouter, Groq, DeepSeek, xAI, Zhipu, Perplexity); Anthropic and Google in their
 `thinking.ts`. The full per-provider table lives in
 [`docs/core/providers/built-in.md`](../../../docs/core/providers/built-in.md#extended-thinking-depth).
 
@@ -45,6 +49,10 @@ OpenRouter, Groq, DeepSeek, xAI, Zhipu); Anthropic and Google in their
 context sizes by model id (`contextWindowOf`), served by the registry
 as `getContextWindow(type, model)`; OpenRouter and the ONLYOFFICE route
 carry the catalogue's `context_length` as `Model.contextWindow` instead.
+Perplexity serves the open models it hosts with larger windows than
+other hosts give the same families, so the registry answers its
+profiles from [`perplexity/context-window.ts`](./perplexity/context-window.ts)
+first (`builtinContextWindow`), then from the shared table.
 The engine's history compaction measures a thread against it.
 
 ## Deferred tools

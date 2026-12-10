@@ -240,12 +240,18 @@ const INTERRUPTION_KEYS: Record<string, string> = {
   auth: "ChatInterrupted.auth",
   model_not_found: "ChatInterrupted.model_not_found",
   bad_request: "ChatInterrupted.bad_request",
+  context_length_exceeded: "ChatInterrupted.context_length_exceeded",
   aborted: "ChatInterrupted.aborted",
 };
 
 // Errors a repeat of the same request cannot fix: the request itself, the
 // key or the model is the problem. Their note offers no Retry.
-const NOT_RETRYABLE_CODES = new Set(["auth", "model_not_found", "bad_request"]);
+const NOT_RETRYABLE_CODES = new Set([
+  "auth",
+  "model_not_found",
+  "bad_request",
+  "context_length_exceeded",
+]);
 
 /**
  * What happened to an errored answer, under whatever part of it arrived: a
