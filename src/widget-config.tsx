@@ -493,6 +493,16 @@ export interface WidgetConfig {
    */
   composerDataSources?: ComposerMenuItem[];
   /**
+   * Rows the host appends to the model picker's Permissions submenu, under
+   * a separator after the tool-approval modes — a host setting of the same
+   * kind, such as how the assistant's edits land in the document. One
+   * level: `items` and `trailingAction` are ignored. The host owns
+   * `checked` and passes the list in again after a click changes it; the
+   * Permissions row keeps showing the tool-approval mode. Unset or empty →
+   * the submenu lists the modes alone.
+   */
+  permissionsMenuItems?: ComposerMenuItem[];
+  /**
    * Extra items appended to the composer's model (profile) picker dropdown,
    * rendered after a separator below the profile list. Each entry is either
    * an onClick item or, when `items` is set, a row opening a nested submenu

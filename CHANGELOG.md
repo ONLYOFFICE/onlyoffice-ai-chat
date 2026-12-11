@@ -4,6 +4,7 @@
 
 ### Added
 
+- `WidgetConfig.permissionsMenuItems` (`ComposerMenuItem[]`) appends the host's rows to the model picker's Permissions submenu, under a separator after the three tool-approval modes: one level of rows with an optional check mark the host keeps, a click running the row's `onClick`. The Permissions row still shows the tool-approval mode.
 - `WidgetConfig.interceptSend` (also an `<AIChatWidget>` prop) lets the host answer a message itself, e.g. for a card whose tool is known in advance. It is asked after `beforeSend` and before any tool is read: `null` (or a throw) sends the message to the agent unchanged; `{ reply }` makes one bare request with the host's system prompt; `{ call: { title, args, run, summarize } }` shows a tool card without asking the model, runs `run`, then makes one bare request with the prompt `summarize(result)` returns. A bare request (`bare` on `SendStreamInput` / `ApproveToolCallInput`) carries that prompt, no tools, no thread id and the round's user message alone, attachments by name. `SendStreamInput.seedCall` stores the call (`host_call` part, title in `metadata.custom.hostCall`) and pauses on `tool-call-pending` flagged `hostCall`; the agent later reads it as text. `HOST_CALL_TOOL_NAME`, `HOST_CALL_KEY`, `readHostCall`, `isHostCallPart` and `closeInterruptedHostCalls` are exported from the package root for a host that draws its own list. See "Answering a message in the host" in `docs/headless-usage.md`.
 
   ```ts
