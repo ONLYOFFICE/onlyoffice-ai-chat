@@ -23,7 +23,7 @@ export const TOOL_PERMISSION_MODE_LABELS: Record<
 };
 
 /** Where the auto-approve hint's "Read more" leads. */
-const AUTO_APPROVE_HELP_URL = "https://helpcenter.onlyoffice.com";
+const AUTO_APPROVE_HELP_URL = "https://helpcenter.onlyoffice.com/docspace/administration/managing-ai-agents/using-ai-agents#ai-chat-permissions";
 
 const SEPARATOR: DropDownItemProps = {
   text: "",
